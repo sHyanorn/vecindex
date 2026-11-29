@@ -13,3 +13,8 @@ func dotAVX2(a, b []float32) float64
 //
 //go:noescape
 func dot32AVX2(a, b []float32) float32
+
+// dotInt8AVX2 is dotInt8Go in AVX2; len(v) == len(c).
+//
+//go:noescape
+func dotInt8AVX2(c []int8, v []int16) int32
