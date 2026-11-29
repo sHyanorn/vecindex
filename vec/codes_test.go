@@ -207,6 +207,13 @@ func TestQuery(t *testing.T) {
 	if QueryMax(768) != 21845 || QueryMax(1024) != 16383 || QueryMax(384) != 32767 || QueryMax(1<<24) != 0 {
 		t.Errorf("QueryMax: %d, %d, %d, %d", QueryMax(768), QueryMax(1024), QueryMax(384), QueryMax(1<<24))
 	}
+	// Where int has 32 bits, 128 dim overflows from 2^24 on: a negative Qmax
+	// at 3 · 2^23, a division by zero at 2^25. GOARCH=386 runs these.
+	for dim, want := range map[int]int{1<<24 - 1: 1, 3 << 23: 0, 1 << 25: 0, math.MaxInt32: 0} {
+		if got := QueryMax(dim); got != want {
+			t.Errorf("QueryMax(%d) = %d, want %d", dim, got, want)
+		}
+	}
 }
 
 func implementationsInt8() map[string]func(c []int8, v []int16) int32 {

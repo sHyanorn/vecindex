@@ -88,8 +88,12 @@ func (q Int8) Query(x []float32, dst []int16) {
 // QueryMax is Qmax of Query for dim dimensions. From 2^24 dimensions up it
 // is 0, and Query writes zeros.
 func QueryMax(dim int) int {
-	if dim <= 0 {
+	switch {
+	case dim <= 0:
 		return math.MaxInt16
+	case dim > math.MaxInt32/128:
+		// 128 dim would exceed 2^31 - 1, and overflow where int has 32 bits.
+		return 0
 	}
 	return min(math.MaxInt16, math.MaxInt32/(128*dim))
 }
