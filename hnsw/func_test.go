@@ -1,0 +1,123 @@
+package hnsw
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+// dot32Dist is the distance Search uses, given to SearchFunc.
+func dot32Dist(ix *Index, q []float32) func(int32) float32 {
+	return func(i int32) float32 { return -vec.Dot32(q, ix.vec(i)) }
+}
+
+// SearchFunc keeps its own copy of the search; with Search's distance it
+// must return what Search returns in every case TestFirstVersionHashes
+// pins, so the copy cannot drift from the pinned code.
+func TestSearchFuncEqualsSearch(t *testing.T) {
+	ix, _, queries := hashGraph(t)
+	for _, c := range []struct {
+		ef   int
+		skip func(int32) bool
+	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
+		for i := range hashQueries {
+			q := queries[i*hashDim : (i+1)*hashDim]
+			if got, want := ix.SearchFunc(dot32Dist(ix, q), c.ef, c.skip), ix.Search(q, c.ef, c.ef, c.skip); !slices.Equal(got, want) {
+				t.Fatalf("ef %d, query %d: SearchFunc %v, Search %v", c.ef, i, got, want)
+			}
+		}
+	}
+}
+
+// With ef at least the node count, a strongly connected graph returns every
+// node not skipped, ordered by dist, whatever dist is: here one unrelated
+// to the vectors the graph was built over.
+func TestSearchFuncReturnsAllAtEfN(t *testing.T) {
+	uniform := newDataset(9, 2000, 0, 8, 2050, 0)
+	ix := mustBuild(t, uniform, Config{M: 8, EfConstruction: 64, Seed: 1}, mutation{})
+	if !ix.StronglyConnected() {
+		t.Fatal("precondition: the graph is not strongly connected on layer 0")
+	}
+	scrambled := func(i int32) float32 { return float32((int(i) * 7919) % ix.n) }
+	for name, skip := range map[string]func(int32) bool{"none skipped": nil, "odd IDs skipped": oddIDs} {
+		var want []vec.Hit
+		for i := range int32(ix.n) {
+			if skip == nil || !skip(i) {
+				want = append(want, vec.Hit{ID: i, Score: float64(-scrambled(i))})
+			}
+		}
+		slices.SortFunc(want, func(a, b vec.Hit) int {
+			if vec.Better(a, b) {
+				return -1
+			}
+			return 1
+		})
+		for _, ef := range []int{ix.n, ix.n + 5} {
+			if got := ix.SearchFunc(scrambled, ef, skip); !slices.Equal(got, want) {
+				t.Fatalf("%s, ef %d: %d hits, want all %d in order", name, ef, len(got), len(want))
+			}
+		}
+		if got := ix.SearchFunc(scrambled, ix.n/2, skip); len(got) != min(ix.n/2, len(want)) {
+			t.Fatalf("%s, ef %d: %d hits", name, ix.n/2, len(got))
+		}
+	}
+}
+
+// handGraph is a graph of four nodes in which the entry point 0 reaches
+// every node on layer 0, but node 1, where a descent can end, reaches only
+// itself and node 3.
+func handGraph(t *testing.T) *Index {
+	t.Helper()
+	x := &Index{dim: 1, n: 4, data: []float32{0, 1, 2, 3}, m: 2, m0: 4, efc: 2, levels: []uint8{1, 1, 0, 0}}
+	if err := x.allocate(); err != nil {
+		t.Fatal(err)
+	}
+	x.pool.New = func() any { return x.newSearcher() }
+	set := func(i int32, layer int, links ...int32) {
+		l := x.list(i, layer)
+		l[0] = int32(copy(l[1:], links))
+	}
+	set(0, 1, 1)
+	set(1, 1, 0)
+	set(0, 0, 1, 2, 3)
+	set(1, 0, 3)
+	set(2, 0, 0)
+	set(3, 0, 1)
+	x.entry, x.top = 0, 1
+	if err := x.Check(); err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+func TestStronglyConnected(t *testing.T) {
+	x := handGraph(t)
+	if n := reachable(x); n != x.n {
+		t.Fatalf("hand graph: %d of %d nodes reachable from the entry point", n, x.n)
+	}
+	if x.StronglyConnected() {
+		t.Fatal("hand graph: strongly connected, but node 1 does not reach node 0")
+	}
+	// The descent moves from the entry point to node 1, the nearer on layer
+	// 1, so even ef = n misses nodes 0 and 2.
+	nearOne := func(i int32) float32 { return []float32{10, 0, 10, 1}[i] }
+	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != 2 || got[0].ID != 1 || got[1].ID != 3 {
+		t.Fatalf("hand graph at ef = n: %v, want nodes 1 and 3", got)
+	}
+	set := func(i int32, links ...int32) { l := x.list(i, 0); l[0] = int32(copy(l[1:], links)) }
+	set(1, 3, 0)
+	if !x.StronglyConnected() {
+		t.Fatal("hand graph with 1 -> 0: not strongly connected")
+	}
+	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
+		t.Fatalf("hand graph with 1 -> 0 at ef = n: %v, want all 4 nodes", got)
+	}
+	if tight := tightIx(t); reachable(tight) < tight.n && tight.StronglyConnected() {
+		t.Fatal("tight: some nodes unreachable, yet strongly connected")
+	}
+	empty, err := Build(nil, 3, Config{M: 4, EfConstruction: 8})
+	if err != nil || !empty.StronglyConnected() || empty.SearchFunc(func(int32) float32 { return 0 }, 5, nil) != nil {
+		t.Fatalf("empty graph: %v", err)
+	}
+}
