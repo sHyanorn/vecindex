@@ -54,8 +54,8 @@ func (q Int8) Encode(x []float32, dst []int8) {
 }
 
 // Query writes into dst the int16 query that DotInt8 takes with the codes:
-// v_j = round(w_j Qmax / A), w_j = x_j s_j, A the largest |w_j|, rounding
-// half to even. Then x · decode(c) = Σ x_j Min[j] + 128 Σ w_j +
+// v_j = round(w_j (Qmax / A)), w_j = x_j s_j, A the largest |w_j|,
+// rounding half to even. Then x · decode(c) = Σ x_j Min[j] + 128 Σ w_j +
 // (A / Qmax) DotInt8(c, v), up to the rounding of v, and the first two
 // terms are the same for every code, so DotInt8 orders codes as the inner
 // product with their decoded rows does. Qmax is the largest value up to
@@ -85,7 +85,8 @@ func (q Int8) Query(x []float32, dst []int16) {
 	}
 }
 
-// QueryMax is Qmax of Query for dim dimensions.
+// QueryMax is Qmax of Query for dim dimensions. From 2^24 dimensions up it
+// is 0, and Query writes zeros.
 func QueryMax(dim int) int {
 	if dim <= 0 {
 		return math.MaxInt16
@@ -97,8 +98,9 @@ func QueryMax(dim int) int {
 // int32. len(v) must be at least len(c). The sum is exact unless it
 // overflows, which a query from Query with codes from Encode of the same
 // dimension cannot; int32 addition wraps around and is associative, so the
-// assembly on amd64 with AVX2 and the Go code give the same result to the
-// bit in any case.
+// assembly, which runs on amd64 CPUs with AVX2 and FMA (the check of the
+// other kernels), and the Go code give the same result to the bit in any
+// case.
 func DotInt8(c []int8, v []int16) int32 {
 	v = v[:len(c)]
 	if useAVX2 {

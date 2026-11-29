@@ -11,13 +11,14 @@ import (
 // closer, computed by the caller, for example from codes of the rows. It
 // returns the up to ef nodes of the layer-0 result list, nearest first,
 // ties to the lower ID, each with Score -dist. Nodes for which skip returns
-// true are traversed but not returned; skip may be nil.
+// true are traversed but not returned; skip may be nil. dist must not
+// return NaN, which would break the order of the search's heaps.
 //
 // With ef at least the node count the result list never fills before the
 // search ends, so every node reachable on layer 0 from where the layer-0
-// search starts is returned, whatever dist is. That start is the node the
-// greedy descent through the upper layers ends at, not the entry point;
-// StronglyConnected tells when every start reaches every node.
+// search starts is returned, whatever dist is (NaN aside). That start is
+// the node the greedy descent through the upper layers ends at, not the
+// entry point; StronglyConnected tells when every start reaches every node.
 //
 // The search is Search's, with dist for vec.Dot32: with
 // dist(i) = -vec.Dot32(q, row i) it returns what Search(q, ef, ef, skip)

@@ -1,6 +1,7 @@
 package hnsw
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -14,7 +15,9 @@ func dot32Dist(ix *Index, q []float32) func(int32) float32 {
 
 // SearchFunc keeps its own copy of the search; with Search's distance it
 // must return what Search returns in every case TestFirstVersionHashes
-// pins, so the copy cannot drift from the pinned code.
+// pins, and on a graph whose inner products tie often, as the integer
+// distances of codes do, where a copy that compared with <= instead of <
+// would differ.
 func TestSearchFuncEqualsSearch(t *testing.T) {
 	ix, _, queries := hashGraph(t)
 	for _, c := range []struct {
@@ -28,14 +31,37 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 			}
 		}
 	}
+	// Components in {-1, 0, 1}: inner products are small integers and tie.
+	r := rand.New(rand.NewPCG(12, 12))
+	const n, dim = 2000, 16
+	data := make([]float32, (n+50)*dim)
+	for i := range data {
+		data[i] = float32(r.IntN(3) - 1)
+	}
+	g, err := Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 50 {
+		q := data[(n+i)*dim : (n+i+1)*dim]
+		for _, ef := range []int{10, 40, 200} {
+			if got, want := g.SearchFunc(dot32Dist(g, q), ef, nil), g.Search(q, ef, ef, nil); !slices.Equal(got, want) {
+				t.Fatalf("ties, ef %d, query %d: SearchFunc %v, Search %v", ef, i, got, want)
+			}
+		}
+	}
 }
 
 // With ef at least the node count, a strongly connected graph returns every
 // node not skipped, ordered by dist, whatever dist is: here one unrelated
 // to the vectors the graph was built over.
 func TestSearchFuncReturnsAllAtEfN(t *testing.T) {
-	uniform := newDataset(9, 2000, 0, 8, 2050, 0)
-	ix := mustBuild(t, uniform, Config{M: 8, EfConstruction: 64, Seed: 1}, mutation{})
+	// hashVectors gives the same rows on every platform, so the precondition
+	// does not depend on the runner.
+	ix, err := Build(hashVectors(2000, 8), 8, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !ix.StronglyConnected() {
 		t.Fatal("precondition: the graph is not strongly connected on layer 0")
 	}
@@ -113,7 +139,11 @@ func TestStronglyConnected(t *testing.T) {
 	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
 		t.Fatalf("hand graph with 1 -> 0 at ef = n: %v, want all 4 nodes", got)
 	}
-	if tight := tightIx(t); reachable(tight) < tight.n && tight.StronglyConnected() {
+	tight := tightIx(t)
+	if reachable(tight) == tight.n {
+		t.Fatal("precondition: every node of tight is reachable from the entry point")
+	}
+	if tight.StronglyConnected() {
 		t.Fatal("tight: some nodes unreachable, yet strongly connected")
 	}
 	empty, err := Build(nil, 3, Config{M: 4, EfConstruction: 8})

@@ -7,6 +7,7 @@ import (
 	"math/bits"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -106,10 +107,26 @@ func TestFitInt8(t *testing.T) {
 
 type queryFunc func(q Int8, x []float32, dst []int16)
 
-// checkQuery holds a query encoder to rounding to nearest, to the full
-// range of QueryMax, and to a DotInt8 that cannot overflow: the largest
-// magnitudes of query and code over each dimension count.
-func checkQuery(query queryFunc) error {
+// checkQuery holds a query encoder, which scales its largest value to
+// qmax(dimension), to known answers with ties, to rounding to nearest in
+// every component, to |v| reaching qmax, and to a DotInt8 that does not
+// overflow when every product is at its largest. Each check names itself in
+// its error, so that a broken encoder can be shown to fail the one it
+// breaks.
+func checkQuery(query queryFunc, qmax func(int) int) error {
+	// Steps of 1 and a largest value of qmax(2) = 32767 make the scale 1, so
+	// 2.5 and -3.5 are ties.
+	one := Int8{Min: []float32{0, 0}, Max: []float32{255, 255}}
+	for _, c := range []struct {
+		x    []float32
+		want []int16
+	}{{[]float32{32767, 2.5}, []int16{32767, 2}}, {[]float32{-32767, -3.5}, []int16{-32767, -4}}} {
+		v := make([]int16, 2)
+		query(one, c.x, v)
+		if !slices.Equal(v, c.want) {
+			return fmt.Errorf("known answer: Query(%v) = %v, want %v", c.x, v, c.want)
+		}
+	}
 	r := rand.New(rand.NewPCG(4, 4))
 	for _, dim := range []int{1, 3, 384, 768, 1024, 1030} {
 		q := Int8{Min: make([]float32, dim), Max: make([]float32, dim)}
@@ -127,15 +144,15 @@ func checkQuery(query queryFunc) error {
 		for j, xj := range x {
 			a = max(a, math.Abs(float64(xj)*q.Step(j)))
 		}
-		f, top := float64(QueryMax(dim))/a, 0
+		f, top := float64(qmax(dim))/a, 0
 		for j, xj := range x {
 			if d := math.Abs(float64(v[j]) - float64(xj)*q.Step(j)*f); d > 0.5+1e-9 {
-				return fmt.Errorf("dimension %d of %d: %d is %v from %v", j, dim, v[j], d, float64(xj)*q.Step(j)*f)
+				return fmt.Errorf("rounding: dimension %d of %d: %d is %v from %v", j, dim, v[j], d, float64(xj)*q.Step(j)*f)
 			}
 			top = max(top, int(math.Abs(float64(v[j]))))
 		}
-		if top != QueryMax(dim) {
-			return fmt.Errorf("%d dimensions: largest |v| %d, want %d", dim, top, QueryMax(dim))
+		if top != qmax(dim) {
+			return fmt.Errorf("range: %d dimensions: largest |v| %d, want %d", dim, top, qmax(dim))
 		}
 		// Every product at its largest: codes -128 against -Qmax.
 		for j := range q.Min {
@@ -152,14 +169,14 @@ func checkQuery(query queryFunc) error {
 			want += int64(c[j]) * int64(v[j])
 		}
 		if got := DotInt8(c, v); int64(got) != want {
-			return fmt.Errorf("%d dimensions at the extremes: DotInt8 %d, exact %d", dim, got, want)
+			return fmt.Errorf("overflow: %d dimensions at the extremes: DotInt8 %d, exact %d", dim, got, want)
 		}
 	}
 	return nil
 }
 
 func TestQuery(t *testing.T) {
-	if err := checkQuery(Int8.Query); err != nil {
+	if err := checkQuery(Int8.Query, QueryMax); err != nil {
 		t.Fatal(err)
 	}
 	scaled := func(qmax func(int) int, round func(float64) float64) queryFunc {
@@ -173,16 +190,22 @@ func TestQuery(t *testing.T) {
 			}
 		}
 	}
-	for name, query := range map[string]queryFunc{
-		"Qmax 32767 at any dimension": scaled(func(int) int { return math.MaxInt16 }, math.RoundToEven),
-		"truncated":                   scaled(QueryMax, math.Trunc),
+	always32767 := func(int) int { return math.MaxInt16 }
+	for name, c := range map[string]struct {
+		query queryFunc
+		qmax  func(int) int
+		check string
+	}{
+		"Qmax 32767 at every dimension": {scaled(always32767, math.RoundToEven), always32767, "overflow"},
+		"truncated":                     {scaled(QueryMax, math.Trunc), QueryMax, "known answer"},
+		"half away from zero":           {scaled(QueryMax, math.Round), QueryMax, "known answer"},
 	} {
-		if checkQuery(query) == nil {
-			t.Errorf("broken query encoder %q passes", name)
+		if err := checkQuery(c.query, c.qmax); err == nil || !strings.HasPrefix(err.Error(), c.check) {
+			t.Errorf("broken query encoder %q: %v, want a failure of the %s check", name, err, c.check)
 		}
 	}
-	if QueryMax(768) != 21845 || QueryMax(1024) != 16383 || QueryMax(384) != 32767 {
-		t.Errorf("QueryMax: %d, %d, %d", QueryMax(768), QueryMax(1024), QueryMax(384))
+	if QueryMax(768) != 21845 || QueryMax(1024) != 16383 || QueryMax(384) != 32767 || QueryMax(1<<24) != 0 {
+		t.Errorf("QueryMax: %d, %d, %d, %d", QueryMax(768), QueryMax(1024), QueryMax(384), QueryMax(1<<24))
 	}
 }
 
@@ -204,8 +227,39 @@ func dotInt8Def(c []int8, v []int16) int32 {
 }
 
 // DotInt8, the Go code and the assembly equal the definition, with values
-// over their whole ranges, so that sums which overflow are covered too.
+// over their whole ranges, at lengths 0 to 300, and with every product at
+// its largest at lengths up to 1,031, where the sums overflow and wrap. A
+// kernel that saturates instead of wrapping fails there.
 func TestDotInt8(t *testing.T) {
+	saturating := func(c []int8, v []int16) int32 {
+		var s int64
+		for j := range c {
+			s += int64(c[j]) * int64(v[j])
+		}
+		return int32(min(max(s, math.MinInt32), math.MaxInt32))
+	}
+	caught := false
+	for _, n := range []int{16, 511, 512, 513, 600, 1031} {
+		for _, sign := range []int16{1, -1} {
+			c, v := make([]int8, n), make([]int16, n)
+			for j := range n {
+				c[j], v[j] = -128, -32768
+				if sign < 0 {
+					v[j] = 32767
+				}
+			}
+			want := dotInt8Def(c, v)
+			for name, dot := range implementationsInt8() {
+				if got := dot(c, v); got != want {
+					t.Fatalf("n %d at the extremes: %s %d, want %d", n, name, got, want)
+				}
+			}
+			caught = caught || saturating(c, v) != want
+		}
+	}
+	if !caught {
+		t.Error("a saturating kernel passes the extremes")
+	}
 	r := rand.New(rand.NewPCG(6, 6))
 	for n := range 301 {
 		for range 20 {

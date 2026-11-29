@@ -240,8 +240,8 @@ func exactAmong(ix *Index, q []float32, ids []int32, k int) []vec.Hit {
 // With ef at least the node count, layer 0 is searched exhaustively from
 // where the descent ends, so the result is the exact top k among the nodes
 // reachable from there. Those are the nodes reachable from the entry point
-// when the descent's end reaches the entry point back, as it does in these
-// graphs; StronglyConnected checks it for every start (TestStronglyConnected).
+// when the descent's end and the entry point reach each other, as they do
+// for these queries; StronglyConnected guarantees it for every start.
 // On random unit vectors every node is reachable and recall is 1.
 func TestExhaustiveSearchIsExact(t *testing.T) {
 	uniform := newDataset(9, 2000, 50, 8, 2050, 0) // one center per row: uniform on the sphere
