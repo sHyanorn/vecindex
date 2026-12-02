@@ -1,6 +1,28 @@
 # vecindex
 
-Approximate nearest neighbor search in Go: `hnsw`, a hierarchical navigable small world graph (Malkov and Yashunin, arXiv:1603.09320) searched by float32 inner product, and `vec`, which holds the vector kernels it runs on, the `Hit` type of its results, and int8 and binary codes of the rows. In v0.1.0 the two packages are `internal/hnsw` and `internal/vec` of [recserve](https://github.com/sHyanorn/recserve) at commit 35a47a2, unchanged except for the import path and a package comment; the module adds tests. Later versions keep its float32 search and its file format bit for bit; the hash test below checks this on one configuration. The graph is built once over a fixed set of vectors: nothing can be added or removed after `Build`.
+[![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
+
+Approximate nearest neighbor search in Go: an HNSW graph (Malkov and Yashunin, arXiv:1603.09320) searched by float32 inner product, or by a distance the caller gives, such as one over int8 or binary codes of the rows.
+
+- **Float32 search and the `WriteTo` file format kept bit for bit since v0.1.0.** A hash test checks this on one configuration: a graph over 5,000 fixed vectors, the SHA-256 of its file and of the hits of 100 queries in six search settings, against values taken with the code of [recserve](https://github.com/sHyanorn/recserve) that the module started from. CI runs it on amd64, with and without AVX2, and on arm64.
+- **Dot-product kernels equal their fixed-order definitions to the bit**, in Go and in AVX2 and FMA assembly, for lengths 0 to 300 and under fuzzing; the int8 kernel equals the exact sum wrapped into int32.
+- **Recall@10 of 0.9265 at ef 40 and 0.9921 at ef 200** against exact search on FiQA's 57,638 documents (Pyserini's BGE-base-en-v1.5 vectors, one graph), measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0 (its D038 and D040). With int8 codes steering the search and every candidate rescored exactly, it is 0.9259 and 0.9921.
+- **Searches a graph in place, such as from a file the caller maps into memory.** `View` serves a graph written by `WriteAligned` without copying it into the heap and, in the hash test's six search settings, returns the same hits as the graph it was written from, also from a file mapped read-only on Linux.
+
+```mermaid
+flowchart LR
+    rows[("float32 rows<br>kept by the caller")]
+    build["Build<br>HNSW graph"]
+    ix["index"]
+    file["WriteTo, Read<br>pinned format"]
+    mapped["WriteAligned, View<br>searched in place"]
+    search["Search<br>inner product, vec.Dot32"]
+    func["SearchFunc<br>caller's distance, such as int8 or binary codes"]
+    rows --> build --> ix
+    ix <--> file
+    ix <--> mapped
+    ix --> search & func
+```
 
 ## Use
 
@@ -65,3 +87,4 @@ CI runs gofmt, go vet and the race tests on amd64 and arm64, the tests once more
 - The file holds the graph without the vectors, and `Read` and `View` need the rows the graph was built over: they check their count and dimension, not their values. `Build`, `Read` and `View` keep the caller's slice without copying it. `WriteTo`'s file starts with the bytes `recserve-hnsw-1\n`, kept because the format is pinned; `WriteAligned`'s starts with `vecindex-hnsw-2\n`. `View` needs a little-endian CPU.
 - Input is not validated further: a query must have the graph's dimension (a shorter one is scored on a prefix of each row, a longer one panics), and NaN values are not rejected.
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
+- No search speed is reported; CI runs each benchmark once.
