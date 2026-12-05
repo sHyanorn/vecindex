@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"os"
+	"runtime"
+	"runtime/metrics"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +17,8 @@ import (
 // Record is one pass over a query set, one JSON line in a results file. The
 // Python runner (py/annbench.py) writes the same fields.
 type Record struct {
-	Lang          string  `json:"lang"` // go or python: sentinels are compared within a language
+	Lang          string  `json:"lang"` // go or python: sentinels are compared within a language and slot
+	Slot          string  `json:"slot"` // the timed slot, named by the run's script
 	Impl          string  `json:"impl"`
 	Version       string  `json:"version"`
 	Dataset       string  `json:"dataset"`
@@ -37,7 +40,9 @@ type Record struct {
 	Recall        float64 `json:"recall"`
 	Results       string  `json:"results_sha256"` // returned IDs, int32 little-endian, k per query, -1 for none
 	SentinelNS    []int64 `json:"sentinel_ns"`
-	CPUs          string  `json:"cpus"` // the process's allowed CPUs (taskset)
+	SentinelGC    []bool  `json:"sentinel_gc,omitempty"` // Go: a GC cycle ended during the sentinel
+	GCCycles      int     `json:"gc_cycles,omitempty"`   // Go: GC cycles ended during the timed queries and sentinels
+	CPUs          string  `json:"cpus"`                  // the process's allowed CPUs (taskset)
 	Start         string  `json:"start"`
 	End           string  `json:"end"`
 }
@@ -58,8 +63,16 @@ var sentinelRows = Synth(2, 512, 3)
 // sentinelSink keeps the sentinel's sum alive.
 var sentinelSink float32
 
-// Sentinel times a fixed loop of vec.Dot32 calls, the work of a pass
-// without its memory traffic, and returns nanoseconds.
+var gcSample = []metrics.Sample{{Name: "/gc/cycles/total:gc-cycles"}}
+
+// gcCycles returns the number of GC cycles ended so far.
+func gcCycles() uint64 {
+	metrics.Read(gcSample)
+	return gcSample[0].Value.Uint64()
+}
+
+// Sentinel times a fixed loop of vec.Dot32 calls, vecindex's distance
+// kernel without a graph's memory traffic, and returns nanoseconds.
 func Sentinel() int64 {
 	a, b := sentinelRows.Row(0), sentinelRows.Row(1)
 	t0 := time.Now()
@@ -77,11 +90,22 @@ type Pass struct {
 	IDs        Matrix[int32] // k per query, -1 for none
 	TimesNS    []int64       // per query
 	SentinelNS []int64
+	SentinelGC []bool // a GC cycle ended during the sentinel
+	GCCycles   int
 }
 
-// RunPass runs Warmup untimed queries, then every query of test once,
-// timing each call with the monotonic clock, with a sentinel before the
-// first query, every SentinelEvery queries and after the last.
+// sentinel runs one sentinel into p.
+func (p *Pass) sentinel() {
+	c := gcCycles()
+	p.SentinelNS = append(p.SentinelNS, Sentinel())
+	p.SentinelGC = append(p.SentinelGC, gcCycles() != c)
+}
+
+// RunPass runs Warmup untimed queries and a garbage collection, then every
+// query of test once, timing each call with the monotonic clock, with a
+// sentinel before the first query, every SentinelEvery queries and after
+// the last. The GC cycles that the pass's own allocations cause run within
+// it, as they do in use.
 func RunPass(s Searcher, test Matrix[float32], k, ef int) Pass {
 	p := Pass{
 		IDs:     Matrix[int32]{Rows: test.Rows, Cols: k, Data: make([]int32, test.Rows*k)},
@@ -91,10 +115,12 @@ func RunPass(s Searcher, test Matrix[float32], k, ef int) Pass {
 	for i := range Warmup {
 		buf = s.Search(test.Row(i%test.Rows), k, ef, buf[:0])
 	}
-	p.SentinelNS = append(p.SentinelNS, Sentinel())
+	runtime.GC()
+	c0 := gcCycles()
+	p.sentinel()
 	for i := range test.Rows {
 		if i > 0 && i%SentinelEvery == 0 {
-			p.SentinelNS = append(p.SentinelNS, Sentinel())
+			p.sentinel()
 		}
 		q := test.Row(i)
 		t0 := time.Now()
@@ -106,7 +132,8 @@ func RunPass(s Searcher, test Matrix[float32], k, ef int) Pass {
 			row[j] = -1
 		}
 	}
-	p.SentinelNS = append(p.SentinelNS, Sentinel())
+	p.sentinel()
+	p.GCCycles = int(gcCycles() - c0)
 	return p
 }
 
@@ -123,7 +150,7 @@ func (r *Record) Fill(p Pass, recall float64) {
 	r.P50NS, r.P99NS = NearestRank(sorted, 50), NearestRank(sorted, 99)
 	r.Recall = recall
 	r.Results = IDsSHA256(p.IDs)
-	r.SentinelNS = p.SentinelNS
+	r.SentinelNS, r.SentinelGC, r.GCCycles = p.SentinelNS, p.SentinelGC, p.GCCycles
 }
 
 // NearestRank returns the pct-th percentile of sorted values by the

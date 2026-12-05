@@ -4,6 +4,7 @@ binary of bench/cmd/annbench: set ANNBENCH to its path.
   ANNBENCH=/path/to/annbench OMP_NUM_THREADS=1 python -m pytest -q bench/py
 """
 
+import importlib.metadata
 import json
 import os
 import subprocess
@@ -66,6 +67,14 @@ def test_search_records(synth, tmp_path, impl):
     assert recs[0]["recall"] < recs[1]["recall"] <= 1
     assert len(recs[0]["sentinel_ns"]) == 2  # 50 queries: before the first and after the last
     assert recs[0]["queries"] == 50 and recs[0]["warmup"] == 1000
+
+
+def test_hnswlib_source():
+    """hnswlib is v0.9.0, installed from its repository at d9b3608."""
+    d = importlib.metadata.distribution("hnswlib")
+    url = json.loads(d.read_text("direct_url.json"))
+    assert d.version == "0.9.0"
+    assert url["vcs_info"]["commit_id"] == "d9b3608c83d83b46c96e25088cb1d729b29dcfe9", url
 
 
 def test_faiss_avx2():

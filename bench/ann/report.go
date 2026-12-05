@@ -54,26 +54,26 @@ func ReadRecords(dir string) ([]Record, error) {
 	return out, nil
 }
 
-// Valid reports per record whether it counts: a timed record counts when
-// every one of its sentinels lies within SentinelTol of the median of all
-// sentinels of the timed records of its language; untimed records do not
-// count.
+// Valid reports per record whether it counts. A timed record counts when
+// it ran pinned to one CPU and each of its sentinels lies within
+// SentinelTol of the median of the sentinels of the timed records of its
+// slot and language. Sentinels during which a Go GC cycle ended are left
+// out of both. Untimed records do not count.
 func Valid(recs []Record) []bool {
-	all := map[string][]int64{}
+	type group struct{ slot, lang string }
+	all := map[group][]int64{}
 	for _, r := range recs {
 		if r.Timed {
-			all[r.Lang] = append(all[r.Lang], r.SentinelNS...)
+			all[group{r.Slot, r.Lang}] = append(all[group{r.Slot, r.Lang}], sentinels(r)...)
 		}
-	}
-	med := map[string]float64{}
-	for lang, s := range all {
-		med[lang] = median(s)
 	}
 	out := make([]bool, len(recs))
 	for i, r := range recs {
-		out[i] = r.Timed && len(r.SentinelNS) > 0
-		for _, s := range r.SentinelNS {
-			if m := med[r.Lang]; math.Abs(float64(s)-m) > SentinelTol*m {
+		s := sentinels(r)
+		out[i] = r.Timed && len(s) > 0 && singleCPU(r.CPUs)
+		m := median(all[group{r.Slot, r.Lang}])
+		for _, v := range s {
+			if !(math.Abs(float64(v)-m) <= SentinelTol*m) { // false for a NaN median
 				out[i] = false
 			}
 		}
@@ -81,7 +81,26 @@ func Valid(recs []Record) []bool {
 	return out
 }
 
+// sentinels returns r's sentinels without those a GC cycle ended in.
+func sentinels(r Record) []int64 {
+	var out []int64
+	for i, s := range r.SentinelNS {
+		if i >= len(r.SentinelGC) || !r.SentinelGC[i] {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// singleCPU reports whether a Cpus_allowed_list names one CPU.
+func singleCPU(list string) bool {
+	return list != "" && !strings.ContainsAny(list, ",-")
+}
+
 func median[T int64 | float64](v []T) float64 {
+	if len(v) == 0 {
+		return math.NaN()
+	}
 	s := slices.Clone(v)
 	slices.Sort(s)
 	n := len(s)
@@ -96,27 +115,31 @@ type pointKey struct {
 	M, Ef               int
 }
 
-// CheckResults returns an error for each timed record of a deterministic
-// implementation whose returned IDs differ from those of the untimed pass
-// with the same dataset, implementation, M and ef: a bug, which stops the
-// slot.
+// CheckResults returns an error for each timed record that searched
+// another graph than the untimed pass with the same dataset,
+// implementation, M and ef, or, for a deterministic implementation,
+// returned other IDs: a bug, which stops the slot.
 func CheckResults(recs []Record) []error {
-	untimed := map[pointKey]string{}
+	untimed := map[pointKey]Record{}
 	for _, r := range recs {
 		if !r.Timed {
-			untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}] = r.Results
+			untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}] = r
 		}
 	}
 	var errs []error
 	for _, r := range recs {
-		if !r.Timed || !r.Deterministic {
+		if !r.Timed {
 			continue
 		}
-		want, ok := untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}]
-		if !ok {
-			errs = append(errs, fmt.Errorf("%s %s M %d ef %d: no untimed pass", r.Dataset, r.Impl, r.M, r.Ef))
-		} else if r.Results != want {
-			errs = append(errs, fmt.Errorf("%s %s M %d ef %d %s rep %d: results differ from the untimed pass", r.Dataset, r.Impl, r.M, r.Ef, r.Mode, r.Rep))
+		u, ok := untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}]
+		name := fmt.Sprintf("%s %s M %d ef %d %s rep %d", r.Dataset, r.Impl, r.M, r.Ef, r.Mode, r.Rep)
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Errorf("%s: no untimed pass", name))
+		case r.Graph != u.Graph:
+			errs = append(errs, fmt.Errorf("%s: graph %s, the untimed pass searched %s", name, r.Graph, u.Graph))
+		case r.Deterministic && r.Results != u.Results:
+			errs = append(errs, fmt.Errorf("%s: results differ from the untimed pass", name))
 		}
 	}
 	return errs
@@ -305,7 +328,7 @@ func SVG(points []Point, dataset string) string {
 	for _, p := range pts {
 		minR, minQ, maxQ = min(minR, p.Recall), min(minQ, p.QPS), max(maxQ, p.QPS)
 	}
-	x0 := math.Floor(minR*10) / 10
+	x0 := min(math.Floor(minR*10)/10, 0.9)
 	y0, y1 := math.Floor(math.Log10(minQ)), math.Ceil(math.Log10(maxQ))
 	if y1 == y0 {
 		y1++

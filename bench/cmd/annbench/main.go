@@ -82,8 +82,10 @@ func synth(args []string) error {
 	return ann.WriteMatrix(filepath.Join(*dir, "test.f32"), test)
 }
 
+// loadSet maps the rows and reads the queries of a dataset directory and
+// checks that both are unit rows, which also maps every page of the rows.
 func loadSet(dir string) (train, test ann.Matrix[float32], err error) {
-	if train, err = ann.ReadMatrix[float32](filepath.Join(dir, "train.f32")); err != nil {
+	if train, err = ann.MapMatrix[float32](filepath.Join(dir, "train.f32")); err != nil {
 		return
 	}
 	if test, err = ann.ReadMatrix[float32](filepath.Join(dir, "test.f32")); err != nil {
@@ -191,6 +193,7 @@ func search(args []string) error {
 	efs := fs.String("ef", "10,20,40,80,120,200,400,600,800", "ef values, one pass each, in this order")
 	k := fs.Int("k", 10, "neighbors per query")
 	rep := fs.Int("rep", 0, "repetition number; 0 for the untimed pass")
+	slot := fs.String("slot", "", "name of the timed slot; sentinels are compared within a slot")
 	out := fs.String("out", "", "records file to append to")
 	dump := fs.String("dump", "", "write each pass's IDs and per-query counts to <dump>.ef<ef>.ids.i32 and .counts.i32")
 	fs.Parse(args)
@@ -226,7 +229,7 @@ func search(args []string) error {
 			return fmt.Errorf("ef %q: %w", e, err)
 		}
 		r := ann.Record{
-			Lang: "go", Impl: *impl, Version: version(*impl), Dataset: *dataset, M: *m, EfC: *efc, Ef: ef, K: *k,
+			Lang: "go", Slot: *slot, Impl: *impl, Version: version(*impl), Dataset: *dataset, M: *m, EfC: *efc, Ef: ef, K: *k,
 			Mode: "single", Timed: *rep > 0, Rep: *rep, Deterministic: ann.Deterministic(*impl), Graph: sum,
 			CPUs: ann.AllowedCPUs(), Start: ann.Now(),
 		}

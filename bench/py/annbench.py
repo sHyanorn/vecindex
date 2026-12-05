@@ -27,6 +27,7 @@ WARMUP = 1000  # queries run before a pass, untimed (bench/ann/pass.go)
 SENTINEL_EVERY = 500
 SENTINEL_CALLS = 2000  # numpy calls of the sentinel; the pilot records its time
 EFS = "10,20,40,80,120,200,400,600,800"
+CHUNK = 100_000
 
 _rng = np.random.default_rng(3)
 _sa, _sb = _rng.standard_normal((2, 512)).astype(np.float32)
@@ -46,13 +47,17 @@ def now():
 
 
 def load_set(d):
-    train = matrix.read(os.path.join(d, "train.f32"), np.float32)
+    """Map the rows and read the queries, and check both are unit rows,
+    CHUNK rows at a time; the check maps every page of the rows."""
+    train = matrix.read(os.path.join(d, "train.f32"), np.float32, mmap=True)
     test = matrix.read(os.path.join(d, "test.f32"), np.float32)
     for name, a in (("train", train), ("test", test)):
-        n = np.linalg.norm(a.astype(np.float64), axis=1)
-        if not np.all(np.abs(n - 1) <= 1e-5):
-            i = int(np.flatnonzero(~(np.abs(n - 1) <= 1e-5))[0])
-            raise ValueError(f"{name} row {i} has norm {n[i]}: rows must be scaled to unit length")
+        for s in range(0, a.shape[0], CHUNK):
+            n = np.linalg.norm(np.asarray(a[s : s + CHUNK], dtype=np.float64), axis=1)
+            bad = np.flatnonzero(~(np.abs(n - 1) <= 1e-5))
+            if bad.size:
+                i = int(bad[0])
+                raise ValueError(f"{name} row {s + i} has norm {n[i]}: rows must be scaled to unit length")
     return train, test
 
 
@@ -217,7 +222,7 @@ def cmd_search(a):
             total = int(times.sum())
             st = np.sort(times)
             rec = {
-                "lang": "python", "impl": a.impl, "version": impl.version(), "dataset": a.dataset,
+                "lang": "python", "slot": a.slot, "impl": a.impl, "version": impl.version(), "dataset": a.dataset,
                 "m": a.m, "ef_construction": a.efc, "ef": ef, "k": a.k, "mode": "batch" if a.batch else "single",
                 "timed": a.rep > 0, "rep": a.rep, "deterministic": True, "graph_sha256": graph,
                 "queries": int(test.shape[0]), "warmup": WARMUP, "total_ns": total,
@@ -247,6 +252,7 @@ def main(argv):
     s.add_argument("--ef", default=EFS)
     s.add_argument("--k", type=int, default=10)
     s.add_argument("--rep", type=int, default=0)
+    s.add_argument("--slot", default="", help="name of the timed slot; sentinels are compared within a slot")
     s.add_argument("--batch", action="store_true")
     s.add_argument("--out", required=True)
     a = ap.parse_args(argv)

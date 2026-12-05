@@ -15,23 +15,30 @@ var update = flag.Bool("update", false, "rewrite the golden files in testdata")
 // language's median.
 func TestValid(t *testing.T) {
 	recs := []Record{
-		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 1000, 1050}},
-		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 950, 1000}},
-		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 1051, 1000}},
-		{Lang: "go", Timed: true, SentinelNS: []int64{949, 1000, 1000}},
-		{Lang: "python", Timed: true, SentinelNS: []int64{2000, 2100}},
-		{Lang: "python", Timed: true, SentinelNS: []int64{2000, 2000}},
-		{Lang: "go", Timed: false, SentinelNS: []int64{1000}},
-		{Lang: "go", Timed: true},
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1000, 1050}},
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 950, 1000}},
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1051, 1000}},
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{949, 1000, 1000}},
+		{Lang: "python", Timed: true, CPUs: "2", SentinelNS: []int64{2000, 2100}},
+		{Lang: "python", Timed: true, CPUs: "2", SentinelNS: []int64{2000, 2000}},
+		{Lang: "go", Timed: false, CPUs: "2", SentinelNS: []int64{1000}},
+		{Lang: "go", Timed: true, CPUs: "2"},
+		// A sentinel a GC cycle ended in is left out, here 5000.
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 5000}, SentinelGC: []bool{false, true}},
+		// Not pinned to one CPU.
+		{Lang: "go", Timed: true, CPUs: "0-7", SentinelNS: []int64{1000}},
+		{Lang: "go", Timed: true, CPUs: "2,3", SentinelNS: []int64{1000}},
+		// Another slot has its own median: 1200 is far from 1000 but at it there.
+		{Lang: "go", Slot: "B", Timed: true, CPUs: "2", SentinelNS: []int64{1200, 1200}},
 	}
-	want := []bool{true, true, false, false, true, true, false, false}
+	want := []bool{true, true, false, false, true, true, false, false, true, false, false, true}
 	if got := Valid(recs); !slices.Equal(got, want) {
 		t.Errorf("valid %v, want %v", got, want)
 	}
 }
 
 func TestCheckResults(t *testing.T) {
-	base := Record{Dataset: "d", Impl: "hnswlib", M: 16, Ef: 10, Deterministic: true, Results: "a"}
+	base := Record{Dataset: "d", Impl: "hnswlib", M: 16, Ef: 10, Deterministic: true, Results: "a", Graph: "g"}
 	untimed, same, other := base, base, base
 	same.Timed, same.Rep = true, 1
 	other.Timed, other.Rep, other.Results = true, 2, "b"
@@ -48,8 +55,14 @@ func TestCheckResults(t *testing.T) {
 	if errs := CheckResults([]Record{same}); len(errs) != 1 {
 		t.Errorf("no untimed pass: %v", errs)
 	}
-	if errs := CheckResults([]Record{coder}); len(errs) != 0 {
+	coderUntimed := untimed
+	coderUntimed.Impl, coderUntimed.Deterministic = Coder, false
+	if errs := CheckResults([]Record{coderUntimed, coder}); len(errs) != 0 {
 		t.Errorf("coder-hnsw is not deterministic: %v", errs)
+	}
+	coder.Graph = "h"
+	if errs := CheckResults([]Record{coderUntimed, coder}); len(errs) != 1 {
+		t.Errorf("another graph: %v", errs)
 	}
 }
 
@@ -58,7 +71,7 @@ func fixture() []Record {
 	var recs []Record
 	add := func(impl, mode string, m, ef int, recall float64, qps ...float64) {
 		for i, q := range qps {
-			recs = append(recs, Record{Lang: "go", Impl: impl, Dataset: "glove-100-angular", M: m, Ef: ef, Mode: mode, Timed: true, Rep: i + 1,
+			recs = append(recs, Record{Lang: "go", CPUs: "2", Impl: impl, Dataset: "glove-100-angular", M: m, Ef: ef, Mode: mode, Timed: true, Rep: i + 1,
 				Recall: recall, QPS: q, P50NS: int64(1e9 / q), P99NS: int64(3e9 / q), SentinelNS: []int64{2000000}})
 		}
 	}

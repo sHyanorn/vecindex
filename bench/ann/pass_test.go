@@ -71,6 +71,15 @@ type searchFunc func(q []float32, k, ef int, out []int32) []int32
 
 func (f searchFunc) Search(q []float32, k, ef int, out []int32) []int32 { return f(q, k, ef, out) }
 
+// TestFill: two queries of 1 ms are 1,000 QPS.
+func TestFill(t *testing.T) {
+	var r Record
+	r.Fill(Pass{IDs: Matrix[int32]{Rows: 2, Cols: 1, Data: []int32{0, 1}}, TimesNS: []int64{1_000_000, 1_000_000}}, 0.5)
+	if r.QPS != 1000 || r.TotalNS != 2_000_000 || r.P50NS != 1_000_000 || r.Recall != 0.5 {
+		t.Errorf("%+v", r)
+	}
+}
+
 func TestNearestRank(t *testing.T) {
 	v := make([]int64, 100)
 	for i := range v {

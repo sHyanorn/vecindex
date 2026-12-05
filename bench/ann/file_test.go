@@ -43,7 +43,17 @@ func TestMatrixRoundTrip(t *testing.T) {
 		t.Errorf("int32 file read as float32: %v", err)
 	}
 	os.WriteFile(filepath.Join(dir, "short"), b[:len(b)-1], 0o644)
-	if _, err := ReadMatrix[int32](filepath.Join(dir, "short")); err == nil {
-		t.Error("truncated file read without error")
+	os.WriteFile(filepath.Join(dir, "long"), append(b, 0), 0o644)
+	for _, name := range []string{"short", "long"} {
+		if _, err := ReadMatrix[int32](filepath.Join(dir, name)); err == nil {
+			t.Errorf("%s file read without error", name)
+		}
+		if _, err := MapMatrix[int32](filepath.Join(dir, name)); err == nil {
+			t.Errorf("%s file mapped without error", name)
+		}
+	}
+	mf, err := MapMatrix[float32](filepath.Join(dir, "f"))
+	if err != nil || mf.Rows != 2 || mf.Cols != 3 || !slices.Equal(mf.Data, f.Data) {
+		t.Errorf("mapped float32: %v %v", mf, err)
 	}
 }
