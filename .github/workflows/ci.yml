@@ -32,3 +32,25 @@ jobs:
         run: GODEBUG=cpu.avx2=off go test ./...
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
+
+  # The ANN benchmark's nested module (docs/DECISIONS.md D012): its tests, and
+  # vecindex's recall on a synthetic set equal to the committed file.
+  bench:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bench
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: bench/go.mod
+          cache-dependency-path: bench/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Recall on the synthetic set
+        run: |
+          go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv
+          git diff --exit-code ../bench-results/ann/ci-recall.tsv

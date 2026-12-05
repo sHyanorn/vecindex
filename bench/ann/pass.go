@@ -1,0 +1,162 @@
+package ann
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+// Record is one pass over a query set, one JSON line in a results file. The
+// Python runner (py/annbench.py) writes the same fields.
+type Record struct {
+	Lang          string  `json:"lang"` // go or python: sentinels are compared within a language
+	Impl          string  `json:"impl"`
+	Version       string  `json:"version"`
+	Dataset       string  `json:"dataset"`
+	M             int     `json:"m"`
+	EfC           int     `json:"ef_construction"`
+	Ef            int     `json:"ef"`
+	K             int     `json:"k"`
+	Mode          string  `json:"mode"` // single: one call per query; batch: one call for all
+	Timed         bool    `json:"timed"`
+	Rep           int     `json:"rep"`
+	Deterministic bool    `json:"deterministic"`
+	Graph         string  `json:"graph_sha256"`
+	Queries       int     `json:"queries"`
+	Warmup        int     `json:"warmup"`
+	TotalNS       int64   `json:"total_ns"`
+	QPS           float64 `json:"qps"`
+	P50NS         int64   `json:"p50_ns"`
+	P99NS         int64   `json:"p99_ns"`
+	Recall        float64 `json:"recall"`
+	Results       string  `json:"results_sha256"` // returned IDs, int32 little-endian, k per query, -1 for none
+	SentinelNS    []int64 `json:"sentinel_ns"`
+	CPUs          string  `json:"cpus"` // the process's allowed CPUs (taskset)
+	Start         string  `json:"start"`
+	End           string  `json:"end"`
+}
+
+// Warmup is the number of queries run before a pass and not timed: the
+// first ones of the query set, from its start again if it has fewer.
+const Warmup = 1000
+
+// SentinelEvery is the number of queries between two sentinels; a pass
+// runs one before its first query and one after its last as well.
+const SentinelEvery = 500
+
+// sentinelCalls fixes the sentinel's work; the pilot records its time.
+const sentinelCalls = 75000
+
+var sentinelRows = Synth(2, 512, 3)
+
+// sentinelSink keeps the sentinel's sum alive.
+var sentinelSink float32
+
+// Sentinel times a fixed loop of vec.Dot32 calls, the work of a pass
+// without its memory traffic, and returns nanoseconds.
+func Sentinel() int64 {
+	a, b := sentinelRows.Row(0), sentinelRows.Row(1)
+	t0 := time.Now()
+	var s float32
+	for range sentinelCalls {
+		s += vec.Dot32(a, b)
+	}
+	d := time.Since(t0).Nanoseconds()
+	sentinelSink += s
+	return d
+}
+
+// Pass is what RunPass measured.
+type Pass struct {
+	IDs        Matrix[int32] // k per query, -1 for none
+	TimesNS    []int64       // per query
+	SentinelNS []int64
+}
+
+// RunPass runs Warmup untimed queries, then every query of test once,
+// timing each call with the monotonic clock, with a sentinel before the
+// first query, every SentinelEvery queries and after the last.
+func RunPass(s Searcher, test Matrix[float32], k, ef int) Pass {
+	p := Pass{
+		IDs:     Matrix[int32]{Rows: test.Rows, Cols: k, Data: make([]int32, test.Rows*k)},
+		TimesNS: make([]int64, test.Rows),
+	}
+	buf := make([]int32, 0, k)
+	for i := range Warmup {
+		buf = s.Search(test.Row(i%test.Rows), k, ef, buf[:0])
+	}
+	p.SentinelNS = append(p.SentinelNS, Sentinel())
+	for i := range test.Rows {
+		if i > 0 && i%SentinelEvery == 0 {
+			p.SentinelNS = append(p.SentinelNS, Sentinel())
+		}
+		q := test.Row(i)
+		t0 := time.Now()
+		buf = s.Search(q, k, ef, buf[:0])
+		p.TimesNS[i] = time.Since(t0).Nanoseconds()
+		row := p.IDs.Row(i)
+		n := copy(row, buf)
+		for j := n; j < k; j++ {
+			row[j] = -1
+		}
+	}
+	p.SentinelNS = append(p.SentinelNS, Sentinel())
+	return p
+}
+
+// Fill sets r's timing and result fields from p.
+func (r *Record) Fill(p Pass, recall float64) {
+	r.Queries = len(p.TimesNS)
+	r.Warmup = Warmup
+	r.TotalNS = 0
+	for _, t := range p.TimesNS {
+		r.TotalNS += t
+	}
+	r.QPS = float64(r.Queries) / (float64(r.TotalNS) / 1e9)
+	sorted := slices.Sorted(slices.Values(p.TimesNS))
+	r.P50NS, r.P99NS = NearestRank(sorted, 50), NearestRank(sorted, 99)
+	r.Recall = recall
+	r.Results = IDsSHA256(p.IDs)
+	r.SentinelNS = p.SentinelNS
+}
+
+// NearestRank returns the pct-th percentile of sorted values by the
+// nearest-rank rule: the value at rank ⌈pct·n/100⌉, counted from 1.
+func NearestRank(sorted []int64, pct int) int64 {
+	r := (pct*len(sorted) + 99) / 100
+	return sorted[max(r, 1)-1]
+}
+
+// IDsSHA256 hashes the IDs as int32 little-endian, row by row.
+func IDsSHA256(ids Matrix[int32]) string {
+	b := make([]byte, 0, 4*len(ids.Data))
+	for _, id := range ids.Data {
+		b = binary.LittleEndian.AppendUint32(b, uint32(id))
+	}
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+// AllowedCPUs returns the Cpus_allowed_list line of /proc/self/status, or
+// "" where there is none.
+func AllowedCPUs() string {
+	b, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return ""
+	}
+	for l := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(l, "Cpus_allowed_list:"); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// Now is the UTC time in RFC 3339 with seconds.
+func Now() string { return time.Now().UTC().Format(time.RFC3339) }

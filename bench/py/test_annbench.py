@@ -1,0 +1,156 @@
+"""Tests of the Python runner and the converter. They need the annbench
+binary of bench/cmd/annbench: set ANNBENCH to its path.
+
+  ANNBENCH=/path/to/annbench OMP_NUM_THREADS=1 python -m pytest -q bench/py
+"""
+
+import json
+import os
+import subprocess
+
+import h5py
+import numpy as np
+import pytest
+
+import annbench
+import convert
+import matrix
+
+ANNBENCH = os.environ.get("ANNBENCH", "")
+needs_go = pytest.mark.skipif(not ANNBENCH, reason="ANNBENCH is not set")
+
+
+def go(*args):
+    return subprocess.run([ANNBENCH, *args], capture_output=True, text=True)
+
+
+@pytest.fixture(scope="module")
+def synth(tmp_path_factory):
+    d = str(tmp_path_factory.mktemp("synth"))
+    for args in (["synth", "-dir", d, "-n", "2000", "-q", "50", "-dim", "32", "-seed", "11"], ["truth", "-dir", d, "-k", "10", "-workers", "2"]):
+        r = go(*args)
+        assert r.returncode == 0, r.stderr
+    return d
+
+
+@needs_go
+@pytest.mark.parametrize("impl", sorted(annbench.IMPLS))
+def test_exact_top10(synth, tmp_path, impl):
+    """With ef at least the row count, each Python comparator built, saved and
+    loaded returns the exact top 10; IDs shifted by one are caught."""
+    train, test = annbench.load_set(synth)
+    truth = matrix.read(os.path.join(synth, "truth-ids.i32"), np.int32)
+    ix = annbench.IMPLS[impl]()
+    graph = str(tmp_path / "g")
+    ix.build(train, 16, 100, graph)
+    ix.load(train, graph)
+    ix.set_ef(2000)
+    got = np.vstack([ix.search(test[i : i + 1], 10) for i in range(test.shape[0])]).astype(np.int32)
+    assert np.array_equal(got, truth)
+    assert not np.any(np.all(got + 1 == truth, axis=1))
+
+
+@needs_go
+@pytest.mark.parametrize("impl", sorted(annbench.IMPLS))
+def test_search_records(synth, tmp_path, impl):
+    """A build and an untimed and a timed pass through the command line; batch
+    mode returns what single mode returns."""
+    graph, out = str(tmp_path / "g"), str(tmp_path / "r.jsonl")
+    annbench.main(["build", "--impl", impl, "--dir", synth, "--m", "8", "--efc", "50", "--graph", graph])
+    for extra in ([], ["--rep", "1", "--batch"]):
+        annbench.main(["search", "--impl", impl, "--dataset", "s", "--dir", synth, "--graph", graph,
+                       "--m", "8", "--efc", "50", "--ef", "10,40", "--out", out, *extra])
+    recs = [json.loads(line) for line in open(out)]
+    assert [(r["ef"], r["mode"], r["timed"]) for r in recs] == [(10, "single", False), (40, "single", False), (10, "batch", True), (40, "batch", True)]
+    assert recs[0]["results_sha256"] == recs[2]["results_sha256"] and recs[1]["results_sha256"] == recs[3]["results_sha256"]
+    assert recs[0]["recall"] < recs[1]["recall"] <= 1
+    assert len(recs[0]["sentinel_ns"]) == 2  # 50 queries: before the first and after the last
+    assert recs[0]["queries"] == 50 and recs[0]["warmup"] == 1000
+
+
+def test_faiss_avx2():
+    import faiss
+
+    assert "AVX2" in faiss.get_compile_options().split()
+    assert faiss.__version__ == "1.16.0"
+
+
+@needs_go
+def test_counts_equal_ann_benchmarks(synth, tmp_path):
+    """Per query, the Go recall's counts equal get_recall_values' on every ef
+    of a vecindex run, including low ef where they vary."""
+    graph = str(tmp_path / "g")
+    assert go("build", "-dir", synth, "-m", "4", "-efc", "20", "-graph", graph).returncode == 0
+    dump, out = str(tmp_path / "d"), str(tmp_path / "r.jsonl")
+    r = go("search", "-dir", synth, "-dataset", "s", "-graph", graph, "-m", "4", "-efc", "20", "-ef", "10,20,40,800", "-out", out, "-dump", dump)
+    assert r.returncode == 0, r.stderr
+    train, test = annbench.load_set(synth)
+    truth = matrix.read(os.path.join(synth, "truth-dist.f64"), np.float64)
+    seen = set()
+    for ef, rec in zip((10, 20, 40, 800), (json.loads(line) for line in open(out))):
+        ids = matrix.read(f"{dump}.ef{ef}.ids.i32", np.int32)
+        want = matrix.read(f"{dump}.ef{ef}.counts.i32", np.int32)[:, 0]
+        got = annbench.counts(train, test, truth, ids, 10)
+        assert np.array_equal(got, want), ef
+        assert rec["recall"] == np.mean(got) / 10.0
+        seen.update(got.tolist())
+    assert len(seen) > 2, seen  # the counts vary, so the comparison can fail
+
+
+def fixture_hdf5(path, distance="angular", zero_row=False):
+    """An ann-benchmarks-style file: rows of varied length, neighbors by
+    cosine distance."""
+    rng = np.random.default_rng(5)
+    train = (rng.standard_normal((500, 12)) * rng.uniform(0.5, 3, (500, 1))).astype(np.float32)
+    test = (rng.standard_normal((20, 12)) * 2).astype(np.float32)
+    if zero_row:
+        train[7] = 0
+    with np.errstate(invalid="ignore"):  # the zero row
+        un = train / np.linalg.norm(train, axis=1, keepdims=True)
+    d = 1 - (test / np.linalg.norm(test, axis=1, keepdims=True)) @ un.T
+    nb = np.argsort(d, axis=1, kind="stable")[:, :100]
+    with h5py.File(path, "w") as f:
+        f.attrs["distance"] = distance
+        f["train"], f["test"], f["neighbors"] = train, test, nb
+        f["distances"] = np.take_along_axis(d, nb, axis=1)
+
+
+@needs_go
+def test_convert_and_check(tmp_path, monkeypatch):
+    """A converted file passes `annbench check`, also scaled in chunks; a
+    converter that skips the unit scaling fails it."""
+    src = str(tmp_path / "x.hdf5")
+    fixture_hdf5(src)
+    monkeypatch.setattr(convert, "CHUNK", 64)
+    good = str(tmp_path / "good")
+    convert.convert(src, good)
+    assert go("truth", "-dir", good, "-k", "100", "-workers", "2").returncode == 0
+    r = go("check", "-dir", good)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "20 of 20 queries" in r.stdout
+    train = matrix.read(os.path.join(good, "train.f32"), np.float32)
+    with h5py.File(src) as f:
+        assert np.array_equal(train, convert.scale(f["train"][:]))
+    monkeypatch.setattr(convert, "scale", lambda x: np.asarray(x, dtype=np.float32))
+    bad = str(tmp_path / "bad")
+    convert.convert(src, bad)
+    r = go("truth", "-dir", bad, "-k", "100")
+    assert r.returncode != 0 and "unit length" in r.stderr
+
+
+def test_convert_refuses(tmp_path):
+    for kw, msg in (({"zero_row": True}, "length 0"), ({"distance": "euclidean"}, "distance")):
+        src = str(tmp_path / "x.hdf5")
+        fixture_hdf5(src, **kw)
+        with pytest.raises(ValueError, match=msg):
+            convert.convert(src, str(tmp_path / "out"))
+
+
+def test_matrix_round_trip(tmp_path):
+    for a in (np.arange(6, dtype=np.float32).reshape(2, 3), np.array([[-1], [7]], dtype=np.int32), np.array([[0.1, 2.0]])):
+        p = str(tmp_path / "m")
+        matrix.write(p, a)
+        b = matrix.read(p, a.dtype.type)
+        assert b.dtype == a.dtype and np.array_equal(a, b)
+    with pytest.raises(ValueError, match="magic"):
+        matrix.read(p, np.float32)

@@ -1,0 +1,14 @@
+# The comparators' environment (docs/DECISIONS.md D014). conda-lock.txt pins
+# every package of the solved environment; create it from that file.
+name: annbench
+channels:
+  - pytorch
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pytorch::faiss-cpu=1.16.0=py3.12_hf65b397_0_cpu
+  - numpy
+  - h5py
+  - pybind11
+  - pytest
+  - pip

@@ -1,0 +1,138 @@
+package ann
+
+import (
+	"flag"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden files in testdata")
+
+// TestValid: the median of the Go sentinels is 1000 and of the Python ones
+// 2000; a pass is valid when every sentinel lies within 5% of its own
+// language's median.
+func TestValid(t *testing.T) {
+	recs := []Record{
+		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 1000, 1050}},
+		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 950, 1000}},
+		{Lang: "go", Timed: true, SentinelNS: []int64{1000, 1051, 1000}},
+		{Lang: "go", Timed: true, SentinelNS: []int64{949, 1000, 1000}},
+		{Lang: "python", Timed: true, SentinelNS: []int64{2000, 2100}},
+		{Lang: "python", Timed: true, SentinelNS: []int64{2000, 2000}},
+		{Lang: "go", Timed: false, SentinelNS: []int64{1000}},
+		{Lang: "go", Timed: true},
+	}
+	want := []bool{true, true, false, false, true, true, false, false}
+	if got := Valid(recs); !slices.Equal(got, want) {
+		t.Errorf("valid %v, want %v", got, want)
+	}
+}
+
+func TestCheckResults(t *testing.T) {
+	base := Record{Dataset: "d", Impl: "hnswlib", M: 16, Ef: 10, Deterministic: true, Results: "a"}
+	untimed, same, other := base, base, base
+	same.Timed, same.Rep = true, 1
+	other.Timed, other.Rep, other.Results = true, 2, "b"
+	batch := same
+	batch.Mode = "batch"
+	coder := other
+	coder.Impl, coder.Deterministic = Coder, false
+	if errs := CheckResults([]Record{untimed, same, batch}); len(errs) != 0 {
+		t.Errorf("equal results: %v", errs)
+	}
+	if errs := CheckResults([]Record{untimed, same, other}); len(errs) != 1 {
+		t.Errorf("one differing pass: %v", errs)
+	}
+	if errs := CheckResults([]Record{same}); len(errs) != 1 {
+		t.Errorf("no untimed pass: %v", errs)
+	}
+	if errs := CheckResults([]Record{coder}); len(errs) != 0 {
+		t.Errorf("coder-hnsw is not deterministic: %v", errs)
+	}
+}
+
+// fixture: two implementations on one dataset, three passes per point.
+func fixture() []Record {
+	var recs []Record
+	add := func(impl, mode string, m, ef int, recall float64, qps ...float64) {
+		for i, q := range qps {
+			recs = append(recs, Record{Lang: "go", Impl: impl, Dataset: "glove-100-angular", M: m, Ef: ef, Mode: mode, Timed: true, Rep: i + 1,
+				Recall: recall, QPS: q, P50NS: int64(1e9 / q), P99NS: int64(3e9 / q), SentinelNS: []int64{2000000}})
+		}
+	}
+	add(Vecindex, "single", 16, 10, 0.80, 9000, 9100, 8900)
+	add(Vecindex, "single", 16, 40, 0.90, 5000, 5200, 4800)
+	add(Vecindex, "single", 32, 40, 0.95, 4000, 4100, 3900)
+	add(Vecindex, "single", 32, 80, 0.97, 4500, 4400, 4600) // beats ef 40 at M 32: the frontier drops that point
+	add("hnswlib", "single", 16, 40, 0.91, 6000, 6100, 5900)
+	add("hnswlib", "single", 16, 120, 0.96, 3000, 3100, 2900)
+	add("hnswlib", "batch", 16, 120, 0.96, 3200)
+	add("hnswlib", "batch", 16, 40, 0.91, 6100)
+	return recs
+}
+
+func TestPointsAndHeadline(t *testing.T) {
+	recs := fixture()
+	points := Points(recs, Valid(recs))
+	if len(points) != 8 {
+		t.Fatalf("%d points", len(points))
+	}
+	p, ok := AtRecall(points, "glove-100-angular", Vecindex, "single", 0.90)
+	if !ok || p.M != 16 || p.Ef != 40 || p.QPS != 5000 || p.QPSMin != 4800 || p.QPSMax != 5200 {
+		t.Errorf("vecindex at 0.90 (recall equal to the threshold counts): %+v", p)
+	}
+	if p, ok := AtRecall(points, "glove-100-angular", Vecindex, "single", 0.95); !ok || p.Ef != 80 {
+		t.Errorf("vecindex at 0.95: %+v", p)
+	}
+	if _, ok := AtRecall(points, "glove-100-angular", Vecindex, "single", 0.98); ok {
+		t.Error("0.98 reached")
+	}
+	// Batch 3200 is more than 3% above 3000 at 0.95; 6100 is not above 6000 by 3% at 0.90.
+	if h, _ := Headline(points, "glove-100-angular", "hnswlib", 0.95); h.Mode != "batch" {
+		t.Errorf("hnswlib at 0.95 uses %s", h.Mode)
+	}
+	if h, _ := Headline(points, "glove-100-angular", "hnswlib", 0.90); h.Mode != "single" {
+		t.Errorf("hnswlib at 0.90 uses %s", h.Mode)
+	}
+	v, _ := Headline(points, "glove-100-angular", Vecindex, 0.90)
+	h, _ := Headline(points, "glove-100-angular", "hnswlib", 0.90)
+	if mid, lo, hi := Ratio(v, h); mid != 5000.0/6000 || lo != 4800.0/6100 || hi != 5200.0/5900 {
+		t.Errorf("ratio %v [%v, %v]", mid, lo, hi)
+	}
+}
+
+// TestGolden pins the tables and the curve of the fixture.
+func TestGolden(t *testing.T) {
+	recs := fixture()
+	points := Points(recs, Valid(recs))
+	for name, got := range map[string]string{
+		"tables.md":             Tables(points),
+		"glove-100-angular.svg": SVG(points, "glove-100-angular"),
+	} {
+		path := filepath.Join("testdata", name)
+		if *update {
+			os.MkdirAll("testdata", 0o755)
+			os.WriteFile(path, []byte(got), 0o644)
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != string(want) {
+			t.Errorf("%s differs from the golden file; run with -update after checking the change", name)
+		}
+	}
+}
+
+func TestFrontier(t *testing.T) {
+	s := []Point{{Recall: 0.5, QPS: 100}, {Recall: 0.6, QPS: 120}, {Recall: 0.7, QPS: 50}, {Recall: 0.7, QPS: 60}, {Recall: 0.9, QPS: 10}}
+	var got []float64
+	for _, p := range Frontier(s) {
+		got = append(got, p.QPS)
+	}
+	if !slices.Equal(got, []float64{120, 60, 10}) {
+		t.Errorf("frontier %v", got)
+	}
+}

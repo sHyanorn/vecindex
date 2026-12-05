@@ -1,0 +1,257 @@
+"""The ANN benchmark's runner for hnswlib and faiss (docs/BENCHMARKS.md): it
+builds a graph on one thread and runs passes over the queries, appending one
+JSON record per pass with the fields of bench/ann/pass.go.
+
+usage:
+  python -I annbench.py build  --impl hnswlib|faiss --dir DIR --m 16 --efc 500 --graph FILE
+  python -I annbench.py search --impl hnswlib|faiss --dataset NAME --dir DIR --graph FILE
+                               --m 16 --efc 500 [--ef 10,20,...] [--rep N] [--batch] --out FILE.jsonl
+Set OMP_NUM_THREADS=1 as well: faiss reads it when it loads.
+"""
+
+import argparse
+import datetime
+import hashlib
+import importlib.metadata
+import json
+import os
+import sys
+import time
+
+import numpy as np
+
+import matrix
+from recall_ref import get_recall_values, knn_threshold
+
+WARMUP = 1000  # queries run before a pass, untimed (bench/ann/pass.go)
+SENTINEL_EVERY = 500
+SENTINEL_CALLS = 2000  # numpy calls of the sentinel; the pilot records its time
+EFS = "10,20,40,80,120,200,400,600,800"
+
+_rng = np.random.default_rng(3)
+_sa, _sb = _rng.standard_normal((2, 512)).astype(np.float32)
+
+
+def sentinel():
+    """Time a fixed loop of numpy dot products, in nanoseconds."""
+    t0 = time.perf_counter_ns()
+    s = np.float32(0)
+    for _ in range(SENTINEL_CALLS):
+        s += np.dot(_sa, _sb)
+    return time.perf_counter_ns() - t0
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def load_set(d):
+    train = matrix.read(os.path.join(d, "train.f32"), np.float32)
+    test = matrix.read(os.path.join(d, "test.f32"), np.float32)
+    for name, a in (("train", train), ("test", test)):
+        n = np.linalg.norm(a.astype(np.float64), axis=1)
+        if not np.all(np.abs(n - 1) <= 1e-5):
+            i = int(np.flatnonzero(~(np.abs(n - 1) <= 1e-5))[0])
+            raise ValueError(f"{name} row {i} has norm {n[i]}: rows must be scaled to unit length")
+    return train, test
+
+
+class Hnswlib:
+    """hnswlib's space cosine, as ann-benchmarks' wrapper calls it."""
+
+    name = "hnswlib"
+
+    @staticmethod
+    def version():
+        return importlib.metadata.version("hnswlib")
+
+    def build(self, train, m, efc, path):
+        import hnswlib
+
+        p = hnswlib.Index(space="cosine", dim=train.shape[1])
+        p.init_index(max_elements=train.shape[0], ef_construction=efc, M=m, random_seed=100)
+        p.set_num_threads(1)
+        p.add_items(train, np.arange(train.shape[0]), num_threads=1)
+        p.save_index(path)
+
+    def load(self, train, path):
+        import hnswlib
+
+        self.p = hnswlib.Index(space="cosine", dim=train.shape[1])
+        self.p.load_index(path, max_elements=train.shape[0])
+        self.p.set_num_threads(1)
+        if self.p.get_current_count() != train.shape[0]:
+            raise ValueError(f"{path} holds {self.p.get_current_count()} rows, want {train.shape[0]}")
+
+    def set_ef(self, ef):
+        self.p.set_ef(ef)
+
+    def search(self, q, k):
+        return self.p.knn_query(q, k=k)[0]
+
+
+class Faiss:
+    """faiss IndexHNSWFlat (L2 on the unit rows), as ann-benchmarks' wrapper builds it."""
+
+    name = "faiss"
+
+    @staticmethod
+    def version():
+        import faiss
+
+        return faiss.__version__
+
+    def build(self, train, m, efc, path):
+        import faiss
+
+        faiss.omp_set_num_threads(1)
+        ix = faiss.IndexHNSWFlat(train.shape[1], m)
+        ix.hnsw.efConstruction = efc
+        ix.add(train)
+        faiss.write_index(ix, path)
+
+    def load(self, train, path):
+        import faiss
+
+        faiss.omp_set_num_threads(1)
+        self.ix = faiss.read_index(path)
+        if self.ix.ntotal != train.shape[0]:
+            raise ValueError(f"{path} holds {self.ix.ntotal} rows, want {train.shape[0]}")
+
+    def set_ef(self, ef):
+        self.ix.hnsw.efSearch = ef
+
+    def search(self, q, k):
+        return self.ix.search(q, k)[1]
+
+
+IMPLS = {"hnswlib": Hnswlib, "faiss": Faiss}
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def allowed_cpus():
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("Cpus_allowed_list:"):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def run_pass(ix, test, k, batch):
+    """Warm up, then search every query once: one timed call per query, or one
+    call for all of them in batch mode. Returns the IDs (-1 for none), the
+    per-call times and the sentinels."""
+    for i in range(WARMUP):
+        j = i % test.shape[0]
+        ix.search(test[j : j + 1], k)
+    sentinels = [sentinel()]
+    ids = np.full((test.shape[0], k), -1, dtype=np.int32)
+    if batch:
+        t0 = time.perf_counter_ns()
+        got = ix.search(test, k)
+        times = [time.perf_counter_ns() - t0]
+        ids[:, : got.shape[1]] = got
+    else:
+        times = np.zeros(test.shape[0], dtype=np.int64)
+        for i in range(test.shape[0]):
+            if i > 0 and i % SENTINEL_EVERY == 0:
+                sentinels.append(sentinel())
+            q = test[i : i + 1]
+            t0 = time.perf_counter_ns()
+            got = ix.search(q, k)
+            times[i] = time.perf_counter_ns() - t0
+            ids[i, : got.shape[1]] = got[0]
+    sentinels.append(sentinel())
+    return ids, np.asarray(times, dtype=np.int64), sentinels
+
+
+def counts(train, test, truth_dist, ids, k):
+    """Per-query counts by ann-benchmarks' get_recall_values, on distances
+    1 - inner product in float64, as bench/ann/truth.go's Dist."""
+    run = []
+    for i in range(test.shape[0]):
+        row = ids[i, :k]
+        row = row[row >= 0]
+        run.append(1 - train[row].astype(np.float64) @ test[i].astype(np.float64))
+    return get_recall_values(truth_dist, run, k, knn_threshold)[2].astype(np.int64)
+
+
+def nearest_rank(sorted_times, pct):
+    r = (pct * len(sorted_times) + 99) // 100
+    return int(sorted_times[max(r, 1) - 1])
+
+
+def cmd_build(a):
+    train, _ = load_set(a.dir)
+    impl = IMPLS[a.impl]()
+    t0 = time.perf_counter()
+    impl.build(train, a.m, a.efc, a.graph)
+    print(json.dumps({"impl": a.impl, "version": impl.version(), "m": a.m, "ef_construction": a.efc, "rows": int(train.shape[0]),
+                      "graph": a.graph, "graph_sha256": file_sha256(a.graph), "seconds": time.perf_counter() - t0, "end": now()}))
+
+
+def cmd_search(a):
+    train, test = load_set(a.dir)
+    truth = matrix.read(os.path.join(a.dir, "truth-dist.f64"), np.float64)
+    if truth.shape[1] < a.k:
+        raise ValueError(f"truth holds {truth.shape[1]} neighbors per query, want at least {a.k}")
+    impl = IMPLS[a.impl]()
+    impl.load(train, a.graph)
+    graph = file_sha256(a.graph)
+    with open(a.out, "a") as out:
+        for ef in (int(e) for e in a.ef.split(",")):
+            impl.set_ef(ef)
+            start = now()
+            ids, times, sentinels = run_pass(impl, test, a.k, a.batch)
+            c = counts(train, test, truth, ids, a.k)
+            total = int(times.sum())
+            st = np.sort(times)
+            rec = {
+                "lang": "python", "impl": a.impl, "version": impl.version(), "dataset": a.dataset,
+                "m": a.m, "ef_construction": a.efc, "ef": ef, "k": a.k, "mode": "batch" if a.batch else "single",
+                "timed": a.rep > 0, "rep": a.rep, "deterministic": True, "graph_sha256": graph,
+                "queries": int(test.shape[0]), "warmup": WARMUP, "total_ns": total,
+                "qps": test.shape[0] / (total / 1e9),
+                "p50_ns": 0 if a.batch else nearest_rank(st, 50), "p99_ns": 0 if a.batch else nearest_rank(st, 99),
+                "recall": float(np.mean(c) / float(a.k)),
+                "results_sha256": hashlib.sha256(ids.astype("<i4").tobytes()).hexdigest(),
+                "sentinel_ns": [int(s) for s in sentinels], "cpus": allowed_cpus(), "start": start, "end": now(),
+            }
+            out.write(json.dumps(rec) + "\n")
+            out.flush()
+            print(f"{a.dataset} {a.impl} M {a.m} ef {ef} rep {a.rep}: recall {rec['recall']:.4f}, {rec['qps']:.0f} QPS")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("build", "search"):
+        p = sub.add_parser(name)
+        p.add_argument("--impl", choices=sorted(IMPLS), required=True)
+        p.add_argument("--dir", required=True)
+        p.add_argument("--graph", required=True)
+        p.add_argument("--m", type=int, default=16)
+        p.add_argument("--efc", type=int, default=500)
+    s = sub.choices["search"]
+    s.add_argument("--dataset", required=True)
+    s.add_argument("--ef", default=EFS)
+    s.add_argument("--k", type=int, default=10)
+    s.add_argument("--rep", type=int, default=0)
+    s.add_argument("--batch", action="store_true")
+    s.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    {"build": cmd_build, "search": cmd_search}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

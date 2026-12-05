@@ -24,6 +24,15 @@ go test -fuzz=FuzzDot32 -fuzztime=30s ./vec    # a kernel against its definition
 test -z "$(gofmt -l .)" && go vet ./...
 ```
 
+The ANN benchmark is the nested module `bench/` (D012); `go test ./...` at the root skips it. In `bench/`, on Linux (coder/hnsw does not build on Windows):
+
+```bash
+go test ./... && go vet ./...                           # its tests
+go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv   # what CI compares
+go run ./cmd/annbench                                   # the commands: synth, truth, check, build, search, report, fetch, machine
+ANNBENCH=<annbench binary> OMP_NUM_THREADS=1 python -m pytest -q py   # the Python runner, in the env of py/conda-lock.txt
+```
+
 ## Hard rules
 
 - The float32 search and the file format stay bit for bit as in v0.1.0; new behavior is added beside the existing functions and formats
