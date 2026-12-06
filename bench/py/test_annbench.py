@@ -106,18 +106,19 @@ def test_counts_equal_ann_benchmarks(synth, tmp_path):
     assert len(seen) > 2, seen  # the counts vary, so the comparison can fail
 
 
-def fixture_hdf5(path, distance="angular", zero_row=False):
+def fixture_hdf5(path, distance="angular", zero_rows=False):
     """An ann-benchmarks-style file: rows of varied length, neighbors by
-    cosine distance."""
+    cosine distance. With zero_rows, row 7 and query 3 have length 0, and
+    their distances are NaN, as in nytimes-256-angular."""
     rng = np.random.default_rng(5)
     train = (rng.standard_normal((500, 12)) * rng.uniform(0.5, 3, (500, 1))).astype(np.float32)
     test = (rng.standard_normal((20, 12)) * 2).astype(np.float32)
-    if zero_row:
-        train[7] = 0
-    with np.errstate(invalid="ignore"):  # the zero row
+    if zero_rows:
+        train[7], test[3] = 0, 0
+    with np.errstate(invalid="ignore"):  # the zero rows
         un = train / np.linalg.norm(train, axis=1, keepdims=True)
-    d = 1 - (test / np.linalg.norm(test, axis=1, keepdims=True)) @ un.T
-    nb = np.argsort(d, axis=1, kind="stable")[:, :100]
+        d = 1 - (test / np.linalg.norm(test, axis=1, keepdims=True)) @ un.T
+    nb = np.argsort(d, axis=1, kind="stable")[:, :100]  # NaN sorts last
     with h5py.File(path, "w") as f:
         f.attrs["distance"] = distance
         f["train"], f["test"], f["neighbors"] = train, test, nb
@@ -147,12 +148,39 @@ def test_convert_and_check(tmp_path, monkeypatch):
     assert r.returncode != 0 and "unit length" in r.stderr
 
 
+@needs_go
+def test_convert_drops_zero_rows(tmp_path):
+    """Rows and queries of length 0 are dropped and the file's neighbors
+    renumbered, so the rest pass `annbench check`; neighbors left with their
+    old IDs fail it."""
+    src = str(tmp_path / "x.hdf5")
+    fixture_hdf5(src, zero_rows=True)
+    out = str(tmp_path / "out")
+    convert.convert(src, out)
+    train = matrix.read(os.path.join(out, "train.f32"), np.float32)
+    test = matrix.read(os.path.join(out, "test.f32"), np.float32)
+    with h5py.File(src) as f:
+        assert np.array_equal(train, convert.scale(np.delete(f["train"][:], 7, axis=0)))
+        assert np.array_equal(test, convert.scale(np.delete(f["test"][:], 3, axis=0)))
+        old = np.delete(f["neighbors"][:], 3, axis=0)
+    assert go("truth", "-dir", out, "-k", "100", "-workers", "2").returncode == 0
+    r = go("check", "-dir", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "19 of 19 queries" in r.stdout
+    matrix.write(os.path.join(out, "file-ids.i32"), old.astype(np.int32))
+    assert go("check", "-dir", out).returncode != 0
+
+
 def test_convert_refuses(tmp_path):
-    for kw, msg in (({"zero_row": True}, "length 0"), ({"distance": "euclidean"}, "distance")):
-        src = str(tmp_path / "x.hdf5")
-        fixture_hdf5(src, **kw)
-        with pytest.raises(ValueError, match=msg):
-            convert.convert(src, str(tmp_path / "out"))
+    src = str(tmp_path / "x.hdf5")
+    fixture_hdf5(src, distance="euclidean")
+    with pytest.raises(ValueError, match="distance"):
+        convert.convert(src, str(tmp_path / "out"))
+    fixture_hdf5(src, zero_rows=True)
+    with h5py.File(src, "r+") as f:
+        f["neighbors"][0, 0] = 7  # a row of length 0 among a query's neighbors
+    with pytest.raises(ValueError, match="length 0"):
+        convert.convert(src, str(tmp_path / "out"))
 
 
 def test_matrix_round_trip(tmp_path):

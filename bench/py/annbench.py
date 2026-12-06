@@ -3,10 +3,11 @@ builds a graph on one thread and runs passes over the queries, appending one
 JSON record per pass with the fields of bench/ann/pass.go.
 
 usage:
-  python -I annbench.py build  --impl hnswlib|faiss --dir DIR --m 16 --efc 500 --graph FILE
-  python -I annbench.py search --impl hnswlib|faiss --dataset NAME --dir DIR --graph FILE
-                               --m 16 --efc 500 [--ef 10,20,...] [--rep N] [--batch] --out FILE.jsonl
-Set OMP_NUM_THREADS=1 as well: faiss reads it when it loads.
+  python -E -s annbench.py build  --impl hnswlib|faiss --dir DIR --m 16 --efc 500 --graph FILE
+  python -E -s annbench.py search --impl hnswlib|faiss --dataset NAME --dir DIR --graph FILE
+                                  --m 16 --efc 500 [--ef 10,20,...] [--rep N] [--batch] --out FILE.jsonl
+Not -I, which leaves this directory off the import path. Set
+OMP_NUM_THREADS=1 as well: faiss reads it when it loads.
 """
 
 import argparse
