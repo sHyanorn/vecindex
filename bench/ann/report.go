@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// SentinelTol is the largest relative distance of a valid pass's sentinel
-// from the median of its language's sentinels in the slot.
+// SentinelTol is the largest relative distance of the mean of a valid
+// pass's sentinels from the median of its language's sentinels in the slot.
 const SentinelTol = 0.05
 
 // BatchGain is how much faster a Python comparator's batch pass must be
@@ -55,10 +55,13 @@ func ReadRecords(dir string) ([]Record, error) {
 }
 
 // Valid reports per record whether it counts. A timed record counts when
-// it ran pinned to one CPU and each of its sentinels lies within
+// it ran pinned to one CPU and the mean of its sentinels lies within
 // SentinelTol of the median of the sentinels of the timed records of its
-// slot and language. Sentinels during which a Go GC cycle ended are left
-// out of both. Untimed records do not count.
+// slot and language. The mean, not each sentinel: an interrupt that hits one
+// sentinel weighs by its length, as it does in the pass's own time, while
+// time slicing with another process, which stretches several, still fails
+// (D015). Sentinels during which a Go GC cycle ended are left out of both.
+// Untimed records do not count.
 func Valid(recs []Record) []bool {
 	type group struct{ slot, lang string }
 	all := map[group][]int64{}
@@ -70,13 +73,8 @@ func Valid(recs []Record) []bool {
 	out := make([]bool, len(recs))
 	for i, r := range recs {
 		s := sentinels(r)
-		out[i] = r.Timed && len(s) > 0 && singleCPU(r.CPUs)
 		m := median(all[group{r.Slot, r.Lang}])
-		for _, v := range s {
-			if !(math.Abs(float64(v)-m) <= SentinelTol*m) { // false for a NaN median
-				out[i] = false
-			}
-		}
+		out[i] = r.Timed && len(s) > 0 && singleCPU(r.CPUs) && math.Abs(mean(s)-m) <= SentinelTol*m // false for a NaN median
 	}
 	return out
 }
@@ -95,6 +93,14 @@ func sentinels(r Record) []int64 {
 // singleCPU reports whether a Cpus_allowed_list names one CPU.
 func singleCPU(list string) bool {
 	return list != "" && !strings.ContainsAny(list, ",-")
+}
+
+func mean(v []int64) float64 {
+	var sum float64
+	for _, x := range v {
+		sum += float64(x)
+	}
+	return sum / float64(len(v))
 }
 
 func median[T int64 | float64](v []T) float64 {

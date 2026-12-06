@@ -11,14 +11,19 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
 
 // TestValid: the median of the Go sentinels is 1000 and of the Python ones
-// 2000; a pass is valid when every sentinel lies within 5% of its own
-// language's median.
+// 2000; a pass is valid when the mean of its sentinels lies within 5% of
+// its own language's median.
 func TestValid(t *testing.T) {
 	recs := []Record{
-		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1000, 1050}},
-		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 950, 1000}},
-		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1051, 1000}},
-		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{949, 1000, 1000}},
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1100}}, // mean 1050
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1102}}, // mean 1051
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{900, 1000}},  // mean 950
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{898, 1000}},  // mean 949
+		// One interrupt: a sentinel 15% out, the mean 3%.
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1000, 1000, 1000, 1150}},
+		// Time slicing beside a busy loop, as in the pilot: the pass's median
+		// sentinel is 1000, its mean 12.5% out.
+		{Lang: "go", Timed: true, CPUs: "2", SentinelNS: []int64{1000, 1000, 1000, 1500}},
 		{Lang: "python", Timed: true, CPUs: "2", SentinelNS: []int64{2000, 2100}},
 		{Lang: "python", Timed: true, CPUs: "2", SentinelNS: []int64{2000, 2000}},
 		{Lang: "go", Timed: false, CPUs: "2", SentinelNS: []int64{1000}},
@@ -31,7 +36,7 @@ func TestValid(t *testing.T) {
 		// Another slot has its own median: 1200 is far from 1000 but at it there.
 		{Lang: "go", Slot: "B", Timed: true, CPUs: "2", SentinelNS: []int64{1200, 1200}},
 	}
-	want := []bool{true, true, false, false, true, true, false, false, true, false, false, true}
+	want := []bool{true, false, true, false, true, false, true, true, false, false, true, false, false, true}
 	if got := Valid(recs); !slices.Equal(got, want) {
 		t.Errorf("valid %v, want %v", got, want)
 	}

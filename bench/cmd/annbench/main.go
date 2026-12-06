@@ -312,7 +312,7 @@ func report(args []string) error {
 			}
 		}
 	}
-	fmt.Printf("%d of %d timed passes valid (sentinels within %.0f%% of their language's median)\n", ok, timed, 100*ann.SentinelTol)
+	fmt.Printf("%d of %d timed passes valid (mean sentinel within %.0f%% of their language's median)\n", ok, timed, 100*ann.SentinelTol)
 	points := ann.Points(recs, valid)
 	for _, p := range points {
 		fmt.Printf("%s %s %s M %d ef %d: %d valid passes, QPS spread %.1f%%\n", p.Dataset, p.Impl, p.Mode, p.M, p.Ef, p.Passes, 100*(p.QPSMax/p.QPSMin-1))
