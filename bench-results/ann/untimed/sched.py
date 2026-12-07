@@ -122,12 +122,14 @@ def main(dry):
         print(f"builds {sum(duration(*j[1:]) for j in todo if j[0] == 'build') / 3600:.1f} h on one thread")
         return
     running = {}  # pid: (job, Popen, start, estimate, log file)
+    stopping = set()
     while todo or running:
         for pid, (j, p, t0, e, lf) in list(running.items()):
             mem = rss(pid)
-            if j[:2] == ("build", "coder-hnsw") and (time.time() - t0 > CODER_TIME or mem > CODER_MEM):
+            if j[:2] == ("build", "coder-hnsw") and pid not in stopping and (time.time() - t0 > CODER_TIME or mem > CODER_MEM):
                 log("stop", *j, f"after {time.time() - t0:.0f} s at {mem / GiB:.2f} GiB")
-                p.kill()
+                stopping.add(pid)
+                os.kill(pid, 9)  # not p.kill(): Popen.kill polls first and can reap the child before wait4
             got, status, ru = os.wait4(pid, os.WNOHANG)
             if got == 0:
                 continue
