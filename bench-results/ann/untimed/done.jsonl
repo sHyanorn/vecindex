@@ -35,5 +35,5 @@
 {"job": ["build", "faiss", "yandex-200-cosine", 32], "status": "ok", "seconds": 2190.2, "peak": 1948516352, "estimate": 2210122547, "end": "2026-12-07T11:30:40Z"}
 {"job": ["search", "faiss", "yandex-200-cosine", 32], "status": "ok", "seconds": 50.0, "peak": 1938993152, "estimate": 1948516352, "end": "2026-12-07T11:31:30Z"}
 {"job": ["build", "coder-hnsw", "nytimes-256-angular", 16], "status": "ok", "seconds": 9700.7, "peak": 1031602176, "estimate": 760332864, "end": "2026-12-07T14:44:31Z"}
-{"job": ["build", "coder-hnsw", "nytimes-256-angular", 32], "status": "stopped at the 3 h cap", "seconds": 10801.0, "peak": null, "rss_at_stop": 1170378588, "end": "2026-12-07T15:02:51Z", "note": "written by hand: the scheduler logged the stop at 10,801 s and 1.09 GiB, then exited before writing it"}
+{"job": ["build", "coder-hnsw", "nytimes-256-angular", 32], "status": "stopped at the 3 h cap", "seconds": 10801.0, "peak": null, "rss_at_stop": "1.09 GiB", "end": "2026-12-07T15:02:51Z", "note": "written by hand: the scheduler logged the stop at 10,801 s and 1.09 GiB, then exited before writing it"}
 {"job": ["search", "coder-hnsw", "nytimes-256-angular", 16], "status": "ok", "seconds": 1430.4, "peak": 2075267072, "estimate": 1328317440, "end": "2026-12-07T15:28:39Z"}

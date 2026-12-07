@@ -1,4 +1,4 @@
-"""Run list and slot forecast from step 7's untimed passes.
+"""Run list and slot forecast from the untimed passes.
 usage: python -E -s forecast.py DONE_JSONL REC_DIR > run-list.txt
 
 Run list: each series (dataset, implementation, M) up to its first ef with recall >= 0.99, coder/hnsw's up to

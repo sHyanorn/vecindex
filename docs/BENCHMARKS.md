@@ -31,7 +31,7 @@ hnswlib and faiss get the spaces, index types and parameters that ann-benchmarks
 
 ### Grid
 
-M 16 and 32; efConstruction 500; ef 10, 20, 40, 80, 120, 200, 400, 600 and 800. efConstruction and the nine ef values are ann-benchmarks' configurations of hnswlib and faiss at 2e081ad; M 16 is one of its M values, M 32 lies between its 24 and 36. Every graph is built once on one thread and saved; `build` prints the file's SHA-256 and the build time, which no table uses. One untimed pass per implementation, M and ef fixes the run list, the graph each timed pass must search (its SHA-256) and the expected results: a series ends at the first ef whose recall in this pass reaches 0.99. coder/hnsw's series ends at ef 400, recall 0.847 in this pass: it reaches no recall of 0.90 at any ef, and its ef 600 and 800 would push slot B past its 3 h cap (D015).
+M 16 and 32; efConstruction 500; ef 10, 20, 40, 80, 120, 200, 400, 600 and 800. efConstruction and the nine ef values are ann-benchmarks' configurations of hnswlib and faiss at 2e081ad; M 16 is one of its M values, M 32 lies between its 24 and 36. Every graph is built once on one thread and saved; `build` prints the file's SHA-256 and the build time, which no table uses. A coder/hnsw build that passes 3 h or 2.5 GiB is stopped, and its graph gets no timed pass. One untimed pass per implementation, M and ef fixes the run list, the graph each timed pass must search (its SHA-256) and the expected results: a series ends at the first ef whose recall in this pass reaches 0.99. coder/hnsw's series ends at ef 400, recall 0.847 in this pass: its ef 600 and 800 points take no part in the 0.90 and 0.95 comparisons, since it reaches 0.877 at most, and would add about 0.5 h to the timed run (D015).
 
 ### Timing
 
@@ -69,7 +69,7 @@ Filled from `bench-results/ann/` by `annbench report`.
 - One laptop under WSL 2: an Intel Core Ultra 7 256V with 4 performance and 4 low-power cores, whose vCPUs WSL does not tie to cores, so a pinned vCPU can run on either kind; the sentinels detect a change of speed within a slot, not which core ran it. No figure carries to another CPU.
 - One thread per search; no concurrent load.
 - coder/hnsw's graph differs from build to build and its results can differ from call to call, so its recall is not reproducible to the query; CI does not check it.
-- On glove-100-angular at ef 10 to 40, recall here lies above ann-benchmarks' published points, by 0.126 for faiss at ef 10; ann-benchmarks' own rule on its own file gives the recall found here, so the difference lies in the published runs (D015).
-- coder/hnsw is built and timed on nytimes-256-angular at M 16 only: its build at M 32 was stopped at the 3 h cap with no index written, and its rows read "stopped at the 3 h cap" there and "not run" on glove-100-angular and yandex-200-cosine (D015).
+- On glove-100-angular at ef 10 to 40, recall here lies above ann-benchmarks' published points, by 0.126 for faiss at ef 10; ann-benchmarks' own rule, applied to vecindex's IDs with its own file's distances, gives the recall found here, so the difference lies in the published runs (D015).
+- coder/hnsw is built and timed on nytimes-256-angular at M 16 only: its build at M 32 was stopped at the 3 h cap with no index written, and it was not built on glove-100-angular and yandex-200-cosine. `annbench report` lists only the implementations with points, so coder/hnsw appears at nytimes-256-angular M 16 only (D015).
 - A pinned vCPU is checked from the process's allowed CPUs; that the order of implementations rotated and that invalid passes ran again is up to the slot's script.
 - The Python comparators' times include the cost of a call from Python, as ann-benchmarks' do.
