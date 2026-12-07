@@ -5,7 +5,7 @@ glove-100-angular	hnswlib	16	10,20,40,80,120,200,400,600,800	0.96321	1ae269cc6b7
 glove-100-angular	hnswlib	32	10,20,40,80,120,200,400,600,800	0.99078	52a7871c650bad6e2b6efa25f79ef96d33ded1cb2a7afba3c010ec05603b9121
 glove-100-angular	vecindex	16	10,20,40,80,120,200,400,600,800	0.96279	6eefb712ed63787f3d2f79813d37e7c8ebba60a5168bd949c3eea0eca9a940a2
 glove-100-angular	vecindex	32	10,20,40,80,120,200,400,600,800	0.99071	50c746a3fa98c451f725cdcbdc76a8035c6f9ee59cfddd2327a0d91ec2a42612
-nytimes-256-angular	coder-hnsw	16	10,20,40,80,120,200,400,600,800	0.87700	624a45e595fd46acbf6d23cc10614fae33e875c6bd65a09fde02b5675e3cd1c7
+nytimes-256-angular	coder-hnsw	16	10,20,40,80,120,200,400	0.84706	624a45e595fd46acbf6d23cc10614fae33e875c6bd65a09fde02b5675e3cd1c7
 nytimes-256-angular	faiss	16	10,20,40,80,120,200,400,600,800	0.97533	4a898577925aa0664b2461560f914c7aeb514684b90cdee092fda50acad5f15c
 nytimes-256-angular	faiss	32	10,20,40,80,120,200,400,600,800	0.99296	2c68dab1fa31158fc3acaf80da77f23361f2d5aa9c91cf5f0be9d972842dd78d
 nytimes-256-angular	hnswlib	16	10,20,40,80,120,200,400,600,800	0.97311	ef0ab422e375cb6669aaa776bf41b402adcfaf232ce9b2460fa1b739c6f70cd5
@@ -20,4 +20,4 @@ yandex-200-cosine	vecindex	16	10,20,40,80,120,200,400,600	0.99420	10b8d25c330bb9
 yandex-200-cosine	vecindex	32	10,20,40,80,120,200,400	0.99340	574530b7caec0922e48822a2847708199f8fbe3e29251cbc758da79cfd55171d
 
 slot A (glove-100-angular): 18 processes; quiet 0.99 h, busy 1.58 h, each plus up to 20 min of idle wait; quiet ratio Go passes glove-100-angular 0.46
-slot B (nytimes-256-angular, yandex-200-cosine): 39 processes; quiet 2.71 h, busy 3.81 h, each plus up to 20 min of idle wait; quiet ratio Go passes nytimes-256-angular 0.59, yandex-200-cosine 0.47
+slot B (nytimes-256-angular, yandex-200-cosine): 39 processes; quiet 2.22 h, busy 2.97 h, each plus up to 20 min of idle wait; quiet ratio Go passes nytimes-256-angular 0.59, yandex-200-cosine 0.47

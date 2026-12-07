@@ -31,7 +31,7 @@ hnswlib and faiss get the spaces, index types and parameters that ann-benchmarks
 
 ### Grid
 
-M 16 and 32; efConstruction 500; ef 10, 20, 40, 80, 120, 200, 400, 600 and 800. efConstruction and the nine ef values are ann-benchmarks' configurations of hnswlib and faiss at 2e081ad; M 16 is one of its M values, M 32 lies between its 24 and 36. Every graph is built once on one thread and saved; `build` prints the file's SHA-256 and the build time, which no table uses. One untimed pass per implementation, M and ef fixes the run list, the graph each timed pass must search (its SHA-256) and the expected results: a series ends at the first ef whose recall in this pass reaches 0.99.
+M 16 and 32; efConstruction 500; ef 10, 20, 40, 80, 120, 200, 400, 600 and 800. efConstruction and the nine ef values are ann-benchmarks' configurations of hnswlib and faiss at 2e081ad; M 16 is one of its M values, M 32 lies between its 24 and 36. Every graph is built once on one thread and saved; `build` prints the file's SHA-256 and the build time, which no table uses. One untimed pass per implementation, M and ef fixes the run list, the graph each timed pass must search (its SHA-256) and the expected results: a series ends at the first ef whose recall in this pass reaches 0.99. coder/hnsw's series ends at ef 400, recall 0.847 in this pass: it reaches no recall of 0.90 at any ef, and its ef 600 and 800 would push slot B past its 3 h cap (D015).
 
 ### Timing
 

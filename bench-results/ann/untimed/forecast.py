@@ -1,8 +1,8 @@
 """Run list and slot forecast from step 7's untimed passes.
 usage: python -E -s forecast.py DONE_JSONL REC_DIR > run-list.txt
 
-Run list: each series (dataset, implementation, M) up to its first ef with recall >= 0.99, with its graph's
-SHA-256. Forecast per slot (A glove; B nytimes and yandex): 3 repetitions of one process per series, each
+Run list: each series (dataset, implementation, M) up to its first ef with recall >= 0.99, coder/hnsw's up to
+ef 400 (D015), with its graph's SHA-256. Forecast per slot (A glove; B nytimes and yandex): 3 repetitions of one process per series, each
 loading its graph, preheating 30 s in whole runs of the query set at its first ef, then per ef 1,000 warmup
 queries and a pass of whole runs adding up to at least 10 s; one batch process per hnswlib and faiss series
 (load plus one call per ef, an upper bound for the headline points); 10% of the passes run again; up to
@@ -27,7 +27,7 @@ for line in open(DONE):
 series = {}
 for f in sorted(glob.glob(f"{REC}/*.jsonl")):
     recs = sorted((json.loads(l) for l in open(f)), key=lambda r: r["ef"])
-    cut = next((i for i, r in enumerate(recs) if r["recall"] >= 0.99), len(recs) - 1)
+    cut = next((i for i, r in enumerate(recs) if r["recall"] >= 0.99 or (r["impl"] == "coder-hnsw" and r["ef"] == 400)), len(recs) - 1)
     r0 = recs[0]
     series[(r0["dataset"], r0["impl"], r0["m"])] = (recs, recs[: cut + 1])
 
