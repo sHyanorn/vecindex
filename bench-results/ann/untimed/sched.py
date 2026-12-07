@@ -1,10 +1,10 @@
-"""Plan step 7: build the graphs, one thread each, and run each graph's
+"""Build the graphs, one thread each, and run each graph's
 untimed pass over the ef grid, two jobs at a time within a memory budget.
 
   python -E -s sched.py ROOT QUIET [--dry]
 
 ROOT holds bin/annbench, env/, c-5bcda5e/ (the Python runner's checkout),
-data/ and step7/; QUIET is the path of the PM's QUIET file.
+data/ and step7/; QUIET is the path of the QUIET file.
 
 Jobs run in the order of JOBS below; a job starts when a lane is free, its
 build (for a pass) is done, QUIET and ROOT/PAUSE are absent (and, for a
@@ -12,8 +12,8 @@ coder/hnsw build, ROOT/HOLD-CODER), and the
 estimated memory of the running jobs plus its own stays within BUDGET.
 A build's estimate is calibrated per implementation by the build peaks
 measured so far; a pass's estimate is its build's peak. A job estimated over
-BUDGET is held for the PM's word, not run. coder/hnsw builds over 3 h or
-2.5 GiB are stopped and recorded (plan §7).
+BUDGET is held until released, not run. coder/hnsw builds over 3 h or
+2.5 GiB are stopped and recorded (docs/BENCHMARKS.md).
 Resumable: done.jsonl lists finished jobs, which are skipped.
 """
 
@@ -27,7 +27,7 @@ R, QUIET = sys.argv[1], sys.argv[2]
 GO = f"{R}/bin/annbench"
 PY = [f"{R}/env/bin/python", "-E", "-s", f"{R}/c-5bcda5e/bench/py/annbench.py"]
 PAUSE = f"{R}/PAUSE"
-HOLD_CODER = f"{R}/HOLD-CODER"  # coder/hnsw builds wait while it exists: after the exclusive slots (PM, 2026-12-07)
+HOLD_CODER = f"{R}/HOLD-CODER"  # coder/hnsw builds wait while it exists: after the exclusive slots (2026-12-07)
 OUT = f"{R}/step7"
 GiB = 1 << 30
 BUDGET = 3.0 * GiB
@@ -70,7 +70,7 @@ def command(kind, impl, ds, m):
 
 
 # Small sets first, so every implementation's memory is measured before its large builds.
-# coder/hnsw runs on nytimes only (PM, 2026-12-07): its nytimes M 16 build passed 1.76 h unfinished,
+# coder/hnsw runs on nytimes only (2026-12-07): its nytimes M 16 build passed 1.76 h unfinished,
 # so on glove and yandex duration() puts it over the 3 h cap.
 JOBS = [(kind, impl, ds, m) for ds in SETS for m in (16, 32) for impl in ("vecindex", "hnswlib", "faiss", "coder-hnsw")
         for kind in ("build", "search") if impl != "coder-hnsw" or ds == "nytimes-256-angular"]
@@ -114,7 +114,7 @@ def main(dry):
 
     held = [j for j in JOBS if j not in done and j[0] == "build" and est(j) > BUDGET]
     for j in held:
-        log("held for the PM's word, estimate over budget:", *j, f"{est(j) / GiB:.2f} GiB")
+        log("held until released, estimate over budget:", *j, f"{est(j) / GiB:.2f} GiB")
     todo = [j for j in JOBS if j not in done and j not in held and ("build",) + j[1:] not in held and not (j[0] == "search" and done.get(("build",) + j[1:], {}).get("status", "ok") != "ok")]
     if dry:
         for j in todo:
@@ -162,9 +162,9 @@ def main(dry):
                 eta = f", about {duration(*j[1:]) * tscale.get(j[1], 1) / 3600:.1f} h" if j[0] == "build" else ""
                 log("start", *j, f"estimate {est(j) / GiB:.2f} GiB{eta}, running {used / GiB:.2f} GiB")
                 continue
-            if not running:  # nothing fits even alone: hold it and its pass for the PM
+            if not running:  # nothing fits even alone: hold it and its pass until released
                 for h in [j for j in ready if est(j) > BUDGET]:
-                    log("held for the PM's word, estimate over budget:", *h, f"{est(h) / GiB:.2f} GiB")
+                    log("held until released, estimate over budget:", *h, f"{est(h) / GiB:.2f} GiB")
                     held.append(h)
                     todo = [t for t in todo if t[1:] != h[1:]]
         time.sleep(10)
