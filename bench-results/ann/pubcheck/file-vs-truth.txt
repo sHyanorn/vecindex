@@ -1,0 +1,11 @@
+file: distance angular train (1183514, 100) test (10000, 100) distances (10000, 100)
+(a) the file's first 10 distances per query against annbench truth's
+    largest |file - truth|: 5.937320579629812e-08
+    file / truth: least 0.9999992927861197 median 0.9999999999518999 largest 1.0000010311965288
+    queries whose 10th distance differs by more than 1e-3: 0
+    queries whose first 10 neighbors are the same set: 10000
+(b) recall of the dumped IDs: by ID against truth's first 10; ann-benchmarks' knn rule on the file's
+    distances (a row counts when its distance is at most the file's 10th distance + 1e-3); annbench's counts
+    ef 10: by ID 0.48160, knn rule on the file 0.49497, annbench 0.49497
+    ef 20: by ID 0.60827, knn rule on the file 0.62383, annbench 0.62383
+    ef 40: by ID 0.71343, knn rule on the file 0.72932, annbench 0.72932

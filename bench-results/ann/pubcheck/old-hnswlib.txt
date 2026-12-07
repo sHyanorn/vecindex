@@ -1,0 +1,6 @@
+hnswlib source: 4b2cb72c3c1bbddee55535ec6f360a0b2e40a81e 2018-05-08T17:58:43+03:00
+built 1183514 rows in 1978.4 s
+row 0 as the query: labels [0, 257917, 226559] distances [-3.4021184216519504e+32, 0.14105314016342163, 0.165932297706604]
+ef 10: by ID 0.35464, knn rule on the file 0.36506, queries returning row 0 5552 of 10000
+ef 20: by ID 0.46519, knn rule on the file 0.47828, queries returning row 0 5561 of 10000
+ef 40: by ID 0.56514, knn rule on the file 0.57963, queries returning row 0 5562 of 10000
