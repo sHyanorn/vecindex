@@ -194,10 +194,20 @@ func search(args []string) error {
 	k := fs.Int("k", 10, "neighbors per query")
 	rep := fs.Int("rep", 0, "repetition number; 0 for the untimed pass")
 	slot := fs.String("slot", "", "name of the timed slot; sentinels are compared within a slot")
+	minPass := fs.Duration("min-pass", ann.MinPass, "least time of a pass's timed calls; the query set runs again, whole, until they add up to it")
+	preheat := fs.Duration("preheat", ann.MinPreheat, "least time of untimed search with the first ef after loading, before the first pass")
 	out := fs.String("out", "", "records file to append to")
 	dump := fs.String("dump", "", "write each pass's IDs and per-query counts to <dump>.ef<ef>.ids.i32 and .counts.i32")
 	fs.Parse(args)
 	runtime.GOMAXPROCS(1)
+	var efList []int
+	for _, e := range strings.Split(*efs, ",") {
+		ef, err := strconv.Atoi(e)
+		if err != nil {
+			return fmt.Errorf("ef %q: %w", e, err)
+		}
+		efList = append(efList, ef)
+	}
 	train, test, err := loadSet(*dir)
 	if err != nil {
 		return err
@@ -223,17 +233,17 @@ func search(args []string) error {
 	}
 	defer f.Close()
 	enc := json.NewEncoder(f)
-	for _, e := range strings.Split(*efs, ",") {
-		ef, err := strconv.Atoi(e)
-		if err != nil {
-			return fmt.Errorf("ef %q: %w", e, err)
-		}
+	runs, ns := ann.Preheat(s, test, *k, efList[0], *preheat)
+	for _, ef := range efList {
 		r := ann.Record{
 			Lang: "go", Slot: *slot, Impl: *impl, Version: version(*impl), Dataset: *dataset, M: *m, EfC: *efc, Ef: ef, K: *k,
 			Mode: "single", Timed: *rep > 0, Rep: *rep, Deterministic: ann.Deterministic(*impl), Graph: sum,
-			CPUs: ann.AllowedCPUs(), Start: ann.Now(),
+			PreheatNS: ns, PreheatRuns: runs, CPUs: ann.AllowedCPUs(), Start: ann.Now(),
 		}
-		p := ann.RunPass(s, test, *k, ef)
+		p := ann.RunPass(s, test, *k, ef, *minPass)
+		if r.Deterministic && p.Differ > 0 {
+			return fmt.Errorf("%s ef %d: %d calls after the first run returned other IDs than the first run", *impl, ef, p.Differ)
+		}
 		counts := ann.Counts(train, test, td, p.IDs, *k)
 		r.Fill(p, ann.Recall(counts, *k))
 		if *dump != "" {
@@ -245,7 +255,7 @@ func search(args []string) error {
 		if err := enc.Encode(r); err != nil {
 			return err
 		}
-		fmt.Printf("%s %s M %d ef %d rep %d: recall %.4f, %.0f QPS\n", *dataset, *impl, *m, ef, *rep, r.Recall, r.QPS)
+		fmt.Printf("%s %s M %d ef %d rep %d: recall %.4f, %.0f QPS, %d runs\n", *dataset, *impl, *m, ef, *rep, r.Recall, r.QPS, r.Repeats)
 	}
 	return f.Close()
 }

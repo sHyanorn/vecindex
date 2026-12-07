@@ -46,7 +46,7 @@ func ci(args []string) error {
 			return err
 		}
 		for _, ef := range ciEfs {
-			p := ann.RunPass(s, test, 10, ef)
+			p := ann.RunPass(s, test, 10, ef, 0)
 			r := ann.Recall(ann.Counts(train, test, td, p.IDs, 10), 10)
 			fmt.Fprintf(&b, "%s\t%d\t%d\t%d\t%.4f\t%s\n", ann.Vecindex, m, 500, ef, r, ann.IDsSHA256(p.IDs))
 		}

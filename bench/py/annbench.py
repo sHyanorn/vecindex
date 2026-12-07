@@ -5,7 +5,8 @@ JSON record per pass with the fields of bench/ann/pass.go.
 usage:
   python -E -s annbench.py build  --impl hnswlib|faiss --dir DIR --m 16 --efc 500 --graph FILE
   python -E -s annbench.py search --impl hnswlib|faiss --dataset NAME --dir DIR --graph FILE
-                                  --m 16 --efc 500 [--ef 10,20,...] [--rep N] [--batch] --out FILE.jsonl
+                                  --m 16 --efc 500 [--ef 10,20,...] [--rep N] [--batch] [--min-pass 10]
+                                  [--preheat 30] --out FILE.jsonl
 Not -I, which leaves this directory off the import path. Set
 OMP_NUM_THREADS=1 as well: faiss reads it when it loads.
 """
@@ -25,6 +26,8 @@ import matrix
 from recall_ref import get_recall_values, knn_threshold
 
 WARMUP = 1000  # queries run before a pass, untimed (bench/ann/pass.go)
+MIN_PASS = 10.0  # seconds a single pass's timed calls add up to at least: the query set runs again, whole, until they do
+MIN_PREHEAT = 30.0  # seconds of untimed search with the first ef after loading, before the first pass
 SENTINEL_EVERY = 500
 SENTINEL_CALLS = 2000  # numpy calls of the sentinel; the pilot records its time
 EFS = "10,20,40,80,120,200,400,600,800"
@@ -153,10 +156,23 @@ def allowed_cpus():
     return ""
 
 
-def run_pass(ix, test, k, batch):
-    """Warm up, then search every query once: one timed call per query, or one
-    call for all of them in batch mode. Returns the IDs (-1 for none), the
-    per-call times and the sentinels."""
+def preheat(ix, test, k, seconds):
+    """Search every query, untimed, and the query set again, whole, until the
+    seconds have passed. Returns the runs and their nanoseconds."""
+    runs, t0 = 0, time.perf_counter_ns()
+    while time.perf_counter_ns() - t0 < seconds * 1e9:
+        for i in range(test.shape[0]):
+            ix.search(test[i : i + 1], k)
+        runs += 1
+    return runs, time.perf_counter_ns() - t0
+
+
+def run_pass(ix, test, k, batch, min_pass=0.0):
+    """Warm up, then search every query: one timed call per query, run after
+    run of the query set until the calls add up to min_pass seconds, or one
+    call for all of them in batch mode. Returns the IDs of the first run (-1
+    for none), the per-call times, the runs and the sentinels. A later run
+    that returns other IDs raises: both comparators are deterministic."""
     for i in range(WARMUP):
         j = i % test.shape[0]
         ix.search(test[j : j + 1], k)
@@ -167,18 +183,37 @@ def run_pass(ix, test, k, batch):
         got = ix.search(test, k)
         times = [time.perf_counter_ns() - t0]
         ids[:, : got.shape[1]] = got
+        runs = 1
     else:
-        times = np.zeros(test.shape[0], dtype=np.int64)
-        for i in range(test.shape[0]):
-            if i > 0 and i % SENTINEL_EVERY == 0:
-                sentinels.append(sentinel())
-            q = test[i : i + 1]
-            t0 = time.perf_counter_ns()
-            got = ix.search(q, k)
-            times[i] = time.perf_counter_ns() - t0
-            ids[i, : got.shape[1]] = got[0]
+        times, total, runs, row = [], 0, 0, np.empty(k, dtype=np.int32)
+        while runs == 0 or total < min_pass * 1e9:
+            for i in range(test.shape[0]):
+                if times and len(times) % SENTINEL_EVERY == 0:
+                    sentinels.append(sentinel())
+                q = test[i : i + 1]
+                t0 = time.perf_counter_ns()
+                got = ix.search(q, k)
+                d = time.perf_counter_ns() - t0
+                times.append(d)
+                total += d
+                if runs == 0:
+                    ids[i, : got.shape[1]] = got[0]
+                    continue
+                row.fill(-1)
+                row[: got.shape[1]] = got[0]
+                if not np.array_equal(row, ids[i]):
+                    raise ValueError(f"query {i}: run {runs + 1} returned {row.tolist()}, the first run {ids[i].tolist()}")
+            runs += 1
     sentinels.append(sentinel())
-    return ids, np.asarray(times, dtype=np.int64), sentinels
+    return ids, np.asarray(times, dtype=np.int64), runs, sentinels
+
+
+def timing(times, searched, batch):
+    """Total nanoseconds, QPS (queries searched over the total) and p50 and
+    p99 by nearest rank, 0 for a batch pass's one call."""
+    total = int(times.sum())
+    st = np.sort(times)
+    return total, searched / (total / 1e9), 0 if batch else nearest_rank(st, 50), 0 if batch else nearest_rank(st, 99)
 
 
 def counts(train, test, truth_dist, ids, k):
@@ -211,31 +246,32 @@ def cmd_search(a):
     truth = matrix.read(os.path.join(a.dir, "truth-dist.f64"), np.float64)
     if truth.shape[1] < a.k:
         raise ValueError(f"truth holds {truth.shape[1]} neighbors per query, want at least {a.k}")
+    efs = [int(e) for e in a.ef.split(",")]
     impl = IMPLS[a.impl]()
     impl.load(train, a.graph)
     graph = file_sha256(a.graph)
+    impl.set_ef(efs[0])
+    pre_runs, pre_ns = preheat(impl, test, a.k, a.preheat)
     with open(a.out, "a") as out:
-        for ef in (int(e) for e in a.ef.split(",")):
+        for ef in efs:
             impl.set_ef(ef)
             start = now()
-            ids, times, sentinels = run_pass(impl, test, a.k, a.batch)
+            ids, times, runs, sentinels = run_pass(impl, test, a.k, a.batch, a.min_pass)
             c = counts(train, test, truth, ids, a.k)
-            total = int(times.sum())
-            st = np.sort(times)
+            total, qps, p50, p99 = timing(times, test.shape[0] * runs, a.batch)
             rec = {
                 "lang": "python", "slot": a.slot, "impl": a.impl, "version": impl.version(), "dataset": a.dataset,
                 "m": a.m, "ef_construction": a.efc, "ef": ef, "k": a.k, "mode": "batch" if a.batch else "single",
                 "timed": a.rep > 0, "rep": a.rep, "deterministic": True, "graph_sha256": graph,
-                "queries": int(test.shape[0]), "warmup": WARMUP, "total_ns": total,
-                "qps": test.shape[0] / (total / 1e9),
-                "p50_ns": 0 if a.batch else nearest_rank(st, 50), "p99_ns": 0 if a.batch else nearest_rank(st, 99),
+                "queries": int(test.shape[0]), "repeats": runs, "warmup": WARMUP, "preheat_ns": pre_ns, "preheat_repeats": pre_runs,
+                "total_ns": total, "qps": qps, "p50_ns": p50, "p99_ns": p99,
                 "recall": float(np.mean(c) / float(a.k)),
                 "results_sha256": hashlib.sha256(ids.astype("<i4").tobytes()).hexdigest(),
                 "sentinel_ns": [int(s) for s in sentinels], "cpus": allowed_cpus(), "start": start, "end": now(),
             }
             out.write(json.dumps(rec) + "\n")
             out.flush()
-            print(f"{a.dataset} {a.impl} M {a.m} ef {ef} rep {a.rep}: recall {rec['recall']:.4f}, {rec['qps']:.0f} QPS")
+            print(f"{a.dataset} {a.impl} M {a.m} ef {ef} rep {a.rep}: recall {rec['recall']:.4f}, {rec['qps']:.0f} QPS, {runs} runs")
 
 
 def main(argv):
@@ -255,6 +291,8 @@ def main(argv):
     s.add_argument("--rep", type=int, default=0)
     s.add_argument("--slot", default="", help="name of the timed slot; sentinels are compared within a slot")
     s.add_argument("--batch", action="store_true")
+    s.add_argument("--min-pass", type=float, default=MIN_PASS, help="least seconds of a single pass's timed calls")
+    s.add_argument("--preheat", type=float, default=MIN_PREHEAT, help="least seconds of untimed search with the first ef after loading")
     s.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     {"build": cmd_build, "search": cmd_search}[a.cmd](a)
