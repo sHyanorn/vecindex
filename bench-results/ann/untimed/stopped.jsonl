@@ -1,0 +1,1 @@
+{"job": ["build", "coder-hnsw", "nytimes-256-angular", 16], "status": "exit -15", "seconds": 6351.5, "peak": 792510464, "estimate": 760332864, "end": "2026-12-07T01:49:17Z"}

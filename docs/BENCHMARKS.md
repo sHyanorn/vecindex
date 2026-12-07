@@ -70,6 +70,6 @@ Filled from `bench-results/ann/` by `annbench report`.
 - One thread per search; no concurrent load.
 - coder/hnsw's graph differs from build to build and its results can differ from call to call, so its recall is not reproducible to the query; CI does not check it.
 - On glove-100-angular at ef 10 to 40, recall here lies above ann-benchmarks' published points, by 0.126 for faiss at ef 10; ann-benchmarks' own rule on its own file gives the recall found here, so the difference lies in the published runs (D015).
-- coder/hnsw is built and timed on nytimes-256-angular only; on glove-100-angular and yandex-200-cosine its rows read "not run" (D015).
+- coder/hnsw is built and timed on nytimes-256-angular at M 16 only: its build at M 32 was stopped at the 3 h cap with no index written, and its rows read "stopped at the 3 h cap" there and "not run" on glove-100-angular and yandex-200-cosine (D015).
 - A pinned vCPU is checked from the process's allowed CPUs; that the order of implementations rotated and that invalid passes ran again is up to the slot's script.
 - The Python comparators' times include the cost of a call from Python, as ann-benchmarks' do.
