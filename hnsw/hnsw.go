@@ -270,12 +270,26 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			break
 		}
 		s.cand = popNear(s.cand)
-		s.next = s.next[:0]
-		for _, j := range x.neighbors(s, c.id, layer) {
-			if s.visited[j] != s.epoch {
-				s.visited[j] = s.epoch
-				s.next = append(s.next, j)
+		// Every neighbor is marked and written to s.next, and n counts only
+		// the unvisited ones: no branch per neighbor to mispredict, so the
+		// loads of a list's marks can all be in flight at once (D017).
+		nb := x.neighbors(s, c.id, layer)
+		next := slices.Grow(s.next[:0], len(nb))[:len(nb)]
+		visited, epoch, n := s.visited, s.epoch, 0
+		for _, j := range nb {
+			unseen := 0
+			if visited[j] != epoch {
+				unseen = 1
 			}
+			visited[j] = epoch
+			next[n] = j
+			n += unseen
+		}
+		s.next = next[:n]
+		// The nearest candidate left is the likely next expansion: its list
+		// loads while the distances below are computed (hnswlib's search).
+		if len(s.cand) > 0 {
+			prefetch(x.list(s.cand[0].id, layer))
 		}
 		for k, dot := range x.dots(s, q, s.next) {
 			if d := -dot; len(s.res) < ef || d < bound {
