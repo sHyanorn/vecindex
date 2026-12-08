@@ -110,7 +110,7 @@ A single-query point with fewer than three valid passes is shown with the number
 
 ### Batch passes
 
-One batch pass ran at every hnswlib and faiss point: 37 of 102 are valid, and none of hnswlib's 18 on glove-100-angular. A batch point whose pass is invalid has no figure, so the comparison with the single-query QPS (Timing) is made only where its pass is valid. A batch pass times one call, so its p50 and p99 read 0.0. At the points of the headline, the batch pass's QPS over the point's single-query QPS:
+One batch pass ran at every hnswlib and faiss point: 37 of 102 are valid, and none of hnswlib's 18 on glove-100-angular. No invalid batch pass ran again: the slots ran passes again for single-query points only, a departure from the rule that an invalid pass runs again at the end of the slot, at most twice (Timing). A batch point whose pass is invalid has no figure, so the comparison with the single-query QPS (Timing) is made only where its pass is valid. A batch pass times one call, so its p50 and p99 read 0.0. At the points of the headline, the batch pass's QPS over the point's single-query QPS:
 
 | Dataset | Recall | hnswlib point | Its batch pass | faiss point | Its batch pass |
 |---|---|---|---|---|---|
@@ -121,13 +121,15 @@ One batch pass ran at every hnswlib and faiss point: 37 of 102 are valid, and no
 | yandex-200-cosine | 0.90 | M 16, ef 80 | invalid | M 16, ef 80 | invalid |
 | yandex-200-cosine | 0.95 | M 32, ef 80 | 1.026, not used | M 16, ef 120 | invalid |
 
+hnswlib's batch pass is invalid at four of the six points of the headline: glove-100-angular at 0.90 and 0.95, nytimes-256-angular at 0.95 and yandex-200-cosine at 0.90, where the ratio is to its single-query QPS. In slot B, the 12 of hnswlib's 13 valid batch passes whose point has a single-query figure ran 0.993 to 1.050 times as fast as it, so batch passes run again could have lowered those four ratios by up to about 5%.
+
 ### Headline
 
 vecindex's QPS over hnswlib's, from the rows "vecindex / hnswlib" below, with the range over the passes: on glove-100-angular 0.76 (0.74 to 0.78) at recall 0.90 and 0.73 (0.71 to 0.74) at 0.95; on nytimes-256-angular 0.78 (0.77 to 0.79), against hnswlib's batch pass, and 0.84 (0.82 to 0.86); on yandex-200-cosine 0.85 (0.84 to 0.87) and 0.66 (0.64 to 0.67). In five of the six, both reach the recall at the same M and ef. On yandex-200-cosine at 0.95, vecindex reaches 0.9483 at M 32 and ef 80, so its figure is its point at M 32 and ef 120 (recall 0.9663), and hnswlib's is its point at M 32 and ef 80 (0.9517).
 
 ### Other work on the machine
 
-The other jobs on the machine were held during both slots; each slot started after their processes had ended and the load had met the start condition. Work on Windows, outside WSL, which the load figures do not count, ran in both. Through all of slot A, a process sent one request to GitHub's API every 120 s. From 21:37:09 to 21:41:22 UTC there were also about a dozen more requests to GitHub's API, a fetch of GitHub's status, a Python script reading local files, file writes and a git commit and push. The passes that ran at least partly in that time, vecindex's last at M 16 and its nine at M 32 of repetition 3 and faiss's first four at M 16 of repetition 3, are 7 of 14 valid; the slot's other passes, 151 of 226. In slot B, a file edit and a git commit and push ended at 22:07:59 UTC, 9 s after the first process started and inside its 30 s preheat, before the first timed pass at 22:08:24; nothing else ran outside WSL for the rest of slot B.
+The other jobs on the machine were held during both slots; each slot started after their processes had ended and the load had met the start condition. Work on Windows, outside WSL, which the load figures do not count, ran in both. Through all of slot A, a process sent one request to GitHub's API every 120 s. From 21:37:09 to 21:41:22 UTC there were also about a dozen more requests to GitHub's API, a fetch of GitHub's status, a Python script reading local files, file writes and a git commit and push. The passes that ran at least partly in that time, vecindex's last at M 16 and its nine at M 32 of repetition 3 and faiss's first four at M 16 of repetition 3, are 7 of 14 valid; the slot's other passes, 151 of 226. In slot B, a file edit and a git commit and push ended at 22:07:59 UTC, 9 s after the first process started and inside its 30 s preheat, before the first timed pass at 22:08:24; no other work was started outside WSL for the rest of slot B, apart from Windows' own processes.
 
 ### Slot A: glove-100-angular
 
@@ -380,4 +382,5 @@ The other jobs on the machine were held during both slots; each slot started aft
 - A pinned vCPU is checked from the process's allowed CPUs; that the order of implementations rotated and that invalid passes ran again is up to the slot's script.
 - A pass is judged against the median of every timed pass of its slot and language, so the passes run again at the end of a slot can change which earlier passes are valid, and a point can end with more than three valid passes.
 - hnswlib and faiss share one Python sentinel median. In repetitions 1 to 4 of slot B, the median of the mean sentinels of hnswlib's single-query passes lay 3.5% to 5.3% above it per repetition and faiss's 0.5% to 0.8% above, so hnswlib's passes were judged invalid more often: 70 of its 148 single-query passes are valid, against faiss's 95 of 120. In repetition 5 the two lay 2.1% above and 4.2% below.
+- No invalid batch pass ran again, a departure from the protocol's rule for invalid passes. hnswlib's batch pass is invalid at four of the six points of the headline, whose ratios batch passes run again could have lowered by up to about 5% (Batch passes).
 - The Python comparators' times include the cost of a call from Python, as ann-benchmarks' do.
