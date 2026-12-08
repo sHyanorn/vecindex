@@ -55,12 +55,22 @@ jobs:
           go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv
           git diff --exit-code ../bench-results/ann/ci-recall.tsv
       # The timed slots' reports, tables and curves from their records, and the
-      # tables in docs/BENCHMARKS.md.
+      # tables in docs/BENCHMARKS.md. S3's (D018): each slot's report and the
+      # report over all its slots, vecindex's passes split by build.
       - name: Result tables
         run: |
           for d in ../bench-results/ann/slot-*/; do
             go run ./cmd/annbench report -in "$d/rec" -out "$d/report" > "$d/report.txt"
           done
+          tables=(../bench-results/ann/slot-*/report/tables.md)
+          s3=../bench-results/ann/s3
+          if [ -d "$s3" ]; then
+            for d in "$s3"/slot-*/; do
+              go run ./cmd/annbench report -builds "$s3/builds.tsv" -in "$d/rec" -out "$d/report" > "$d/report.txt"
+            done
+            go run ./cmd/annbench report -builds "$s3/builds.tsv" -in "$(ls -d "$s3"/slot-*/rec | paste -sd, -)" -out "$s3/report" > "$s3/report.txt"
+            tables+=("$s3/report/tables.md")
+          fi
           git diff --exit-code ../bench-results/ann
           test -z "$(git ls-files --others ../bench-results/ann)"
-          python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' ../bench-results/ann/slot-*/report/tables.md
+          python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' "${tables[@]}"

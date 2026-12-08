@@ -372,6 +372,22 @@ The other jobs on the machine were held during both slots; each slot started aft
 | yandex-200-cosine | vecindex | 4690 (single, M 16, ef 80) | 2459 (single, M 32, ef 120) |
 | yandex-200-cosine | vecindex / hnswlib | 0.85 (0.84 to 0.87) | 0.66 (0.64 to 0.67) |
 
+## S3: two changes to the search, each timed against the build before
+
+C1 computes an expanded node's distances in one call and prefetches each row while it computes the one before (D016); C2 prefetches the next candidate's list and collects neighbors without a branch (D017). Neither changes a distance or the order of the search, so every hit stays bit for bit. Each change is accepted or rejected by a rule fixed before S3's first timed pass (D018).
+
+### Protocol
+
+- S1's protocol above, unchanged, on S1's data and graph files. `bench/s3-slot.sh prep` checks every vecindex and hnswlib graph against its SHA-256 in `bench-results/ann/run-list.txt`; none is rebuilt.
+- Builds: B0, the library at 30ece5f, whose `hnsw` and `vec` equal those S1 timed; B1, B0 with C1; B2, B1 with C2. `prep` builds each `annbench` from this commit's `bench/` tree with `replace` pointed at the build's library, by Go 1.27.3 with `-ldflags "-X main.commit=<commit>"`, and writes `builds.tsv`: label, commit, read from the build's `git archive`, and the SHA-256 of the binary. A slot checks every binary against it before it starts.
+- Implementations: B0, B1, B2 and hnswlib from S1's environment and build, on S1's run list for vecindex and hnswlib; no faiss or coder/hnsw.
+- Order: per repetition, for each dataset and M, the processes hnswlib, B0, B1 and B2, rotated by one per repetition; then one batch pass per hnswlib series; then, at most twice, every single-query point with fewer than three valid passes and every batch point with none run again. S1 ran no invalid batch pass again (Batch passes); S3 does.
+- Checks: every timed vecindex pass is checked as it ends (`annbench search -expect`): it searched S1's graph, the SHA-256 of its IDs equals S1's untimed pass's, and each later run of its query set returned the first run's IDs, query by query. A difference stops the slot, as does a failed check of `annbench report` after each round.
+- Slots: S3-A, glove-100-angular, capped at 1.5 h; S3-B, nytimes-256-angular and yandex-200-cosine, capped at 2.75 h; each exclusive and started under S1's load condition. B0 runs again in each slot: S1's slot B sentinels ran 16% slower than slot A's, so S3's figures are compared within a slot and not with S1's.
+- Report: `annbench report -builds builds.tsv` names each timed vecindex pass after its build, by its version (vecindex-B0, vecindex-B1, vecindex-B2), and refuses a version that is no build's commit and an implementation whose timed passes come from two versions. It writes S1's tables, with a row per build in "QPS at recall", and per change a table of its points and the outcome of D018's rule. `bench-results/ann/s3/` holds `builds.tsv`, each slot's records and report, and the report over all slots, which CI regenerates and requires to equal the committed files.
+- Acceptance of a change, Bk against Bk−1 (D018, word for word there): a point, a dataset, M and ef in one slot, counts when both builds have at least 2 valid single-query passes; r is Bk's median valid QPS over Bk−1's; the point is separated when Bk's slowest valid pass beats Bk−1's fastest. The change is accepted when median r over all counted points is at least 1.03, at least two thirds of counted points are separated, and no dataset's median r is below 1.00. A dataset with under half its points counted gets its slot once more, under a new name, before the change is decided. C2 is measured against B1 only; if C1 is rejected, so is C2. A test or a hash that changes, or a timed pass with other IDs, rejects the change as a bug.
+- Headline: the last accepted build over hnswlib in the S3 slots, read as in S1. On S1's grid the 0.95 figure on yandex-200-cosine compares vecindex at M 32 and ef 120 with hnswlib at M 32 and ef 80, since vecindex's recall at M 32 and ef 80 is 0.9483. At that shared point S1 timed vecindex at 3,408 QPS and hnswlib at 3,734, 0.91 times (slot B).
+
 ## Limits
 
 - One laptop under WSL 2: an Intel Core Ultra 7 256V with 4 performance and 4 low-power cores, whose vCPUs WSL does not tie to cores, so a pinned vCPU can run on either kind; the sentinels detect a change of speed within a slot, not which core ran it. No figure carries to another CPU.

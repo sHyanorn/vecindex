@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -117,8 +118,8 @@ func median[T int64 | float64](v []T) float64 {
 }
 
 type pointKey struct {
-	Dataset, Impl, Mode string
-	M, Ef               int
+	Slot, Dataset, Impl, Mode string
+	M, Ef                     int
 }
 
 // CheckResults returns an error for each timed record that searched
@@ -129,7 +130,7 @@ func CheckResults(recs []Record) []error {
 	untimed := map[pointKey]Record{}
 	for _, r := range recs {
 		if !r.Timed {
-			untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}] = r
+			untimed[pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}] = r
 		}
 	}
 	var errs []error
@@ -137,7 +138,7 @@ func CheckResults(recs []Record) []error {
 		if !r.Timed {
 			continue
 		}
-		u, ok := untimed[pointKey{r.Dataset, r.Impl, "", r.M, r.Ef}]
+		u, ok := untimed[pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}]
 		name := fmt.Sprintf("%s %s M %d ef %d %s rep %d", r.Dataset, r.Impl, r.M, r.Ef, r.Mode, r.Rep)
 		switch {
 		case !ok:
@@ -151,25 +152,42 @@ func CheckResults(recs []Record) []error {
 	return errs
 }
 
-// Point is one implementation, M and ef on one dataset over its valid
-// timed passes.
-type Point struct {
-	Dataset, Impl, Mode string
-	M, Ef               int
-	Recall              float64 // median over the passes
-	QPS                 float64 // median over the passes
-	QPSMin, QPSMax      float64
-	P50NS, P99NS        float64 // medians over the passes
-	Passes              int
+// OneVersion returns an error if the timed passes of an implementation come
+// from more than one version, whose figures Points would pool. S3 names
+// vecindex's builds apart with SplitBuilds first (D018).
+func OneVersion(recs []Record) error {
+	seen := map[string]string{}
+	for _, r := range recs {
+		if !r.Timed {
+			continue
+		}
+		if v, ok := seen[r.Impl]; ok && v != r.Version {
+			return fmt.Errorf("timed passes of %s from versions %s and %s", r.Impl, v, r.Version)
+		}
+		seen[r.Impl] = r.Version
+	}
+	return nil
 }
 
-// Points groups the valid records into points, in the order dataset,
+// Point is one implementation, M and ef on one dataset in one slot over its
+// valid timed passes.
+type Point struct {
+	Slot, Dataset, Impl, Mode string
+	M, Ef                     int
+	Recall                    float64 // median over the passes
+	QPS                       float64 // median over the passes
+	QPSMin, QPSMax            float64
+	P50NS, P99NS              float64 // medians over the passes
+	Passes                    int
+}
+
+// Points groups the valid records into points, in the order dataset, slot,
 // implementation, mode, M, ef.
 func Points(recs []Record, valid []bool) []Point {
 	groups := map[pointKey][]Record{}
 	for i, r := range recs {
 		if valid[i] {
-			k := pointKey{r.Dataset, r.Impl, r.Mode, r.M, r.Ef}
+			k := pointKey{r.Slot, r.Dataset, r.Impl, r.Mode, r.M, r.Ef}
 			groups[k] = append(groups[k], r)
 		}
 	}
@@ -182,14 +200,14 @@ func Points(recs []Record, valid []bool) []Point {
 			p50, p99 = append(p50, r.P50NS), append(p99, r.P99NS)
 		}
 		out = append(out, Point{
-			Dataset: k.Dataset, Impl: k.Impl, Mode: k.Mode, M: k.M, Ef: k.Ef,
+			Slot: k.Slot, Dataset: k.Dataset, Impl: k.Impl, Mode: k.Mode, M: k.M, Ef: k.Ef,
 			Recall: median(rec), QPS: median(qps), QPSMin: slices.Min(qps), QPSMax: slices.Max(qps),
 			P50NS: median(p50), P99NS: median(p99), Passes: len(rs),
 		})
 	}
 	slices.SortFunc(out, func(a, b Point) int {
-		return cmp.Or(cmp.Compare(a.Dataset, b.Dataset), cmp.Compare(a.Impl, b.Impl), cmp.Compare(a.Mode, b.Mode),
-			cmp.Compare(a.M, b.M), cmp.Compare(a.Ef, b.Ef))
+		return cmp.Or(cmp.Compare(a.Dataset, b.Dataset), cmp.Compare(a.Slot, b.Slot), cmp.Compare(a.Impl, b.Impl),
+			cmp.Compare(a.Mode, b.Mode), cmp.Compare(a.M, b.M), cmp.Compare(a.Ef, b.Ef))
 	})
 	return out
 }
@@ -229,20 +247,63 @@ func Ratio(a, b Point) (mid, lo, hi float64) {
 	return a.QPS / b.QPS, a.QPSMin / b.QPSMax, a.QPSMax / b.QPSMin
 }
 
-// Tables writes Markdown tables of the points: per dataset every point,
-// then the QPS at each threshold and vecindex's ratio to hnswlib.
+// Section is one dataset in one slot. Figures from different slots are not
+// compared, so a dataset timed in more than one slot has a section per slot,
+// named with the slot; otherwise Name and Base are the dataset's name.
+type Section struct {
+	Dataset, Slot string
+	Name          string // heading: the dataset, or "<dataset>, slot <slot>"
+	Base          string // file name of the curve without .svg
+}
+
+// Sections returns the sections of the points, by dataset and slot.
+func Sections(points []Point) []Section {
+	slots := map[string][]string{}
+	for _, p := range points {
+		if !slices.Contains(slots[p.Dataset], p.Slot) {
+			slots[p.Dataset] = append(slots[p.Dataset], p.Slot)
+		}
+	}
+	var out []Section
+	for _, ds := range slices.Sorted(maps.Keys(slots)) {
+		ss := slices.Sorted(slices.Values(slots[ds]))
+		for _, slot := range ss {
+			s := Section{Dataset: ds, Slot: slot, Name: ds, Base: ds}
+			if len(ss) > 1 {
+				s.Name, s.Base = ds+", slot "+slot, ds+"-"+slot
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Of returns the points of the section.
+func (s Section) Of(points []Point) []Point {
+	var out []Point
+	for _, p := range points {
+		if p.Dataset == s.Dataset && p.Slot == s.Slot {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// IsVecindex reports whether impl is vecindex or one of its builds.
+func IsVecindex(impl string) bool { return impl == Vecindex || strings.HasPrefix(impl, Vecindex+"-") }
+
+// Tables writes Markdown tables of the points: per section every point,
+// then the QPS at each threshold and each vecindex build's ratio to hnswlib.
 func Tables(points []Point) string {
 	var b strings.Builder
-	datasets := uniq(points, func(p Point) string { return p.Dataset })
-	for _, ds := range datasets {
-		fmt.Fprintf(&b, "#### %s\n\n", ds)
+	sections := Sections(points)
+	for _, s := range sections {
+		fmt.Fprintf(&b, "#### %s\n\n", s.Name)
 		b.WriteString("| Implementation | Mode | M | ef | Recall@10 | QPS | QPS range | p50, µs | p99, µs | Passes |\n")
 		b.WriteString("|---|---|---|---|---|---|---|---|---|---|\n")
-		for _, p := range points {
-			if p.Dataset == ds {
-				fmt.Fprintf(&b, "| %s | %s | %d | %d | %.4f | %.0f | %.0f to %.0f | %.1f | %.1f | %d |\n",
-					p.Impl, p.Mode, p.M, p.Ef, p.Recall, p.QPS, p.QPSMin, p.QPSMax, p.P50NS/1e3, p.P99NS/1e3, p.Passes)
-			}
+		for _, p := range s.Of(points) {
+			fmt.Fprintf(&b, "| %s | %s | %d | %d | %.4f | %.0f | %.0f to %.0f | %.1f | %.1f | %d |\n",
+				p.Impl, p.Mode, p.M, p.Ef, p.Recall, p.QPS, p.QPSMin, p.QPSMax, p.P50NS/1e3, p.P99NS/1e3, p.Passes)
 		}
 		b.WriteString("\n")
 	}
@@ -252,17 +313,13 @@ func Tables(points []Point) string {
 		fmt.Fprintf(&b, " QPS at %.2f |", r)
 	}
 	b.WriteString("\n|---|---|" + strings.Repeat("---|", len(Thresholds)) + "\n")
-	for _, ds := range datasets {
-		impls := uniq(points, func(p Point) string {
-			if p.Dataset != ds {
-				return ""
-			}
-			return p.Impl
-		})
+	for _, s := range sections {
+		pts := s.Of(points)
+		impls := uniq(pts, func(p Point) string { return p.Impl })
 		for _, impl := range impls {
-			fmt.Fprintf(&b, "| %s | %s |", ds, impl)
+			fmt.Fprintf(&b, "| %s | %s |", s.Name, impl)
 			for _, r := range Thresholds {
-				if p, ok := Headline(points, ds, impl, r); ok {
+				if p, ok := Headline(pts, s.Dataset, impl, r); ok {
 					fmt.Fprintf(&b, " %.0f (%s, M %d, ef %d) |", p.QPS, p.Mode, p.M, p.Ef)
 				} else {
 					b.WriteString(" not reached |")
@@ -270,18 +327,24 @@ func Tables(points []Point) string {
 			}
 			b.WriteString("\n")
 		}
-		fmt.Fprintf(&b, "| %s | vecindex / hnswlib |", ds)
-		for _, r := range Thresholds {
-			v, okv := Headline(points, ds, Vecindex, r)
-			h, okh := Headline(points, ds, "hnswlib", r)
-			if okv && okh {
-				mid, lo, hi := Ratio(v, h)
-				fmt.Fprintf(&b, " %.2f (%.2f to %.2f) |", mid, lo, hi)
-			} else {
-				b.WriteString(" not reached |")
-			}
+		vs := slices.DeleteFunc(slices.Clone(impls), func(impl string) bool { return !IsVecindex(impl) })
+		if len(vs) == 0 {
+			vs = []string{Vecindex}
 		}
-		b.WriteString("\n")
+		for _, v := range vs {
+			fmt.Fprintf(&b, "| %s | %s / hnswlib |", s.Name, v)
+			for _, r := range Thresholds {
+				vp, okv := Headline(pts, s.Dataset, v, r)
+				hp, okh := Headline(pts, s.Dataset, "hnswlib", r)
+				if okv && okh {
+					mid, lo, hi := Ratio(vp, hp)
+					fmt.Fprintf(&b, " %.2f (%.2f to %.2f) |", mid, lo, hi)
+				} else {
+					b.WriteString(" not reached |")
+				}
+			}
+			b.WriteString("\n")
+		}
 	}
 	return b.String()
 }
@@ -315,6 +378,10 @@ func Frontier(series []Point) []Point {
 var implColor = map[string]string{
 	Vecindex: "#1f77b4", "hnswlib": "#d62728", "faiss": "#2ca02c", Coder: "#9467bd",
 }
+
+// moreColors go, in order, to the implementations implColor does not name,
+// such as S3's builds of vecindex.
+var moreColors = []string{"#ff7f0e", "#8c564b", "#17becf", "#e377c2", "#7f7f7f", "#bcbd22"}
 
 // SVG draws dataset's single-query curves: per implementation the frontier
 // of its points over both M, recall on x, QPS on a log scale on y.
@@ -355,6 +422,7 @@ func SVG(points []Point, dataset string) string {
 	}
 	fmt.Fprintf(&b, "<text x=\"%d\" y=\"%d\" text-anchor=\"middle\">Recall@10</text>\n", (left+w-right)/2, h-12)
 	fmt.Fprintf(&b, "<text x=\"16\" y=\"%d\" text-anchor=\"middle\" transform=\"rotate(-90 16 %d)\">Queries per second, one thread</text>\n", (top+h-bottom)/2, (top+h-bottom)/2)
+	more := 0
 	for i, impl := range uniq(pts, func(p Point) string { return p.Impl }) {
 		var series []Point
 		for _, p := range pts {
@@ -362,7 +430,11 @@ func SVG(points []Point, dataset string) string {
 				series = append(series, p)
 			}
 		}
-		color := cmp.Or(implColor[impl], "#000")
+		color, ok := implColor[impl]
+		if !ok {
+			color = moreColors[more%len(moreColors)]
+			more++
+		}
 		var line []string
 		for _, p := range Frontier(series) {
 			line = append(line, fmt.Sprintf("%.1f,%.1f", x(p.Recall), y(p.QPS)))

@@ -198,6 +198,7 @@ func search(args []string) error {
 	preheat := fs.Duration("preheat", ann.MinPreheat, "least time of untimed search with the first ef after loading, before the first pass")
 	out := fs.String("out", "", "records file to append to")
 	dump := fs.String("dump", "", "write each pass's IDs and per-query counts to <dump>.ef<ef>.ids.i32 and .counts.i32")
+	expect := fs.String("expect", "", "directory of untimed records: stop after a timed pass whose graph or, for a deterministic implementation, IDs differ from the untimed pass's")
 	fs.Parse(args)
 	runtime.GOMAXPROCS(1)
 	var efList []int
@@ -218,6 +219,12 @@ func search(args []string) error {
 	}
 	if td.Cols < *k {
 		return fmt.Errorf("truth holds %d neighbors per query, want at least %d", td.Cols, *k)
+	}
+	var untimed []ann.Record
+	if *expect != "" {
+		if untimed, err = ann.ReadRecords(*expect); err != nil {
+			return err
+		}
 	}
 	sum, err := ann.FileSHA256(*graph)
 	if err != nil {
@@ -256,6 +263,12 @@ func search(args []string) error {
 			return err
 		}
 		fmt.Printf("%s %s M %d ef %d rep %d: recall %.4f, %.0f QPS, %d runs\n", *dataset, *impl, *m, ef, *rep, r.Recall, r.QPS, r.Repeats)
+		// After the record is written, so that a pass that differs stays on file.
+		if *expect != "" && r.Timed {
+			if errs := ann.CheckResults(append(untimed, r)); len(errs) > 0 {
+				return errors.Join(errs...)
+			}
+		}
 	}
 	return f.Close()
 }
@@ -302,15 +315,33 @@ func version(impl string) string {
 
 func report(args []string) error {
 	fs := flag.NewFlagSet("report", flag.ExitOnError)
-	in := fs.String("in", "", "directory of .jsonl records")
+	in := fs.String("in", "", "directories of .jsonl records, separated by commas")
 	out := fs.String("out", "", "directory for tables.md and the curves")
+	buildsFile := fs.String("builds", "", "S3's builds file (D018): vecindex's timed passes are split by build and each build judged against the one before")
 	fs.Parse(args)
-	recs, err := ann.ReadRecords(*in)
-	if err != nil {
-		return err
+	var recs []ann.Record
+	for _, dir := range strings.Split(*in, ",") {
+		r, err := ann.ReadRecords(dir)
+		if err != nil {
+			return err
+		}
+		recs = append(recs, r...)
 	}
 	if errs := ann.CheckResults(recs); len(errs) > 0 {
 		return errors.Join(errs...)
+	}
+	var builds []ann.S3Build
+	if *buildsFile != "" {
+		var err error
+		if builds, err = ann.ReadBuilds(*buildsFile); err != nil {
+			return err
+		}
+		if err := ann.SplitBuilds(recs, builds); err != nil {
+			return err
+		}
+	}
+	if err := ann.OneVersion(recs); err != nil {
+		return err
 	}
 	valid := ann.Valid(recs)
 	timed, ok := 0, 0
@@ -324,22 +355,29 @@ func report(args []string) error {
 	}
 	fmt.Printf("%d of %d timed passes valid (mean sentinel within %.0f%% of their language's median)\n", ok, timed, 100*ann.SentinelTol)
 	points := ann.Points(recs, valid)
-	for _, p := range points {
-		fmt.Printf("%s %s %s M %d ef %d: %d valid passes, QPS spread %.1f%%\n", p.Dataset, p.Impl, p.Mode, p.M, p.Ef, p.Passes, 100*(p.QPSMax/p.QPSMin-1))
+	sections := ann.Sections(points)
+	for _, s := range sections {
+		for _, p := range s.Of(points) {
+			fmt.Printf("%s %s %s M %d ef %d: %d valid passes, QPS spread %.1f%%\n", s.Name, p.Impl, p.Mode, p.M, p.Ef, p.Passes, 100*(p.QPSMax/p.QPSMin-1))
+		}
+	}
+	tables := ann.Tables(points)
+	if builds != nil {
+		changes := ann.Judge(recs, points, builds)
+		for _, c := range changes {
+			fmt.Println(c.Summary())
+		}
+		tables += ann.S3Tables(builds, changes)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(*out, "tables.md"), []byte(ann.Tables(points)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(*out, "tables.md"), []byte(tables), 0o644); err != nil {
 		return err
 	}
-	seen := map[string]bool{}
-	for _, p := range points {
-		if !seen[p.Dataset] {
-			seen[p.Dataset] = true
-			if err := os.WriteFile(filepath.Join(*out, p.Dataset+".svg"), []byte(ann.SVG(points, p.Dataset)), 0o644); err != nil {
-				return err
-			}
+	for _, s := range sections {
+		if err := os.WriteFile(filepath.Join(*out, s.Base+".svg"), []byte(ann.SVG(s.Of(points), s.Dataset)), 0o644); err != nil {
+			return err
 		}
 	}
 	return nil
