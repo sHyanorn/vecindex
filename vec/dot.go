@@ -1,5 +1,7 @@
 package vec
 
+import "fmt"
+
 // Dot is the inner product, accumulated in float64. len(b) must be at
 // least len(a). The additions follow one fixed order, the one AVX2 runs
 // fastest in (D053): 16 partial sums over the full blocks of 16 elements,
@@ -87,4 +89,41 @@ func dot32Go(a, b []float32) float32 {
 		s += float32(a[i] * b[i])
 	}
 	return s
+}
+
+// Dot32Rows sets out[k] to Dot32(q, row ids[k] of data) for every k, to the
+// bit, where data holds rows of len(q) values. It panics if out is shorter
+// than ids or an id is not a row of data; with len(q) == 0 every out[k] is
+// 0. On amd64 with AVX2 and FMA one assembly loop runs Dot32's instructions
+// on each row and, while it computes a row, prefetches every cache line of
+// the next: in a graph search the rows lie at random places in memory, and
+// the next row's loads then overlap the current row's arithmetic (D016).
+// Elsewhere it calls Dot32's Go code per row.
+func Dot32Rows(q, data []float32, ids []int32, out []float32) {
+	if len(out) < len(ids) {
+		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
+	}
+	n := len(q)
+	if n == 0 {
+		clear(out[:len(ids)])
+		return
+	}
+	rows := len(data) / n
+	for _, id := range ids {
+		if uint(id) >= uint(rows) {
+			panic(fmt.Sprintf("vec: Dot32Rows: row %d, data holds %d rows", id, rows))
+		}
+	}
+	if useAVX2 {
+		dot32RowsAVX2(q, data, ids, out)
+		return
+	}
+	dot32RowsGo(q, data, ids, out)
+}
+
+func dot32RowsGo(q, data []float32, ids []int32, out []float32) {
+	n := len(q)
+	for k, id := range ids {
+		out[k] = dot32Go(q, data[int(id)*n:][:n])
+	}
 }

@@ -390,6 +390,24 @@ func TestSmallAndDegenerate(t *testing.T) {
 	}
 }
 
+// A query of another length would read other rows than the graph's.
+func TestSearchRejectsQueryOfOtherDimension(t *testing.T) {
+	ix, err := Build([]float32{0, 1, 1, 0, 1, 1}, 2, Config{M: 4, EfConstruction: 16, Seed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range [][]float32{{1}, {1, 0, 0}} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("query of %d values: no panic", len(q))
+				}
+			}()
+			ix.Search(q, 1, 10, nil)
+		}()
+	}
+}
+
 // TestReadRejectsWrappingRowCount gives Read headers whose row count times
 // dim wraps around to the length of the data: Read must return an error,
 // not allocate from the row count.

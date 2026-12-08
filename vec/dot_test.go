@@ -252,3 +252,108 @@ func FuzzDot32(f *testing.F) {
 		}
 	})
 }
+
+// rowImplementations are Dot32Rows, its Go loop and its assembly, where the
+// CPU runs it; GODEBUG=cpu.avx2=off turns the assembly off.
+func rowImplementations() map[string]func(q, data []float32, ids []int32, out []float32) {
+	m := map[string]func(q, data []float32, ids []int32, out []float32){"Dot32Rows": Dot32Rows, "Go": dot32RowsGo}
+	if useAVX2 {
+		m["AVX2"] = dot32RowsAVX2
+	}
+	return m
+}
+
+// checkRows runs every row implementation on q, data and ids and requires
+// each out[k] to equal Dot32 of q and row ids[k] to the bit, and the slot
+// after the last to stay as it was.
+func checkRows(t *testing.T, q, data []float32, ids []int32) {
+	t.Helper()
+	n := len(q)
+	const mark = 0x7fc0dead // a NaN no product makes
+	for name, rows := range rowImplementations() {
+		out := make([]float32, len(ids)+1)
+		out[len(ids)] = math.Float32frombits(mark)
+		rows(q, data, ids, out)
+		for k, id := range ids {
+			want := Dot32(q, data[int(id)*n:][:n])
+			if got := out[k]; math.Float32bits(got) != math.Float32bits(want) && !(isNaN32(got) && isNaN32(want)) {
+				t.Fatalf("n %d, ids %v: %s out[%d] %v, want Dot32 %v", n, ids, name, k, got, want)
+			}
+		}
+		if math.Float32bits(out[len(ids)]) != mark {
+			t.Fatalf("n %d, ids %v: %s wrote past the last id", n, ids, name)
+		}
+	}
+}
+
+// Dot32Rows, its Go loop and its assembly equal Dot32 row by row to the bit
+// for rows of 0 to 300 values, ids that name the first and the last row of
+// data, repeat, or come in any order.
+func TestDot32RowsEqualsDot32(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 7))
+	const rows = 7
+	for n := range 301 {
+		q, data := randomVector(r, n), randomVector(r, rows*n)
+		random := make([]int32, 64)
+		for k := range random {
+			random[k] = int32(r.IntN(rows))
+		}
+		for _, ids := range [][]int32{nil, {0}, {rows - 1}, {rows - 1, 0}, {0, rows - 1, 0, 3, rows - 1, rows - 1}, random} {
+			checkRows(t, q, data, ids)
+		}
+	}
+}
+
+func TestDot32RowsSpecialValues(t *testing.T) {
+	inf, nan := float32(math.Inf(1)), float32(math.NaN())
+	q := []float32{1, 1, 1, 1, 1, 1, 1, 1, 1}
+	data := []float32{
+		inf, 1, 1, 1, 1, 1, 1, 1, 1,
+		inf, -inf, 1, 1, 1, 1, 1, 1, 1,
+		nan, 1, 2, 3, 4, 5, 6, 7, 8,
+		math.MaxFloat32, math.MaxFloat32, 0, 0, 0, 0, 0, 0, 0,
+	}
+	checkRows(t, q, data, []int32{0, 1, 2, 3, 2, 0})
+}
+
+func TestDot32RowsPanics(t *testing.T) {
+	q, data := []float32{1, 2}, []float32{1, 2, 3, 4, 5, 6, 7} // 3 rows and a part
+	for name, c := range map[string]struct {
+		ids []int32
+		out []float32
+	}{
+		"negative id":     {[]int32{0, -1}, make([]float32, 2)},
+		"id past the end": {[]int32{3}, make([]float32, 1)},
+		"short out":       {[]int32{0, 1}, make([]float32, 1)},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			Dot32Rows(q, data, c.ids, c.out)
+		}()
+	}
+	out := []float32{1, 1}
+	Dot32Rows(nil, data, []int32{5, -1}, out)
+	if out[0] != 0 || out[1] != 0 {
+		t.Errorf("rows of 0 values: %v, want zeros", out)
+	}
+}
+
+func FuzzDot32Rows(f *testing.F) {
+	f.Add([]byte{0, 0, 128, 63, 0, 0, 0, 64}, []byte{0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 128, 191, 0, 0, 0, 0}, []byte{1, 0, 1})
+	f.Fuzz(func(t *testing.T, x, y, z []byte) {
+		q, data := floats(x), floats(y)
+		if len(q) == 0 || len(data) < len(q) {
+			return
+		}
+		rows := len(data) / len(q)
+		ids := make([]int32, len(z))
+		for k, b := range z {
+			ids[k] = int32(int(b) % rows)
+		}
+		checkRows(t, q, data, ids)
+	})
+}

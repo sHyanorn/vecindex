@@ -167,6 +167,15 @@ func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)
 
 func (x *Index) dist(q []float32, i int32) float32 { return -vec.Dot32(q, x.vec(i)) }
 
+// dots returns the inner products of q with the rows ids in one call to
+// vec.Dot32Rows, which prefetches each row while it computes the one before
+// (D016): -dots[k] is x.dist(q, ids[k]) to the bit.
+func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
+	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+	vec.Dot32Rows(q, x.data, ids, s.dots)
+	return s.dots
+}
+
 func (x *Index) capacity(layer int) int {
 	if layer == 0 {
 		return x.m0
@@ -212,6 +221,8 @@ type searcher struct {
 	ovSel   []item
 	ids     []int32
 	ids2    []int32
+	next    []int32   // the unvisited neighbors of the node being expanded, in list order
+	dots    []float32 // the query's inner products with rows, from vec.Dot32Rows
 }
 
 func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
@@ -229,6 +240,8 @@ func (s *searcher) nextEpoch() {
 // returns true are traversed but not kept. It stops when the nearest
 // unexpanded candidate is farther than the farthest result and the results
 // are full (hnswlib's rule; without skip the results cannot be short then).
+// An expanded node's unvisited neighbors get their distances in one call
+// and are then admitted in list order, as one at a time would be.
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
 	s.cand, s.res = s.cand[:0], s.res[:0]
@@ -257,13 +270,16 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			break
 		}
 		s.cand = popNear(s.cand)
+		s.next = s.next[:0]
 		for _, j := range x.neighbors(s, c.id, layer) {
-			if s.visited[j] == s.epoch {
-				continue
+			if s.visited[j] != s.epoch {
+				s.visited[j] = s.epoch
+				s.next = append(s.next, j)
 			}
-			s.visited[j] = s.epoch
-			if d := x.dist(q, j); len(s.res) < ef || d < bound {
-				it := item{d, j}
+		}
+		for k, dot := range x.dots(s, q, s.next) {
+			if d := -dot; len(s.res) < ef || d < bound {
+				it := item{d, s.next[k]}
 				s.cand = pushNear(s.cand, it)
 				keep(it)
 				if len(s.res) > 0 {
@@ -275,14 +291,17 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 }
 
 // greedy walks from cur to the nearest neighbor of q on each layer from
-// down to above, ef = 1 in Algorithm 2's terms (hnswlib's descent).
+// down to above, ef = 1 in Algorithm 2's terms (hnswlib's descent). A
+// node's neighbors get their distances in one call and are then compared
+// in list order.
 func (x *Index) greedy(s *searcher, q []float32, cur item, from, above int) item {
 	for layer := from; layer > above; layer-- {
 		for changed := true; changed; {
 			changed = false
-			for _, j := range x.neighbors(s, cur.id, layer) {
-				if d := x.dist(q, j); d < cur.d {
-					cur, changed = item{d, j}, true
+			nb := x.neighbors(s, cur.id, layer)
+			for k, dot := range x.dots(s, q, nb) {
+				if d := -dot; d < cur.d {
+					cur, changed = item{d, nb[k]}, true
 				}
 			}
 		}
@@ -408,10 +427,13 @@ func sortedNear(dst, h []item) []item {
 // Search returns the k nodes with the highest inner product with q, best
 // first, ties to the lower ID, searching layer 0 with max(ef, k) results.
 // Nodes for which skip returns true are not returned; skip may be nil.
-// q must have the index's dimension.
+// It panics if q does not have the index's dimension.
 func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
 	if x.n == 0 || k <= 0 {
 		return nil
+	}
+	if len(q) != x.dim {
+		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)

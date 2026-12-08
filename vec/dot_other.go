@@ -8,4 +8,6 @@ func dotAVX2(a, b []float32) float64 { return dotGo(a, b) }
 
 func dot32AVX2(a, b []float32) float32 { return dot32Go(a, b) }
 
+func dot32RowsAVX2(q, data []float32, ids []int32, out []float32) { dot32RowsGo(q, data, ids, out) }
+
 func dotInt8AVX2(c []int8, v []int16) int32 { return dotInt8Go(c, v) }

@@ -14,6 +14,12 @@ func dotAVX2(a, b []float32) float64
 //go:noescape
 func dot32AVX2(a, b []float32) float32
 
+// dot32RowsAVX2 is dot32RowsGo in AVX, with each row prefetched while the
+// one before it is computed; Dot32Rows has checked its arguments.
+//
+//go:noescape
+func dot32RowsAVX2(q, data []float32, ids []int32, out []float32)
+
 // dotInt8AVX2 is dotInt8Go in AVX2; len(v) == len(c).
 //
 //go:noescape
