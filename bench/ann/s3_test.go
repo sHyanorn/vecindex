@@ -10,10 +10,12 @@ import (
 )
 
 var s3Builds = []S3Build{
-	{"B0", "a000000000000000000000000000000000000000", "sha-of-b0"},
-	{"B1", "b111111111111111111111111111111111111111", "sha-of-b1"},
-	{"B2", "c222222222222222222222222222222222222222", "sha-of-b2"},
+	{"B0", "a000000000000000000000000000000000000000", "sha-of-b0", "f000000000000000000000000000000000000000"},
+	{"B1", "b111111111111111111111111111111111111111", "sha-of-b1", "f000000000000000000000000000000000000000"},
+	{"B2", "c222222222222222222222222222222222222222", "sha-of-b2", "f000000000000000000000000000000000000000"},
 }
+
+var s3Datasets = []string{"d1", "d2"}
 
 // s3Passes returns timed single-query passes of impl at one point, one per
 // QPS; a negative QPS is a pass whose sentinel lies 20% off the slot's
@@ -96,7 +98,7 @@ func judge(t *testing.T, recs []Record) []Change {
 	if err := OneVersion(recs); err != nil {
 		t.Fatal(err)
 	}
-	return Judge(recs, Points(recs, Valid(recs)), s3Builds)
+	return Judge(recs, Points(recs, Valid(recs)), s3Builds, s3Datasets)
 }
 
 func TestJudge(t *testing.T) {
@@ -146,28 +148,75 @@ func TestJudgeRejects(t *testing.T) {
 	}
 }
 
-// A dataset with under half its points counted waits for its slot once
-// more; after a second slot it counts as it stands.
-func TestJudgePending(t *testing.T) {
-	recs := s3Fixture()
+// shortD2 makes B0's passes at d2 after the first not valid, so that no
+// point of d2 counts in that slot.
+func shortD2(recs []Record) []Record {
+	recs = slices.Clone(recs)
 	for i, r := range recs {
 		if r.Dataset == "d2" && r.Version == s3Builds[0].Commit && r.Rep > 1 {
 			recs[i].SentinelNS = []int64{1200000}
 		}
 	}
-	c := judge(t, recs)
-	if c[0].Status != "pending" || !slices.Equal(c[0].Short, []string{"d2"}) || c[1].Status != "pending" {
-		t.Errorf("one slot: %s %s", c[0].Summary(), c[1].Summary())
-	}
-	for _, r := range s3Fixture() {
+	return recs
+}
+
+// inSlot returns the records of d2 moved to slot.
+func inSlot(recs []Record, slot string) []Record {
+	var out []Record
+	for _, r := range recs {
 		if r.Dataset == "d2" {
-			r.Slot = "S3-C"
-			recs = append(recs, r)
+			r.Slot = slot
+			out = append(out, r)
 		}
 	}
-	c = judge(t, recs)
+	return out
+}
+
+// Rule 4 as amended: a short dataset waits for a second slot; after it, the
+// dataset counts if half its points over both slots do and rejects the change
+// otherwise. A dataset that has not run keeps the change pending.
+func TestJudgeRule4(t *testing.T) {
+	short := shortD2(s3Fixture())
+	c := judge(t, short)
+	if c[0].Status != "pending" || !slices.Equal(c[0].Short, []string{"d2"}) || !slices.Equal(c[0].Again, []string{"d2"}) || c[1].Status != "pending" {
+		t.Errorf("short before its second slot: %s %s", c[0].Summary(), c[1].Summary())
+	}
+	c = judge(t, append(slices.Clone(short), inSlot(s3Fixture(), "S3-C")...))
 	if c[0].Status != "accepted" || len(c[0].Short) != 0 {
-		t.Errorf("second slot: C1 %s %v", c[0].Status, c[0].Short)
+		t.Errorf("half counted after its second slot: %s", c[0].Summary())
+	}
+	c = judge(t, append(slices.Clone(short), inSlot(shortD2(s3Fixture()), "S3-C")...))
+	if c[0].Status != "rejected" || !strings.Contains(c[0].Reason, "d2 short") || len(c[0].Again) != 0 || !math.IsNaN(c[0].Datasets[1].R) || c[1].Status != "rejected" {
+		t.Errorf("no counted point after its second slot: %s %s", c[0].Summary(), c[1].Summary())
+	}
+	recs := s3Fixture()
+	if err := SplitBuilds(recs, s3Builds); err != nil {
+		t.Fatal(err)
+	}
+	c = Judge(recs, Points(recs, Valid(recs)), s3Builds, []string{"d1", "d2", "d3"})
+	if c[0].Status != "pending" || c[0].Reason != "d3 not run" || !strings.Contains(c[0].Summary(), "d3 none (each at least 1.00: no)") {
+		t.Errorf("a dataset not run: %s", c[0].Summary())
+	}
+}
+
+func TestSentinelMedians(t *testing.T) {
+	recs := s3Fixture()
+	if err := SplitBuilds(recs, s3Builds); err != nil {
+		t.Fatal(err)
+	}
+	got := SentinelMedians(recs, s3Builds)
+	want := "S3-A Go sentinel median: B0 1.0000 ms, B1 1.0000 ms, B2 1.0000 ms, all Go passes 1.0000 ms\n" +
+		"S3-B Go sentinel median: B0 1.0000 ms, B1 1.0000 ms, B2 1.0000 ms, all Go passes 1.0000 ms\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for i, r := range recs {
+		if r.Slot == "S3-A" && r.Impl == s3Builds[0].Impl() {
+			recs[i].SentinelNS = []int64{900000}
+		}
+	}
+	if got := SentinelMedians(recs, s3Builds); !strings.HasPrefix(got, "S3-A Go sentinel median: B0 0.9000 ms, B1 1.0000 ms") {
+		t.Errorf("B0 at 0.9 ms: %q", got)
 	}
 }
 
@@ -178,11 +227,12 @@ func TestBuildsAndVersions(t *testing.T) {
 		os.WriteFile(p, []byte(s), 0o644)
 		return p
 	}
-	got, err := ReadBuilds(write("B0\ta0\tx\nB1\tb1\ty\n"))
-	if err != nil || !slices.Equal(got, []S3Build{{"B0", "a0", "x"}, {"B1", "b1", "y"}}) {
+	got, err := ReadBuilds(write("B0\ta0\tx\tf\nB1\tb1\ty\tf\n"))
+	if err != nil || !slices.Equal(got, []S3Build{{"B0", "a0", "x", "f"}, {"B1", "b1", "y", "f"}}) {
 		t.Errorf("builds %v, %v", got, err)
 	}
-	for _, bad := range []string{"B0\ta0\tx\n", "B0\ta0\tx\nB1\tb1\n", "B0\ta0\tx\nB1\ta0\ty\n", "B0\ta0\tx\nB0\tb1\ty\n"} {
+	for _, bad := range []string{"B0\ta0\tx\tf\n", "B0\ta0\tx\tf\nB1\tb1\ty\n", "B0\ta0\tx\tf\nB1\ta0\ty\tf\n",
+		"B0\ta0\tx\tf\nB0\tb1\ty\tf\n", "B0\ta0\tx\tf\nB1\tb1\ty\tg\n"} {
 		if _, err := ReadBuilds(write(bad)); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
@@ -207,14 +257,18 @@ func TestSectionsSplitSlots(t *testing.T) {
 }
 
 // TestS3Golden pins the tables of S3's fixture, the builds, both changes and
-// their outcomes.
+// their outcomes; a slot's own tables have the changes without outcomes.
 func TestS3Golden(t *testing.T) {
 	recs := s3Fixture()
 	if err := SplitBuilds(recs, s3Builds); err != nil {
 		t.Fatal(err)
 	}
 	points := Points(recs, Valid(recs))
-	got := Tables(points) + S3Tables(s3Builds, Judge(recs, points, s3Builds))
+	changes := Judge(recs, points, s3Builds, s3Datasets)
+	got := Tables(points) + S3Tables(s3Builds, changes, true)
+	if slot := S3Tables(s3Builds, changes, false); strings.Contains(slot, "Outcome") || !strings.Contains(slot, "| d2 | S3-B | 16 | 20 |") {
+		t.Errorf("a slot's tables: %s", slot)
+	}
 	path := filepath.Join("testdata", "s3-tables.md")
 	if *update {
 		os.WriteFile(path, []byte(got), 0o644)

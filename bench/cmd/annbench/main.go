@@ -58,9 +58,17 @@ func main() {
 	}
 	if err := run(os.Args[2:]); err != nil {
 		fmt.Fprintln(os.Stderr, "annbench "+os.Args[1]+":", err)
+		if errors.As(err, new(checkFailed)) {
+			os.Exit(4)
+		}
 		os.Exit(1)
 	}
 }
+
+// checkFailed is a pass that searched another graph or returned other IDs
+// than its untimed pass: a bug, not noise. annbench exits with status 4 on
+// it, and S3's slot script does not resume the slot.
+type checkFailed struct{ error }
 
 func synth(args []string) error {
 	fs := flag.NewFlagSet("synth", flag.ExitOnError)
@@ -198,7 +206,7 @@ func search(args []string) error {
 	preheat := fs.Duration("preheat", ann.MinPreheat, "least time of untimed search with the first ef after loading, before the first pass")
 	out := fs.String("out", "", "records file to append to")
 	dump := fs.String("dump", "", "write each pass's IDs and per-query counts to <dump>.ef<ef>.ids.i32 and .counts.i32")
-	expect := fs.String("expect", "", "directory of untimed records: stop after a timed pass whose graph or, for a deterministic implementation, IDs differ from the untimed pass's")
+	expect := fs.String("expect", "", "directory of untimed records: stop, with exit status 4, after a timed pass whose graph or, for a deterministic implementation, IDs differ from the untimed pass's")
 	fs.Parse(args)
 	runtime.GOMAXPROCS(1)
 	var efList []int
@@ -249,7 +257,7 @@ func search(args []string) error {
 		}
 		p := ann.RunPass(s, test, *k, ef, *minPass)
 		if r.Deterministic && p.Differ > 0 {
-			return fmt.Errorf("%s ef %d: %d calls after the first run returned other IDs than the first run", *impl, ef, p.Differ)
+			return checkFailed{fmt.Errorf("%s ef %d: %d calls after the first run returned other IDs than the first run", *impl, ef, p.Differ)}
 		}
 		counts := ann.Counts(train, test, td, p.IDs, *k)
 		r.Fill(p, ann.Recall(counts, *k))
@@ -266,7 +274,7 @@ func search(args []string) error {
 		// After the record is written, so that a pass that differs stays on file.
 		if *expect != "" && r.Timed {
 			if errs := ann.CheckResults(append(untimed, r)); len(errs) > 0 {
-				return errors.Join(errs...)
+				return checkFailed{errors.Join(errs...)}
 			}
 		}
 	}
@@ -317,8 +325,12 @@ func report(args []string) error {
 	fs := flag.NewFlagSet("report", flag.ExitOnError)
 	in := fs.String("in", "", "directories of .jsonl records, separated by commas")
 	out := fs.String("out", "", "directory for tables.md and the curves")
-	buildsFile := fs.String("builds", "", "S3's builds file (D018): vecindex's timed passes are split by build and each build judged against the one before")
+	buildsFile := fs.String("builds", "", "S3's builds file (D018): vecindex's timed passes are split by build and each build's points set against the one before")
+	outcome := fs.Bool("outcome", false, "with -builds, over all of S3's slots: print and write the outcome of D018's rule and the Go sentinel medians per build")
 	fs.Parse(args)
+	if *outcome && *buildsFile == "" {
+		return errors.New("-outcome needs -builds")
+	}
 	var recs []ann.Record
 	for _, dir := range strings.Split(*in, ",") {
 		r, err := ann.ReadRecords(dir)
@@ -328,7 +340,7 @@ func report(args []string) error {
 		recs = append(recs, r...)
 	}
 	if errs := ann.CheckResults(recs); len(errs) > 0 {
-		return errors.Join(errs...)
+		return checkFailed{errors.Join(errs...)}
 	}
 	var builds []ann.S3Build
 	if *buildsFile != "" {
@@ -363,11 +375,29 @@ func report(args []string) error {
 	}
 	tables := ann.Tables(points)
 	if builds != nil {
-		changes := ann.Judge(recs, points, builds)
-		for _, c := range changes {
-			fmt.Println(c.Summary())
+		var datasets []string
+		for _, d := range ann.Datasets {
+			datasets = append(datasets, d.Name)
 		}
-		tables += ann.S3Tables(builds, changes)
+		changes := ann.Judge(recs, points, builds, datasets)
+		if *outcome {
+			fmt.Print(ann.SentinelMedians(recs, builds))
+			var again []string
+			for _, c := range changes {
+				fmt.Println(c.Summary())
+				if c.Status == "pending" {
+					for _, ds := range c.Again {
+						if !slices.Contains(again, ds) {
+							again = append(again, ds)
+						}
+					}
+				}
+			}
+			if len(again) > 0 {
+				fmt.Println("Rule 4 reruns:", strings.Join(again, " "))
+			}
+		}
+		tables += ann.S3Tables(builds, changes, *outcome)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		return err

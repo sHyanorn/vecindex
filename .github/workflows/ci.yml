@@ -56,7 +56,8 @@ jobs:
           git diff --exit-code ../bench-results/ann/ci-recall.tsv
       # The timed slots' reports, tables and curves from their records, and the
       # tables in docs/BENCHMARKS.md. S3's (D018): each slot's report and the
-      # report over all its slots, vecindex's passes split by build.
+      # report over all its slots, vecindex's passes split by build, with the
+      # outcome of D018's rule in the latter only.
       - name: Result tables
         run: |
           for d in ../bench-results/ann/slot-*/; do
@@ -68,7 +69,7 @@ jobs:
             for d in "$s3"/slot-*/; do
               go run ./cmd/annbench report -builds "$s3/builds.tsv" -in "$d/rec" -out "$d/report" > "$d/report.txt"
             done
-            go run ./cmd/annbench report -builds "$s3/builds.tsv" -in "$(ls -d "$s3"/slot-*/rec | paste -sd, -)" -out "$s3/report" > "$s3/report.txt"
+            go run ./cmd/annbench report -builds "$s3/builds.tsv" -outcome -in "$(ls -d "$s3"/slot-*/rec | paste -sd, -)" -out "$s3/report" > "$s3/report.txt"
             tables+=("$s3/report/tables.md")
           fi
           git diff --exit-code ../bench-results/ann

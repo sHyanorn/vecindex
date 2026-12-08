@@ -49,11 +49,11 @@
 
 #### Builds
 
-| Build | vecindex commit | SHA-256 of its annbench |
-|---|---|---|
-| B0 | a000000000000000000000000000000000000000 | sha-of-b0 |
-| B1 | b111111111111111111111111111111111111111 | sha-of-b1 |
-| B2 | c222222222222222222222222222222222222222 | sha-of-b2 |
+| Build | vecindex commit | bench/ commit | SHA-256 of its annbench |
+|---|---|---|---|
+| B0 | a000000000000000000000000000000000000000 | f000000000000000000000000000000000000000 | sha-of-b0 |
+| B1 | b111111111111111111111111111111111111111 | f000000000000000000000000000000000000000 | sha-of-b1 |
+| B2 | c222222222222222222222222222222222222222 | f000000000000000000000000000000000000000 | sha-of-b2 |
 
 #### C1: B1 against B0
 
@@ -66,7 +66,7 @@
 | d2 | S3-B | 16 | 10 | 500 | 540 | 3, 3 | 1.080 | yes |
 | d2 | S3-B | 16 | 20 | 300 | 306 | 3, 3 | 1.020 | no |
 
-C1, B1 against B0: 5 of 6 points counted; median r 1.050 (at least 1.03: yes); 4 of 5 separated (at least two thirds: yes); median r per dataset d1 1.050, d2 1.050 (none below 1.00: yes); under half of their points counted: none. Outcome: accepted.
+C1, B1 against B0: 5 of 6 points counted; median r 1.050 (at least 1.03: yes); 4 of 5 separated (at least two thirds: yes); median r per dataset d1 1.050, d2 1.050 (each at least 1.00: yes); under half of their points counted: none. Outcome: accepted.
 
 #### C2: B2 against B1
 
@@ -79,4 +79,4 @@ C1, B1 against B0: 5 of 6 points counted; median r 1.050 (at least 1.03: yes); 4
 | d2 | S3-B | 16 | 10 | 540 | 545 | 3, 3 | 1.009 | no |
 | d2 | S3-B | 16 | 20 | 306 | 310 | 3, 3 | 1.013 | no |
 
-C2, B2 against B1: 6 of 6 points counted; median r 1.012 (at least 1.03: no); 1 of 6 separated (at least two thirds: no); median r per dataset d1 1.015, d2 1.011 (none below 1.00: yes); under half of their points counted: none. Outcome: rejected.
+C2, B2 against B1: 6 of 6 points counted; median r 1.012 (at least 1.03: no); 1 of 6 separated (at least two thirds: no); median r per dataset d1 1.015, d2 1.011 (each at least 1.00: yes); under half of their points counted: none. Outcome: rejected.
