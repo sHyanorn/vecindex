@@ -118,6 +118,6 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - Pruning can remove every link to a node, so a few nodes may be unreachable on layer 0 and never returned: 3 of 3,000 in one of the tests' data sets, built with M 4. Many identical vectors make this much worse: most copies of a vector may never be found.
 - Similarity is the inner product. For cosine, scale the vectors to unit length first.
 - The file holds the graph without the vectors, and `Read` and `View` need the rows the graph was built over: they check their count and dimension, not their values. `Build`, `Read` and `View` keep the caller's slice without copying it. `WriteTo`'s file starts with the bytes `recserve-hnsw-1\n`, kept because the format is pinned; `WriteAligned`'s starts with `vecindex-hnsw-2\n`. `View` needs a little-endian CPU.
-- Input is not validated further: a query must have the graph's dimension (a shorter one is scored on a prefix of each row, a longer one panics), and NaN values are not rejected.
+- Input is not validated further: `Search` returns nil for an empty graph or k <= 0 and otherwise panics on a query whose dimension is not the graph's, and NaN values are not rejected.
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
 - Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32; the figures do not carry to other CPUs. CI runs each Go benchmark once.

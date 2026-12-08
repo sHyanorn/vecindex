@@ -441,7 +441,8 @@ func sortedNear(dst, h []item) []item {
 // Search returns the k nodes with the highest inner product with q, best
 // first, ties to the lower ID, searching layer 0 with max(ef, k) results.
 // Nodes for which skip returns true are not returned; skip may be nil.
-// It panics if q does not have the index's dimension.
+// It returns nil for an empty index or k <= 0; otherwise it panics if q
+// does not have the index's dimension.
 func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
 	if x.n == 0 || k <= 0 {
 		return nil
