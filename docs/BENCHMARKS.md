@@ -62,7 +62,313 @@ M 16 and 32; efConstruction 500; ef 10, 20, 40, 80, 120, 200, 400, 600 and 800. 
 
 ## Results
 
-Filled from `bench-results/ann/` by `annbench report`.
+Two timed slots ran at vecindex 9fb226c, whose `hnsw` and `vec` packages equal v0.3.0's: A on glove-100-angular, B on nytimes-256-angular and yandex-200-cosine. `bench-results/ann/slot-A/` and `slot-B/` hold each slot's `machine.json` and `start-load.txt`; `rec/`, the records `annbench report` reads, which are the slot's timed passes (`timed-*.jsonl`) and copies of the untimed passes of its datasets from `bench-results/ann/rec/`, against which it checks them; and what `annbench report -in rec -out report > report.txt` writes there: `report.txt`, `report/tables.md` and the curves. CI runs that command on each slot and requires the same bytes, and requires this file to hold both `tables.md`, which follow at the end of this section.
+
+Every timed pass searched the graph of its untimed pass. The 705 timed passes of hnswlib, faiss and vecindex returned the untimed pass's IDs and so its recall, and coder/hnsw's 33 timed passes returned its recall.
+
+### Slots
+
+| Slot | Datasets | Time, UTC | Load at start over 1, 5 and 15 minutes | Valid timed passes | Single-query | Batch | Sentinel median, Go and Python |
+|---|---|---|---|---|---|---|---|
+| A | glove-100-angular | 2026-12-07 20:58:18 to 22:06:29 | 0.12, 0.98, 2.74 | 158 of 240 | 149 of 204 | 9 of 36 | 0.922 ms, 0.622 ms |
+| B | nytimes-256-angular, yandex-200-cosine | 2026-12-07 22:07:50 to 2026-12-08 00:48:24 | 0.26, 0.76, 0.91 | 299 of 498 | 271 of 432 | 28 of 66 | 1.071 ms, 0.737 ms |
+
+Both machine records show an Intel Core Ultra 7 256V with 8 logical CPUs, 12,250,772 kB of memory inside WSL, the kernel 6.18.58.1-microsoft-standard-WSL2, the Windows power scheme Balanced and Go 1.27.3. Every timed pass ran pinned to vCPU 2. Slot B's sentinel medians lie 16% (Go) and 18% (Python) above slot A's: the vCPU ran the same loops more slowly in slot B, so figures from different slots are not compared.
+
+Valid passes per repetition:
+
+| Slot | Rep 1 | Rep 2 | Rep 3 | Batch | Rep 4, run again | Rep 5, run again |
+|---|---|---|---|---|---|---|
+| A | 51 of 54 | 50 of 54 | 38 of 54 | 9 of 36 | 10 of 28 | 0 of 14 |
+| B | 68 of 106 | 71 of 106 | 72 of 106 | 28 of 66 | 44 of 73 | 16 of 41 |
+
+A pass is judged against the median of every timed pass of its slot and language, the passes run again included. The passes run again were chosen against the median of the passes before them, so the counts the slot printed while it ran differ from these.
+
+Valid single-query passes per implementation:
+
+| Dataset | vecindex | hnswlib | faiss | coder/hnsw |
+|---|---|---|---|---|
+| glove-100-angular | 48 of 67 | 46 of 68 | 55 of 69 | not run |
+| nytimes-256-angular | 47 of 74 | 36 of 81 | 51 of 70 | 17 of 33 |
+| yandex-200-cosine | 42 of 57 | 34 of 67 | 44 of 50 | not run |
+
+Of the invalid passes, all 82 in slot A and 161 of 199 in slot B had a mean sentinel above the median, that is, slower loops.
+
+### Points with fewer than three valid passes
+
+A single-query point with fewer than three valid passes is shown with the number it has, in the tables' Passes column; a point with none has no figure. Single-query points by their number of valid passes:
+
+| Dataset | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| glove-100-angular | 1 | 2 | 11 | 35 | 5 |
+| nytimes-256-angular | 2 | 4 | 18 | 37 | 0 |
+| yandex-200-cosine | 0 | 2 | 11 | 32 | 0 |
+
+- No valid pass: glove-100-angular hnswlib M 32 ef 600; nytimes-256-angular hnswlib M 16 ef 800 and M 32 ef 800.
+- One: glove-100-angular faiss M 32 ef 800 and vecindex M 32 ef 20; nytimes-256-angular hnswlib M 32 ef 20, 80, 400 and 600; yandex-200-cosine hnswlib M 16 ef 120 and 400.
+- Four: glove-100-angular faiss M 16 ef 40, 120 and 600 and M 32 ef 40 and 80. Each was run again at the end of slot A. The 42 passes run again there, 32 of them with a mean sentinel more than 5% above the median, raised the slot's Python median by 0.7%, and against it an earlier pass of each of these points became valid. Its figure is the median of four.
+
+### Batch passes
+
+One batch pass ran at every hnswlib and faiss point: 37 of 102 are valid, and none of hnswlib's 18 on glove-100-angular. A batch point whose pass is invalid has no figure, so the comparison with the single-query QPS (Timing) is made only where its pass is valid. A batch pass times one call, so its p50 and p99 read 0.0. At the points of the headline, the batch pass's QPS over the point's single-query QPS:
+
+| Dataset | Recall | hnswlib point | Its batch pass | faiss point | Its batch pass |
+|---|---|---|---|---|---|
+| glove-100-angular | 0.90 | M 32, ef 120 | invalid | M 32, ef 120 | invalid |
+| glove-100-angular | 0.95 | M 16, ef 600 | invalid | M 32, ef 400 | 1.028, not used |
+| nytimes-256-angular | 0.90 | M 16, ef 120 | 1.047, used | M 16, ef 120 | 1.051, used |
+| nytimes-256-angular | 0.95 | M 32, ef 200 | invalid | M 32, ef 200 | 1.065, used |
+| yandex-200-cosine | 0.90 | M 16, ef 80 | invalid | M 16, ef 80 | invalid |
+| yandex-200-cosine | 0.95 | M 32, ef 80 | 1.026, not used | M 16, ef 120 | invalid |
+
+### Headline
+
+vecindex's QPS over hnswlib's, from the rows "vecindex / hnswlib" below, with the range over the passes: on glove-100-angular 0.76 (0.74 to 0.78) at recall 0.90 and 0.73 (0.71 to 0.74) at 0.95; on nytimes-256-angular 0.78 (0.77 to 0.79), against hnswlib's batch pass, and 0.84 (0.82 to 0.86); on yandex-200-cosine 0.85 (0.84 to 0.87) and 0.66 (0.64 to 0.67). In five of the six, both reach the recall at the same M and ef. On yandex-200-cosine at 0.95, vecindex reaches 0.9483 at M 32 and ef 80, so its figure is its point at M 32 and ef 120 (recall 0.9663), and hnswlib's is its point at M 32 and ef 80 (0.9517).
+
+### Other work on the machine
+
+The other jobs on the machine were held during both slots; each slot started after their processes had ended and the load had met the start condition. Work outside WSL, which the load figures do not count, ran in both. In slot A, from 21:37 to 21:46 UTC: file reads and writes, about a dozen requests to GitHub's API and a git push. The passes that ran at least partly in those minutes, vecindex's last two at M 16 and nine at M 32 of repetition 3, faiss's repetition 3 at M 16 and 32 and its nine batch passes at M 16, are 20 of 38 valid; the slot's other passes, 138 of 202. In slot B, a git commit and push ended at 22:07:59 UTC, 9 s after the first process started and inside its 30 s preheat, before the first timed pass at 22:08:24.
+
+### Slot A: glove-100-angular
+
+![Recall@10 against QPS on glove-100-angular](../bench-results/ann/slot-A/report/glove-100-angular.svg)
+
+#### glove-100-angular
+
+| Implementation | Mode | M | ef | Recall@10 | QPS | QPS range | p50, µs | p99, µs | Passes |
+|---|---|---|---|---|---|---|---|---|---|
+| faiss | batch | 16 | 600 | 0.9481 | 806 | 806 to 806 | 0.0 | 0.0 | 1 |
+| faiss | batch | 16 | 800 | 0.9599 | 582 | 582 to 582 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 10 | 0.5966 | 16778 | 16778 to 16778 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 20 | 0.7160 | 10574 | 10574 to 10574 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 80 | 0.8819 | 3430 | 3430 to 3430 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 200 | 0.9457 | 1475 | 1475 to 1475 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 400 | 0.9763 | 785 | 785 to 785 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 600 | 0.9868 | 523 | 523 to 523 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 800 | 0.9916 | 392 | 392 to 392 | 0.0 | 0.0 | 1 |
+| faiss | single | 16 | 10 | 0.4976 | 24255 | 23696 to 24491 | 37.9 | 84.7 | 3 |
+| faiss | single | 16 | 20 | 0.6269 | 15450 | 14446 to 15561 | 59.9 | 121.4 | 3 |
+| faiss | single | 16 | 40 | 0.7322 | 9149 | 8796 to 9363 | 102.9 | 195.2 | 4 |
+| faiss | single | 16 | 80 | 0.8160 | 5191 | 5110 to 5207 | 184.7 | 326.2 | 3 |
+| faiss | single | 16 | 120 | 0.8521 | 3603 | 3529 to 3624 | 270.6 | 444.0 | 4 |
+| faiss | single | 16 | 200 | 0.8890 | 2230 | 2228 to 2282 | 441.0 | 688.8 | 3 |
+| faiss | single | 16 | 400 | 0.9302 | 1164 | 1160 to 1196 | 850.8 | 1367.5 | 3 |
+| faiss | single | 16 | 600 | 0.9481 | 778 | 761 to 797 | 1283.9 | 1903.5 | 4 |
+| faiss | single | 16 | 800 | 0.9599 | 584 | 573 to 594 | 1700.9 | 2548.8 | 3 |
+| faiss | single | 32 | 10 | 0.5966 | 16687 | 16467 to 16906 | 56.1 | 115.3 | 2 |
+| faiss | single | 32 | 20 | 0.7160 | 10342 | 10099 to 10451 | 91.5 | 177.4 | 3 |
+| faiss | single | 32 | 40 | 0.8113 | 6120 | 5960 to 6362 | 158.0 | 279.3 | 4 |
+| faiss | single | 32 | 80 | 0.8819 | 3393 | 3312 to 3488 | 292.7 | 466.2 | 4 |
+| faiss | single | 32 | 120 | 0.9140 | 2332 | 2311 to 2401 | 429.4 | 644.2 | 3 |
+| faiss | single | 32 | 200 | 0.9457 | 1497 | 1487 to 1507 | 673.2 | 956.3 | 2 |
+| faiss | single | 32 | 400 | 0.9763 | 763 | 762 to 780 | 1316.5 | 2040.8 | 3 |
+| faiss | single | 32 | 600 | 0.9868 | 524 | 512 to 532 | 1934.7 | 2773.1 | 3 |
+| faiss | single | 32 | 800 | 0.9916 | 395 | 395 to 395 | 2569.8 | 3382.0 | 1 |
+| hnswlib | single | 16 | 10 | 0.4937 | 31615 | 31567 to 32506 | 29.3 | 64.4 | 3 |
+| hnswlib | single | 16 | 20 | 0.6227 | 20608 | 20432 to 20839 | 45.3 | 93.3 | 3 |
+| hnswlib | single | 16 | 40 | 0.7293 | 12487 | 12043 to 12719 | 75.4 | 150.4 | 3 |
+| hnswlib | single | 16 | 80 | 0.8109 | 7332 | 7296 to 7350 | 131.5 | 235.5 | 3 |
+| hnswlib | single | 16 | 120 | 0.8492 | 5258 | 5130 to 5348 | 184.3 | 309.8 | 3 |
+| hnswlib | single | 16 | 200 | 0.8890 | 3289 | 3212 to 3370 | 298.7 | 461.4 | 3 |
+| hnswlib | single | 16 | 400 | 0.9328 | 1766 | 1745 to 1790 | 562.1 | 869.0 | 3 |
+| hnswlib | single | 16 | 600 | 0.9522 | 1186 | 1176 to 1218 | 837.2 | 1314.1 | 3 |
+| hnswlib | single | 16 | 800 | 0.9632 | 856 | 854 to 868 | 1174.8 | 1763.3 | 3 |
+| hnswlib | single | 32 | 10 | 0.5998 | 19082 | 18765 to 19434 | 49.0 | 103.3 | 3 |
+| hnswlib | single | 32 | 20 | 0.7158 | 12568 | 12440 to 12696 | 75.0 | 152.5 | 2 |
+| hnswlib | single | 32 | 40 | 0.8067 | 7490 | 7380 to 7601 | 128.0 | 240.9 | 2 |
+| hnswlib | single | 32 | 80 | 0.8767 | 4339 | 4337 to 4341 | 225.4 | 378.8 | 2 |
+| hnswlib | single | 32 | 120 | 0.9100 | 3026 | 2972 to 3081 | 326.0 | 530.4 | 2 |
+| hnswlib | single | 32 | 200 | 0.9424 | 1914 | 1866 to 1962 | 521.3 | 803.9 | 2 |
+| hnswlib | single | 32 | 400 | 0.9738 | 1009 | 1005 to 1025 | 995.0 | 1566.3 | 3 |
+| hnswlib | single | 32 | 800 | 0.9908 | 487 | 484 to 487 | 2099.8 | 3116.3 | 3 |
+| vecindex | single | 16 | 10 | 0.4950 | 25764 | 25148 to 25772 | 35.9 | 79.5 | 3 |
+| vecindex | single | 16 | 20 | 0.6238 | 15191 | 15060 to 15514 | 61.3 | 131.7 | 3 |
+| vecindex | single | 16 | 40 | 0.7293 | 8839 | 8724 to 9066 | 107.6 | 212.3 | 3 |
+| vecindex | single | 16 | 80 | 0.8109 | 5120 | 5112 to 5154 | 189.4 | 338.2 | 3 |
+| vecindex | single | 16 | 120 | 0.8487 | 3651 | 3545 to 3672 | 268.2 | 453.8 | 3 |
+| vecindex | single | 16 | 200 | 0.8886 | 2329 | 2304 to 2353 | 425.9 | 671.8 | 2 |
+| vecindex | single | 16 | 400 | 0.9326 | 1234 | 1208 to 1269 | 808.3 | 1235.4 | 3 |
+| vecindex | single | 16 | 600 | 0.9522 | 866 | 859 to 873 | 1157.6 | 1723.1 | 2 |
+| vecindex | single | 16 | 800 | 0.9628 | 656 | 654 to 657 | 1527.3 | 2287.3 | 2 |
+| vecindex | single | 32 | 10 | 0.5990 | 15809 | 15518 to 16133 | 59.2 | 126.7 | 3 |
+| vecindex | single | 32 | 20 | 0.7152 | 9970 | 9970 to 9970 | 94.8 | 187.5 | 1 |
+| vecindex | single | 32 | 40 | 0.8073 | 5661 | 5626 to 5787 | 170.2 | 320.3 | 3 |
+| vecindex | single | 32 | 80 | 0.8776 | 3307 | 3177 to 3336 | 298.1 | 506.3 | 3 |
+| vecindex | single | 32 | 120 | 0.9107 | 2307 | 2289 to 2325 | 432.2 | 696.0 | 2 |
+| vecindex | single | 32 | 200 | 0.9430 | 1450 | 1431 to 1504 | 694.0 | 1110.9 | 3 |
+| vecindex | single | 32 | 400 | 0.9738 | 779 | 763 to 780 | 1292.0 | 2063.3 | 3 |
+| vecindex | single | 32 | 600 | 0.9849 | 537 | 534 to 552 | 1888.3 | 2797.9 | 3 |
+| vecindex | single | 32 | 800 | 0.9907 | 413 | 398 to 415 | 2448.8 | 3810.9 | 3 |
+
+#### QPS at recall
+
+| Dataset | Implementation | QPS at 0.90 | QPS at 0.95 |
+|---|---|---|---|
+| glove-100-angular | faiss | 2332 (single, M 32, ef 120) | 763 (single, M 32, ef 400) |
+| glove-100-angular | hnswlib | 3026 (single, M 32, ef 120) | 1186 (single, M 16, ef 600) |
+| glove-100-angular | vecindex | 2307 (single, M 32, ef 120) | 866 (single, M 16, ef 600) |
+| glove-100-angular | vecindex / hnswlib | 0.76 (0.74 to 0.78) | 0.73 (0.71 to 0.74) |
+### Slot B: nytimes-256-angular and yandex-200-cosine
+
+![Recall@10 against QPS on nytimes-256-angular](../bench-results/ann/slot-B/report/nytimes-256-angular.svg)
+
+![Recall@10 against QPS on yandex-200-cosine](../bench-results/ann/slot-B/report/yandex-200-cosine.svg)
+
+#### nytimes-256-angular
+
+| Implementation | Mode | M | ef | Recall@10 | QPS | QPS range | p50, µs | p99, µs | Passes |
+|---|---|---|---|---|---|---|---|---|---|
+| coder-hnsw | single | 16 | 10 | 0.5124 | 2660 | 2630 to 2689 | 346.3 | 737.4 | 2 |
+| coder-hnsw | single | 16 | 20 | 0.6082 | 1539 | 1476 to 1539 | 607.6 | 1266.4 | 3 |
+| coder-hnsw | single | 16 | 40 | 0.6885 | 745 | 744 to 746 | 1255.0 | 2516.2 | 2 |
+| coder-hnsw | single | 16 | 80 | 0.7493 | 403 | 395 to 411 | 2366.8 | 4247.5 | 2 |
+| coder-hnsw | single | 16 | 120 | 0.7791 | 272 | 271 to 272 | 3550.5 | 6197.1 | 2 |
+| coder-hnsw | single | 16 | 200 | 0.8124 | 158 | 152 to 161 | 6101.6 | 17725.0 | 3 |
+| coder-hnsw | single | 16 | 400 | 0.8471 | 77 | 75 to 78 | 12822.1 | 33681.5 | 3 |
+| faiss | batch | 16 | 40 | 0.8455 | 7297 | 7297 to 7297 | 0.0 | 0.0 | 1 |
+| faiss | batch | 16 | 80 | 0.8970 | 4166 | 4166 to 4166 | 0.0 | 0.0 | 1 |
+| faiss | batch | 16 | 120 | 0.9144 | 2924 | 2924 to 2924 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 10 | 0.7691 | 12427 | 12427 to 12427 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 20 | 0.8498 | 7640 | 7640 to 7640 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 40 | 0.8993 | 4265 | 4265 to 4265 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 80 | 0.9332 | 2464 | 2464 to 2464 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 200 | 0.9639 | 1059 | 1059 to 1059 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 400 | 0.9817 | 528 | 528 to 528 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 800 | 0.9930 | 268 | 268 to 268 | 0.0 | 0.0 | 1 |
+| faiss | single | 16 | 10 | 0.6509 | 18992 | 18615 to 19284 | 48.6 | 106.3 | 3 |
+| faiss | single | 16 | 20 | 0.7692 | 12015 | 12012 to 12018 | 77.2 | 160.6 | 2 |
+| faiss | single | 16 | 40 | 0.8455 | 7170 | 7139 to 7244 | 130.8 | 256.6 | 3 |
+| faiss | single | 16 | 80 | 0.8970 | 4138 | 3966 to 4152 | 231.9 | 419.3 | 3 |
+| faiss | single | 16 | 120 | 0.9144 | 2782 | 2781 to 2861 | 349.3 | 580.5 | 3 |
+| faiss | single | 16 | 200 | 0.9328 | 1775 | 1708 to 1785 | 559.9 | 858.7 | 3 |
+| faiss | single | 16 | 400 | 0.9559 | 904 | 870 to 906 | 1131.8 | 1691.7 | 3 |
+| faiss | single | 16 | 600 | 0.9680 | 588 | 583 to 595 | 1731.7 | 2403.4 | 3 |
+| faiss | single | 16 | 800 | 0.9753 | 430 | 426 to 435 | 2373.7 | 3252.3 | 3 |
+| faiss | single | 32 | 10 | 0.7691 | 11794 | 11683 to 11906 | 79.3 | 166.0 | 2 |
+| faiss | single | 32 | 20 | 0.8498 | 7329 | 7225 to 7434 | 128.9 | 256.5 | 2 |
+| faiss | single | 32 | 40 | 0.8993 | 4375 | 4275 to 4413 | 222.4 | 393.4 | 3 |
+| faiss | single | 32 | 80 | 0.9332 | 2364 | 2350 to 2415 | 421.1 | 696.5 | 3 |
+| faiss | single | 32 | 120 | 0.9479 | 1665 | 1572 to 1687 | 610.8 | 849.5 | 3 |
+| faiss | single | 32 | 200 | 0.9639 | 995 | 994 to 1025 | 1027.0 | 1536.6 | 3 |
+| faiss | single | 32 | 400 | 0.9817 | 528 | 521 to 537 | 1969.8 | 2423.4 | 3 |
+| faiss | single | 32 | 600 | 0.9891 | 345 | 343 to 356 | 2990.6 | 4080.6 | 3 |
+| faiss | single | 32 | 800 | 0.9930 | 268 | 260 to 268 | 3886.9 | 5198.4 | 3 |
+| hnswlib | batch | 16 | 10 | 0.6221 | 23508 | 23508 to 23508 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 16 | 20 | 0.7513 | 14425 | 14425 to 14425 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 16 | 80 | 0.8898 | 5102 | 5102 to 5102 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 16 | 120 | 0.9123 | 3669 | 3669 to 3669 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 16 | 800 | 0.9731 | 601 | 601 to 601 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 20 | 0.8508 | 8139 | 8139 to 8139 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 40 | 0.8987 | 4965 | 4965 to 4965 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 400 | 0.9791 | 647 | 647 to 647 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 600 | 0.9873 | 426 | 426 to 426 | 0.0 | 0.0 | 1 |
+| hnswlib | single | 16 | 10 | 0.6221 | 22388 | 21771 to 22414 | 41.5 | 89.3 | 3 |
+| hnswlib | single | 16 | 20 | 0.7513 | 13797 | 13700 to 13854 | 67.3 | 139.1 | 3 |
+| hnswlib | single | 16 | 40 | 0.8389 | 8328 | 8323 to 8330 | 112.7 | 222.0 | 3 |
+| hnswlib | single | 16 | 80 | 0.8898 | 4910 | 4789 to 4977 | 195.9 | 359.7 | 3 |
+| hnswlib | single | 16 | 120 | 0.9123 | 3503 | 3472 to 3534 | 279.4 | 478.3 | 2 |
+| hnswlib | single | 16 | 200 | 0.9312 | 2265 | 2224 to 2276 | 440.8 | 687.3 | 3 |
+| hnswlib | single | 16 | 400 | 0.9540 | 1194 | 1191 to 1197 | 854.8 | 1294.3 | 2 |
+| hnswlib | single | 16 | 600 | 0.9656 | 791 | 781 to 793 | 1295.6 | 1982.2 | 3 |
+| hnswlib | single | 32 | 10 | 0.7704 | 12886 | 12858 to 12914 | 72.4 | 151.7 | 2 |
+| hnswlib | single | 32 | 20 | 0.8508 | 8013 | 8013 to 8013 | 116.8 | 241.4 | 1 |
+| hnswlib | single | 32 | 40 | 0.8987 | 4977 | 4972 to 5008 | 194.7 | 351.5 | 3 |
+| hnswlib | single | 32 | 80 | 0.9300 | 2801 | 2801 to 2801 | 354.1 | 584.3 | 1 |
+| hnswlib | single | 32 | 120 | 0.9443 | 1973 | 1943 to 1990 | 511.5 | 779.9 | 3 |
+| hnswlib | single | 32 | 200 | 0.9614 | 1248 | 1239 to 1258 | 829.5 | 1096.1 | 2 |
+| hnswlib | single | 32 | 400 | 0.9791 | 628 | 628 to 628 | 1660.9 | 2477.2 | 1 |
+| hnswlib | single | 32 | 600 | 0.9873 | 429 | 429 to 429 | 2442.0 | 3477.2 | 1 |
+| vecindex | single | 16 | 10 | 0.6272 | 19933 | 19907 to 19958 | 46.3 | 104.0 | 2 |
+| vecindex | single | 16 | 20 | 0.7514 | 12019 | 12001 to 12069 | 77.7 | 162.7 | 3 |
+| vecindex | single | 16 | 40 | 0.8380 | 6958 | 6939 to 7035 | 135.6 | 267.9 | 3 |
+| vecindex | single | 16 | 80 | 0.8899 | 4013 | 3967 to 4058 | 240.8 | 443.8 | 2 |
+| vecindex | single | 16 | 120 | 0.9099 | 2879 | 2819 to 2904 | 341.9 | 573.7 | 3 |
+| vecindex | single | 16 | 200 | 0.9295 | 1838 | 1819 to 1845 | 548.5 | 857.6 | 3 |
+| vecindex | single | 16 | 400 | 0.9521 | 949 | 944 to 954 | 1082.8 | 1432.8 | 3 |
+| vecindex | single | 16 | 600 | 0.9635 | 642 | 632 to 646 | 1608.5 | 2355.1 | 3 |
+| vecindex | single | 16 | 800 | 0.9714 | 479 | 477 to 491 | 2158.5 | 3019.0 | 3 |
+| vecindex | single | 32 | 10 | 0.7653 | 11894 | 11785 to 12004 | 78.2 | 169.4 | 2 |
+| vecindex | single | 32 | 20 | 0.8478 | 7303 | 7295 to 7312 | 129.0 | 268.3 | 2 |
+| vecindex | single | 32 | 40 | 0.8967 | 4316 | 4284 to 4337 | 225.1 | 403.5 | 3 |
+| vecindex | single | 32 | 80 | 0.9295 | 2417 | 2410 to 2424 | 413.4 | 667.3 | 2 |
+| vecindex | single | 32 | 120 | 0.9440 | 1690 | 1683 to 1698 | 598.9 | 910.8 | 2 |
+| vecindex | single | 32 | 200 | 0.9608 | 1050 | 1036 to 1064 | 982.1 | 1325.5 | 2 |
+| vecindex | single | 32 | 400 | 0.9783 | 549 | 538 to 550 | 1913.1 | 2443.6 | 3 |
+| vecindex | single | 32 | 600 | 0.9867 | 367 | 366 to 376 | 2841.0 | 3602.6 | 3 |
+| vecindex | single | 32 | 800 | 0.9912 | 278 | 277 to 285 | 3773.4 | 4627.1 | 3 |
+
+#### yandex-200-cosine
+
+| Implementation | Mode | M | ef | Recall@10 | QPS | QPS range | p50, µs | p99, µs | Passes |
+|---|---|---|---|---|---|---|---|---|---|
+| faiss | batch | 16 | 400 | 0.9886 | 976 | 976 to 976 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 40 | 0.8932 | 5822 | 5822 to 5822 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 80 | 0.9475 | 3220 | 3220 to 3220 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 120 | 0.9677 | 2300 | 2300 to 2300 | 0.0 | 0.0 | 1 |
+| faiss | batch | 32 | 200 | 0.9814 | 1474 | 1474 to 1474 | 0.0 | 0.0 | 1 |
+| faiss | single | 16 | 10 | 0.5913 | 17294 | 16871 to 17488 | 53.9 | 114.7 | 3 |
+| faiss | single | 16 | 20 | 0.7394 | 11195 | 11181 to 11223 | 83.8 | 174.2 | 3 |
+| faiss | single | 16 | 40 | 0.8513 | 7088 | 7010 to 7214 | 134.7 | 257.8 | 3 |
+| faiss | single | 16 | 80 | 0.9212 | 4044 | 4033 to 4111 | 240.5 | 454.1 | 3 |
+| faiss | single | 16 | 120 | 0.9518 | 2897 | 2807 to 2902 | 339.9 | 616.0 | 3 |
+| faiss | single | 16 | 200 | 0.9742 | 1851 | 1792 to 1876 | 532.3 | 928.3 | 3 |
+| faiss | single | 16 | 400 | 0.9886 | 974 | 931 to 984 | 1018.0 | 1643.8 | 3 |
+| faiss | single | 16 | 600 | 0.9923 | 659 | 651 to 667 | 1511.3 | 2167.1 | 2 |
+| faiss | single | 32 | 10 | 0.6679 | 13510 | 13155 to 13753 | 68.9 | 146.2 | 3 |
+| faiss | single | 32 | 20 | 0.8039 | 9030 | 8850 to 9100 | 105.5 | 204.1 | 3 |
+| faiss | single | 32 | 40 | 0.8932 | 5558 | 5519 to 5630 | 174.3 | 315.0 | 3 |
+| faiss | single | 32 | 80 | 0.9475 | 3179 | 3125 to 3256 | 307.7 | 519.9 | 3 |
+| faiss | single | 32 | 120 | 0.9677 | 2258 | 2209 to 2264 | 434.1 | 787.1 | 3 |
+| faiss | single | 32 | 200 | 0.9814 | 1445 | 1392 to 1463 | 684.2 | 1056.5 | 3 |
+| faiss | single | 32 | 400 | 0.9934 | 767 | 766 to 776 | 1287.1 | 2028.3 | 3 |
+| hnswlib | batch | 16 | 600 | 0.9928 | 994 | 994 to 994 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 20 | 0.8017 | 10612 | 10612 to 10612 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 80 | 0.9517 | 3832 | 3832 to 3832 | 0.0 | 0.0 | 1 |
+| hnswlib | batch | 32 | 120 | 0.9712 | 2751 | 2751 to 2751 | 0.0 | 0.0 | 1 |
+| hnswlib | single | 16 | 10 | 0.5804 | 22298 | 22235 to 22361 | 42.3 | 86.3 | 2 |
+| hnswlib | single | 16 | 20 | 0.7268 | 14270 | 14256 to 14284 | 65.3 | 132.5 | 2 |
+| hnswlib | single | 16 | 40 | 0.8450 | 9250 | 9097 to 9361 | 102.1 | 197.1 | 3 |
+| hnswlib | single | 16 | 80 | 0.9194 | 5497 | 5394 to 5579 | 175.4 | 322.6 | 3 |
+| hnswlib | single | 16 | 120 | 0.9424 | 3960 | 3960 to 3960 | 245.4 | 448.8 | 1 |
+| hnswlib | single | 16 | 200 | 0.9691 | 2528 | 2498 to 2577 | 386.7 | 715.6 | 3 |
+| hnswlib | single | 16 | 400 | 0.9865 | 1399 | 1399 to 1399 | 703.8 | 1190.4 | 1 |
+| hnswlib | single | 16 | 600 | 0.9928 | 983 | 981 to 984 | 1008.4 | 1623.9 | 2 |
+| hnswlib | single | 32 | 10 | 0.6736 | 15013 | 14883 to 15142 | 62.5 | 139.5 | 2 |
+| hnswlib | single | 32 | 20 | 0.8017 | 10172 | 10151 to 10193 | 94.0 | 181.2 | 2 |
+| hnswlib | single | 32 | 40 | 0.8932 | 6319 | 6317 to 6321 | 153.4 | 284.5 | 2 |
+| hnswlib | single | 32 | 80 | 0.9517 | 3734 | 3716 to 3809 | 260.7 | 458.0 | 3 |
+| hnswlib | single | 32 | 120 | 0.9712 | 2657 | 2652 to 2662 | 367.7 | 633.1 | 2 |
+| hnswlib | single | 32 | 200 | 0.9860 | 1751 | 1742 to 1764 | 560.0 | 979.5 | 3 |
+| hnswlib | single | 32 | 400 | 0.9945 | 967 | 949 to 977 | 1019.8 | 1665.7 | 3 |
+| vecindex | single | 16 | 10 | 0.5748 | 21637 | 21546 to 21727 | 42.7 | 94.5 | 2 |
+| vecindex | single | 16 | 20 | 0.7185 | 13548 | 13446 to 13673 | 68.7 | 143.7 | 3 |
+| vecindex | single | 16 | 40 | 0.8384 | 7974 | 7900 to 8050 | 118.7 | 234.3 | 3 |
+| vecindex | single | 16 | 80 | 0.9205 | 4690 | 4684 to 4714 | 205.5 | 370.9 | 3 |
+| vecindex | single | 16 | 120 | 0.9447 | 3351 | 3301 to 3412 | 291.5 | 498.0 | 3 |
+| vecindex | single | 16 | 200 | 0.9688 | 2185 | 2182 to 2222 | 446.5 | 815.6 | 3 |
+| vecindex | single | 16 | 400 | 0.9888 | 1204 | 1189 to 1215 | 816.8 | 1247.0 | 3 |
+| vecindex | single | 16 | 600 | 0.9942 | 846 | 810 to 852 | 1176.3 | 1669.4 | 3 |
+| vecindex | single | 32 | 10 | 0.6589 | 15300 | 15177 to 15423 | 60.8 | 139.3 | 2 |
+| vecindex | single | 32 | 20 | 0.7956 | 9928 | 9853 to 9953 | 95.2 | 192.5 | 3 |
+| vecindex | single | 32 | 40 | 0.8906 | 5936 | 5869 to 6010 | 163.0 | 309.0 | 3 |
+| vecindex | single | 32 | 80 | 0.9483 | 3408 | 3389 to 3449 | 288.1 | 504.7 | 3 |
+| vecindex | single | 32 | 120 | 0.9663 | 2459 | 2432 to 2473 | 398.6 | 670.1 | 3 |
+| vecindex | single | 32 | 200 | 0.9831 | 1588 | 1551 to 1624 | 620.8 | 1061.5 | 2 |
+| vecindex | single | 32 | 400 | 0.9934 | 870 | 864 to 872 | 1134.8 | 1853.4 | 3 |
+
+#### QPS at recall
+
+| Dataset | Implementation | QPS at 0.90 | QPS at 0.95 |
+|---|---|---|---|
+| nytimes-256-angular | coder-hnsw | not reached | not reached |
+| nytimes-256-angular | faiss | 2924 (batch, M 16, ef 120) | 1059 (batch, M 32, ef 200) |
+| nytimes-256-angular | hnswlib | 3669 (batch, M 16, ef 120) | 1248 (single, M 32, ef 200) |
+| nytimes-256-angular | vecindex | 2879 (single, M 16, ef 120) | 1050 (single, M 32, ef 200) |
+| nytimes-256-angular | vecindex / hnswlib | 0.78 (0.77 to 0.79) | 0.84 (0.82 to 0.86) |
+| yandex-200-cosine | faiss | 4044 (single, M 16, ef 80) | 2897 (single, M 16, ef 120) |
+| yandex-200-cosine | hnswlib | 5497 (single, M 16, ef 80) | 3734 (single, M 32, ef 80) |
+| yandex-200-cosine | vecindex | 4690 (single, M 16, ef 80) | 2459 (single, M 32, ef 120) |
+| yandex-200-cosine | vecindex / hnswlib | 0.85 (0.84 to 0.87) | 0.66 (0.64 to 0.67) |
 
 ## Limits
 
@@ -72,4 +378,5 @@ Filled from `bench-results/ann/` by `annbench report`.
 - On glove-100-angular at ef 10 to 40, recall here lies above ann-benchmarks' published points, by 0.126 for faiss at ef 10; ann-benchmarks' own rule, applied to vecindex's IDs with its own file's distances, gives the recall found here, so the difference lies in the published runs (D015).
 - coder/hnsw is built and timed on nytimes-256-angular at M 16 only: its build at M 32 was stopped at the 3 h cap with no index written, and it was not built on glove-100-angular and yandex-200-cosine. `annbench report` lists only the implementations with points, so coder/hnsw appears at nytimes-256-angular M 16 only (D015).
 - A pinned vCPU is checked from the process's allowed CPUs; that the order of implementations rotated and that invalid passes ran again is up to the slot's script.
+- A pass is judged against the median of every timed pass of its slot and language, so the passes run again at the end of a slot can change which earlier passes are valid, and a point can end with more than three valid passes.
 - The Python comparators' times include the cost of a call from Python, as ann-benchmarks' do.
