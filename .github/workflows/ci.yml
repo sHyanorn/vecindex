@@ -54,3 +54,13 @@ jobs:
         run: |
           go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv
           git diff --exit-code ../bench-results/ann/ci-recall.tsv
+      # The timed slots' reports, tables and curves from their records, and the
+      # tables in docs/BENCHMARKS.md.
+      - name: Result tables
+        run: |
+          for d in ../bench-results/ann/slot-*/; do
+            go run ./cmd/annbench report -in "$d/rec" -out "$d/report" > "$d/report.txt"
+          done
+          git diff --exit-code ../bench-results/ann
+          test -z "$(git ls-files --others ../bench-results/ann)"
+          python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' ../bench-results/ann/slot-*/report/tables.md
