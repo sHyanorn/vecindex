@@ -5,9 +5,9 @@
 Approximate nearest neighbor search in Go: an HNSW graph (Malkov and Yashunin, arXiv:1603.09320) searched by float32 inner product, or by a distance the caller gives, such as one over int8 or binary codes of the rows.
 
 - **Float32 search and the `WriteTo` file format kept bit for bit since v0.1.0.** A hash test checks this on one configuration: a graph over 5,000 fixed vectors, the SHA-256 of its file and of the hits of 100 queries in six search settings, against values taken with the code of [recserve](https://github.com/sHyanorn/recserve) that the module started from. CI runs it on amd64, with and without AVX2, and on arm64.
-- **Dot-product kernels equal their fixed-order definitions to the bit**, in Go and in AVX2 and FMA assembly, for lengths 0 to 300 and under fuzzing; the int8 kernel equals the exact sum wrapped into int32.
+- **Dot-product kernels equal their fixed-order definitions to the bit**, in Go and in AVX2 and FMA assembly, for lengths 0 to 300 and under fuzzing; `Dot32Rows` equals `Dot32` on every row; the int8 kernel equals the exact sum wrapped into int32.
 - **Recall@10 of 0.9265 at ef 40 and 0.9921 at ef 200** against exact search on FiQA's 57,638 documents (Pyserini's BGE-base-en-v1.5 vectors, one graph), measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0 (its D038 and D040). With int8 codes steering the search and every candidate rescored exactly, it is 0.9259 and 0.9921.
-- **0.66 to 0.85 times hnswlib's queries per second at recall@10 0.90 and 0.95, on one thread.** vecindex's QPS over hnswlib v0.9.0's, with the range over the valid timed passes: glove-100-angular 0.76 (0.74 to 0.78) at 0.90 and 0.73 (0.71 to 0.74) at 0.95, nytimes-256-angular 0.78 (0.77 to 0.79) and 0.84 (0.82 to 0.86), yandex-200-cosine 0.85 (0.84 to 0.87) and 0.66 (0.64 to 0.67). hnswlib is called from Python, one query per call, and its times include that call's cost, as in ann-benchmarks; on nytimes-256-angular at 0.90 its figure is its pass of all queries in one call, which ran 4.7% faster. One thread pinned to one vCPU of an Intel Core Ultra 7 256V laptop under WSL 2, M 16 and 32, efConstruction 500; tables and curves in [Speed](#speed).
+- **0.76 to 1.11 times hnswlib's queries per second at recall@10 0.90 and 0.95, on one thread, at 8c689cc.** vecindex's QPS over hnswlib v0.9.0's, with the range over the passes: glove-100-angular 0.99 (0.98 to 1.01) at 0.90 and 1.00 (0.97 to 1.01) at 0.95, nytimes-256-angular 1.05 (1.04 to 1.06) and 1.11 (1.07 to 1.14), yandex-200-cosine 1.03 (1.00 to 1.06) and 0.76 (0.75 to 0.77), the latter against hnswlib's pass of all queries in one call; v0.3.0's search, timed in the same slots, ran at 0.63 to 0.87 times. An Intel Core Ultra 7 256V laptop under WSL 2; tables and curves in [Speed](#speed).
 - **Searches a graph in place, such as from a file the caller maps into memory.** `View` serves a graph written by `WriteAligned` without copying it into the heap and, in the hash test's six search settings, returns the same hits as the graph it was written from, also from a file mapped read-only on Linux.
 
 ```mermaid
@@ -81,33 +81,32 @@ CI runs gofmt, go vet and the race tests on amd64 and arm64, the tests once more
 
 ## Speed
 
-Recall@10 against queries per second on one thread, beside hnswlib v0.9.0, faiss-cpu 1.16.0's HNSW and coder/hnsw at 36cab60, measured with the nested module `bench/` (D012) under the protocol of docs/BENCHMARKS.md, which was committed before the first timed pass, with later amendments recorded in D015, and lists every point, the points with fewer than three valid passes and the batch passes. vecindex was measured at 9fb226c, whose `hnsw` and `vec` packages equal v0.3.0's. Each process ran pinned to one vCPU of an Intel Core Ultra 7 256V laptop under WSL 2, on one thread. glove-100-angular ran in one timed slot, nytimes-256-angular and yandex-200-cosine in a second, and figures are compared within one dataset and slot only.
+Recall@10 against queries per second on one thread pinned to one vCPU, beside hnswlib v0.9.0, measured by `bench/` (D012) under docs/BENCHMARKS.md's protocol; that file lists every point, and S1's slots with faiss and coder/hnsw. S3's two timed slots, on 2026-12-09, ran three builds: vecindex-B0, 30ece5f, whose `hnsw` and `vec` equal v0.3.0's; B1, b49d6a7, with batched distances and row prefetch (D016); B2, 8c689cc, which adds a prefetch of the next candidate's list (D017). Both changes were accepted under a rule fixed before the first timed pass (D018): median QPS ratio 1.155 for B1 over B0, 1.094 for B2 over B1. glove-100-angular ran in one slot, nytimes-256-angular and yandex-200-cosine in a second; figures are compared within one dataset and slot only.
 
-QPS at recall r is an implementation's largest QPS, over M 16 and 32 and ef 10 to 800, at a recall of at least r. hnswlib and faiss are called from Python, one query per call, and their times include that call's cost, as in ann-benchmarks. "batch" marks a Python comparator's pass of all queries in one call, which counts where it was valid and ran more than 3% faster than its single-query passes. coder/hnsw ran on nytimes-256-angular at M 16 only.
+QPS at recall r is an implementation's largest QPS, over M 16 and 32 and ef 10 to 800, at a recall of at least r. hnswlib's times include the cost of a call from Python. "batch" marks its pass of all queries in one call, used where valid and more than 3% faster than its single-query passes.
 
 | Dataset | Implementation | QPS at 0.90 | QPS at 0.95 |
 |---|---|---|---|
-| glove-100-angular | faiss | 2332 (single, M 32, ef 120) | 763 (single, M 32, ef 400) |
-| glove-100-angular | hnswlib | 3026 (single, M 32, ef 120) | 1186 (single, M 16, ef 600) |
-| glove-100-angular | vecindex | 2307 (single, M 32, ef 120) | 866 (single, M 16, ef 600) |
-| glove-100-angular | vecindex / hnswlib | 0.76 (0.74 to 0.78) | 0.73 (0.71 to 0.74) |
-| nytimes-256-angular | coder-hnsw | not reached | not reached |
-| nytimes-256-angular | faiss | 2924 (batch, M 16, ef 120) | 1059 (batch, M 32, ef 200) |
-| nytimes-256-angular | hnswlib | 3669 (batch, M 16, ef 120) | 1248 (single, M 32, ef 200) |
-| nytimes-256-angular | vecindex | 2879 (single, M 16, ef 120) | 1050 (single, M 32, ef 200) |
-| nytimes-256-angular | vecindex / hnswlib | 0.78 (0.77 to 0.79) | 0.84 (0.82 to 0.86) |
-| yandex-200-cosine | faiss | 4044 (single, M 16, ef 80) | 2897 (single, M 16, ef 120) |
-| yandex-200-cosine | hnswlib | 5497 (single, M 16, ef 80) | 3734 (single, M 32, ef 80) |
-| yandex-200-cosine | vecindex | 4690 (single, M 16, ef 80) | 2459 (single, M 32, ef 120) |
-| yandex-200-cosine | vecindex / hnswlib | 0.85 (0.84 to 0.87) | 0.66 (0.64 to 0.67) |
+| glove-100-angular | hnswlib | 3032 (single, M 32, ef 120) | 1168 (single, M 16, ef 600) |
+| glove-100-angular | vecindex-B0 | 2291 (single, M 32, ef 120) | 831 (single, M 16, ef 600) |
+| glove-100-angular | vecindex-B2 | 3016 (single, M 32, ef 120) | 1164 (single, M 16, ef 600) |
+| glove-100-angular | vecindex-B2 / hnswlib | 0.99 (0.98 to 1.01) | 1.00 (0.97 to 1.01) |
+| nytimes-256-angular | hnswlib | 3751 (single, M 16, ef 120) | 1288 (single, M 32, ef 200) |
+| nytimes-256-angular | vecindex-B0 | 3034 (single, M 16, ef 120) | 1124 (single, M 32, ef 200) |
+| nytimes-256-angular | vecindex-B2 | 3934 (single, M 16, ef 120) | 1435 (single, M 32, ef 200) |
+| nytimes-256-angular | vecindex-B2 / hnswlib | 1.05 (1.04 to 1.06) | 1.11 (1.07 to 1.14) |
+| yandex-200-cosine | hnswlib | 5864 (single, M 16, ef 80) | 4137 (batch, M 32, ef 80) |
+| yandex-200-cosine | vecindex-B0 | 4968 (single, M 16, ef 80) | 2587 (single, M 32, ef 120) |
+| yandex-200-cosine | vecindex-B2 | 6059 (single, M 16, ef 80) | 3148 (single, M 32, ef 120) |
+| yandex-200-cosine | vecindex-B2 / hnswlib | 1.03 (1.00 to 1.06) | 0.76 (0.75 to 0.77) |
 
-![Recall@10 against QPS on glove-100-angular](bench-results/ann/slot-A/report/glove-100-angular.svg)
+![Recall@10 against QPS on glove-100-angular](bench-results/ann/s3/report/glove-100-angular.svg)
 
-![Recall@10 against QPS on nytimes-256-angular](bench-results/ann/slot-B/report/nytimes-256-angular.svg)
+![Recall@10 against QPS on nytimes-256-angular](bench-results/ann/s3/report/nytimes-256-angular.svg)
 
-![Recall@10 against QPS on yandex-200-cosine](bench-results/ann/slot-B/report/yandex-200-cosine.svg)
+![Recall@10 against QPS on yandex-200-cosine](bench-results/ann/s3/report/yandex-200-cosine.svg)
 
-In `bench/`, `go run ./cmd/annbench report -in ../bench-results/ann/slot-A/rec -out ../bench-results/ann/slot-A/report` writes slot A's tables and curves from its records, as CI does for both slots.
+The rows come from S3's tables in docs/BENCHMARKS.md, which CI regenerates from the records with the curves.
 
 Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times articles from the UCI Machine Learning Repository's Bag of Words data (Newman, 2008), CC BY 4.0, as ann-benchmarks' nytimes-256-angular; Yandex Text-to-Image, via VIBE, CC BY 4.0.
 
@@ -120,4 +119,6 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - The file holds the graph without the vectors, and `Read` and `View` need the rows the graph was built over: they check their count and dimension, not their values. `Build`, `Read` and `View` keep the caller's slice without copying it. `WriteTo`'s file starts with the bytes `recserve-hnsw-1\n`, kept because the format is pinned; `WriteAligned`'s starts with `vecindex-hnsw-2\n`. `View` needs a little-endian CPU.
 - Input is not validated further: `Search` returns nil for an empty graph or k <= 0 and otherwise panics on a query whose dimension is not the graph's, and NaN values are not rejected.
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
-- Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32; the figures do not carry to other CPUs. CI runs each Go benchmark once.
+- Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32, in S3's two timed slots of 2026-12-09; the figures do not carry to other CPUs. CI runs each Go benchmark once.
+- A batch pass is one call, which D015's minimum of 10 s per pass does not cover: S3's ran 0.04 to 28.7 s, the one in the headline 0.24 s.
+- In the benchmark, vecindex searches a read-only file mapping of the rows, hnswlib and faiss their heap; the effect is not measured.
