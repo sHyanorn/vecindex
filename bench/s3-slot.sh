@@ -19,7 +19,7 @@
 # run checks the binaries against builds.tsv, waits up to 20 min for an idle machine (1 min load
 # < 0.5 and 5 min < 1.0, read every 30 s; exit 3 if not), records the machine, then runs 3
 # repetitions of every dataset and M of the slot: hnswlib, B0, B1 and B2, one process each pinned
-# to vCPU CPU, their order rotated by one per repetition; then one batch pass per hnswlib series;
+# to vCPU CPU, in the repetition's order in ORDERS; then one batch pass per hnswlib series;
 # then, at most twice, every point short of 3 valid single-query passes or of 1 valid batch pass
 # again (rep 4, then 5). Slot A runs glove-100-angular, slot B nytimes-256-angular and
 # yandex-200-cosine. A slot run once more under D018's rule 4 takes a new name that starts with its
@@ -44,6 +44,10 @@ SRC=$W/src
 RL=$SRC/bench-results/ann/run-list.txt UNTIMED=$SRC/bench-results/ann/rec PYR=$SRC/bench/py/annbench.py
 BUILDS=(30ece5f455edea9f780d6dbd8c9c79678bf22941 b49d6a7fb389e34e124a63da4a8f35820515b925
   8c689cca49650cd32fce8b496413411fa0e8718e)
+# The processes' order in repetitions 1, 2 and 3 (D018, amended 2026-12-09): rows 1 to 3 of a
+# Williams square on hnswlib, B0, B1 and B2. Each unit takes another place in each repetition, and no
+# unit runs directly after the same unit twice. The rounds run again, 4 and 5, take rows 1 and 2.
+ORDERS=("hnswlib B0 B2 B1" "B0 B1 hnswlib B2" "B1 B2 B0 hnswlib")
 
 commit_of() {  # tar: the commit it was archived from
   local c
@@ -151,12 +155,11 @@ slot() {
   fi
   echo "slot S3-$SLOT: $SETS; ${#G[@]} pairs of dataset and M, each run by ${UNITS[*]}; cap $CAP s, $(($(date -u +%s) - START)) s used"
 
-  local rep g m u i short again
+  local rep g m u short again
   for rep in 1 2 3; do
     for g in "${G[@]}"; do
       read -r ds m <<< "$g"
-      for ((i = 0; i < ${#UNITS[@]}; i++)); do
-        u=${UNITS[$(((i + rep - 1) % ${#UNITS[@]}))]}
+      for u in ${ORDERS[rep - 1]}; do
         run "$ds" "$u" "$m" "$(efs "$ds" "$u" "$m")" "$rep"
       done
     done
@@ -172,7 +175,7 @@ slot() {
     again=0
     for g in "${G[@]}"; do
       read -r ds m <<< "$g"
-      for u in "${UNITS[@]}"; do
+      for u in ${ORDERS[(rep - 1) % 3]}; do
         short=$(short "$ds" "$u" "$m" single 3)
         [ -n "$short" ] && { run "$ds" "$u" "$m" "$short" "$rep"; again=1; }
       done

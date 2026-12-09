@@ -1,9 +1,14 @@
 package ann
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -279,5 +284,105 @@ func TestS3Golden(t *testing.T) {
 	}
 	if got != string(want) {
 		t.Error("s3-tables.md differs from the golden file; run with -update after checking the change")
+	}
+}
+
+// TestS3SlotOrder runs bench/s3-slot.sh with DRY=1 for slots A and B and
+// checks the order of the processes in repetitions 1 to 3 (D018, amended
+// 2026-12-09): at each dataset and M every repetition runs hnswlib, B0, B1
+// and B2 once each; each unit takes another place in each repetition; no unit
+// runs directly after the same unit twice, so B2 follows B1, B1 follows B2,
+// B1 follows B0 and B0 follows B1 at most once each; and no build runs beside
+// hnswlib in all three.
+func TestS3SlotOrder(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the slot script runs under Linux")
+	}
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := t.TempDir()
+	if err := os.Symlink(root, filepath.Join(w, "src")); err != nil {
+		t.Fatal(err)
+	}
+	var tsv strings.Builder
+	for _, d := range []string{"bin", "s3"} {
+		if err := os.Mkdir(filepath.Join(w, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, b := range s3Builds {
+		bin := []byte("annbench of " + b.Label)
+		if err := os.WriteFile(filepath.Join(w, "bin", "annbench-"+b.Label), bin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&tsv, "%s\t%s\t%x\t%s\n", b.Label, b.Commit, sha256.Sum256(bin), b.Bench)
+	}
+	if err := os.WriteFile(filepath.Join(w, "s3", "builds.tsv"), []byte(tsv.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	units := []string{"B0", "B1", "B2", "hnswlib"}
+	line := regexp.MustCompile(`^\S+ (\S+) (\S+) M (\d+) rep ([123]) ef \S+$`) // a single-query process
+	for slot, groups := range map[string]int{"A": 2, "B": 4} {
+		cmd := exec.Command("bash", filepath.Join(w, "src", "bench", "s3-slot.sh"), "run")
+		cmd.Env = append(os.Environ(), "W="+w, "DATA="+w+"/data", "GRAPHS="+w+"/graphs", "PY=python3",
+			"SLOT="+slot, "SETS=", "CAP=", "CPU=2", "DRY=1")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("slot %s: %v\n%s", slot, err, out)
+		}
+		orders := map[string]*[3][]string{} // dataset and M: the units of each repetition in order
+		for _, l := range strings.Split(string(out), "\n") {
+			f := line.FindStringSubmatch(l)
+			if f == nil {
+				continue
+			}
+			k := f[2] + " M " + f[3]
+			if orders[k] == nil {
+				orders[k] = &[3][]string{}
+			}
+			rep := int(f[4][0] - '1')
+			orders[k][rep] = append(orders[k][rep], f[1])
+		}
+		if len(orders) != groups {
+			t.Fatalf("slot %s: %d pairs of dataset and M, want %d\n%s", slot, len(orders), groups, out)
+		}
+		for k, o := range orders {
+			after, beside := map[string]int{}, map[string]int{}
+			for _, u := range units {
+				places := map[int]bool{}
+				for rep := range 3 {
+					places[slices.Index(o[rep], u)] = true
+				}
+				if len(places) != 3 {
+					t.Errorf("slot %s %s: %s takes %d places in 3 repetitions: %v", slot, k, u, len(places), *o)
+				}
+			}
+			for rep := range 3 {
+				if s := slices.Sorted(slices.Values(o[rep])); !slices.Equal(s, units) {
+					t.Errorf("slot %s %s rep %d: %v is no order of %v", slot, k, rep+1, o[rep], units)
+				}
+				for j := 1; j < len(o[rep]); j++ {
+					a, b := o[rep][j-1], o[rep][j]
+					after[a+" then "+b]++
+					if a == "hnswlib" {
+						beside[b]++
+					} else if b == "hnswlib" {
+						beside[a]++
+					}
+				}
+			}
+			for p, n := range after {
+				if n > 1 {
+					t.Errorf("slot %s %s: %s in %d repetitions: %v", slot, k, p, n, *o)
+				}
+			}
+			for b, n := range beside {
+				if n == 3 {
+					t.Errorf("slot %s %s: %s beside hnswlib in all 3 repetitions: %v", slot, k, b, *o)
+				}
+			}
+		}
 	}
 }
