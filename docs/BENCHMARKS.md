@@ -391,7 +391,7 @@ C1 computes an expanded node's distances in one call and prefetches each row whi
 
 ### Records
 
-Two exclusive timed slots ran on 2026-12-09 from the tree 9abae61: S3-A on glove-100-angular, S3-B on nytimes-256-angular and yandex-200-cosine. `bench-results/ann/s3/` holds `builds.tsv`; per slot, `machine.json`, `start-load.txt`, `rec/`, which holds the slot's timed passes and copies of S1's untimed passes of its datasets, and what `annbench report -builds builds.tsv` writes from `rec/` (`report.txt` and `report/`); and the report over both slots with `-outcome`, `report.txt` and `report/`. CI regenerates each report and requires the same bytes, and requires this file to hold the `tables.md` of the report over both slots, which ends this section.
+Two timed slots ran on 2026-12-09 from the tree 9abae61: S3-A on glove-100-angular, S3-B on nytimes-256-angular and yandex-200-cosine. `bench-results/ann/s3/` holds `builds.tsv`; per slot, `machine.json`, `start-load.txt`, `rec/`, which holds the slot's timed passes and copies of S1's untimed passes of its datasets, and what `annbench report -builds builds.tsv` writes from `rec/` (`report.txt` and `report/`); and the report over both slots with `-outcome`, `report.txt` and `report/`. CI regenerates each report and requires the same bytes, and requires this file to hold the `tables.md` of the report over both slots, which ends this section.
 
 Every timed pass searched the graph of its untimed pass in S1, and all 764 timed passes, of hnswlib and the three builds, returned that pass's IDs and so its recall. `annbench report` checks both; each vecindex pass was also checked as it ended.
 
@@ -402,7 +402,7 @@ Every timed pass searched the graph of its untimed pass in S1, and all 764 timed
 | S3-A | glove-100-angular | 2026-12-09 12:56:05 to 14:15:08 | 0.02, 0.95, 2.04 | 231 of 268 | 213 of 248 | 18 of 20 | 0.9315 ms, 0.6225 ms |
 | S3-B | nytimes-256-angular, yandex-200-cosine | 2026-12-09 14:16:08 to 16:41:18 | 0.37, 0.82, 0.94 | 425 of 496 | 394 of 454 | 31 of 42 | 0.9306 ms, 0.6245 ms |
 
-S3-A's script started at 12:51:05 and waited for the start condition, which the load met at 12:56:05; S3-B's started at 14:15:08 and met it at 14:16:08. Both machine records equal S1's apart from their time: an Intel Core Ultra 7 256V with 8 logical CPUs, 12,250,772 kB of memory inside WSL, the kernel 6.18.58.1-microsoft-standard-WSL2, the Windows power scheme Balanced and Go 1.27.3. Every timed pass ran pinned to vCPU 2. The two slots' sentinel medians lie within 0.1% (Go) and 0.3% (Python) of each other; figures are still compared within one slot only. The Go sentinel's loop is compiled into each build, and its median per build is 0.9200, 0.9402 and 0.9348 ms for B0, B1 and B2 in S3-A, and 0.9252, 0.9350 and 0.9313 ms in S3-B.
+S3-A's script started at 12:51:05 and waited for the start condition, which the load met at 12:56:05; S3-B's started at 14:15:08 and met it at 14:16:08. Both machine records equal S1's apart from their time: an Intel Core Ultra 7 256V with 8 logical CPUs, 12,250,772 kB of memory inside WSL, the kernel 6.18.58.1-microsoft-standard-WSL2, the Windows power scheme Balanced and Go 1.27.3. Every timed pass ran pinned to vCPU 2. The two slots' sentinel medians lie 0.10% (Go) and 0.33% (Python) apart; figures are still compared within one slot only. The Go sentinel's loop is compiled into each build, and its median per build is 0.9200, 0.9402 and 0.9348 ms for B0, B1 and B2 in S3-A, and 0.9252, 0.9350 and 0.9313 ms in S3-B.
 
 Valid passes per repetition:
 
