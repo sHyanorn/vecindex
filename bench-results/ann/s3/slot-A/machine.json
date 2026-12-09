@@ -1,0 +1,16 @@
+{
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "cpus_allowed": "0-7",
+  "go": "go1.27.3",
+  "goarch": "amd64",
+  "kernel": "Linux version 6.18.58.1-microsoft-standard-WSL2 (root@6869314ecc53) (gcc (GCC) 13.2.0, GNU ld (GNU Binutils) 2.41) #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026",
+  "logical_cpus": 8,
+  "mem_total": "12250772 kB",
+  "power_scheme": "电源方案 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (平衡)",
+  "simd": [
+    "fma",
+    "avx2",
+    "avx_vnni"
+  ],
+  "time": "2026-12-09T12:56:05Z"
+}

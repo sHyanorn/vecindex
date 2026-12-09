@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" font-family="sans-serif" font-size="12">
+<rect width="640" height="420" fill="#fff"/>
+<line x1="70.0" y1="20" x2="70.0" y2="370" stroke="#ddd"/><text x="70.0" y="386" text-anchor="middle">0.4</text>
+<line x1="140.0" y1="20" x2="140.0" y2="370" stroke="#ddd"/><text x="140.0" y="386" text-anchor="middle">0.5</text>
+<line x1="210.0" y1="20" x2="210.0" y2="370" stroke="#ddd"/><text x="210.0" y="386" text-anchor="middle">0.6</text>
+<line x1="280.0" y1="20" x2="280.0" y2="370" stroke="#ddd"/><text x="280.0" y="386" text-anchor="middle">0.7</text>
+<line x1="350.0" y1="20" x2="350.0" y2="370" stroke="#ddd"/><text x="350.0" y="386" text-anchor="middle">0.8</text>
+<line x1="420.0" y1="20" x2="420.0" y2="370" stroke="#ddd"/><text x="420.0" y="386" text-anchor="middle">0.9</text>
+<line x1="490.0" y1="20" x2="490.0" y2="370" stroke="#ddd"/><text x="490.0" y="386" text-anchor="middle">1.0</text>
+<line x1="70" y1="370.0" x2="490" y2="370.0" stroke="#ddd"/><text x="64" y="374.0" text-anchor="end">100</text>
+<line x1="70" y1="253.3" x2="490" y2="253.3" stroke="#ddd"/><text x="64" y="257.3" text-anchor="end">1000</text>
+<line x1="70" y1="136.7" x2="490" y2="136.7" stroke="#ddd"/><text x="64" y="140.7" text-anchor="end">10000</text>
+<line x1="70" y1="20.0" x2="490" y2="20.0" stroke="#ddd"/><text x="64" y="24.0" text-anchor="end">100000</text>
+<text x="280" y="408" text-anchor="middle">Recall@10</text>
+<text x="16" y="195" text-anchor="middle" transform="rotate(-90 16 195)">Queries per second, one thread</text>
+<polyline fill="none" stroke="#d62728" stroke-width="2" points="135.6,78.8 225.9,101.3 300.5,126.9 354.7,150.9 357.6,153.7 384.4,170.2 403.7,179.6 412.3,193.9 427.0,197.1 449.7,220.7 456.5,245.5 471.7,254.6 479.4,274.5 483.5,289.6"/>
+<circle cx="135.6" cy="78.8" r="3" fill="#d62728"/>
+<circle cx="225.9" cy="101.3" r="3" fill="#d62728"/>
+<circle cx="300.5" cy="126.9" r="3" fill="#d62728"/>
+<circle cx="354.7" cy="150.9" r="3" fill="#d62728"/>
+<circle cx="357.6" cy="153.7" r="3" fill="#d62728"/>
+<circle cx="384.4" cy="170.2" r="3" fill="#d62728"/>
+<circle cx="403.7" cy="179.6" r="3" fill="#d62728"/>
+<circle cx="412.3" cy="193.9" r="3" fill="#d62728"/>
+<circle cx="427.0" cy="197.1" r="3" fill="#d62728"/>
+<circle cx="449.7" cy="220.7" r="3" fill="#d62728"/>
+<circle cx="456.5" cy="245.5" r="3" fill="#d62728"/>
+<circle cx="471.7" cy="254.6" r="3" fill="#d62728"/>
+<circle cx="479.4" cy="274.5" r="3" fill="#d62728"/>
+<circle cx="483.5" cy="289.6" r="3" fill="#d62728"/>
+<line x1="500" y1="30" x2="520" y2="30" stroke="#d62728" stroke-width="2"/><text x="526" y="34">hnswlib</text>
+<polyline fill="none" stroke="#ff7f0e" stroke-width="2" points="136.5,89.7 209.3,112.5 226.7,114.9 290.7,136.2 300.5,142.3 355.1,164.5 357.6,170.0 384.1,186.7 404.3,192.3 412.0,210.9 427.5,211.3 450.1,234.4 456.5,262.7 471.7,265.6 479.4,284.4 483.5,297.6"/>
+<circle cx="136.5" cy="89.7" r="3" fill="#ff7f0e"/>
+<circle cx="209.3" cy="112.5" r="3" fill="#ff7f0e"/>
+<circle cx="226.7" cy="114.9" r="3" fill="#ff7f0e"/>
+<circle cx="290.7" cy="136.2" r="3" fill="#ff7f0e"/>
+<circle cx="300.5" cy="142.3" r="3" fill="#ff7f0e"/>
+<circle cx="355.1" cy="164.5" r="3" fill="#ff7f0e"/>
+<circle cx="357.6" cy="170.0" r="3" fill="#ff7f0e"/>
+<circle cx="384.1" cy="186.7" r="3" fill="#ff7f0e"/>
+<circle cx="404.3" cy="192.3" r="3" fill="#ff7f0e"/>
+<circle cx="412.0" cy="210.9" r="3" fill="#ff7f0e"/>
+<circle cx="427.5" cy="211.3" r="3" fill="#ff7f0e"/>
+<circle cx="450.1" cy="234.4" r="3" fill="#ff7f0e"/>
+<circle cx="456.5" cy="262.7" r="3" fill="#ff7f0e"/>
+<circle cx="471.7" cy="265.6" r="3" fill="#ff7f0e"/>
+<circle cx="479.4" cy="284.4" r="3" fill="#ff7f0e"/>
+<circle cx="483.5" cy="297.6" r="3" fill="#ff7f0e"/>
+<line x1="500" y1="50" x2="520" y2="50" stroke="#ff7f0e" stroke-width="2"/><text x="526" y="54">vecindex-B0</text>
+<polyline fill="none" stroke="#8c564b" stroke-width="2" points="136.5,83.8 209.3,104.7 226.7,108.8 290.7,129.8 300.5,135.2 355.1,155.8 357.6,163.5 384.1,180.8 404.3,185.0 427.5,202.4 450.1,226.3 456.5,254.6 471.7,257.7 479.4,276.7 483.5,289.9"/>
+<circle cx="136.5" cy="83.8" r="3" fill="#8c564b"/>
+<circle cx="209.3" cy="104.7" r="3" fill="#8c564b"/>
+<circle cx="226.7" cy="108.8" r="3" fill="#8c564b"/>
+<circle cx="290.7" cy="129.8" r="3" fill="#8c564b"/>
+<circle cx="300.5" cy="135.2" r="3" fill="#8c564b"/>
+<circle cx="355.1" cy="155.8" r="3" fill="#8c564b"/>
+<circle cx="357.6" cy="163.5" r="3" fill="#8c564b"/>
+<circle cx="384.1" cy="180.8" r="3" fill="#8c564b"/>
+<circle cx="404.3" cy="185.0" r="3" fill="#8c564b"/>
+<circle cx="427.5" cy="202.4" r="3" fill="#8c564b"/>
+<circle cx="450.1" cy="226.3" r="3" fill="#8c564b"/>
+<circle cx="456.5" cy="254.6" r="3" fill="#8c564b"/>
+<circle cx="471.7" cy="257.7" r="3" fill="#8c564b"/>
+<circle cx="479.4" cy="276.7" r="3" fill="#8c564b"/>
+<circle cx="483.5" cy="289.9" r="3" fill="#8c564b"/>
+<line x1="500" y1="70" x2="520" y2="70" stroke="#8c564b" stroke-width="2"/><text x="526" y="74">vecindex-B1</text>
+<polyline fill="none" stroke="#17becf" stroke-width="2" points="136.5,81.1 209.3,104.6 226.7,105.4 290.7,127.5 300.5,130.5 355.1,152.3 357.6,156.7 384.1,174.8 404.3,180.6 412.0,195.5 427.5,197.4 450.1,221.2 456.5,245.7 471.7,251.7 479.4,269.6 483.5,283.3"/>
+<circle cx="136.5" cy="81.1" r="3" fill="#17becf"/>
+<circle cx="209.3" cy="104.6" r="3" fill="#17becf"/>
+<circle cx="226.7" cy="105.4" r="3" fill="#17becf"/>
+<circle cx="290.7" cy="127.5" r="3" fill="#17becf"/>
+<circle cx="300.5" cy="130.5" r="3" fill="#17becf"/>
+<circle cx="355.1" cy="152.3" r="3" fill="#17becf"/>
+<circle cx="357.6" cy="156.7" r="3" fill="#17becf"/>
+<circle cx="384.1" cy="174.8" r="3" fill="#17becf"/>
+<circle cx="404.3" cy="180.6" r="3" fill="#17becf"/>
+<circle cx="412.0" cy="195.5" r="3" fill="#17becf"/>
+<circle cx="427.5" cy="197.4" r="3" fill="#17becf"/>
+<circle cx="450.1" cy="221.2" r="3" fill="#17becf"/>
+<circle cx="456.5" cy="245.7" r="3" fill="#17becf"/>
+<circle cx="471.7" cy="251.7" r="3" fill="#17becf"/>
+<circle cx="479.4" cy="269.6" r="3" fill="#17becf"/>
+<circle cx="483.5" cy="283.3" r="3" fill="#17becf"/>
+<line x1="500" y1="90" x2="520" y2="90" stroke="#17becf" stroke-width="2"/><text x="526" y="94">vecindex-B2</text>
+</svg>
