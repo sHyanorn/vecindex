@@ -1,3 +1,4 @@
 *.test
 *.prof
 *.out
+__pycache__/
