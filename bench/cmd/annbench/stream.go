@@ -97,6 +97,9 @@ func stream(args []string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
+	if len(steps) == 0 {
+		return errors.New("the runbook has no search step")
+	}
 	mean := 0.0
 	for _, s := range steps {
 		mean += s.Recall
@@ -173,6 +176,9 @@ func streamScore(args []string) error {
 		})
 	if err != nil {
 		return err
+	}
+	if len(steps) == 0 {
+		return errors.New("the runbook has no search step")
 	}
 	var b strings.Builder
 	b.WriteString("runner\tstep\tlive\trecall\tresults_sha256\n")

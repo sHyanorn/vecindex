@@ -13,7 +13,7 @@ recall@10 by the track's definition (D020): the share of the 10 returned rows am
 | diskannpy 0.7.0, search complexity 40 | 0.8688 | 0.8635 | 0.8303 to 0.9338 | 1,178 s | 4,553,469,952 |
 | diskannpy 0.7.0, search complexity 100 | 0.9425 | 0.9432 | 0.9293 to 0.9811 | 1,403 s | the same process |
 
-T = 0.8494 - 0.02 = 0.8294, and vecindex's recall at step 260 is 0.8385, above it. Index time is the time of the inserts, deletes, repairs or consolidations and searches; diskannpy's counts only the searches of its row's complexity. On mean recall vecindex at ef 40 is 0.0930 below diskannpy at complexity 100 and 0.0133 below it at 40, so it is not within 0.01 of the best comparator; its time is 1.08 and 1.28 times diskannpy's, and both stay under 8 GB. Up to 34,947 deleted nodes, of 512,500 slots, wait in vecindex's graph between repairs.
+T = 0.8494 - 0.02 = 0.8294, and vecindex's recall at step 260 is 0.8385, above it. Index time is the time of the inserts, deletes, repairs or consolidations and searches; diskannpy's counts only the searches of its row's complexity. On mean recall vecindex at ef 40 is 0.0930 below diskannpy at complexity 100 and 0.0133 below it at 40, so it is not within 0.01 of the best comparator; its time is 1.08 and 1.28 times diskannpy's, and both stay under 8 GB. At the search steps up to 34,947 deleted nodes, of 512,500 slots, wait in vecindex's graph for a repair.
 
 ## Files
 
@@ -33,7 +33,7 @@ annbench stream-truth -runbook RB -name wikipedia-1M -dir DIR -workers 4 -out TR
 annbench stream -static -runbook RB -name wikipedia-1M -dir DIR -truth TRUTH -workers 1 -out static.tsv
 annbench stream -runbook RB -name wikipedia-1M -dir DIR -truth TRUTH -workers 4 -ids IDS -out vecindex.tsv
 annbench stream-ops -runbook RB -name wikipedia-1M -dir DIR -out ops.tsv
-(cd py && python -E -s stream.py --impl diskann --dir DIR --ops ../ops.tsv --out DK --search 100,40 --max-pts 410000)
+python -E -s py/stream.py --impl diskann --dir DIR --ops ops.tsv --out DK --search 100,40 --max-pts 410000
 annbench stream-score -runbook RB -name wikipedia-1M -dir DIR -truth TRUTH -ids DK/search40 -label diskannpy-R32-L100-Ls40 -out diskann-ls40.tsv
 ```
 

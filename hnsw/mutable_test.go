@@ -68,7 +68,7 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 }
 
 // exactLive returns the top k of m's live labels that skip keeps, by the
-// float32 inner product of their rows with q, ties to the earlier insert.
+// float32 inner product of their rows with q, ties to the lower slot.
 func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit {
 	var all []vec.Hit
 	for i := range int32(m.used) {

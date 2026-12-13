@@ -189,7 +189,7 @@ func TestRepairAllDeleted(t *testing.T) {
 // two indexes, with one and with four repair workers, at the repair share
 // 0.1 and with an explicit Repair now and then. After every operation both
 // pass Check and are equal byte for byte; the used slots never exceed the
-// most labels live at once over 0.9, and no insert is refused.
+// most labels live at once over 0.9, plus 1, and no insert is refused.
 func TestRepairStreamWorkers(t *testing.T) {
 	const maxLive, dim, ops = 400, 8, 6000
 	capacity := maxLive + maxLive/4

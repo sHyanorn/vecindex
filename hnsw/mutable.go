@@ -260,7 +260,8 @@ func (m *Mutable) repair() {
 }
 
 // Search returns the k live labels whose rows have the highest inner
-// product with q, best first, ties to the earlier insert. It is
+// product with q, best first, ties to the lower slot, which after a
+// repair frees slots can hold the later insert. It is
 // Index.Search on the graph with the deleted nodes and the nodes whose
 // labels skip returns true for merged into one skip function; skip may be
 // nil. With no deleted node and a nil skip it passes Index.Search no skip
