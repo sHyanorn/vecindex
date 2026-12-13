@@ -31,7 +31,7 @@ func cycle(args []string) error {
 	frac := fs.Float64("frac", 0.05, "share of the rows deleted and inserted again in each round")
 	rounds := fs.Int("rounds", 20, "rounds")
 	seed := fs.Uint64("seed", 1, "seed of the rows each round deletes")
-	variant := fs.String("variant", "repair", "repair, exclude (repair, and deleted nodes kept out of new nodes' neighbors), fill (repair, lists filled to capacity) or none")
+	variant := fs.String("variant", "repair", "repair or none")
 	share := fs.Float64("share", 0.1, "repair share")
 	m := fs.Int("m", 16, "M")
 	efc := fs.Int("efc", 200, "efConstruction")
@@ -45,7 +45,7 @@ func cycle(args []string) error {
 	if *dir == "" || *work == "" || *out == "" {
 		return errors.New("-dir, -work and -out are required")
 	}
-	if *variant != "repair" && *variant != "exclude" && *variant != "fill" && *variant != "none" {
+	if *variant != "repair" && *variant != "none" {
 		return fmt.Errorf("unknown variant %q", *variant)
 	}
 	efs, err := parseInts(*efList)
@@ -70,24 +70,13 @@ func cycle(args []string) error {
 	}
 	capacity := *rows + *rows/4
 	if *variant == "none" {
-		capacity = *rows + *rounds*count
+		capacity, *share = *rows+*rounds*count, 0
 	}
 	ix, err := hnsw.NewMutable(data.Cols, capacity, hnsw.Config{M: *m, EfConstruction: *efc, Seed: 1, Workers: *workers})
 	if err != nil {
 		return err
 	}
-	switch *variant {
-	case "none":
-		ix.SetRepairShare(0)
-	case "exclude":
-		ix.SetExcludeDeleted(true)
-		ix.SetRepairShare(*share)
-	case "fill":
-		ix.SetRepairFill(true)
-		fallthrough
-	default:
-		ix.SetRepairShare(*share)
-	}
+	ix.SetRepairShare(*share)
 	var b strings.Builder
 	fmt.Fprintf(&b, "variant\tshare\tround\tlive\tdeleted\tslots\trepairs\trepair_s\tround_s\tunreachable")
 	for _, ef := range efs {
@@ -95,9 +84,6 @@ func cycle(args []string) error {
 	}
 	b.WriteString("\n")
 	shareCol := strconv.FormatFloat(*share, 'g', -1, 64)
-	if *variant == "none" {
-		shareCol = "0"
-	}
 	record := func(round, repairs int, repairT, roundT time.Duration) error {
 		if err := ix.Check(); err != nil {
 			return fmt.Errorf("round %d: %w", round, err)

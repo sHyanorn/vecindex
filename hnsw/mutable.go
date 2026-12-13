@@ -32,8 +32,6 @@ type Mutable struct {
 	freed   []bool          // per slot: freed by a repair and not used since
 	free    []int32         // the freed slots, highest first: Insert takes the last
 	share   float64         // Delete repairs once ndel reaches this share of the nodes in the graph; 0 never
-	exclude bool            // measurement switch: deleted nodes are kept out of a new node's neighbors
-	fill    bool            // measurement switch: a repaired list is filled up to its capacity
 	workers int             // goroutines of a repair
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
@@ -82,24 +80,6 @@ func (m *Mutable) SetRepairShare(share float64) {
 	m.share = max(0, share)
 }
 
-// SetRepairFill is a measurement switch: when on, a repair fills each list
-// it selects up to its capacity with the nearest candidates the selection
-// left out (HNSW's keepPrunedConnections).
-func (m *Mutable) SetRepairFill(on bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.fill = on
-}
-
-// SetExcludeDeleted is a measurement switch: when on, an insert keeps
-// deleted nodes out of the new node's neighbors, as hnswlib does
-// (hnswalg.h lines 235 and 291 at d9b3608), and still goes through them.
-func (m *Mutable) SetExcludeDeleted(on bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.exclude = on
-}
-
 // Insert copies v under label into the lowest freed slot, or else the next
 // unused one, and links it into the graph by Build's algorithm and
 // parameters; the slot keeps the level drawn for it. It refuses a label
@@ -131,12 +111,9 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		m.used++
 	}
 	copy(x.vec(i), v)
-	switch {
-	case len(m.slot)+m.ndel == 0:
+	if len(m.slot)+m.ndel == 0 {
 		x.entry, x.top = i, int(x.levels[i]) // as Build starts
-	case m.exclude && m.ndel > 0:
-		x.insertSkip(m.s, i, func(j int32) bool { return m.deleted[j] })
-	default:
+	} else {
 		x.insert(m.s, i)
 	}
 	m.label[i] = label
@@ -174,10 +151,11 @@ func (m *Mutable) Repair() {
 // arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of
 // HNSW: each live node with a deleted neighbor on a layer selects its new
 // list there from its live neighbors and its deleted neighbors' live
-// neighbors. Every new list is computed from the graph as it stands, then
-// all are written, so the result does not depend on the workers. The
-// deleted nodes' slots are then freed, and a deleted entry point gives way
-// to the lowest live slot of the highest level.
+// neighbors, then fills the list up to its capacity with the nearest
+// candidates the selection left out. Every new list is computed from the
+// graph as it stands, then all are written, so the result does not depend
+// on the workers. The deleted nodes' slots are then freed, and a deleted
+// entry point gives way to the lowest live slot of the highest level.
 func (m *Mutable) repair() {
 	if m.ndel == 0 {
 		return
@@ -231,8 +209,10 @@ func (m *Mutable) repair() {
 					}
 					slices.SortFunc(cand, cmpItems)
 					sel = x.selectNeighbors(cand, x.capacity(layer), sel)
+					// Fill the list up to its capacity with the nearest candidates
+					// the selection left out (HNSW's keepPrunedConnections).
 					for _, c := range cand {
-						if !m.fill || len(sel) == x.capacity(layer) {
+						if len(sel) == x.capacity(layer) {
 							break
 						}
 						if !slices.Contains(sel, c) {
@@ -279,34 +259,6 @@ func (m *Mutable) repair() {
 	}
 }
 
-// insertSkip is insert, one at a time, with the nodes for which skip
-// returns true gone through but kept out of node i's neighbors.
-func (x *Index) insertSkip(s *searcher, i int32, skip func(int32) bool) {
-	q := x.vec(i)
-	level := int(x.levels[i])
-	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, level)
-	s.eps = append(s.eps[:0], cur)
-	for layer := min(level, x.top); layer >= 0; layer-- {
-		x.searchLayer(s, q, s.eps, x.efc, layer, skip)
-		s.w = sortedNear(s.w, s.res)
-		s.sel = x.selectNeighbors(s.w, x.m, s.sel)
-		s.ids = s.ids[:0]
-		for _, e := range s.sel {
-			s.ids = append(s.ids, e.id)
-		}
-		x.connect(s, i, layer, s.ids)
-		for _, e := range s.sel {
-			x.connect(s, e.id, layer, []int32{i})
-		}
-		if len(s.w) > 0 {
-			s.eps = append(s.eps[:0], s.w...)
-		}
-	}
-	if level > x.top {
-		x.entry, x.top = i, level
-	}
-}
-
 // Search returns the k live labels whose rows have the highest inner
 // product with q, best first, ties to the earlier insert. It is
 // Index.Search on the graph with the deleted nodes and the nodes whose
@@ -344,7 +296,7 @@ func (m *Mutable) Len() int {
 	return len(m.slot)
 }
 
-// Deleted returns the number of deleted nodes, which keep their slots.
+// Deleted returns the number of deleted nodes not yet removed by a repair.
 func (m *Mutable) Deleted() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
