@@ -1,0 +1,2 @@
+impl	params	index_seconds	consolidate_seconds	delete_seconds	insert_seconds	search_seconds	vmhwm_bytes
+diskannpy 0.7.0, numpy 1.25.0	k=10 search=100,40 max_pts=410000 R=32 L=100 initial_search_complexity=100 insert_threads=1 search_threads=1 consolidate_threads=4	1639.235	100.786	1.507	839.827	697.115	4553469952
