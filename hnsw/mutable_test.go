@@ -275,15 +275,13 @@ func TestMutableCheckCatches(t *testing.T) {
 		return m
 	}
 	for name, corrupt := range map[string]func(m *Mutable){
-		"link to an unused slot":     func(m *Mutable) { m.x.list(1, 0)[1] = int32(m.used) },
-		"links in an unused slot":    func(m *Mutable) { l := m.x.list(int32(m.used), 0); l[0], l[1] = 1, 0 },
-		"deleted label still mapped": func(m *Mutable) { m.slot[100] = 0 },
-		"live label not mapped":      func(m *Mutable) { delete(m.slot, 101) },
-		"label mapped to its old slot": func(m *Mutable) {
-			m.slot[101] = 0
-		},
-		"unused slot deleted":   func(m *Mutable) { m.deleted[m.used] = true },
-		"entry point below top": func(m *Mutable) { m.x.top++ },
+		"link to an unused slot":            func(m *Mutable) { m.x.list(1, 0)[1] = int32(m.used) },
+		"links in an unused slot":           func(m *Mutable) { l := m.x.list(int32(m.used), 0); l[0], l[1] = 1, 0 },
+		"deleted label still mapped":        func(m *Mutable) { m.slot[100] = 0 },
+		"live label not mapped":             func(m *Mutable) { delete(m.slot, 101) },
+		"live label mapped to another slot": func(m *Mutable) { m.slot[101] = 0 },
+		"unused slot deleted":               func(m *Mutable) { m.deleted[m.used] = true },
+		"entry point below top":             func(m *Mutable) { m.x.top++ },
 	} {
 		m := fresh()
 		corrupt(m)
