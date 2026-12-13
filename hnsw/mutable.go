@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 
 	"github.com/sHyanorn/vecindex/vec"
@@ -13,11 +14,13 @@ import (
 // (docs/DECISIONS.md D019). It copies each inserted row into the next of a
 // fixed number of slots, allocated at once, and maps the caller's labels to
 // slots. A delete marks the node as deleted: the node stays in the graph,
-// where searches and inserts still go through it, searches do not return
-// it, and its slot is not used again.
+// where searches and inserts still go through it, and searches do not
+// return it. Once deleted nodes reach a set share of the graph's nodes, a
+// repair relinks their live neighbors and frees their slots, which later
+// inserts take (D021).
 //
-// Inserts and deletes run one at a time and wait for running searches;
-// searches run concurrently.
+// Inserts, deletes and repairs run one at a time and wait for running
+// searches; searches run concurrently.
 type Mutable struct {
 	mu      sync.RWMutex
 	x       *Index          // n is the capacity; data is the mutable's own copy
@@ -26,6 +29,12 @@ type Mutable struct {
 	slot    map[int32]int32 // per live label, its slot
 	deleted []bool          // per slot
 	ndel    int             // deleted slots
+	freed   []bool          // per slot: freed by a repair and not used since
+	free    []int32         // the freed slots, highest first: Insert takes the last
+	share   float64         // Delete repairs once ndel reaches this share of the nodes in the graph; 0 never
+	exclude bool            // measurement switch: deleted nodes are kept out of a new node's neighbors
+	fill    bool            // measurement switch: a repaired list is filled up to its capacity
+	workers int             // goroutines of a repair
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
 }
@@ -33,8 +42,9 @@ type Mutable struct {
 // NewMutable returns an empty index of capacity slots for rows of dim
 // values. Each slot's level is drawn here, as Build draws node i's, so
 // rows inserted in order 0, 1, ... into an index whose capacity is their
-// count give Build's graph over them. cfg.Workers is not used: inserts run
-// one at a time.
+// count give Build's graph over them. Inserts run one at a time; a repair
+// runs on cfg.Workers goroutines, with the same result for any number. The
+// repair share is 0.1 (SetRepairShare).
 func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 	if dim <= 0 || capacity <= 0 {
 		return nil, fmt.Errorf("hnsw: dimension %d and capacity %d must be positive", dim, capacity)
@@ -56,14 +66,46 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 		label:   make([]int32, capacity),
 		slot:    make(map[int32]int32),
 		deleted: make([]bool, capacity),
+		freed:   make([]bool, capacity),
+		share:   0.1,
+		workers: max(1, cfg.Workers),
 		s:       x.newSearcher(),
 	}, nil
 }
 
-// Insert copies v into the next unused slot under label and links it into
-// the graph by Build's algorithm and parameters. It refuses a label that is
-// live; a deleted label can be inserted again, into a new slot. It returns
-// an error once every slot has been used, deleted ones included.
+// SetRepairShare sets the share of deleted nodes among the nodes in the
+// graph, live and deleted, at which Delete repairs the graph; 0 turns
+// that off, leaving repairs to Repair and to an Insert that finds no slot.
+func (m *Mutable) SetRepairShare(share float64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.share = max(0, share)
+}
+
+// SetRepairFill is a measurement switch: when on, a repair fills each list
+// it selects up to its capacity with the nearest candidates the selection
+// left out (HNSW's keepPrunedConnections).
+func (m *Mutable) SetRepairFill(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.fill = on
+}
+
+// SetExcludeDeleted is a measurement switch: when on, an insert keeps
+// deleted nodes out of the new node's neighbors, as hnswlib does
+// (hnswalg.h lines 235 and 291 at d9b3608), and still goes through them.
+func (m *Mutable) SetExcludeDeleted(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.exclude = on
+}
+
+// Insert copies v under label into the lowest freed slot, or else the next
+// unused one, and links it into the graph by Build's algorithm and
+// parameters; the slot keeps the level drawn for it. It refuses a label
+// that is live; a deleted label can be inserted again, into another slot.
+// With no slot left it repairs the graph if any node is deleted, and
+// returns an error if none is.
 func (m *Mutable) Insert(label int32, v []float32) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -74,24 +116,37 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	if _, ok := m.slot[label]; ok {
 		return fmt.Errorf("hnsw: label %d is already in the index", label)
 	}
-	if m.used == x.n {
-		return fmt.Errorf("hnsw: all %d slots are used", x.n)
+	if len(m.free) == 0 && m.used == x.n {
+		if m.ndel == 0 {
+			return fmt.Errorf("hnsw: all %d slots are used", x.n)
+		}
+		m.repair()
 	}
-	i := int32(m.used)
-	copy(x.vec(i), v)
-	if i == 0 {
-		x.entry, x.top = 0, int(x.levels[0]) // as Build starts
+	var i int32
+	if n := len(m.free); n > 0 {
+		i, m.free = m.free[n-1], m.free[:n-1]
+		m.freed[i] = false
 	} else {
+		i = int32(m.used)
+		m.used++
+	}
+	copy(x.vec(i), v)
+	switch {
+	case len(m.slot)+m.ndel == 0:
+		x.entry, x.top = i, int(x.levels[i]) // as Build starts
+	case m.exclude && m.ndel > 0:
+		x.insertSkip(m.s, i, func(j int32) bool { return m.deleted[j] })
+	default:
 		x.insert(m.s, i)
 	}
-	m.used++
 	m.label[i] = label
 	m.slot[label] = i
 	return nil
 }
 
 // Delete removes label from the index. Its node stays in the graph, where
-// searches and inserts still go through it, and its slot stays used.
+// searches and inserts still go through it, until a repair: Delete runs one
+// once deleted nodes reach the repair share of the nodes in the graph.
 func (m *Mutable) Delete(label int32) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -102,7 +157,154 @@ func (m *Mutable) Delete(label int32) error {
 	delete(m.slot, label)
 	m.deleted[i] = true
 	m.ndel++
+	if m.share > 0 && float64(m.ndel) >= m.share*float64(len(m.slot)+m.ndel) {
+		m.repair()
+	}
 	return nil
+}
+
+// Repair removes the deleted nodes from the graph now (D021).
+func (m *Mutable) Repair() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.repair()
+}
+
+// repair is FreshDiskANN's delete consolidation (Singh et al. 2021,
+// arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of
+// HNSW: each live node with a deleted neighbor on a layer selects its new
+// list there from its live neighbors and its deleted neighbors' live
+// neighbors. Every new list is computed from the graph as it stands, then
+// all are written, so the result does not depend on the workers. The
+// deleted nodes' slots are then freed, and a deleted entry point gives way
+// to the lowest live slot of the highest level.
+func (m *Mutable) repair() {
+	if m.ndel == 0 {
+		return
+	}
+	x := m.x
+	type list struct {
+		i      int32
+		layer  int
+		off, n int
+	}
+	type result struct {
+		lists []list
+		ids   []int32
+	}
+	res := make([]result, m.workers)
+	var wg sync.WaitGroup
+	for w := range res {
+		wg.Go(func() {
+			r := &res[w]
+			var ids []int32
+			var cand, sel []item
+			for i := int32(w); int(i) < m.used; i += int32(len(res)) {
+				if m.deleted[i] || m.freed[i] {
+					continue
+				}
+				for layer := 0; layer <= int(x.levels[i]); layer++ {
+					l := x.list(i, layer)
+					nb := l[1 : 1+l[0]]
+					if !slices.ContainsFunc(nb, func(j int32) bool { return m.deleted[j] }) {
+						continue
+					}
+					ids = ids[:0]
+					for _, j := range nb {
+						if !m.deleted[j] {
+							ids = append(ids, j)
+							continue
+						}
+						dl := x.list(j, layer)
+						for _, k := range dl[1 : 1+dl[0]] {
+							if k != i && !m.deleted[k] {
+								ids = append(ids, k)
+							}
+						}
+					}
+					slices.Sort(ids)
+					ids = slices.Compact(ids)
+					iv := x.vec(i)
+					cand = cand[:0]
+					for _, j := range ids {
+						cand = append(cand, item{-vec.Dot32(iv, x.vec(j)), j})
+					}
+					slices.SortFunc(cand, cmpItems)
+					sel = x.selectNeighbors(cand, x.capacity(layer), sel)
+					for _, c := range cand {
+						if !m.fill || len(sel) == x.capacity(layer) {
+							break
+						}
+						if !slices.Contains(sel, c) {
+							sel = append(sel, c)
+						}
+					}
+					r.lists = append(r.lists, list{i, layer, len(r.ids), len(sel)})
+					for _, it := range sel {
+						r.ids = append(r.ids, it.id)
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, r := range res {
+		for _, l := range r.lists {
+			dst := x.list(l.i, l.layer)
+			dst[0] = int32(l.n)
+			copy(dst[1:], r.ids[l.off:l.off+l.n])
+			clear(dst[1+l.n:])
+		}
+	}
+	for i := range int32(m.used) {
+		if !m.deleted[i] {
+			continue
+		}
+		for layer := 0; layer <= int(x.levels[i]); layer++ {
+			clear(x.list(i, layer))
+		}
+		m.deleted[i], m.freed[i] = false, true
+		m.free = append(m.free, i)
+	}
+	m.ndel = 0
+	slices.SortFunc(m.free, func(a, b int32) int { return int(b) - int(a) })
+	if m.freed[x.entry] {
+		x.entry, x.top = 0, -1
+		for i := range int32(m.used) {
+			if !m.freed[i] && int(x.levels[i]) > x.top {
+				x.entry, x.top = i, int(x.levels[i])
+			}
+		}
+		x.top = max(x.top, 0)
+	}
+}
+
+// insertSkip is insert, one at a time, with the nodes for which skip
+// returns true gone through but kept out of node i's neighbors.
+func (x *Index) insertSkip(s *searcher, i int32, skip func(int32) bool) {
+	q := x.vec(i)
+	level := int(x.levels[i])
+	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, level)
+	s.eps = append(s.eps[:0], cur)
+	for layer := min(level, x.top); layer >= 0; layer-- {
+		x.searchLayer(s, q, s.eps, x.efc, layer, skip)
+		s.w = sortedNear(s.w, s.res)
+		s.sel = x.selectNeighbors(s.w, x.m, s.sel)
+		s.ids = s.ids[:0]
+		for _, e := range s.sel {
+			s.ids = append(s.ids, e.id)
+		}
+		x.connect(s, i, layer, s.ids)
+		for _, e := range s.sel {
+			x.connect(s, e.id, layer, []int32{i})
+		}
+		if len(s.w) > 0 {
+			s.eps = append(s.eps[:0], s.w...)
+		}
+	}
+	if level > x.top {
+		x.entry, x.top = i, level
+	}
 }
 
 // Search returns the k live labels whose rows have the highest inner
@@ -152,15 +354,36 @@ func (m *Mutable) Deleted() int {
 // Cap returns the number of slots.
 func (m *Mutable) Cap() int { return m.x.n }
 
+// Unreachable returns the number of live nodes that a search cannot
+// return: those not reached on layer 0 from the entry point, through
+// deleted nodes too, which searches go through.
+func (m *Mutable) Unreachable() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if len(m.slot) == 0 {
+		return 0
+	}
+	n := 0
+	for i, ok := range m.usedGraph().Reachable() {
+		if !ok && !m.deleted[i] && !m.freed[i] {
+			n++
+		}
+	}
+	return n
+}
+
 // Check verifies the graph over the used slots as Index.Check verifies a
-// built graph, so that no link reaches an unused slot; that the unused
-// slots hold no links and the slot layout covers them; and that the live
-// labels map one to one to the used slots not deleted.
+// built graph, so that no link reaches an unused slot; that unused and
+// freed slots hold no links, that no link reaches a freed slot, and that
+// the slot layout covers them all; that the entry point is a node of the
+// graph's top level; that the free list holds the freed slots; and that
+// the live labels map one to one to the used slots neither deleted nor
+// freed.
 func (m *Mutable) Check() error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	x := m.x
-	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n ||
+	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
 		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the capacity")
 	}
@@ -178,7 +401,15 @@ func (m *Mutable) Check() error {
 	if len(x.upper) != off {
 		return errors.New("hnsw: upper layer array size does not match the levels")
 	}
-	if err := m.usedGraph().Check(); err != nil {
+	// Index.Check wants the entry point on the highest level of the used
+	// slots, which a freed slot can hold alone: it checks a view whose entry
+	// point is such a slot, and m's entry point is checked below.
+	g := m.usedGraph()
+	if m.used > 0 {
+		g.top = int(slices.Max(g.levels))
+		g.entry = int32(slices.Index(g.levels, uint8(g.top)))
+	}
+	if err := g.Check(); err != nil {
 		return err
 	}
 	for i := int32(m.used); int(i) < x.n; i++ {
@@ -187,12 +418,31 @@ func (m *Mutable) Check() error {
 				return fmt.Errorf("hnsw: unused slot %d holds links on layer %d", i, layer)
 			}
 		}
-		if m.deleted[i] {
-			return fmt.Errorf("hnsw: unused slot %d is marked deleted", i)
+		if m.deleted[i] || m.freed[i] {
+			return fmt.Errorf("hnsw: unused slot %d is marked deleted or freed", i)
 		}
 	}
-	live, ndel := 0, 0
+	live, ndel, nfreed, top := 0, 0, 0, -1
 	for i := range int32(m.used) {
+		if m.freed[i] {
+			nfreed++
+			if m.deleted[i] {
+				return fmt.Errorf("hnsw: freed slot %d is marked deleted", i)
+			}
+			for layer := 0; layer <= int(x.levels[i]); layer++ {
+				if x.list(i, layer)[0] != 0 {
+					return fmt.Errorf("hnsw: freed slot %d holds links on layer %d", i, layer)
+				}
+			}
+			continue
+		}
+		top = max(top, int(x.levels[i]))
+		for layer := 0; layer <= int(x.levels[i]); layer++ {
+			l := x.list(i, layer)
+			if j := slices.IndexFunc(l[1:1+l[0]], func(j int32) bool { return m.freed[j] }); j >= 0 {
+				return fmt.Errorf("hnsw: slot %d links to freed slot %d on layer %d", i, l[1+j], layer)
+			}
+		}
 		if m.deleted[i] {
 			ndel++
 			continue
@@ -204,6 +454,17 @@ func (m *Mutable) Check() error {
 	}
 	if live != len(m.slot) || ndel != m.ndel {
 		return fmt.Errorf("hnsw: %d live and %d deleted slots, %d labels and %d deletes recorded", live, ndel, len(m.slot), m.ndel)
+	}
+	if live+ndel > 0 && (int(x.entry) >= m.used || m.freed[x.entry] || int(x.levels[x.entry]) != top || x.top != top) {
+		return fmt.Errorf("hnsw: entry point %d at level %d is not a node of the graph's top level %d", x.entry, x.top, top)
+	}
+	if nfreed != len(m.free) || !slices.IsSortedFunc(m.free, func(a, b int32) int { return int(b) - int(a) }) {
+		return errors.New("hnsw: the free list does not hold the freed slots, highest first")
+	}
+	for k, i := range m.free {
+		if i < 0 || int(i) >= m.used || !m.freed[i] || (k > 0 && m.free[k-1] == i) {
+			return fmt.Errorf("hnsw: free list entry %d is not a freed slot", i)
+		}
 	}
 	return nil
 }

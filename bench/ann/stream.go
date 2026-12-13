@@ -300,6 +300,7 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 	if err != nil {
 		return nil, err
 	}
+	m.SetRepairShare(0) // v0.5.0's runs, one slot per row inserted
 	live := make([]bool, data.Rows)
 	ids := Matrix[int32]{Rows: test.Rows, Cols: c.K, Data: make([]int32, test.Rows*c.K)}
 	var out []StreamStep

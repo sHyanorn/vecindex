@@ -137,6 +137,7 @@ func TestMutableSearchIsExactOverLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		m.keepDel = keepDel
+		m.SetRepairShare(0)
 		r := rand.New(rand.NewPCG(5, 5))
 		var live, dead []int32
 		fresh := int32(3)
@@ -230,11 +231,14 @@ func TestMutableRefuses(t *testing.T) {
 	if err := m.Insert(2, []float32{-1, 0}); err != nil {
 		t.Fatal(err)
 	}
-	mustFail("every slot used", m.Insert(3, []float32{1, 1}))
-	if m.Len() != 2 || m.Deleted() != 1 || m.Cap() != 3 {
-		t.Fatalf("Len %d, Deleted %d, Cap %d; want 2, 1, 3", m.Len(), m.Deleted(), m.Cap())
+	if err := m.Insert(3, []float32{1, 1}); err != nil {
+		t.Fatalf("every slot used, one deleted: %v", err)
 	}
-	if got, want := m.Search(q, 3, 10, nil), []vec.Hit{{ID: 1, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(got, want) {
+	mustFail("every slot used", m.Insert(4, []float32{1, -1}))
+	if m.Len() != 3 || m.Deleted() != 0 || m.Cap() != 3 {
+		t.Fatalf("Len %d, Deleted %d, Cap %d; want 3, 0, 3", m.Len(), m.Deleted(), m.Cap())
+	}
+	if got, want := m.Search(q, 3, 10, nil), []vec.Hit{{ID: 3, Score: 1}, {ID: 1, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	if got := m.Search(q, 0, 10, nil); got != nil {

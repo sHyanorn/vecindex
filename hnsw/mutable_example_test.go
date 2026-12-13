@@ -8,7 +8,8 @@ import (
 )
 
 // Insert four rows under labels of the caller's, delete one and search:
-// the deleted label is not returned.
+// the deleted label is not returned. One node in four deleted passes the
+// repair share, so the delete also repaired the graph and freed the slot.
 func ExampleMutable() {
 	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
 	if err != nil {
@@ -32,5 +33,5 @@ func ExampleMutable() {
 	// Output:
 	// label 10, inner product 1.0
 	// label 12, inner product 0.0
-	// 3 live, 1 deleted, 8 slots
+	// 3 live, 0 deleted, 8 slots
 }
