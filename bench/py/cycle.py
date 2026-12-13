@@ -67,17 +67,20 @@ def main(argv):
     p.init_index(max_elements=capacity, M=a.m, ef_construction=a.efc, random_seed=100, allow_replace_deleted=True)
     p.set_num_threads(1)
     ids = {ef: [] for ef in efs}
-    lines = ["impl\tround\tlive\tdeleted\tslots\tround_s\tunreachable"]
+    lines = ["impl\tround\tlive\tdeleted\tslots\tround_s\tunreachable\t" + "\t".join(f"search_s@ef{ef}" for ef in efs)]
 
     def record(r, secs):
         unr, ndel, n = unreachable(p)
-        lines.append(f"hnswlib\t{r}\t{n - ndel}\t{ndel}\t{n}\t{secs:.3f}\t{unr}")
-        print(lines[-1], flush=True)
+        line = f"hnswlib\t{r}\t{n - ndel}\t{ndel}\t{n}\t{secs:.3f}\t{unr}"
         for ef in efs:
             p.set_ef(ef)
+            t = time.monotonic()
             got, _ = p.knn_query(test, k=a.k, num_threads=1)
+            line += f"\t{time.monotonic() - t:.3f}"
             ids[ef].append((got % a.rows).astype(np.int32))
             matrix.write(f"{a.out}-ef{ef}.i32", np.concatenate(ids[ef]))
+        lines.append(line)
+        print(line, flush=True)
         with open(f"{a.out}.tsv", "w") as f:
             f.write("\n".join(lines) + "\n")
 

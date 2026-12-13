@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/sHyanorn/vecindex/bench/ann"
@@ -20,8 +19,9 @@ import (
 // with vecindex's mutable index: a static build over the first rows of a
 // dataset, then rounds that each delete a share of the rows and insert
 // them again under the same labels. After the build and after each round
-// it writes the recall@k of the test queries at each ef, the live nodes a
-// search cannot reach, the slots in use and the repairs run (D021). The
+// it writes the recall@k of the test queries at each ef and the time of
+// their search on one goroutine, the live nodes a search cannot reach, the
+// slots in use and the repairs run (D021). The
 // rows each round deletes come from a PCG stream and are written to a
 // schedule file, which the Python runner's cycle reads too.
 func cycle(args []string) error {
@@ -38,7 +38,7 @@ func cycle(args []string) error {
 	efList := fs.String("ef", "40,100", "search efs, comma-separated")
 	k := fs.Int("k", 10, "results per query")
 	truthK := fs.Int("truth-k", 100, "true neighbors per query")
-	workers := fs.Int("workers", 4, "goroutines of the truth, the repairs and the searches")
+	workers := fs.Int("workers", 4, "goroutines of the truth and the repairs")
 	work := fs.String("work", "", "directory of the schedule and the truth, made once and reused")
 	out := fs.String("out", "", "TSV file to write")
 	fs.Parse(args)
@@ -91,7 +91,7 @@ func cycle(args []string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "variant\tshare\tround\tlive\tdeleted\tslots\trepairs\trepair_s\tround_s\tunreachable")
 	for _, ef := range efs {
-		fmt.Fprintf(&b, "\trecall@ef%d", ef)
+		fmt.Fprintf(&b, "\trecall@ef%d\tsearch_s@ef%d", ef, ef)
 	}
 	b.WriteString("\n")
 	shareCol := strconv.FormatFloat(*share, 'g', -1, 64)
@@ -106,8 +106,9 @@ func cycle(args []string) error {
 		fmt.Fprintf(&line, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%.3f\t%.3f\t%d", *variant, shareCol, round, ix.Len(), ix.Deleted(),
 			ix.Len()+ix.Deleted(), repairs, repairT.Seconds(), roundT.Seconds(), ix.Unreachable())
 		for _, ef := range efs {
-			ids := cycleSearch(ix, test, *k, ef, *workers)
-			fmt.Fprintf(&line, "\t%.4f", recallOf(ann.CountsTies(truth, dists, ids, *k), *k))
+			t := time.Now()
+			ids := cycleSearch(ix, test, *k, ef)
+			fmt.Fprintf(&line, "\t%.4f\t%.3f", recallOf(ann.CountsTies(truth, dists, ids, *k), *k), time.Since(t).Seconds())
 		}
 		line.WriteString("\n")
 		fmt.Print(line.String())
@@ -284,22 +285,16 @@ func cycleTruth(work string, data, test ann.Matrix[float32], k, workers int) (an
 	return ids, dists, ann.WriteMatrix(base+".f64", dists)
 }
 
-// cycleSearch searches every test query, on workers goroutines.
-func cycleSearch(ix *hnsw.Mutable, test ann.Matrix[float32], k, ef, workers int) ann.Matrix[int32] {
+// cycleSearch searches every test query, one at a time.
+func cycleSearch(ix *hnsw.Mutable, test ann.Matrix[float32], k, ef int) ann.Matrix[int32] {
 	ids := ann.Matrix[int32]{Rows: test.Rows, Cols: k, Data: make([]int32, test.Rows*k)}
 	for i := range ids.Data {
 		ids.Data[i] = -1
 	}
-	var wg sync.WaitGroup
-	for w := range workers {
-		wg.Go(func() {
-			for q := w; q < test.Rows; q += workers {
-				for j, h := range ix.Search(test.Row(q), k, ef, nil) {
-					ids.Data[q*k+j] = h.ID
-				}
-			}
-		})
+	for q := range test.Rows {
+		for j, h := range ix.Search(test.Row(q), k, ef, nil) {
+			ids.Data[q*k+j] = h.ID
+		}
 	}
-	wg.Wait()
 	return ids
 }
