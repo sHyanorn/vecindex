@@ -1,0 +1,23 @@
+# Cycle test of deletes and inserts
+
+FreshDiskANN's cycle test (arXiv:2105.09613v1) on the first 100,000 unit rows of glove-100-angular (D013) and its 10,000 test queries, run on the machine of `machine.json` at commit 16c90c7. A static build, then rounds that each delete a share of the rows, drawn from a PCG stream, and insert the same rows again: 20 rounds of 5% (`p5-*`) and 5 rounds of 50% (`p50-*`). After the build (round 0) and after each round: recall@10 at ef 40 and 100 by the streaming track's rule (D020) against the exact top 100 of the 100,000 rows, all live at the end of every round; the time of each ef's search pass on one goroutine; the live nodes not reached on layer 0 from the entry point, through deleted nodes too, which searches go through; the slots in use (live and deleted nodes); and for vecindex the repairs run and their summed wall time.
+
+Runs, at M 16, efConstruction 200:
+
+- `repair-0.1`, `repair-0.01`: vecindex with batch repair at a share of 10% and 1% of deleted nodes, 125,000 slots, repairs on 4 goroutines
+- `exclude-0.1`: the same at 10%, with deleted nodes kept out of a new node's neighbors (hnswlib's rule)
+- `fill-0.1`: the same at 10%, with each repaired list filled up to its capacity with the nearest candidates the selection left out
+- `none-0`: vecindex without repair, one slot per insert
+- `hnswlib`: hnswlib 0.9.0 with `allow_replace_deleted`, `mark_deleted` and `add_items(replace_deleted=True)`, 125,000 slots, one thread, seed 100; its IDs are scored by `annbench cycle-score` into `*-hnswlib-recall.tsv`
+
+`p5-summary.tsv` and `p50-summary.tsv` gather the runs per round.
+
+Commands, with the dataset directory written by `bench/py/convert.py`:
+
+```bash
+annbench cycle -dir DIR -rows 100000 -frac 0.05 -rounds 20 -variant repair -share 0.1 -work WORK -out p5-repair-0.1.tsv
+python -E -s -B cycle.py --dir DIR --schedule WORK/schedule-100000-5000-20-1.i32 --out p5-hnswlib
+annbench cycle-score -dir DIR -rows 100000 -work WORK -ids p5-hnswlib-ef40.i32,p5-hnswlib-ef100.i32
+```
+
+Departures: hnswlib runs in space `ip`, where D014 uses `cosine`; on unit rows both give the same order, and `ip` stores the rows as given. hnswlib inserts each round's rows under new labels, since `replace_deleted` loses a deleted label that is inserted again (hnswalg.h line 984 at d9b3608). The Python packages are PyPI wheels of the versions in `bench/py/conda-lock.txt` on CPython 3.12.13, in place of the lock's conda builds and 3.12.16 (`env.txt`). Search times come from one pass each on a cloud machine shared with other work: the same search over the same static build took 0.631 s in hnswlib's 5% run and 1.155 s in its 50% run.
