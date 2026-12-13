@@ -273,6 +273,9 @@ type StreamConfig struct {
 	K, Ef   int         // results per query, and the search's ef
 	TruthK  int         // true neighbors per query, 100 in the track
 	Workers int         // goroutines computing the true neighbors
+	// Truth, if set, returns a search step's true neighbors among the live
+	// rows, sorted, in place of TruthIP (ReadStepTruth).
+	Truth func(step int, live []int32) (Matrix[int32], Matrix[float64], error)
 }
 
 // StreamStep is the outcome of a search step of a runbook.
@@ -337,7 +340,15 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 				}
 			}
 		}
-		truth, ips := TruthIP(data, rows, test, c.TruthK, c.Workers)
+		var truth Matrix[int32]
+		var ips Matrix[float64]
+		if c.Truth != nil {
+			if truth, ips, err = c.Truth(n+1, rows); err != nil {
+				return nil, fmt.Errorf("step %d: %w", n+1, err)
+			}
+		} else {
+			truth, ips = TruthIP(data, rows, test, c.TruthK, c.Workers)
+		}
 		out = append(out, StreamStep{
 			Step: n + 1, Live: m.Len(), Deleted: m.Deleted(),
 			Recall:        Recall(CountsTies(truth, ips, ids, c.K), c.K),

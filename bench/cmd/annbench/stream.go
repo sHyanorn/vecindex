@@ -29,7 +29,8 @@ func stream(args []string) error {
 	ef := fs.Int("ef", 40, "search ef")
 	k := fs.Int("k", 10, "results per query")
 	truthK := fs.Int("truth-k", 100, "true neighbors per query")
-	workers := fs.Int("workers", 4, "goroutines computing the true neighbors")
+	workers := fs.Int("workers", 4, "goroutines computing the true neighbors and running repairs")
+	truth := fs.String("truth", "", "directory of the true neighbors stream-truth wrote; empty computes them in the run")
 	out := fs.String("out", "", "TSV file to write")
 	fs.Parse(args)
 	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
@@ -48,7 +49,12 @@ func stream(args []string) error {
 		return err
 	}
 	start := time.Now()
-	cfg := ann.StreamConfig{Index: hnsw.Config{M: *m, EfConstruction: *efc, Seed: 1}, K: *k, Ef: *ef, TruthK: *truthK, Workers: *workers}
+	cfg := ann.StreamConfig{Index: hnsw.Config{M: *m, EfConstruction: *efc, Seed: 1, Workers: *workers}, K: *k, Ef: *ef, TruthK: *truthK, Workers: *workers}
+	if *truth != "" {
+		cfg.Truth = func(step int, live []int32) (ann.Matrix[int32], ann.Matrix[float64], error) {
+			return ann.ReadStepTruth(*truth, step, live, test.Rows, *truthK)
+		}
+	}
 	steps, err := ann.RunRunbook(rb, data, test, cfg)
 	if err != nil {
 		return err
@@ -62,6 +68,51 @@ func stream(args []string) error {
 	}
 	fmt.Printf("%d search steps, mean recall@%d %.4f, %s, peak resident memory (VmHWM) %s bytes\n",
 		len(steps), *k, mean/float64(max(1, len(steps))), time.Since(start).Round(time.Second), peakRSS())
+	return nil
+}
+
+// streamTruth computes the true neighbors of each search step of a runbook
+// once, as RunRunbook does (TruthIP over the rows live then), and writes
+// them for stream -truth. A step whose files are there and check is
+// skipped, so a stopped run resumes.
+func streamTruth(args []string) error {
+	fs := flag.NewFlagSet("stream-truth", flag.ExitOnError)
+	runbook := fs.String("runbook", "", "runbook YAML file")
+	name := fs.String("name", "", "dataset key in the runbook")
+	dir := fs.String("dir", "", "dataset directory")
+	truthK := fs.Int("truth-k", 100, "true neighbors per query")
+	workers := fs.Int("workers", 4, "goroutines")
+	out := fs.String("out", "", "directory to write")
+	fs.Parse(args)
+	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
+		return errors.New("-runbook, -name, -dir and -out are required")
+	}
+	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
+	if err != nil {
+		return err
+	}
+	test, err := ann.ReadMatrix[float32](filepath.Join(*dir, "test.f32"))
+	if err != nil {
+		return err
+	}
+	rb, err := readRunbook(*runbook, *name, data.Rows)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		return err
+	}
+	for step, live := range ann.SearchStates(rb, data.Rows) {
+		if _, _, err := ann.ReadStepTruth(*out, step, live, test.Rows, *truthK); err == nil {
+			continue
+		}
+		start := time.Now()
+		ids, ips := ann.TruthIP(data, live, test, *truthK, *workers)
+		if err := ann.WriteStepTruth(*out, step, ids, ips); err != nil {
+			return err
+		}
+		fmt.Printf("step %d: %d live, %s\n", step, len(live), time.Since(start).Round(time.Second))
+	}
 	return nil
 }
 
