@@ -72,7 +72,7 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit {
 	var all []vec.Hit
 	for i := range int32(m.used) {
-		if !m.deleted[i] && (skip == nil || !skip(m.label[i])) {
+		if !m.deleted[i] && !m.freed[i] && (skip == nil || !skip(m.label[i])) {
 			all = append(all, vec.Hit{ID: i, Score: float64(vec.Dot32(q, m.x.vec(i)))})
 		}
 	}
@@ -91,12 +91,17 @@ func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit 
 
 // liveSearchIsExact compares m's searches at ef equal to the capacity with
 // exactLive, for k 10 and every live label, with no skip and with odd
-// labels skipped. It requires the graph over the used slots to be strongly
-// connected on layer 0: then the search reaches every used slot, deleted
-// or not, from wherever it starts (D011).
+// labels skipped. It requires the graph over the used slots not freed to be
+// strongly connected on layer 0: then the search reaches every such slot,
+// deleted or not, from wherever it starts (D011), since freed slots have
+// no links and the entry point is not one.
 func liveSearchIsExact(t *testing.T, m *Mutable, queries []float32) error {
-	if !m.usedGraph().StronglyConnected() {
-		t.Fatalf("precondition: the graph over %d used slots is not strongly connected on layer 0", m.used)
+	ok := inGraphStronglyConnected(m)
+	if len(m.free) == 0 && ok != m.usedGraph().StronglyConnected() {
+		t.Fatalf("inGraphStronglyConnected %v, StronglyConnected %v, with no freed slot", ok, !ok)
+	}
+	if !ok {
+		t.Fatalf("precondition: the graph over %d used slots, %d freed, is not strongly connected on layer 0", m.used, len(m.free))
 	}
 	dim := m.x.dim
 	for i := range len(queries) / dim {
@@ -268,13 +273,18 @@ func TestMutableCheckCatches(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		for i := range 10 {
+		// At the repair share 0.1 the fifth and the tenth delete repair:
+		// 10 slots end freed and 2 deleted.
+		for i := range 12 {
 			if err := m.Delete(int32(100 + 3*i)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if err := m.Check(); err != nil {
 			t.Fatal(err)
+		}
+		if len(m.free) != 10 || m.ndel != 2 {
+			t.Fatalf("%d freed and %d deleted slots, want 10 and 2", len(m.free), m.ndel)
 		}
 		return m
 	}
@@ -286,6 +296,14 @@ func TestMutableCheckCatches(t *testing.T) {
 		"live label mapped to another slot": func(m *Mutable) { m.slot[101] = 0 },
 		"unused slot deleted":               func(m *Mutable) { m.deleted[m.used] = true },
 		"entry point below top":             func(m *Mutable) { m.x.top++ },
+		"links in a freed slot":             func(m *Mutable) { l := m.x.list(m.free[0], 0); l[0], l[1] = 1, m.slot[101] },
+		"link to a freed slot":              func(m *Mutable) { m.x.list(m.slot[101], 0)[1] = m.free[0] },
+		"freed slot deleted":                func(m *Mutable) { m.deleted[m.free[0]] = true },
+		"freed slot not marked":             func(m *Mutable) { m.freed[m.free[0]] = false },
+		"free list misses a slot":           func(m *Mutable) { m.free = m.free[1:] },
+		"free list repeats a slot":          func(m *Mutable) { m.free[1] = m.free[0] },
+		"free list out of order":            func(m *Mutable) { m.free[0], m.free[1] = m.free[1], m.free[0] },
+		"entry point on a freed slot":       func(m *Mutable) { m.x.entry = m.free[0] },
 	} {
 		m := fresh()
 		corrupt(m)
