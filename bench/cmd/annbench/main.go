@@ -42,7 +42,9 @@ commands:
   machine    print the machine record
   ci         the CI check: vecindex's recalls on a synthetic set
   stream     run a streaming runbook with vecindex's mutable index
-  ci-stream  the CI check: the recall of each search step of a synthetic runbook`
+  ci-stream  the CI check: the recall of each search step of a synthetic runbook
+  cycle      run the cycle test of deletes and inserts with vecindex's mutable index
+  cycle-score  score another runner's IDs from the cycle test`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -52,7 +54,7 @@ func main() {
 	cmds := map[string]func([]string) error{
 		"synth": synth, "truth": truth, "check": check, "build": build, "search": search,
 		"report": report, "fetch": fetch, "machine": machine, "ci": ci,
-		"stream": stream, "ci-stream": ciStream,
+		"stream": stream, "ci-stream": ciStream, "cycle": cycle, "cycle-score": cycleScore,
 	}
 	run, ok := cmds[os.Args[1]]
 	if !ok {
