@@ -8,7 +8,7 @@ Approximate nearest neighbor search in Go: an HNSW graph (Malkov and Yashunin, a
 - **Dot-product kernels equal their fixed-order definitions to the bit**, in Go and in AVX2 and FMA assembly, for lengths 0 to 300 and under fuzzing; `Dot32Rows` equals `Dot32` on every row; the int8 kernel equals the exact sum wrapped into int32.
 - **Recall@10 of 0.9265 at ef 40 and 0.9921 at ef 200** against exact search on FiQA's 57,638 documents (Pyserini's BGE-base-en-v1.5 vectors, one graph), measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0 (its D038 and D040). With int8 codes steering the search and every candidate rescored exactly, it is 0.9259 and 0.9921.
 - **0.76 to 1.11 times hnswlib's queries per second at recall@10 0.90 and 0.95, on one thread, at 8c689cc.** v0.3.0's search, timed in the same slots, ran at 0.63 to 0.87 times. hnswlib is called from Python, one query per call or all queries in one call where that was more than 3% faster, and its times include the cost of the calls, as in ann-benchmarks. An Intel Core Ultra 7 256V laptop under WSL 2; the ratio per dataset, tables and curves in [Speed](#speed).
-- **Inserts and deletes with the build's own code.** `Mutable` links each insert as `Build` links a node, so the hash test's 5,000 vectors inserted one at a time give its graph and its hashes. A deleted label is never returned, and in the tests, after random inserts and deletes on a graph whose used slots all reach each other on layer 0, a search with ef at least the capacity returns the exact top k of the live labels. Deleted nodes stay in the graph without repair until v0.6.0 ([Limits](#limits)).
+- **Inserts and deletes with the build's own code.** `Mutable` links each insert as `Build` links a node, so the hash test's 5,000 vectors inserted one at a time give its graph and its hashes. A deleted label is never returned. Deleted nodes stay in the graph without repair ([Limits](#limits)).
 - **Searches a graph in place, such as from a file the caller maps into memory.** `View` serves a graph written by `WriteAligned` without copying it into the heap and, in the hash test's six search settings, returns the same hits as the graph it was written from, also from a file mapped read-only on Linux.
 
 ```mermaid
@@ -20,9 +20,9 @@ flowchart LR
     mapped["WriteAligned, View<br>searched in place"]
     search["Search<br>inner product, vec.Dot32"]
     func["SearchFunc<br>caller's distance, such as int8 or binary codes"]
-    mutable["Mutable<br>Insert, Delete by label"]
+    mutable["Mutable<br>Insert, Delete, Search by label"]
     rows --> build --> ix
-    rows -- copied --> mutable -- "hits as labels" --> search
+    rows -- copied --> mutable --> search
     ix <--> file
     ix <--> mapped
     ix --> search & func
@@ -67,7 +67,7 @@ The example is `hnsw/example_test.go`, so `go test` checks its output. `Search` 
 
 `SearchFunc` searches the graph with a distance the caller gives, such as one computed from codes of the rows, and returns up to ef nodes it finds, nearest by that distance first, each scored −dist; `vec` has an int8 code (`FitInt8`, `Encode`, `Query`, `DotInt8`, D009) and a binary one (`SignBits`, `Hamming`, D010). With ef at least the node count, `SearchFunc` returns every node reachable on layer 0 from where its layer-0 search starts and not skipped, whatever the distance, as long as it returns no NaN; `StronglyConnected` tells when that is every node for any start (D011).
 
-`NewMutable(dim, capacity, cfg)` makes an empty index of capacity slots that takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). `Insert(label, row)` copies the row into the next unused slot and links it as `Build` would. `Delete(label)` marks the label's node deleted: searches go through it and never return it. `Search(q, k, ef, skip)` returns labels, and skip is given labels. Inserts and deletes run one at a time, searches concurrently. In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+`NewMutable(dim, capacity, cfg)` makes an empty index that takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). Each insert takes one of its capacity slots, and a deleted row keeps its slot. `Insert(label, row)` refuses a label that is live, copies the row into the next unused slot and links it as `Build` would. `Delete(label)` marks the label's node deleted: searches go through it and never return it. `Search(q, k, ef, skip)` returns labels, and skip is given labels. Inserts and deletes run one at a time, searches concurrently. In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
 
 ## What the tests pin
 
@@ -127,5 +127,5 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
 - Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32, in S3's two timed slots of 2026-12-09; the figures do not carry to other CPUs. CI runs each Go benchmark once.
 - A batch pass is one call, which D015's minimum of 10 s per pass does not cover: S3's ran 0.04 to 28.7 s, the one in the headline 0.24 s.
-- Streaming recall is measured on a synthetic runbook only, in CI: at ef 40, recall@10 of 0.9800 to 0.9990 per search step, 0.9835 at the end with 60% of the slots deleted. The runner computes each step's true neighbors itself, in float64; the track's wikipedia-1M runbook is for v0.6.0.
+- Streaming recall is measured on a synthetic runbook only, in CI: at ef 40, recall@10 of 0.9800 to 0.9990 per search step, 0.9835 at the end with 60% of the slots deleted. The runner computes each step's true neighbors itself, in float64; the NeurIPS'23 streaming track's wikipedia-1M runbook is for v0.6.0.
 - In the benchmark, hnswlib's times include the cost of its calls from Python, as in ann-benchmarks, and vecindex searches a read-only file mapping of the rows, hnswlib its heap; neither effect is measured.
