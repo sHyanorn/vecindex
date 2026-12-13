@@ -127,5 +127,5 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
 - Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32, in S3's two timed slots of 2026-12-09; the figures do not carry to other CPUs. CI runs each Go benchmark once.
 - A batch pass is one call, which D015's minimum of 10 s per pass does not cover: S3's ran 0.04 to 28.7 s, the one in the headline 0.24 s.
-- Streaming recall is measured on a synthetic runbook only, in CI: at ef 40, recall@10 of 0.9800 to 0.9990 per search step, 0.9835 at the end with 60% of the slots deleted. The runner computes each step's true neighbors itself, in float64; the NeurIPS'23 streaming track's wikipedia-1M runbook is for v0.6.0.
+- Streaming recall is measured on a synthetic runbook only, in CI: at ef 40, recall@10 of 0.9690 to 0.9990 per search step, 0.9790 at the end, with repair at the share 0.1. The runner computes each step's true neighbors itself, in float64; the NeurIPS'23 streaming track's wikipedia-1M runbook is for v0.6.0.
 - In the benchmark, hnswlib's times include the cost of its calls from Python, as in ann-benchmarks, and vecindex searches a read-only file mapping of the rows, hnswlib its heap; neither effect is measured.

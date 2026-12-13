@@ -269,7 +269,7 @@ func CountsTies(truth Matrix[int32], dists Matrix[float64], ids Matrix[int32], k
 
 // StreamConfig holds the parameters of a runbook's run.
 type StreamConfig struct {
-	Index   hnsw.Config // Workers is not used: inserts run one at a time
+	Index   hnsw.Config // Workers sets the repairs' goroutines; inserts run one at a time
 	K, Ef   int         // results per query, and the search's ef
 	TruthK  int         // true neighbors per query, 100 in the track
 	Workers int         // goroutines computing the true neighbors
@@ -283,12 +283,12 @@ type StreamStep struct {
 	ResultsSHA256 string // of the returned IDs, as IDsSHA256 computes it
 }
 
-// RunRunbook runs rb with a vecindex mutable index of one slot per row
-// the runbook inserts, row i labelled i, and at each search step searches
-// every query of test, one at a time, and scores the k returned labels
-// against the TruthK rows live then with the highest inner product, by
-// CountsTies. The recall of a step is the mean count over k; the track
-// reports the mean of the steps' recalls.
+// RunRunbook runs rb with a vecindex mutable index of max_pts × 1.25
+// slots, which repairs at the share 0.1 (D021), row i labelled i, and at
+// each search step searches every query of test, one at a time, and scores
+// the k returned labels against the TruthK rows live then with the highest
+// inner product, by CountsTies. The recall of a step is the mean count over
+// k; the track reports the mean of the steps' recalls.
 func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]StreamStep, error) {
 	if data.Cols != test.Cols {
 		return nil, fmt.Errorf("rows of %d values, queries of %d", data.Cols, test.Cols)
@@ -296,11 +296,10 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 	if c.K < 1 || c.TruthK < c.K {
 		return nil, fmt.Errorf("k %d and %d true neighbors", c.K, c.TruthK)
 	}
-	m, err := hnsw.NewMutable(data.Cols, max(1, rb.Inserts()), c.Index)
+	m, err := hnsw.NewMutable(data.Cols, max(1, rb.MaxPts+rb.MaxPts/4), c.Index)
 	if err != nil {
 		return nil, err
 	}
-	m.SetRepairShare(0) // v0.5.0's runs, one slot per row inserted
 	live := make([]bool, data.Rows)
 	ids := Matrix[int32]{Rows: test.Rows, Cols: c.K, Data: make([]int32, test.Rows*c.K)}
 	var out []StreamStep

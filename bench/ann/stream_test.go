@@ -198,7 +198,7 @@ func TestTruthIP(t *testing.T) {
 }
 
 // A small runbook with ef above the slot count: every search step is
-// exact, and the counts follow the steps.
+// exact, and the counts follow the steps and the repairs.
 func TestRunRunbook(t *testing.T) {
 	all := SynthIP(450, 16, 8)
 	data := Matrix[float32]{Rows: 400, Cols: 16, Data: all.Data[:400*16]}
@@ -212,7 +212,9 @@ func TestRunRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []StreamStep{{Step: 2, Live: 300}, {Step: 5, Live: 150, Deleted: 150}, {Step: 8, Live: 300, Deleted: 150}}
+	// Repairs at the share 0.1 run at the 30th, 57th, 82nd, 104th, 124th and
+	// 142nd delete, so 8 of the 150 deleted nodes are left in the graph.
+	want := []StreamStep{{Step: 2, Live: 300}, {Step: 5, Live: 150, Deleted: 8}, {Step: 8, Live: 300, Deleted: 8}}
 	for i, s := range steps {
 		if s.Step != want[i].Step || s.Live != want[i].Live || s.Deleted != want[i].Deleted || s.Recall != 1 || len(s.ResultsSHA256) != 64 {
 			t.Errorf("search %d: %+v, want %+v and recall 1", i, s, want[i])
@@ -230,7 +232,7 @@ func TestRunRunbook(t *testing.T) {
 		"row deleted not live": {{"insert", 0, 10}, {"delete", 10, 11}},
 		"fewer live than k":    {{"insert", 0, 5}, {Op: "search"}},
 	} {
-		if _, err := RunRunbook(Runbook{Steps: bad}, data, test, cfg); err == nil {
+		if _, err := RunRunbook(Runbook{MaxPts: 20, Steps: bad}, data, test, cfg); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
