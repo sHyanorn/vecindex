@@ -1,0 +1,1 @@
+100 search steps, mean recall@10 0.8502, step 260 0.8385, index time 25m10s, run 25m16s, peak resident memory (VmHWM) 5190369280 bytes
