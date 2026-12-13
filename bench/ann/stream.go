@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/vec"
@@ -276,6 +277,36 @@ type StreamConfig struct {
 	// Truth, if set, returns a search step's true neighbors among the live
 	// rows, sorted, in place of TruthIP (ReadStepTruth).
 	Truth func(step int, live []int32) (Matrix[int32], Matrix[float64], error)
+	// Step, if set, is called after each search step with its outcome, the
+	// index's time from the start through the search (inserts, deletes,
+	// repairs and searches, or the build and the search) and the IDs the
+	// search returned; an error stops the run.
+	Step func(s StreamStep, elapsed time.Duration, ids Matrix[int32]) error
+}
+
+// stepTruth returns a search step's true neighbors among the live rows:
+// c.Truth's, or TruthIP's.
+func (c StreamConfig) stepTruth(data, test Matrix[float32], step int, live []int32) (Matrix[int32], Matrix[float64], error) {
+	if c.Truth != nil {
+		return c.Truth(step, live)
+	}
+	truth, ips := TruthIP(data, live, test, c.TruthK, c.Workers)
+	return truth, ips, nil
+}
+
+// scoreStep scores a search step's IDs and passes the outcome to c.Step.
+func (c StreamConfig) scoreStep(data, test Matrix[float32], s StreamStep, elapsed time.Duration, live []int32, ids Matrix[int32]) (StreamStep, error) {
+	truth, ips, err := c.stepTruth(data, test, s.Step, live)
+	if err != nil {
+		return s, fmt.Errorf("step %d: %w", s.Step, err)
+	}
+	s.Recall, s.ResultsSHA256 = Recall(CountsTies(truth, ips, ids, c.K), c.K), IDsSHA256(ids)
+	if c.Step != nil {
+		if err := c.Step(s, elapsed, ids); err != nil {
+			return s, fmt.Errorf("step %d: %w", s.Step, err)
+		}
+	}
+	return s, nil
 }
 
 // StreamStep is the outcome of a search step of a runbook.
@@ -306,7 +337,9 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 	live := make([]bool, data.Rows)
 	ids := Matrix[int32]{Rows: test.Rows, Cols: c.K, Data: make([]int32, test.Rows*c.K)}
 	var out []StreamStep
+	var elapsed time.Duration
 	for n, s := range rb.Steps {
+		start := time.Now()
 		for r := s.Start; r < s.End; r++ {
 			if s.Op == "insert" {
 				err = m.Insert(int32(r), data.Row(r))
@@ -319,6 +352,7 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 			live[r] = s.Op == "insert"
 		}
 		if s.Op != "search" {
+			elapsed += time.Since(start)
 			continue
 		}
 		var rows []int32
@@ -330,30 +364,68 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 		if len(rows) < c.K {
 			return nil, fmt.Errorf("step %d: %d rows live, fewer than k %d", n+1, len(rows), c.K)
 		}
-		for i := range test.Rows {
-			row := ids.Row(i)
-			hits := m.Search(test.Row(i), c.K, c.Ef, nil)
-			for j := range row {
-				row[j] = -1
-				if j < len(hits) {
-					row[j] = hits[j].ID
-				}
-			}
+		searchAll(ids, test, c.K, c.Ef, m.Search)
+		elapsed += time.Since(start)
+		st, err := c.scoreStep(data, test, StreamStep{Step: n + 1, Live: m.Len(), Deleted: m.Deleted()}, elapsed, rows, ids)
+		if err != nil {
+			return nil, err
 		}
-		var truth Matrix[int32]
-		var ips Matrix[float64]
-		if c.Truth != nil {
-			if truth, ips, err = c.Truth(n+1, rows); err != nil {
-				return nil, fmt.Errorf("step %d: %w", n+1, err)
-			}
-		} else {
-			truth, ips = TruthIP(data, rows, test, c.TruthK, c.Workers)
-		}
-		out = append(out, StreamStep{
-			Step: n + 1, Live: m.Len(), Deleted: m.Deleted(),
-			Recall:        Recall(CountsTies(truth, ips, ids, c.K), c.K),
-			ResultsSHA256: IDsSHA256(ids),
-		})
+		out = append(out, st)
 	}
 	return out, nil
+}
+
+// searchAll fills row i of ids with the IDs search returns for query i of
+// test, -1 past the last hit.
+func searchAll(ids Matrix[int32], test Matrix[float32], k, ef int, search func(q []float32, k, ef int, skip func(int32) bool) []vec.Hit) {
+	for i := range test.Rows {
+		row := ids.Row(i)
+		hits := search(test.Row(i), k, ef, nil)
+		for j := range row {
+			row[j] = -1
+			if j < len(hits) {
+				row[j] = hits[j].ID
+			}
+		}
+	}
+}
+
+// RunStatic builds an index by hnsw.Build with c.Index on the rows live at
+// rb's last search step, in row order, and scores that step's search as
+// RunRunbook does: the reference a streaming run's last step is judged
+// against (D022). The IDs it returns are rows; Deleted is 0.
+func RunStatic(rb Runbook, data, test Matrix[float32], c StreamConfig) (StreamStep, error) {
+	if data.Cols != test.Cols {
+		return StreamStep{}, fmt.Errorf("rows of %d values, queries of %d", data.Cols, test.Cols)
+	}
+	if c.K < 1 || c.TruthK < c.K {
+		return StreamStep{}, fmt.Errorf("k %d and %d true neighbors", c.K, c.TruthK)
+	}
+	step, rows := 0, []int32(nil)
+	for n, live := range SearchStates(rb, data.Rows) {
+		step, rows = n, append(rows[:0], live...)
+	}
+	if step == 0 {
+		return StreamStep{}, fmt.Errorf("the runbook has no search step")
+	}
+	if len(rows) < c.K {
+		return StreamStep{}, fmt.Errorf("step %d: %d rows live, fewer than k %d", step, len(rows), c.K)
+	}
+	start := time.Now()
+	sub := make([]float32, 0, len(rows)*data.Cols)
+	for _, r := range rows {
+		sub = append(sub, data.Row(int(r))...)
+	}
+	x, err := hnsw.Build(sub, data.Cols, c.Index)
+	if err != nil {
+		return StreamStep{}, err
+	}
+	ids := Matrix[int32]{Rows: test.Rows, Cols: c.K, Data: make([]int32, test.Rows*c.K)}
+	searchAll(ids, test, c.K, c.Ef, x.Search)
+	for i, id := range ids.Data {
+		if id >= 0 {
+			ids.Data[i] = rows[id]
+		}
+	}
+	return c.scoreStep(data, test, StreamStep{Step: step, Live: len(rows)}, time.Since(start), rows, ids)
 }

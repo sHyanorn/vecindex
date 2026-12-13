@@ -16,9 +16,10 @@ import (
 )
 
 // stream runs a runbook over a dataset directory's train.f32 rows and
-// test.f32 queries with vecindex's mutable index, writes the recall of
-// each search step, and prints the mean recall and the peak resident
-// memory.
+// test.f32 queries with vecindex's mutable index, or with -static builds
+// statically on the rows live at the last search step (D022). It writes a
+// line per search step as the step ends, with the index's time so far,
+// and prints the mean recall, the times and the peak resident memory.
 func stream(args []string) error {
 	fs := flag.NewFlagSet("stream", flag.ExitOnError)
 	runbook := fs.String("runbook", "", "runbook YAML file")
@@ -31,6 +32,8 @@ func stream(args []string) error {
 	truthK := fs.Int("truth-k", 100, "true neighbors per query")
 	workers := fs.Int("workers", 4, "goroutines computing the true neighbors and running repairs")
 	truth := fs.String("truth", "", "directory of the true neighbors stream-truth wrote; empty computes them in the run")
+	static := fs.Bool("static", false, "build on one goroutine over the rows live at the last search step and score that step")
+	idsDir := fs.String("ids", "", "directory to write each search step's IDs to, as step<N>.i32")
 	out := fs.String("out", "", "TSV file to write")
 	fs.Parse(args)
 	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
@@ -48,6 +51,19 @@ func stream(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *idsDir != "" {
+		if err := os.MkdirAll(*idsDir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(*out)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.WriteString(streamHeader + "\telapsed_s\n"); err != nil {
+		return err
+	}
 	start := time.Now()
 	cfg := ann.StreamConfig{Index: hnsw.Config{M: *m, EfConstruction: *efc, Seed: 1, Workers: *workers}, K: *k, Ef: *ef, TruthK: *truthK, Workers: *workers}
 	if *truth != "" {
@@ -55,19 +71,121 @@ func stream(args []string) error {
 			return ann.ReadStepTruth(*truth, step, live, test.Rows, *truthK)
 		}
 	}
-	steps, err := ann.RunRunbook(rb, data, test, cfg)
+	var elapsed time.Duration
+	cfg.Step = func(s ann.StreamStep, e time.Duration, ids ann.Matrix[int32]) error {
+		elapsed = e
+		if *idsDir != "" {
+			if err := ann.WriteMatrix(filepath.Join(*idsDir, fmt.Sprintf("step%d.i32", s.Step)), ids); err != nil {
+				return err
+			}
+		}
+		_, err := fmt.Fprintf(f, "%s\t%.3f\n", streamLine(cfg.Index, *ef, s), e.Seconds())
+		return err
+	}
+	var steps []ann.StreamStep
+	if *static {
+		cfg.Index.Workers = 1
+		var s ann.StreamStep
+		s, err = ann.RunStatic(rb, data, test, cfg)
+		steps = []ann.StreamStep{s}
+	} else {
+		steps, err = ann.RunRunbook(rb, data, test, cfg)
+	}
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(*out, []byte(streamTSV(cfg.Index, []int{*ef}, [][]ann.StreamStep{steps})), 0o644); err != nil {
+	if err := f.Close(); err != nil {
 		return err
 	}
 	mean := 0.0
 	for _, s := range steps {
 		mean += s.Recall
 	}
-	fmt.Printf("%d search steps, mean recall@%d %.4f, %s, peak resident memory (VmHWM) %s bytes\n",
-		len(steps), *k, mean/float64(max(1, len(steps))), time.Since(start).Round(time.Second), peakRSS())
+	last := steps[len(steps)-1]
+	fmt.Printf("%d search steps, mean recall@%d %.4f, step %d %.4f, index time %s, run %s, peak resident memory (VmHWM) %s bytes\n",
+		len(steps), *k, mean/float64(len(steps)), last.Step, last.Recall, elapsed.Round(time.Second), time.Since(start).Round(time.Second), peakRSS())
+	return nil
+}
+
+// streamOps writes a runbook's steps as lines of step, operation, start
+// and end, which py/stream.py runs.
+func streamOps(args []string) error {
+	fs := flag.NewFlagSet("stream-ops", flag.ExitOnError)
+	runbook := fs.String("runbook", "", "runbook YAML file")
+	name := fs.String("name", "", "dataset key in the runbook")
+	dir := fs.String("dir", "", "dataset directory")
+	out := fs.String("out", "", "TSV file to write")
+	fs.Parse(args)
+	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
+		return errors.New("-runbook, -name, -dir and -out are required")
+	}
+	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
+	if err != nil {
+		return err
+	}
+	rb, err := readRunbook(*runbook, *name, data.Rows)
+	if err != nil {
+		return err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "step\toperation\tstart\tend\n")
+	for n, s := range rb.Steps {
+		fmt.Fprintf(&b, "%d\t%s\t%d\t%d\n", n+1, s.Op, s.Start, s.End)
+	}
+	return os.WriteFile(*out, []byte(b.String()), 0o644)
+}
+
+// streamScore scores the IDs another runner wrote at each search step of
+// a runbook, as stream scores its own, and writes a line per step.
+func streamScore(args []string) error {
+	fs := flag.NewFlagSet("stream-score", flag.ExitOnError)
+	runbook := fs.String("runbook", "", "runbook YAML file")
+	name := fs.String("name", "", "dataset key in the runbook")
+	dir := fs.String("dir", "", "dataset directory")
+	truth := fs.String("truth", "", "directory of the true neighbors stream-truth wrote")
+	idsDir := fs.String("ids", "", "directory of the IDs, step<N>.i32")
+	label := fs.String("label", "", "name of the runner and its parameters, for the first column")
+	k := fs.Int("k", 10, "results per query")
+	truthK := fs.Int("truth-k", 100, "true neighbors per query")
+	out := fs.String("out", "", "TSV file to write")
+	fs.Parse(args)
+	if *runbook == "" || *name == "" || *dir == "" || *truth == "" || *idsDir == "" || *label == "" || *out == "" {
+		return errors.New("-runbook, -name, -dir, -truth, -ids, -label and -out are required")
+	}
+	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
+	if err != nil {
+		return err
+	}
+	test, err := ann.MapMatrix[float32](filepath.Join(*dir, "test.f32"))
+	if err != nil {
+		return err
+	}
+	rb, err := readRunbook(*runbook, *name, data.Rows)
+	if err != nil {
+		return err
+	}
+	steps, err := ann.ScoreSteps(rb, data.Rows, *k,
+		func(step int) (ann.Matrix[int32], error) {
+			return ann.ReadMatrix[int32](filepath.Join(*idsDir, fmt.Sprintf("step%d.i32", step)))
+		},
+		func(step int, live []int32) (ann.Matrix[int32], ann.Matrix[float64], error) {
+			return ann.ReadStepTruth(*truth, step, live, test.Rows, *truthK)
+		})
+	if err != nil {
+		return err
+	}
+	var b strings.Builder
+	b.WriteString("runner\tstep\tlive\trecall\tresults_sha256\n")
+	mean := 0.0
+	for _, s := range steps {
+		fmt.Fprintf(&b, "%s\t%d\t%d\t%.4f\t%s\n", *label, s.Step, s.Live, s.Recall, s.ResultsSHA256)
+		mean += s.Recall
+	}
+	if err := os.WriteFile(*out, []byte(b.String()), 0o644); err != nil {
+		return err
+	}
+	last := steps[len(steps)-1]
+	fmt.Printf("%d search steps, mean recall@%d %.4f, step %d %.4f\n", len(steps), *k, mean/float64(len(steps)), last.Step, last.Recall)
 	return nil
 }
 
@@ -125,14 +243,21 @@ func readRunbook(path, name string, rows int) (ann.Runbook, error) {
 	return ann.ParseRunbook(f, name, rows)
 }
 
+const streamHeader = "m\tef_construction\tef\tstep\tlive\tdeleted\trecall\tresults_sha256"
+
+// streamLine is a search step's line, without its end.
+func streamLine(cfg hnsw.Config, ef int, s ann.StreamStep) string {
+	return fmt.Sprintf("%d\t%d\t%d\t%d\t%d\t%d\t%.4f\t%s", cfg.M, cfg.EfConstruction, ef, s.Step, s.Live, s.Deleted, s.Recall, s.ResultsSHA256)
+}
+
 // streamTSV writes a line per search step of each run; run i searched at
 // efs[i].
 func streamTSV(cfg hnsw.Config, efs []int, runs [][]ann.StreamStep) string {
 	var b strings.Builder
-	b.WriteString("m\tef_construction\tef\tstep\tlive\tdeleted\trecall\tresults_sha256\n")
+	b.WriteString(streamHeader + "\n")
 	for i, steps := range runs {
 		for _, s := range steps {
-			fmt.Fprintf(&b, "%d\t%d\t%d\t%d\t%d\t%d\t%.4f\t%s\n", cfg.M, cfg.EfConstruction, efs[i], s.Step, s.Live, s.Deleted, s.Recall, s.ResultsSHA256)
+			b.WriteString(streamLine(cfg, efs[i], s) + "\n")
 		}
 	}
 	return b.String()

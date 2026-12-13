@@ -75,3 +75,25 @@ func ReadStepTruth(dir string, step int, live []int32, queries, k int) (Matrix[i
 	}
 	return ids, ips, nil
 }
+
+// ScoreSteps scores the IDs another index returned at each search step of
+// rb, ids(step), as RunRunbook scores its own: against truth(step, live),
+// live being the rows of a dataset of rows rows live then. Deleted is 0.
+func ScoreSteps(rb Runbook, rows, k int, ids func(step int) (Matrix[int32], error), truth func(step int, live []int32) (Matrix[int32], Matrix[float64], error)) ([]StreamStep, error) {
+	var out []StreamStep
+	for step, live := range SearchStates(rb, rows) {
+		got, err := ids(step)
+		if err != nil {
+			return nil, fmt.Errorf("step %d: %w", step, err)
+		}
+		t, ips, err := truth(step, live)
+		if err != nil {
+			return nil, fmt.Errorf("step %d: %w", step, err)
+		}
+		if got.Rows != t.Rows || got.Cols != k {
+			return nil, fmt.Errorf("step %d: IDs of %d×%d, want %d×%d", step, got.Rows, got.Cols, t.Rows, k)
+		}
+		out = append(out, StreamStep{Step: step, Live: len(live), Recall: Recall(CountsTies(t, ips, got, k), k), ResultsSHA256: IDsSHA256(got)})
+	}
+	return out, nil
+}
