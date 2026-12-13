@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
 
-Approximate nearest neighbor search in Go: an HNSW graph (Malkov and Yashunin, arXiv:1603.09320) searched by float32 inner product, or by a distance the caller gives, such as one over int8 or binary codes of the rows.
+Approximate nearest neighbor search in Go: an HNSW graph (Malkov and Yashunin, arXiv:1603.09320) searched by float32 inner product, or by a distance the caller gives, such as one over int8 or binary codes of the rows. Since v0.5.0 a second index type takes inserts and deletes after it is made.
 
 - **Float32 search and the `WriteTo` file format kept bit for bit since v0.1.0.** A hash test checks this on one configuration: a graph over 5,000 fixed vectors, the SHA-256 of its file and of the hits of 100 queries in six search settings, against values taken with the code of [recserve](https://github.com/sHyanorn/recserve) that the module started from. CI runs it on amd64, with and without AVX2, and on arm64.
 - **Dot-product kernels equal their fixed-order definitions to the bit**, in Go and in AVX2 and FMA assembly, for lengths 0 to 300 and under fuzzing; `Dot32Rows` equals `Dot32` on every row; the int8 kernel equals the exact sum wrapped into int32.
 - **Recall@10 of 0.9265 at ef 40 and 0.9921 at ef 200** against exact search on FiQA's 57,638 documents (Pyserini's BGE-base-en-v1.5 vectors, one graph), measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0 (its D038 and D040). With int8 codes steering the search and every candidate rescored exactly, it is 0.9259 and 0.9921.
 - **0.76 to 1.11 times hnswlib's queries per second at recall@10 0.90 and 0.95, on one thread, at 8c689cc.** v0.3.0's search, timed in the same slots, ran at 0.63 to 0.87 times. hnswlib is called from Python, one query per call or all queries in one call where that was more than 3% faster, and its times include the cost of the calls, as in ann-benchmarks. An Intel Core Ultra 7 256V laptop under WSL 2; the ratio per dataset, tables and curves in [Speed](#speed).
+- **Inserts and deletes with the build's own code.** `Mutable` links each insert as `Build` links a node, so the hash test's 5,000 vectors inserted one at a time give its graph and its hashes. A deleted label is never returned: after random inserts and deletes, a search with ef at least the slot count returns the exact top k of the live labels. Deleted nodes stay in the graph without repair until v0.6.0 ([Limits](#limits)).
 - **Searches a graph in place, such as from a file the caller maps into memory.** `View` serves a graph written by `WriteAligned` without copying it into the heap and, in the hash test's six search settings, returns the same hits as the graph it was written from, also from a file mapped read-only on Linux.
 
 ```mermaid
@@ -19,7 +20,9 @@ flowchart LR
     mapped["WriteAligned, View<br>searched in place"]
     search["Search<br>inner product, vec.Dot32"]
     func["SearchFunc<br>caller's distance, such as int8 or binary codes"]
+    mutable["Mutable<br>Insert, Delete by label"]
     rows --> build --> ix
+    rows -- copied --> mutable --> search
     ix <--> file
     ix <--> mapped
     ix --> search & func
@@ -64,9 +67,11 @@ The example is `hnsw/example_test.go`, so `go test` checks its output. `Search` 
 
 `SearchFunc` searches the graph with a distance the caller gives, such as one computed from codes of the rows, and returns up to ef nodes it finds, nearest by that distance first, each scored −dist; `vec` has an int8 code (`FitInt8`, `Encode`, `Query`, `DotInt8`, D009) and a binary one (`SignBits`, `Hamming`, D010). With ef at least the node count, `SearchFunc` returns every node reachable on layer 0 from where its layer-0 search starts and not skipped, whatever the distance, as long as it returns no NaN; `StronglyConnected` tells when that is every node for any start (D011).
 
+`NewMutable(dim, capacity, cfg)` makes an empty index of capacity slots that takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). `Insert(label, row)` copies the row into the next unused slot and links it as `Build` would. `Delete(label)` marks the label's node deleted: searches go through it and never return it. `Search(q, k, ef, skip)` returns labels, and skip is given labels. Inserts and deletes run one at a time, searches concurrently. In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+
 ## What the tests pin
 
-`hnsw/hash_test.go` builds a graph over 5,000 fixed vectors of 50 values with M 16, efConstruction 200, seed 1 and one goroutine. It checks the SHA-256 of the input (those vectors and 100 more used as queries), of `WriteTo`'s output, and of the hits of the 100 queries at ef 10, 50, 100 and 400, at ef 100 with odd IDs skipped, and at ef 10 with only the IDs divisible by 100 kept. The values were taken with recserve's code at 35a47a2. They hold with `vec.Dot32` in AVX2 assembly and in Go on amd64, and on arm64. The tests of `vec` check that `Dot` and `Dot32` equal their definitions to the bit, in Go and, on CPUs with AVX2 and FMA, in assembly, for lengths 0 to 300, and under `go test -fuzz` on random lengths and values. `DotInt8`'s Go code and assembly equal the exact sum wrapped into int32 (D009), and `SearchFunc` with −`Dot32` as its distance returns what `Search` returns in the six cases of the hash test (D011). docs/DECISIONS.md D006 gives the reasons for each choice.
+`hnsw/hash_test.go` builds a graph over 5,000 fixed vectors of 50 values with M 16, efConstruction 200, seed 1 and one goroutine. It checks the SHA-256 of the input (those vectors and 100 more used as queries), of `WriteTo`'s output, and of the hits of the 100 queries at ef 10, 50, 100 and 400, at ef 100 with odd IDs skipped, and at ef 10 with only the IDs divisible by 100 kept. The values were taken with recserve's code at 35a47a2. They hold with `vec.Dot32` in AVX2 assembly and in Go on amd64, and on arm64. The tests of `vec` check that `Dot` and `Dot32` equal their definitions to the bit, in Go and, on CPUs with AVX2 and FMA, in assembly, for lengths 0 to 300, and under `go test -fuzz` on random lengths and values. `DotInt8`'s Go code and assembly equal the exact sum wrapped into int32 (D009), and `SearchFunc` with −`Dot32` as its distance returns what `Search` returns in the six cases of the hash test (D011). The hash test's 5,000 vectors inserted one at a time into a `Mutable` of 5,000 slots give the same `WriteTo` hash and the same six search hashes; after random inserts, deletes and inserts of deleted labels, a `Mutable` search with ef at least the slot count returns the exact top k of the live labels and no deleted one, a check that fails when deleted nodes are not skipped (D019). docs/DECISIONS.md D006 gives the reasons for each choice.
 
 ## Tests and benchmarks
 
@@ -77,7 +82,7 @@ go test -run '^$' -bench . -benchmem ./vec
 test -z "$(gofmt -l .)" && go vet ./...
 ```
 
-CI runs gofmt, go vet and the race tests on amd64 and arm64, the tests once more on amd64 with AVX2 off, and each benchmark once.
+CI runs gofmt, go vet and the race tests on amd64 and arm64, the tests once more on amd64 with AVX2 off, and each benchmark once. Its bench job requires the recall and returned IDs of each search step of a synthetic streaming runbook, `bench-results/ann/ci-stream.tsv`, to stay as committed (D020).
 
 ## Speed
 
@@ -112,8 +117,9 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 
 ## Limits
 
-- No insertion or deletion after `Build`; a changed set of vectors needs a new build.
-- Only a one-goroutine build is reproducible. A build with `Workers` above 1 can give a different graph each time.
+- An index from `Build` takes no inserts or deletes. A `Mutable` does, without repair: a deleted node keeps its links and its slot, searches still go through it and new nodes can link to it, so recall can fall and searches slow as deletes accumulate, and a deleted entry point stays the entry point. Repair and the reuse of deleted slots are planned for v0.6.0.
+- A `Mutable` takes the memory of all its slots when it is made and refuses an insert once every slot has been used, deleted ones included. Its labels are int32, hits that tie go to the earlier insert, and it has no file format.
+- Only a one-goroutine build is reproducible. A build with `Workers` above 1 can give a different graph each time. A `Mutable` inserts one row at a time, so the same inserts and deletes give the same graph.
 - Pruning can remove every link to a node, so a few nodes may be unreachable on layer 0 and never returned: 3 of 3,000 in one of the tests' data sets, built with M 4. Many identical vectors make this much worse: most copies of a vector may never be found.
 - Similarity is the inner product. For cosine, scale the vectors to unit length first.
 - The file holds the graph without the vectors, and `Read` and `View` need the rows the graph was built over: they check their count and dimension, not their values. `Build`, `Read` and `View` keep the caller's slice without copying it. `WriteTo`'s file starts with the bytes `recserve-hnsw-1\n`, kept because the format is pinned; `WriteAligned`'s starts with `vecindex-hnsw-2\n`. `View` needs a little-endian CPU.
@@ -121,4 +127,5 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - `vec.Matrix.TopK` searches IDs 1 and up, because recserve reserves row 0.
 - Search speed is measured on one laptop under WSL 2, an Intel Core Ultra 7 256V, on one thread, on three datasets at M 16 and 32, in S3's two timed slots of 2026-12-09; the figures do not carry to other CPUs. CI runs each Go benchmark once.
 - A batch pass is one call, which D015's minimum of 10 s per pass does not cover: S3's ran 0.04 to 28.7 s, the one in the headline 0.24 s.
+- Streaming recall is measured on a synthetic runbook only, in CI: at ef 40, recall@10 of 0.9800 to 0.9990 per search step, 0.9835 at the end with 60% of the slots deleted. The runner computes each step's true neighbors itself, in float64; the track's wikipedia-1M runbook is for v0.6.0.
 - In the benchmark, hnswlib's times include the cost of its calls from Python, as in ann-benchmarks, and vecindex searches a read-only file mapping of the rows, hnswlib its heap; neither effect is measured.
