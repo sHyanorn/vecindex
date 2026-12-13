@@ -1,10 +1,13 @@
 """FreshDiskANN's cycle test with hnswlib (docs/DECISIONS.md D021): a static
 build over the first rows of a dataset directory, then per round the rows of
 `annbench cycle`'s schedule deleted with mark_deleted and inserted again
-under the same labels with replace_deleted, which takes the deleted slots.
+with replace_deleted, which takes the deleted slots. Each round inserts the
+rows under new labels, row + round × rows: replace_deleted erases the label
+a reused slot held last (hnswalg.h line 984 at d9b3608), which loses a
+label that was deleted and has just been inserted again into another slot.
 After the build and after each round it writes the live nodes a search
 cannot reach (not reached on layer 0 from the entry point, through deleted
-nodes too) and the IDs of the test queries at each ef, which
+nodes too) and the rows the test queries return at each ef, which
 `annbench cycle-score` scores.
 
 usage: python -E -s cycle.py --dir DIR --schedule FILE --out PREFIX
@@ -73,7 +76,7 @@ def main(argv):
         for ef in efs:
             p.set_ef(ef)
             got, _ = p.knn_query(test, k=a.k, num_threads=1)
-            ids[ef].append(got.astype(np.int32))
+            ids[ef].append((got % a.rows).astype(np.int32))
             matrix.write(f"{a.out}-ef{ef}.i32", np.concatenate(ids[ef]))
         with open(f"{a.out}.tsv", "w") as f:
             f.write("\n".join(lines) + "\n")
@@ -81,11 +84,13 @@ def main(argv):
     t = time.monotonic()
     p.add_items(np.ascontiguousarray(train), np.arange(a.rows), num_threads=1)
     record(0, time.monotonic() - t)
-    for r, labels in enumerate(sched, start=1):
+    label = np.arange(a.rows, dtype=np.int64)  # per row, its current label
+    for r, rows in enumerate(sched, start=1):
         t = time.monotonic()
-        for label in labels:
-            p.mark_deleted(int(label))
-        p.add_items(np.ascontiguousarray(train[labels]), labels.astype(np.int64), num_threads=1, replace_deleted=True)
+        for row in rows:
+            p.mark_deleted(int(label[row]))
+        label[rows] = rows + r * a.rows
+        p.add_items(np.ascontiguousarray(train[rows]), label[rows], num_threads=1, replace_deleted=True)
         record(r, time.monotonic() - t)
 
 
