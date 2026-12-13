@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -31,6 +32,9 @@ func stream(args []string) error {
 	workers := fs.Int("workers", 4, "goroutines computing the true neighbors")
 	out := fs.String("out", "", "TSV file to write")
 	fs.Parse(args)
+	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
+		return errors.New("-runbook, -name, -dir and -out are required")
+	}
 	data, err := ann.ReadMatrix[float32](filepath.Join(*dir, "train.f32"))
 	if err != nil {
 		return err
@@ -115,6 +119,9 @@ func ciStream(args []string) error {
 	out := fs.String("out", "", "TSV file to write")
 	runbook := fs.String("runbook", "runbooks/synth-ip.yaml", "runbook YAML file")
 	fs.Parse(args)
+	if *out == "" {
+		return errors.New("-out is required")
+	}
 	runtime.GOMAXPROCS(2)
 	all := ann.SynthIP(ciStreamRows+ciStreamQueries, ciStreamDim, 1)
 	data := ann.Matrix[float32]{Rows: ciStreamRows, Cols: ciStreamDim, Data: all.Data[:ciStreamRows*ciStreamDim]}

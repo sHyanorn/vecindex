@@ -15,7 +15,7 @@ import (
 // values, comments and trailing spaces as in its simple_runbook.yaml.
 const twoRunbooks = `random-xs:
   max_pts: 10000
-  1:
+  1: 
     operation: "insert"
     start: 0
     end: 10000
