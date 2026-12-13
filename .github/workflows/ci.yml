@@ -54,6 +54,14 @@ jobs:
         run: |
           go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv
           git diff --exit-code ../bench-results/ann/ci-recall.tsv
+      # The mutable index over a synthetic runbook (docs/DECISIONS.md D020):
+      # each search step's recall and IDs, with vec's AVX2 assembly and its Go code.
+      - name: Recall over a synthetic runbook
+        run: |
+          go run ./cmd/annbench ci-stream -out ../bench-results/ann/ci-stream.tsv
+          git diff --exit-code ../bench-results/ann/ci-stream.tsv
+          GODEBUG=cpu.avx2=off go run ./cmd/annbench ci-stream -out ../bench-results/ann/ci-stream.tsv
+          git diff --exit-code ../bench-results/ann/ci-stream.tsv
       # The timed slots' reports, tables and curves from their records, and the
       # tables in docs/BENCHMARKS.md. S3's (D018): each slot's report and the
       # report over all its slots, vecindex's passes split by build, with the

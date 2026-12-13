@@ -1,0 +1,175 @@
+# A synthetic runbook in the format of big-ann-benchmarks' neurips23/runbooks/
+# (docs/DECISIONS.md D020): 20 batches of 500 rows inserted in order; batch b
+# is deleted right after batch b+4 is inserted for the 12 batches 0, 1, 2, 4,
+# 5, 7, 8, 9, 11, 12, 14 and 15; a search after every insert. The rows and
+# queries are annbench's SynthIP.
+synth-ip:
+  max_pts: 4500
+  1:
+    end: 500
+    operation: insert
+    start: 0
+  2:
+    operation: search
+  3:
+    end: 1000
+    operation: insert
+    start: 500
+  4:
+    operation: search
+  5:
+    end: 1500
+    operation: insert
+    start: 1000
+  6:
+    operation: search
+  7:
+    end: 2000
+    operation: insert
+    start: 1500
+  8:
+    operation: search
+  9:
+    end: 2500
+    operation: insert
+    start: 2000
+  10:
+    end: 500
+    operation: delete
+    start: 0
+  11:
+    operation: search
+  12:
+    end: 3000
+    operation: insert
+    start: 2500
+  13:
+    end: 1000
+    operation: delete
+    start: 500
+  14:
+    operation: search
+  15:
+    end: 3500
+    operation: insert
+    start: 3000
+  16:
+    end: 1500
+    operation: delete
+    start: 1000
+  17:
+    operation: search
+  18:
+    end: 4000
+    operation: insert
+    start: 3500
+  19:
+    operation: search
+  20:
+    end: 4500
+    operation: insert
+    start: 4000
+  21:
+    end: 2500
+    operation: delete
+    start: 2000
+  22:
+    operation: search
+  23:
+    end: 5000
+    operation: insert
+    start: 4500
+  24:
+    end: 3000
+    operation: delete
+    start: 2500
+  25:
+    operation: search
+  26:
+    end: 5500
+    operation: insert
+    start: 5000
+  27:
+    operation: search
+  28:
+    end: 6000
+    operation: insert
+    start: 5500
+  29:
+    end: 4000
+    operation: delete
+    start: 3500
+  30:
+    operation: search
+  31:
+    end: 6500
+    operation: insert
+    start: 6000
+  32:
+    end: 4500
+    operation: delete
+    start: 4000
+  33:
+    operation: search
+  34:
+    end: 7000
+    operation: insert
+    start: 6500
+  35:
+    end: 5000
+    operation: delete
+    start: 4500
+  36:
+    operation: search
+  37:
+    end: 7500
+    operation: insert
+    start: 7000
+  38:
+    operation: search
+  39:
+    end: 8000
+    operation: insert
+    start: 7500
+  40:
+    end: 6000
+    operation: delete
+    start: 5500
+  41:
+    operation: search
+  42:
+    end: 8500
+    operation: insert
+    start: 8000
+  43:
+    end: 6500
+    operation: delete
+    start: 6000
+  44:
+    operation: search
+  45:
+    end: 9000
+    operation: insert
+    start: 8500
+  46:
+    operation: search
+  47:
+    end: 9500
+    operation: insert
+    start: 9000
+  48:
+    end: 7500
+    operation: delete
+    start: 7000
+  49:
+    operation: search
+  50:
+    end: 10000
+    operation: insert
+    start: 9500
+  51:
+    end: 8000
+    operation: delete
+    start: 7500
+  52:
+    operation: search

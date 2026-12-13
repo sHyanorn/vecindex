@@ -32,15 +32,17 @@ var commit string
 const usage = `usage: annbench <command> [flags]
 
 commands:
-  synth    write a synthetic dataset
-  truth    compute the exact neighbors of a dataset's queries
-  check    check a downloaded dataset's own neighbors against truth
-  build    build a Go implementation's graph on one goroutine
-  search   run passes over the queries and append their records
-  report   check records and write tables and curves
-  fetch    download a dataset and check its SHA-256
-  machine  print the machine record
-  ci       the CI check: vecindex's recalls on a synthetic set`
+  synth      write a synthetic dataset
+  truth      compute the exact neighbors of a dataset's queries
+  check      check a downloaded dataset's own neighbors against truth
+  build      build a Go implementation's graph on one goroutine
+  search     run passes over the queries and append their records
+  report     check records and write tables and curves
+  fetch      download a dataset and check its SHA-256
+  machine    print the machine record
+  ci         the CI check: vecindex's recalls on a synthetic set
+  stream     run a streaming runbook with vecindex's mutable index
+  ci-stream  the CI check: the recall of each search step of a synthetic runbook`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -50,6 +52,7 @@ func main() {
 	cmds := map[string]func([]string) error{
 		"synth": synth, "truth": truth, "check": check, "build": build, "search": search,
 		"report": report, "fetch": fetch, "machine": machine, "ci": ci,
+		"stream": stream, "ci-stream": ciStream,
 	}
 	run, ok := cmds[os.Args[1]]
 	if !ok {
