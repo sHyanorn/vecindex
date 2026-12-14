@@ -8,6 +8,7 @@ import importlib.metadata
 import json
 import os
 import subprocess
+import sys
 
 import h5py
 import numpy as np
@@ -243,3 +244,46 @@ def test_matrix_round_trip(tmp_path):
         assert b.dtype == a.dtype and np.array_equal(a, b)
     with pytest.raises(ValueError, match="magic"):
         matrix.read(p, np.float32)
+
+
+@needs_go
+def test_stream_hnswlib(tmp_path):
+    """stream.py's hnswlib path on bench/runbooks/synth-ip.yaml: with fewer
+    slots than rows inserted it reuses deleted slots, returns only rows live
+    at each search step, and at ef above the live rows has recall 1."""
+    d, truth, out = str(tmp_path / "d"), str(tmp_path / "truth"), str(tmp_path / "out")
+    rb = os.path.join(os.path.dirname(__file__), "..", "runbooks", "synth-ip.yaml")
+    ops = str(tmp_path / "ops.tsv")
+    for args in (["synth", "-dir", d, "-n", "10000", "-q", "50", "-dim", "32", "-seed", "11"],
+                 ["stream-ops", "-runbook", rb, "-name", "synth-ip", "-dir", d, "-out", ops],
+                 ["stream-truth", "-runbook", rb, "-name", "synth-ip", "-dir", d, "-workers", "2", "-out", truth]):
+        r = go(*args)
+        assert r.returncode == 0, r.stderr
+    stream = os.path.join(os.path.dirname(__file__), "stream.py")
+    r = subprocess.run([sys.executable, "-E", "-s", stream, "--impl", "hnswlib", "--dir", d, "--ops", ops, "--out", out,
+                        "--search", "10000", "--capacity", "5625"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    live, searched = set(), 0
+    with open(ops) as f:
+        for line in f.read().splitlines()[1:]:
+            s, op, start, end = line.split("\t")
+            rows = range(int(start), int(end))
+            if op == "insert":
+                live.update(rows)
+            elif op == "delete":
+                live.difference_update(rows)
+            else:
+                ids = matrix.read(os.path.join(out, "search10000", f"step{s}.i32"), np.int32)
+                assert ids.shape == (50, 10)
+                gone = set(ids.ravel().tolist()) - live
+                assert not gone, f"step {s}: rows not live returned: {sorted(gone)[:5]}"
+                searched += 1
+    assert searched == 20
+    score = str(tmp_path / "score.tsv")
+    r = go("stream-score", "-runbook", rb, "-name", "synth-ip", "-dir", d, "-truth", truth, "-ids", os.path.join(out, "search10000"),
+           "-label", "hnswlib", "-out", score)
+    assert r.returncode == 0, r.stderr
+    with open(score) as f:
+        head, *lines = f.read().splitlines()
+    col = head.split("\t").index("recall")
+    assert len(lines) == 20 and all(l.split("\t")[col] == "1.0000" for l in lines), lines
