@@ -1,6 +1,6 @@
 # The wikipedia-1M expiration runbook
 
-The NeurIPS'23 streaming track's `wikipedia-1M_expiration_time_runbook.yaml` at big-ann-benchmarks 7a41a02: 1,000,000 Cohere embeddings of Wikipedia passages (768 float32 values, inner product), inserted in batches of 10,000 and deleted as they expire, at most 410,000 live, with 100 searches of 5,000 queries for 10 neighbors. DECISIONS.md D022, committed before the first number here, holds the rule, the files and every parameter: T is the recall of a static build on the rows live at the last search, step 260, less 0.02, and vecindex passes if its recall at step 260 is at least T. Whether its mean recall is within 0.01 of the best comparator's, its time within 1.5 times and its memory within 8 GB is reported and decides nothing.
+The NeurIPS'23 streaming track's `wikipedia-1M_expiration_time_runbook.yaml` at big-ann-benchmarks 7a41a02: 1,000,000 Cohere embeddings of Wikipedia passages (768 float32 values, inner product), inserted in batches of 10,000 and deleted as they expire, at most 410,000 live, with 100 searches of 5,000 queries for 10 neighbors. DECISIONS.md D022, committed before the first number here, holds the rule, the files and every parameter: T is the recall of a static build on the rows live at the last search, step 260, less 0.02, and vecindex's recall at step 260 is judged against T. Whether its mean recall is within 0.01 of the best comparator's, its time within 1.5 times and its memory within 8 GB is reported and decides nothing.
 
 ## Result
 
@@ -37,12 +37,13 @@ python -E -s py/stream.py --impl diskann --dir DIR --ops ops.tsv --out DK --sear
 annbench stream-score -runbook RB -name wikipedia-1M -dir DIR -truth TRUTH -ids DK/search40 -label diskannpy-R32-L100-Ls40 -out diskann-ls40.tsv
 ```
 
-diskannpy runs in Python 3.11.15 from `py/diskann/requirements.txt` (`uv pip sync --require-hashes`); M, efConstruction, ef and k are the defaults of `stream`, R, L and the threads those of `stream.py`.
+diskannpy runs in Python 3.11 from `py/diskann/requirements.txt` (`uv pip sync --require-hashes`); M, efConstruction, ef and k are the defaults of `stream`, R, L and the threads those of `stream.py`.
 
 ## Limits
 
-- The truth files at the runbook's `gt_url` do not fit this runbook (D020): 80 files for steps 2 to 222 with IDs up to 7,963,483. They were downloaded, each matched the server's Content-MD5, and are not used. The truth here is `annbench stream-truth`'s, in float64, where the track computes in float32. Against a numpy float32 scan at steps 2, 40, 100, 180 and 260, 4,993 to 4,998 of the 5,000 queries have the same 100 true neighbors, up to 2 more the same up to ties within 1e-6, and in the other 2 to 7 the neighbors that differ lie within 6.8e-6 of the 100th; the top 10 differs beyond ties in 1 query at steps 40 and 180.
+- The truth files at the runbook's `gt_url` do not fit this runbook (D020): 80 files for steps 2 to 222 with IDs up to 7,963,483, so they are not used. The truth here is `annbench stream-truth`'s, in float64, where the track computes in float32; five steps are checked against an independent float32 scan (D020), and a tie within 1e-6 can count differently from the track's own tool.
 - One run each, on one machine; the times are not repeated.
 - VmHWM is the whole process. annbench reads `train.f32` (3,072,000,024 bytes) into memory; `stream.py` maps it, and the rows it touches count too.
 - diskannpy's two complexities ran in one process, so its VmHWM covers both.
-- hnswlib with `replace_deleted` (D022) is not in this table: no copy of hnswlib d9b3608 was at hand.
+- hnswlib with `replace_deleted` (D022) is not run: its run waits for a source of hnswlib d9b3608.
+- The seven commits from D022 to this file reached GitHub in one push on 2026-12-14 at 05:05:58 UTC; their order is the commits' order, and their times are the commits' own.
