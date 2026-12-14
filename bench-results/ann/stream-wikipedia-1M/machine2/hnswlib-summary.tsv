@@ -1,0 +1,2 @@
+impl	params	index_seconds	delete_seconds	insert_seconds	search_seconds	vmhwm_bytes
+hnswlib 0.9.0, numpy 2.5.5	k=10 search=40 m=16 efc=200 capacity=512500 seed=100	3555.299	0.243	3401.820	153.236	4490121216
