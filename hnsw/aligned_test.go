@@ -3,6 +3,8 @@ package hnsw
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
@@ -88,7 +90,7 @@ func TestViewEqualsBuild(t *testing.T) {
 	v, buf := viewOf(t, ix, data, hashDim)
 	sameGraph(t, ix, v)
 	sameHits(t, ix, v, queries)
-	off := len(alignedMagic) + headerLen
+	off := len(alignedMagic) + headerLen + 8
 	for name, at := range map[string]struct {
 		got  unsafe.Pointer
 		want int
@@ -142,10 +144,11 @@ func TestViewRejects(t *testing.T) {
 	saved := file.Bytes()
 	corrupt := slices.Clone(saved)
 	corrupt[len(corrupt)-1] = 200 // the last node's level, above the cap
-	// n, dim, M, Mmax0, efConstruction, entry, top, len(upper), where n
-	// times dim wraps around to the 8 values of the data.
+	// n, dim, M, Mmax0, efConstruction, entry, top, len(upper) and the
+	// rows' CRC-32, where n times dim wraps around to the 8 values of the
+	// data.
 	wrapping := []byte(alignedMagic)
-	for _, v := range []int64{4 - 1<<63, 2, 16, 32, 1, 0, 0, 0} {
+	for _, v := range []int64{4 - 1<<63, 2, 16, 32, 1, 0, 0, 0, 0} {
 		wrapping = binary.LittleEndian.AppendUint64(wrapping, uint64(v))
 	}
 	for name, c := range map[string]struct {
@@ -173,5 +176,57 @@ func TestViewRejects(t *testing.T) {
 	}
 	if _, err := View(buf, loose.data, loose.dim); err != nil {
 		t.Errorf("the saved graph: %v", err)
+	}
+}
+
+// TestViewChecksRows saves a graph over 5,000 unit rows of 32 values and
+// views it over the same rows, over them in reverse order and over them
+// with one value changed. Each set has the count and dimension of the
+// graph's rows; only the first is the set it was built over, and the others
+// are errors. A file without the checksum, as written before v0.7.0, is
+// viewed over the reversed rows without one.
+func TestViewChecksRows(t *testing.T) {
+	const n, dim = 5000, 32
+	r := rand.New(rand.NewPCG(1, 0))
+	data := make([]float32, n*dim)
+	for i := range n {
+		row := data[i*dim : (i+1)*dim]
+		var ss float64
+		for j := range row {
+			row[j] = float32(r.NormFloat64())
+			ss += float64(row[j]) * float64(row[j])
+		}
+		for j := range row {
+			row[j] = float32(float64(row[j]) / math.Sqrt(ss))
+		}
+	}
+	ix, err := Build(data, dim, Config{M: 16, EfConstruction: 100, Seed: 1, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file bytes.Buffer
+	if _, err := ix.WriteAligned(&file); err != nil {
+		t.Fatal(err)
+	}
+	buf, _ := aligned(file.Bytes())
+	if _, err := View(buf, data, dim); err != nil {
+		t.Fatalf("the rows it was built over: %v", err)
+	}
+	reversed := make([]float32, 0, n*dim)
+	for i := n - 1; i >= 0; i-- {
+		reversed = append(reversed, data[i*dim:(i+1)*dim]...)
+	}
+	changed := slices.Clone(data)
+	changed[1234*dim+5] = math.Nextafter32(changed[1234*dim+5], 1)
+	for name, d := range map[string][]float32{"reversed": reversed, "one value changed": changed} {
+		if _, err := View(buf, d, dim); err == nil || !strings.Contains(err.Error(), "CRC-32") {
+			t.Errorf("%s: got %v, want an error naming both checksums", name, err)
+		}
+	}
+	// The same graph as WriteAligned wrote it before v0.7.0, without the
+	// checksum: viewed without the check.
+	old, _ := aligned(slices.Concat([]byte(alignedMagic2), file.Bytes()[len(alignedMagic):len(alignedMagic)+headerLen], file.Bytes()[len(alignedMagic)+headerLen+8:]))
+	if _, err := View(old, reversed, dim); err != nil {
+		t.Errorf("a graph without the checksum: %v", err)
 	}
 }

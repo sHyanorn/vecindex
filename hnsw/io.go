@@ -5,7 +5,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
+	"math"
 	"unsafe"
 )
 
@@ -15,28 +17,49 @@ import (
 const fileMagic = "recserve-hnsw-1\n"
 
 // alignedMagic starts a graph written by WriteAligned. The same eight int64
-// follow it, then links0, upperOff and upper as int32 and the levels as
-// bytes, all little-endian. The magic and the header take 80 bytes, so every
-// int32 lies at an offset that is a multiple of 4.
-const alignedMagic = "vecindex-hnsw-2\n"
+// follow it and a ninth, the CRC-32 of the rows the graph was built over,
+// then links0, upperOff and upper as int32 and the levels as bytes, all
+// little-endian. The magic and the header take 88 bytes, so every int32
+// lies at an offset that is a multiple of 4.
+const alignedMagic = "vecindex-hnsw-3\n"
+
+// alignedMagic2 starts a graph written by WriteAligned before v0.7.0: the
+// same layout without the ninth int64. View reads it without checking the
+// rows.
+const alignedMagic2 = "vecindex-hnsw-2\n"
 
 const headerLen = 8 * 8
 
+// rowsCRC returns the CRC-32 of data as little-endian float32 values.
+func rowsCRC(data []float32) uint32 {
+	if binary.NativeEndian.Uint16([]byte{1, 0}) == 1 {
+		return crc32.ChecksumIEEE(unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(data))), 4*len(data)))
+	}
+	var c uint32
+	b := make([]byte, 0, 1<<12)
+	for _, v := range data {
+		if b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v)); len(b) == cap(b) {
+			c, b = crc32.Update(c, crc32.IEEETable, b), b[:0]
+		}
+	}
+	return crc32.Update(c, crc32.IEEETable, b)
+}
+
 // WriteTo writes the graph, without the vectors.
 func (x *Index) WriteTo(w io.Writer) (int64, error) {
-	return x.write(w, fileMagic, []any{x.levels, x.links0, x.upperOff, x.upper})
+	return x.write(w, fileMagic, nil, []any{x.levels, x.links0, x.upperOff, x.upper})
 }
 
 // WriteAligned writes the graph, without the vectors, in the layout that
-// View reads in place.
+// View reads in place, with a checksum of the rows it was built over.
 func (x *Index) WriteAligned(w io.Writer) (int64, error) {
-	return x.write(w, alignedMagic, []any{x.links0, x.upperOff, x.upper, x.levels})
+	return x.write(w, alignedMagic, []int64{int64(rowsCRC(x.data))}, []any{x.links0, x.upperOff, x.upper, x.levels})
 }
 
-func (x *Index) write(w io.Writer, magic string, body []any) (int64, error) {
+func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int64, error) {
 	bw := bufio.NewWriter(w)
 	cw := &countWriter{w: bw}
-	head := []int64{int64(x.n), int64(x.dim), int64(x.m), int64(x.m0), int64(x.efc), int64(x.entry), int64(x.top), int64(len(x.upper))}
+	head := append([]int64{int64(x.n), int64(x.dim), int64(x.m), int64(x.m0), int64(x.efc), int64(x.entry), int64(x.top), int64(len(x.upper))}, more...)
 	if _, err := io.WriteString(cw, magic); err != nil {
 		return cw.n, err
 	}
@@ -111,26 +134,37 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 }
 
 // View returns the graph in buf, as WriteAligned wrote it, attached to data,
-// the rows it was built over, dim values each. The index uses buf in place,
-// without copying: buf must start at an address that is a multiple of 4, as
-// a mapped file does, and stay mapped and unchanged while the index is in
-// use. A mapped file that is truncated meanwhile can crash the process with
-// SIGBUS; replace a file by writing a new one and renaming it. The graph is
-// checked before use: Check reads the levels, the offsets and every list.
+// the rows it was built over, dim values each. It returns an error if the
+// CRC-32 of data differs from the one WriteAligned recorded; a graph written
+// before v0.7.0 has none and is viewed without this check. The index uses
+// buf in place, without copying: buf must start at an address that is a
+// multiple of 4, as a mapped file does, and stay mapped and unchanged while
+// the index is in use. A mapped file that is truncated meanwhile can crash
+// the process with SIGBUS; replace a file by writing a new one and renaming
+// it. The graph is checked before use: Check reads the levels, the offsets
+// and every list.
 func View(buf []byte, data []float32, dim int) (*Index, error) {
 	if binary.NativeEndian.Uint16([]byte{1, 0}) != 1 {
 		return nil, errors.New("hnsw: View needs a little-endian CPU")
 	}
-	if len(buf) < len(alignedMagic)+headerLen {
+	if len(buf) < len(alignedMagic) {
 		return nil, fmt.Errorf("hnsw: %d bytes hold no header", len(buf))
 	}
-	if magic := string(buf[:len(alignedMagic)]); magic != alignedMagic {
+	off := len(alignedMagic) + headerLen
+	switch magic := string(buf[:len(alignedMagic)]); magic {
+	case alignedMagic:
+		off += 8
+	case alignedMagic2:
+	default:
 		return nil, fmt.Errorf("hnsw: not an aligned graph: magic %q, want %q", magic, alignedMagic)
+	}
+	if len(buf) < off {
+		return nil, fmt.Errorf("hnsw: %d bytes hold no header", len(buf))
 	}
 	if uintptr(unsafe.Pointer(&buf[0]))%4 != 0 {
 		return nil, errors.New("hnsw: buffer does not start at a multiple of 4")
 	}
-	head := make([]int64, 8)
+	head := make([]int64, (off-len(alignedMagic))/8)
 	for i := range head {
 		head[i] = int64(binary.LittleEndian.Uint64(buf[len(alignedMagic)+8*i:]))
 	}
@@ -142,9 +176,13 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	// n·31·2^10, so the size cannot wrap around in int64; once it equals
 	// len(buf), every count fits in an int.
 	n, n0, nUp := head[0], head[0]*(1+head[3]), head[7]
-	off := len(alignedMagic) + headerLen
 	if want := int64(off) + 4*(n0+n+nUp) + n; int64(len(buf)) != want {
 		return nil, fmt.Errorf("hnsw: aligned graph of %d bytes, want %d", len(buf), want)
+	}
+	if len(head) > 8 {
+		if got := int64(rowsCRC(data)); got != head[8] {
+			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
+		}
 	}
 	x.links0, off = int32s(buf, off, int(n0))
 	x.upperOff, off = int32s(buf, off, int(n))
