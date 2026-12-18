@@ -11,4 +11,4 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ### Changed
 
-- A repair computes its new lists while searches and saves run, and holds them only while it writes the lists: beside a repair of 100,000 rows that took 2.6 to 4.6 s, no search took more than 52 ms, where before a search waited for the whole repair (D026).
+- A repair computes its new lists while searches and saves run, and holds them only while it writes the lists: beside a repair of 100,000 rows that took 2.6 to 4.6 s, no search took more than 52 ms, where before a search waited for the whole repair (D026; 3ea0815).

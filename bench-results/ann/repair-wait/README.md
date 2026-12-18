@@ -1,0 +1,27 @@
+# Search wait during a repair (D026)
+
+The longest time a search waits while a `Mutable` repairs at the share 0.1, and the repair's own time, with the code of ccdf77e, where a repair held the lock from start to end, and of 3ea0815, where it holds it only to write its new lists.
+
+Machine: a cloud machine shared with other work, 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.30GHz" (`nproc` 4; lscpu: 4 cores, 1 thread per core), 15 GiB, Linux 6.18.44-fc-v2836, go1.27.3. The load average from other processes was 13 to 19 during the runs (the `#` lines of `final.log`).
+
+`main.go` builds, once, a `Mutable` of 100,000 slots at M 16, efConstruction 200 and seed 1 over 100,000 unit rows of 100 Gaussian values (`NormFloat64` from PCG(1, 1)), inserted in order, and saves it to the file `-file` names. Each run loads that file with `ReadMutable` on 2 repair workers, sets the repair share 0.1, deletes 9,999 labels drawn by PCG(2, run), starts the search goroutines (`-searchers`; k 10, ef 40, each search timed), waits 0.5 s, times the 10,000th delete, which reaches the share and repairs, and searches 0.5 s more.
+
+Commands, on 2026-12-18:
+
+```bash
+./measure-head -file idx.bin -runs 0   # 13:03:48 UTC, 33.9 s; idx.bin SHA-256 f76956baf156a34e5ed15070cb3b76808d13f93d1e31ee1413965e0e6a554356
+./run.sh                               # 13:09:54 to 13:12:48 UTC; writes final.log and final-instr.err
+```
+
+`run.sh` runs three builds of `main.go` in turns: five passes of two runs each with two search goroutines, then three passes of two runs of `old` and `head` with none. The binaries were built with `go build` in a module of their own whose `replace` directive pointed at a checkout of ccdf77e (`measure-old`), of 3ea0815 (`measure-head`), and of 3ea0815 with `instr.diff` applied (`measure-instr`), which prints the wait for the write lock and the writes of each repair to stderr (`final-instr.err`). Rebuilt from the same checkouts after the runs, they have the same SHA-256: 7b915a806d0780a4ccd3d84af73fdc8a927a3d099b391b171c000271aee12866, e8e68f1b4aeb62cff8b148ec11d7a093158daea819a15b088f827487960b7827 and 501c3a5a19197097ac362ebf13627b3150e6625e7a47eb4f06e52e88fe1c1c10. `main.go` here is the program they were built from with its first comment rewritten and the build line added, so that the module's packages leave it out. To run it on a checkout, copy it there and run `go run main.go -file idx.bin -runs 2 -searchers 2`.
+
+Columns of `final.log`: build, search goroutines, pass and run, then the program's: the repair's time; the longest search that overlapped the repair and the number of those searches; the longest, the 99.9th percentile and the median of the searches outside the repair, and how many of them took over 5 ms; times in ms. With no search goroutine, only the repair's time.
+
+| Ten runs each, two search goroutines | ccdf77e | 3ea0815 |
+|---|---|---|
+| repair | 1.49 to 2.59 s | 2.62 to 4.61 s |
+| longest search during the repair | 1.50 to 2.59 s | 24 to 52 ms |
+| longest search outside the repair | 13 to 28 ms | 16 to 32 ms |
+| median search outside the repair | 0.075 to 0.096 ms | 0.083 to 0.094 ms |
+
+With no search goroutine, six runs each, the repair took 1.84 to 2.35 s at ccdf77e and 2.10 to 2.73 s at 3ea0815. In the `instr` runs a repair waited 0.1 to 6.3 ms for the write lock and wrote for 4.5 to 12.7 ms.

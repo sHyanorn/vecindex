@@ -1,0 +1,27 @@
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -4,6 +4,8 @@
+ 	"errors"
+ 	"fmt"
+ 	"math"
++	"os"
++	"time"
+ 	"slices"
+ 	"sync"
+ 
+@@ -254,8 +256,14 @@
+ 	if m.beforeWrite != nil {
+ 		m.beforeWrite()
+ 	}
++	tw := time.Now()
+ 	m.mu.Lock()
+-	defer m.mu.Unlock()
++	tl := time.Now()
++	defer func() {
++		te := time.Now()
++		m.mu.Unlock()
++		fmt.Fprintf(os.Stderr, "write phase: lock wait %v, writes %v\n", tl.Sub(tw), te.Sub(tl))
++	}()
+ 	for _, r := range res {
+ 		for _, l := range r.lists {
+ 			dst := x.list(l.i, l.layer)

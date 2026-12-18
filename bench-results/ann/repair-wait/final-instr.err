@@ -1,0 +1,10 @@
+write phase: lock wait 225.198µs, writes 8.76408ms
+write phase: lock wait 175.638µs, writes 6.2842ms
+write phase: lock wait 1.492211ms, writes 8.592997ms
+write phase: lock wait 5.818885ms, writes 4.537484ms
+write phase: lock wait 2.342724ms, writes 9.19639ms
+write phase: lock wait 5.46958ms, writes 12.719926ms
+write phase: lock wait 1.174831ms, writes 7.433188ms
+write phase: lock wait 2.54811ms, writes 9.779002ms
+write phase: lock wait 105.398µs, writes 7.651864ms
+write phase: lock wait 6.326892ms, writes 10.030468ms
