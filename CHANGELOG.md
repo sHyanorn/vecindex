@@ -4,7 +4,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
-## [0.9.0] - DATE
+## [0.9.0] - 2026-12-18
 
 ### Upgrading from v0.8.0
 
