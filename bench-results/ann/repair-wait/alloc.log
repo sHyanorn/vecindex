@@ -1,0 +1,8 @@
+# 2026-12-18T19:41:08Z load 19.89 20.13 20.13 before
+run 0: repair 3.919736481s, allocated 78.93 MiB in 192 objects; heap in use 107.0 MiB before, 186.5 MiB after
+run 1: repair 3.298942726s, allocated 78.93 MiB in 192 objects; heap in use 107.0 MiB before, 127.9 MiB after
+run 2: repair 3.197501074s, allocated 78.93 MiB in 190 objects; heap in use 107.0 MiB before, 127.9 MiB after
+# 2026-12-18T19:41:20Z load 19.90 20.12 20.13 after
+run 0: repair 3.263679742s, allocated 13.39 MiB in 68 objects; heap in use 107.0 MiB before, 120.6 MiB after
+run 1: repair 2.960165539s, allocated 13.39 MiB in 69 objects; heap in use 107.1 MiB before, 120.7 MiB after
+run 2: repair 3.03958454s, allocated 13.39 MiB in 67 objects; heap in use 107.0 MiB before, 120.6 MiB after

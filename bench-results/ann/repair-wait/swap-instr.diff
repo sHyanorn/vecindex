@@ -1,0 +1,26 @@
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -4,6 +4,8 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"math"
++	"os"
++	"time"
+ 	"slices"
+ 	"sync"
+ 
+@@ -275,10 +277,14 @@ func (m *Mutable) repair() {
+ 	if m.beforeWrite != nil {
+ 		m.beforeWrite()
+ 	}
++	tw := time.Now()
+ 	m.mu.Lock()
++	tl := time.Now()
+ 	x.links0, x.upper, x.entry, x.top = g.links0, g.upper, g.entry, g.top
+ 	m.deleted, m.freed, m.free, m.ndel = deleted, freed, free, 0
++	te := time.Now()
+ 	m.mu.Unlock()
++	fmt.Fprintf(os.Stderr, "swap: lock wait %v, held %v\n", tl.Sub(tw), te.Sub(tl))
+ }
+ 
+ // Search returns the k live labels whose rows have the highest inner

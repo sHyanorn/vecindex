@@ -6,7 +6,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ### Changed
 
-- A repair writes its new lists into copies of the graph's link arrays and holds the write lock, which searches and saves wait for, only to swap the copies in, where it held the lock while it wrote the lists (D026).
+- A repair writes its new lists into copies of the graph's link arrays and holds the write lock, which searches and saves wait for, only to swap the copies in: in ten repairs at the share 0.1 on 100,000 rows of 100 values at M 16 it held the lock under 1 µs, where writing the lists under it took 6 to 37 ms, and it allocated 13.4 MiB, where it allocated 78.9 MiB (D026; 2f7ffeb).
 
 ## [0.9.0] - 2026-12-18
 

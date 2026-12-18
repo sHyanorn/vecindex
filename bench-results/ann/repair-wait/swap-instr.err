@@ -1,0 +1,40 @@
+before-instr	2	1	write phase: lock wait 12.171058ms, writes 20.796345ms
+before-instr	2	1	write phase: lock wait 8.102166ms, writes 21.107714ms
+after-instr	2	1	swap: lock wait 803.866µs, held 303ns
+after-instr	2	1	swap: lock wait 4.696082ms, held 342ns
+before-instr	4	1	write phase: lock wait 19.489749ms, writes 21.598773ms
+before-instr	4	1	write phase: lock wait 18.550594ms, writes 32.81563ms
+after-instr	4	1	swap: lock wait 7.360022ms, held 406ns
+after-instr	4	1	swap: lock wait 37.751611ms, held 664ns
+before-instr	2	2	write phase: lock wait 268.591µs, writes 19.589609ms
+before-instr	2	2	write phase: lock wait 14.451324ms, writes 23.740095ms
+after-instr	2	2	swap: lock wait 98.727µs, held 262ns
+after-instr	2	2	swap: lock wait 16.957834ms, held 357ns
+before-instr	4	2	write phase: lock wait 14.486767ms, writes 26.254715ms
+before-instr	4	2	write phase: lock wait 12.877944ms, writes 6.109615ms
+after-instr	4	2	swap: lock wait 3.406586ms, held 374ns
+after-instr	4	2	swap: lock wait 234.805µs, held 158ns
+before-instr	2	3	write phase: lock wait 126.593µs, writes 16.160865ms
+before-instr	2	3	write phase: lock wait 2.174967ms, writes 21.105193ms
+after-instr	2	3	swap: lock wait 11.398872ms, held 184ns
+after-instr	2	3	swap: lock wait 2.709565ms, held 241ns
+before-instr	4	3	write phase: lock wait 23.177895ms, writes 24.36902ms
+before-instr	4	3	write phase: lock wait 12.583634ms, writes 20.995502ms
+after-instr	4	3	swap: lock wait 5.987227ms, held 800ns
+after-instr	4	3	swap: lock wait 23.828522ms, held 457ns
+before-instr	2	4	write phase: lock wait 2.061272ms, writes 37.092216ms
+before-instr	2	4	write phase: lock wait 16.893256ms, writes 6.202933ms
+after-instr	2	4	swap: lock wait 20.59313ms, held 519ns
+after-instr	2	4	swap: lock wait 142.014µs, held 147ns
+before-instr	4	4	write phase: lock wait 6.32677ms, writes 13.089591ms
+before-instr	4	4	write phase: lock wait 13.290034ms, writes 29.333494ms
+after-instr	4	4	swap: lock wait 12.001814ms, held 381ns
+after-instr	4	4	swap: lock wait 18.029099ms, held 529ns
+before-instr	2	5	write phase: lock wait 183.191µs, writes 10.807766ms
+before-instr	2	5	write phase: lock wait 10.943517ms, writes 8.617442ms
+after-instr	2	5	swap: lock wait 19.332283ms, held 752ns
+after-instr	2	5	swap: lock wait 119.916µs, held 66ns
+before-instr	4	5	write phase: lock wait 5.691309ms, writes 8.378735ms
+before-instr	4	5	write phase: lock wait 25.583057ms, writes 20.953699ms
+after-instr	4	5	swap: lock wait 6.631481ms, held 340ns
+after-instr	4	5	swap: lock wait 22.441079ms, held 502ns
