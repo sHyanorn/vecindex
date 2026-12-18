@@ -240,3 +240,9 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision: `Build`, `Mutable.Insert` and `ReadMutable` return an error for a row with a NaN or infinite value, naming the row (for `Insert` its label), the dimension and the value; `Read` and `View` still accept such rows, so that files saved by v0.8.0 and earlier, whose `Build` took them, keep loading. A repair that fills a list with the candidates its selection left out compares them with the list by node, where it compared node and distance
 - Rationale: a NaN distance is unequal to itself, so the repair wrote a node twice into a list, `WriteTo` saved it and `ReadMutable` refused the file: with one NaN row among 40 and 10 deletes, in 200 of 200 seeds, with +Inf in 34. Finite rows give NaN distances too when their products overflow float32 to +Inf and -Inf, as with values near 1e20, which is why the repair's comparison changes as well
 - Limits: queries are not checked, and a query with a NaN or infinite value returns hits scored NaN or infinite
+
+## D028 vec.Normalize scales rows to unit length for cosine
+- Date: 2026-12-18
+- Decision: `vec.Normalize(rows, dim)` divides each row by its norm, its squares summed in float64 in order, and rounds to float32, as D013's synthetic rows were scaled; `bench/`'s `Synth` now calls it, and its rows are unchanged to the bit. A zero or non-finite norm, or a dim that does not divide rows, is an error, returned before any row changes
+- Rationale: the index searches by inner product only, and a caller with cosine data had to scale the rows themselves, where a float32 sum or a zero row gives wrong scores without an error; hnswlib's cosine space scales rows the same way and then searches by inner product
+- Limits: the caller scales each query too; `Search` does not check that rows or queries have unit length

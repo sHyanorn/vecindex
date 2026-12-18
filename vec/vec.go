@@ -43,6 +43,41 @@ func (m Matrix) InvNorms() []float32 {
 	return out
 }
 
+// Normalize scales each row of dim values in rows to unit length in place,
+// so that the inner product of two rows is their cosine. Each row is divided
+// by its norm in float64, summed in order, and rounded to float32, so the
+// result is the same on every platform. It returns an error and changes no
+// row if dim <= 0, len(rows) is not a multiple of dim, or a row's norm is 0
+// or not finite.
+func Normalize(rows []float32, dim int) error {
+	if dim <= 0 || len(rows)%dim != 0 {
+		return fmt.Errorf("%d values do not form rows of %d", len(rows), dim)
+	}
+	for i := 0; i < len(rows); i += dim {
+		if n := norm(rows[i : i+dim]); !(n > 0) || math.IsInf(n, 0) {
+			return fmt.Errorf("row %d has norm %v and cannot be scaled to unit length", i/dim, n)
+		}
+	}
+	for i := 0; i < len(rows); i += dim {
+		row := rows[i : i+dim]
+		n := norm(row)
+		for j, v := range row {
+			row[j] = float32(float64(v) / n)
+		}
+	}
+	return nil
+}
+
+// norm returns the Euclidean norm of x, its squares summed in float64 in
+// order. Each square of a float32 is exact in float64.
+func norm(x []float32) float64 {
+	var ss float64
+	for _, v := range x {
+		ss += float64(float64(v) * float64(v)) // no fused multiply-add
+	}
+	return math.Sqrt(ss)
+}
+
 // Mean returns the mean of the given rows, accumulated in float64; nil if ids is empty.
 func (m Matrix) Mean(ids []int32) []float32 {
 	if len(ids) == 0 {

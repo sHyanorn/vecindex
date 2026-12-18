@@ -79,3 +79,34 @@ func TestMean(t *testing.T) {
 		t.Fatal("mean of nothing")
 	}
 }
+
+func TestNormalize(t *testing.T) {
+	rows := []float32{3, 4, 0, -2, 1e-30, 0}
+	if err := Normalize(rows, 2); err != nil {
+		t.Fatal(err)
+	}
+	if want := []float32{0.6, 0.8, 0, -1, 1, 0}; !slices.Equal(rows, want) {
+		t.Fatalf("got %v, want %v", rows, want)
+	}
+}
+
+func TestNormalizeErrors(t *testing.T) {
+	rows := []float32{3, 4, 0, 0, 1, 0}
+	err := Normalize(rows, 2)
+	if err == nil || err.Error() != "row 1 has norm 0 and cannot be scaled to unit length" {
+		t.Fatalf("zero row: %v", err)
+	}
+	if !slices.Equal(rows, []float32{3, 4, 0, 0, 1, 0}) {
+		t.Fatalf("rows changed to %v", rows)
+	}
+	for _, v := range []float32{float32(math.NaN()), float32(math.Inf(-1))} {
+		if err := Normalize([]float32{1, v}, 2); err == nil {
+			t.Errorf("row with %v: no error", v)
+		}
+	}
+	for _, dim := range []int{0, -1, 4} {
+		if err := Normalize(rows, dim); err == nil {
+			t.Errorf("dim %d: no error", dim)
+		}
+	}
+}
