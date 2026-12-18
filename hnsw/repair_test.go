@@ -372,7 +372,7 @@ func TestMutableSearchIsExactWithRepair(t *testing.T) {
 	t.Logf("%d of %d inserts took a freed slot; %d slots used", reused, inserts, m.used)
 }
 
-// A repair parked between computing its new lists and writing them holds
+// A repair parked between computing its new lists and swapping them in holds
 // neither searches nor saves: Search, SearchFiltered and WriteTo return what
 // they returned before the repair began, and the repair ends once let go.
 // A repair that holds the lock throughout fails this after 10 s.
@@ -450,7 +450,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 				t.Errorf("%s during the repair: %v", c.name, err)
 			}
 		case <-time.After(time.Until(deadline)):
-			t.Errorf("%s has not returned after 10 s with a repair parked before writing its lists", c.name)
+			t.Errorf("%s has not returned after 10 s with a repair parked before swapping in its lists", c.name)
 		}
 	}
 	close(release)
@@ -461,6 +461,49 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 	if m.Deleted() != 0 {
 		t.Fatalf("%d deleted nodes after the repair", m.Deleted())
 	}
+}
+
+// A repair holds the write lock, which searches and saves wait for, only to
+// swap in the arrays it wrote beside the graph: of three repairs on 200,000
+// slots at M 8, each freeing 40,000, the shortest holds it under 1 ms.
+// A repair that writes its lists under the lock holds it for milliseconds.
+func TestRepairHoldsLockBriefly(t *testing.T) {
+	const n, dim, rounds = 200000, 8, 3
+	rows := hashVectors(n, dim)
+	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 8, Seed: 1, Workers: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	live := make([]int32, n)
+	for i := range int32(n) {
+		if err := m.Insert(i, rows[int(i)*dim:(int(i)+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+		live[i] = i
+	}
+	var start time.Time
+	m.beforeWrite = func() { start = time.Now() }
+	r := rand.New(rand.NewPCG(7, 7))
+	var holds []time.Duration
+	for range rounds {
+		r.Shuffle(len(live), func(i, j int) { live[i], live[j] = live[j], live[i] })
+		for _, l := range live[:n/5] {
+			if err := m.Delete(l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		live = live[n/5:]
+		m.Repair()
+		holds = append(holds, time.Since(start))
+	}
+	if err := m.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Min(holds) >= time.Millisecond {
+		t.Fatalf("repairs of %d slots held the write lock %v; want the shortest under 1ms", n, holds)
+	}
+	t.Logf("repairs of %d slots held the write lock %v", n, holds)
 }
 
 // A repair that computes while searches run writes the graph that one

@@ -4,6 +4,10 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- A repair writes its new lists into copies of the graph's link arrays and holds the write lock, which searches and saves wait for, only to swap the copies in, where it held the lock while it wrote the lists (D026).
+
 ## [0.9.0] - 2026-12-18
 
 ### Upgrading from v0.8.0

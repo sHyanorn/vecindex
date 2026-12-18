@@ -20,9 +20,9 @@ import (
 // inserts take (D021).
 //
 // Inserts, deletes and repairs run one at a time. Searches and saves run
-// concurrently with each other and with a repair while it computes its new
-// lists; inserts, deletes and a repair's writing of its lists wait for
-// running searches and saves and hold new ones.
+// concurrently with each other and with a repair until it swaps in its new
+// lists; inserts, deletes and that swap wait for running searches and saves
+// and hold new ones.
 type Mutable struct {
 	wmu sync.Mutex   // held by the writers: Insert, Delete, Repair and SetRepairShare
 	mu  sync.RWMutex // held by a writer to change the fields below, read-held by searches and saves
@@ -40,7 +40,7 @@ type Mutable struct {
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
 
-	beforeWrite func() // called by a repair between computing its lists and writing them, for the test that parks one there
+	beforeWrite func() // called by a repair between computing its new arrays and swapping them in, for the tests that park one there and time the swap
 }
 
 // NewMutable returns an empty index of capacity slots for rows of dim
@@ -177,34 +177,25 @@ func (m *Mutable) Repair() {
 // list there from its live neighbors and its deleted neighbors' live
 // neighbors, then fills the list up to its capacity with the nearest
 // candidates the selection left out. Every new list is computed from the
-// graph as it stands, then all are written, so the result does not depend
-// on the workers. The deleted nodes' slots are then freed, and a deleted
-// entry point gives way to the lowest live slot of the highest level. The
-// caller holds wmu, so the graph does not change while the lists are
-// computed and searches and saves run meanwhile; repair takes mu only to
-// write the lists, free the slots and move the entry point.
+// graph as it stands and written into a copy of the link arrays, so the
+// result does not depend on the workers. The deleted nodes' lists are
+// cleared and their slots freed in copies too, and a deleted entry point
+// gives way to the lowest live slot of the highest level. The caller holds
+// wmu, so the graph does not change meanwhile, and searches and saves run
+// on it; repair takes mu only to swap the copies in, so a search or a save
+// sees the graph before the repair or after it, never a mix of the two.
 func (m *Mutable) repair() {
 	if m.ndel == 0 {
 		return
 	}
 	x := m.x
-	type list struct {
-		i      int32
-		layer  int
-		off, n int
-	}
-	type result struct {
-		lists []list
-		ids   []int32
-	}
-	res := make([]result, m.workers)
+	g := &Index{m: x.m, m0: x.m0, upperOff: x.upperOff, links0: slices.Clone(x.links0), upper: slices.Clone(x.upper)}
 	var wg sync.WaitGroup
-	for w := range res {
+	for w := range m.workers {
 		wg.Go(func() {
-			r := &res[w]
 			var ids []int32
 			var cand, sel []item
-			for i := int32(w); int(i) < m.used; i += int32(len(res)) {
+			for i := int32(w); int(i) < m.used; i += int32(m.workers) {
 				if m.deleted[i] || m.freed[i] {
 					continue
 				}
@@ -247,49 +238,47 @@ func (m *Mutable) repair() {
 							sel = append(sel, c)
 						}
 					}
-					r.lists = append(r.lists, list{i, layer, len(r.ids), len(sel)})
-					for _, it := range sel {
-						r.ids = append(r.ids, it.id)
+					dst := g.list(i, layer)
+					dst[0] = int32(len(sel))
+					for k, it := range sel {
+						dst[1+k] = it.id
 					}
+					clear(dst[1+len(sel):])
 				}
 			}
 		})
 	}
 	wg.Wait()
-	if m.beforeWrite != nil {
-		m.beforeWrite()
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, r := range res {
-		for _, l := range r.lists {
-			dst := x.list(l.i, l.layer)
-			dst[0] = int32(l.n)
-			copy(dst[1:], r.ids[l.off:l.off+l.n])
-			clear(dst[1+l.n:])
-		}
-	}
+	freed, free := slices.Clone(m.freed), slices.Clone(m.free)
 	for i := range int32(m.used) {
 		if !m.deleted[i] {
 			continue
 		}
 		for layer := 0; layer <= int(x.levels[i]); layer++ {
-			clear(x.list(i, layer))
+			clear(g.list(i, layer))
 		}
-		m.deleted[i], m.freed[i] = false, true
-		m.free = append(m.free, i)
+		freed[i] = true
+		free = append(free, i)
 	}
-	m.ndel = 0
-	slices.SortFunc(m.free, func(a, b int32) int { return int(b) - int(a) })
-	if m.freed[x.entry] {
-		x.entry, x.top = 0, -1
+	slices.SortFunc(free, func(a, b int32) int { return int(b) - int(a) })
+	g.entry, g.top = x.entry, x.top
+	if freed[g.entry] {
+		g.entry, g.top = 0, -1
 		for i := range int32(m.used) {
-			if !m.freed[i] && int(x.levels[i]) > x.top {
-				x.entry, x.top = i, int(x.levels[i])
+			if !freed[i] && int(x.levels[i]) > g.top {
+				g.entry, g.top = i, int(x.levels[i])
 			}
 		}
-		x.top = max(x.top, 0)
+		g.top = max(g.top, 0)
 	}
+	deleted := make([]bool, x.n)
+	if m.beforeWrite != nil {
+		m.beforeWrite()
+	}
+	m.mu.Lock()
+	x.links0, x.upper, x.entry, x.top = g.links0, g.upper, g.entry, g.top
+	m.deleted, m.freed, m.free, m.ndel = deleted, freed, free, 0
+	m.mu.Unlock()
 }
 
 // Search returns the k live labels whose rows have the highest inner
