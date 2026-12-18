@@ -49,10 +49,10 @@ if err != nil {
 	log.Fatal(err)
 }
 var file bytes.Buffer
-if _, err := ix.WriteTo(&file); err != nil {
+if _, err := ix.WriteAligned(&file); err != nil {
 	log.Fatal(err)
 }
-ix, err = hnsw.Read(&file, data, 2)
+ix, err = hnsw.View(file.Bytes(), data, 2) // checks the rows against the file's CRC-32
 if err != nil {
 	log.Fatal(err)
 }
@@ -70,7 +70,7 @@ for _, h := range ix.SearchFiltered([]float32{1, 0}, 2, 100, allowed) {
 // node 3, inner product -1.0
 ```
 
-The example is `hnsw/example_test.go`, so `go test` checks its output. `Read` checks only the count and dimension of the rows; to have their values checked against the graph, save with `WriteAligned` and load with `View`, from a mapped file or from the file's bytes read into memory. `Search` returns the best k of the nodes it finds, by inner product, ties to the lower ID. `ef` is the size of the result list of the layer-0 search, raised to k if it is smaller: a larger ef is slower and finds more of the true neighbors. A skip function keeps nodes out of the results but not out of the traversal. A built index is safe for concurrent searches.
+The example is `hnsw/example_test.go`, so `go test` checks its output. It saves with `WriteAligned` and loads with `View`, which checks the rows against the CRC-32 the file records, from the file's bytes read into memory or from a mapped file; `WriteTo` and `Read` keep the format pinned since v0.1.0, which has no room for that check ([Limits](#limits)). `Search` returns the best k of the nodes it finds, by inner product, ties to the lower ID. `ef` is the size of the result list of the layer-0 search, raised to k if it is smaller: a larger ef is slower and finds more of the true neighbors. A skip function keeps nodes out of the results but not out of the traversal. A built index is safe for concurrent searches.
 
 `SearchFiltered(q, k, ef, allowed)` searches only the nodes listed in allowed, in increasing order, such as the rows of one tenant or category. When there are at most sqrt(n·max(ef, k)·M) of them, n the node count, it computes the inner product of q with each and returns their exact top k, ties to the lower ID, whatever ef; otherwise it returns what `Search` returns with the other nodes skipped (D024). The limit is where the two compute about as many inner products on synthetic rows: a search with a skip function goes through the skipped nodes and computes more the fewer nodes are allowed, up to one for every node it reaches when none is.
 

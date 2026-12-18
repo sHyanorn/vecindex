@@ -8,8 +8,9 @@ import (
 	"github.com/sHyanorn/vecindex/hnsw"
 )
 
-// Build a graph over four unit vectors, save it, read it back over the same
-// vectors and search it, leaving node 0 out; then search only nodes 1 and 3.
+// Build a graph over four unit vectors, save it, view it over the same
+// vectors, which View checks against the file, and search it, leaving node
+// 0 out; then search only nodes 1 and 3.
 func Example() {
 	data := []float32{ // node i is row i
 		1, 0,
@@ -22,10 +23,10 @@ func Example() {
 		log.Fatal(err)
 	}
 	var file bytes.Buffer
-	if _, err := ix.WriteTo(&file); err != nil {
+	if _, err := ix.WriteAligned(&file); err != nil {
 		log.Fatal(err)
 	}
-	ix, err = hnsw.Read(&file, data, 2)
+	ix, err = hnsw.View(file.Bytes(), data, 2) // checks the rows against the file's CRC-32
 	if err != nil {
 		log.Fatal(err)
 	}

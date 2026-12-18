@@ -32,7 +32,7 @@ type stream struct {
 // every index with the next query, by Search with odd labels skipped and by
 // SearchFiltered over every third live label, and fails unless all return
 // the hits of ms[0] to the bit.
-func (s *stream) run(t *testing.T, ops int, ms []*Mutable, queries []float32) {
+func (s *stream) run(t testing.TB, ops int, ms []*Mutable, queries []float32) {
 	t.Helper()
 	for range ops {
 		var desc string
@@ -92,7 +92,7 @@ func (s *stream) run(t *testing.T, ops int, ms []*Mutable, queries []float32) {
 	}
 }
 
-func saveMutable(t *testing.T, m *Mutable) []byte {
+func saveMutable(t testing.TB, m *Mutable) []byte {
 	t.Helper()
 	var file bytes.Buffer
 	n, err := m.WriteTo(&file)
@@ -174,7 +174,7 @@ const smallCap = 80
 
 // smallSaved returns the file of an index of smallCap slots with live,
 // deleted, freed and unused slots.
-func smallSaved(t *testing.T) []byte {
+func smallSaved(t testing.TB) []byte {
 	t.Helper()
 	const dim = 4
 	s := &stream{r: rand.New(rand.NewPCG(9, 9)), rows: hashVectors(600, dim), dim: dim, maxLive: 50}
