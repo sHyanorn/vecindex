@@ -44,14 +44,11 @@ type Mutable struct {
 // runs on cfg.Workers goroutines, with the same result for any number. The
 // repair share is 0.1 (SetRepairShare).
 func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
-	if dim <= 0 || capacity <= 0 {
-		return nil, fmt.Errorf("hnsw: dimension %d and capacity %d must be positive", dim, capacity)
+	if err := checkSlots(int64(dim), int64(capacity)); err != nil {
+		return nil, err
 	}
 	if cfg.M < 2 || cfg.EfConstruction < 1 {
 		return nil, errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
-	}
-	if capacity > math.MaxInt32 || capacity > math.MaxInt/dim {
-		return nil, fmt.Errorf("hnsw: %d slots of %d values exceed int32 IDs or int", capacity, dim)
 	}
 	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M)}
 	x.levels = drawLevels(capacity, cfg.M, cfg.Seed)
@@ -69,6 +66,17 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 		workers: max(1, cfg.Workers),
 		s:       x.newSearcher(),
 	}, nil
+}
+
+// checkSlots checks a Mutable's dimension and capacity.
+func checkSlots(dim, capacity int64) error {
+	if dim <= 0 || capacity <= 0 {
+		return fmt.Errorf("hnsw: dimension %d and capacity %d must be positive", dim, capacity)
+	}
+	if capacity > math.MaxInt32 || capacity > math.MaxInt/dim {
+		return fmt.Errorf("hnsw: %d slots of %d values exceed int32 IDs or int", capacity, dim)
+	}
+	return nil
 }
 
 // SetRepairShare sets the share of deleted nodes among the nodes in the

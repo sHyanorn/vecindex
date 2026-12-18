@@ -8,6 +8,7 @@ import (
 	"hash/crc32"
 	"io"
 	"math"
+	"slices"
 	"unsafe"
 )
 
@@ -27,6 +28,14 @@ const alignedMagic = "vecindex-hnsw-3\n"
 // same layout without the ninth int64. View reads it without checking the
 // rows.
 const alignedMagic2 = "vecindex-hnsw-2\n"
+
+// mutableMagic starts a Mutable written by Mutable.WriteTo. The eight int64
+// of fileMagic's header follow it, n the capacity, then the number of slots
+// used and the repair share as float64 bits, all little-endian; then
+// links0, upperOff and upper as int32, the levels as bytes, the rows as
+// float32, the labels as int32 and a byte per slot: 0 live or unused, 1
+// deleted, 2 freed; then the CRC-32 (IEEE) of every byte before it.
+const mutableMagic = "vecindex-mutable-1\n"
 
 const headerLen = 8 * 8
 
@@ -74,16 +83,23 @@ func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int6
 // newIndex checks the header that follows a magic against data and dim and
 // returns an index without its arrays.
 func newIndex(head []int64, data []float32, dim int) (*Index, error) {
-	n, d, m, m0, efc, entry, top, nUpper := head[0], head[1], head[2], head[3], head[4], head[5], head[6], head[7]
+	n, d, m, m0, efc, entry, top := head[0], head[1], head[2], head[3], head[4], head[5], head[6]
 	// The row count is compared with the data's, not multiplied by dim: a
 	// product could wrap around to the data's length.
 	switch {
 	case int64(dim) != d || dim <= 0 || len(data)%dim != 0 || n != int64(len(data)/dim):
 		return nil, fmt.Errorf("hnsw: index of %d rows of %d values, data has %d values of rows of %d", n, d, len(data), dim)
-	case m < 2 || m > 1<<10 || (m0 != m && m0 != 2*m) || efc < 1 || top < 0 || top > maxLevel || nUpper < 0 || nUpper > n*maxLevel*(1+m):
+	case !headerInRange(head):
 		return nil, errors.New("hnsw: header values out of range")
 	}
 	return &Index{dim: dim, n: int(n), data: data, m: int(m), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top)}, nil
+}
+
+// headerInRange checks M, Mmax0, efConstruction, the top level and
+// len(upper) in a header whose node count n is in range.
+func headerInRange(head []int64) bool {
+	n, m, m0, efc, top, nUpper := head[0], head[2], head[3], head[4], head[6], head[7]
+	return m >= 2 && m <= 1<<10 && (m0 == m || m0 == 2*m) && efc >= 1 && top >= 0 && top <= maxLevel && nUpper >= 0 && nUpper <= n*maxLevel*(1+m)
 }
 
 // ready checks the graph and makes it searchable.
@@ -210,4 +226,152 @@ func (c *countWriter) Write(p []byte) (int, error) {
 	n, err := c.w.Write(p)
 	c.n += int64(n)
 	return n, err
+}
+
+// WriteTo writes the index, its rows and the state of every slot, with a
+// CRC-32 of all of it; ReadMutable reads it back. It holds the read lock,
+// as Search does, while it copies the rows, the links and the slots' state,
+// and writes the copy after releasing it, so searches run meanwhile and
+// inserts, deletes and repairs wait only for the copy.
+func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
+	m.mu.RLock()
+	x := m.x
+	// The levels and upper offsets are drawn by NewMutable and never change.
+	c := &Index{dim: x.dim, n: x.n, data: slices.Clone(x.data), m: x.m, m0: x.m0, efc: x.efc,
+		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
+	more := []int64{int64(m.used), int64(math.Float64bits(m.share))}
+	label := slices.Clone(m.label)
+	marks := make([]uint8, x.n)
+	for i := range marks {
+		if m.deleted[i] {
+			marks[i] = 1
+		} else if m.freed[i] {
+			marks[i] = 2
+		}
+	}
+	m.mu.RUnlock()
+	h := crc32.NewIEEE()
+	n, err := c.write(io.MultiWriter(w, h), mutableMagic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
+	if err != nil {
+		return n, err
+	}
+	k, err := w.Write(binary.LittleEndian.AppendUint32(nil, h.Sum32()))
+	return n + int64(k), err
+}
+
+// ReadMutable reads an index written by Mutable.WriteTo; its repairs run on
+// workers goroutines, as NewMutable's on cfg.Workers. It returns an error
+// if the file is cut, extended or changed, by its CRC-32, and checks the
+// index (Check) before it returns it. Memory is allocated as the file is
+// read, so a header that claims more slots than the file holds fails at
+// the file's end.
+func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
+	br := bufio.NewReader(r)
+	h := crc32.NewIEEE()
+	tr := io.TeeReader(br, h)
+	magic := make([]byte, len(mutableMagic))
+	if _, err := io.ReadFull(tr, magic); err != nil {
+		return nil, fmt.Errorf("hnsw: magic: %w", err)
+	}
+	if string(magic) != mutableMagic {
+		return nil, fmt.Errorf("hnsw: not a saved mutable index: magic %q, want %q", magic, mutableMagic)
+	}
+	head := make([]int64, 10)
+	if err := binary.Read(tr, binary.LittleEndian, head); err != nil {
+		return nil, fmt.Errorf("hnsw: header: %w", err)
+	}
+	n, dim, mm, m0, efc, entry, top, nUpper, used := head[0], head[1], head[2], head[3], head[4], head[5], head[6], head[7], head[8]
+	share := math.Float64frombits(uint64(head[9]))
+	if err := checkSlots(dim, n); err != nil {
+		return nil, err
+	}
+	if !headerInRange(head) || m0 != 2*mm || efc < mm || entry < 0 || entry >= n || used < 0 || used > n || !(share >= 0) {
+		return nil, errors.New("hnsw: header values out of range")
+	}
+	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top)}
+	var label []int32
+	var marks []uint8
+	err := readN(tr, n*(1+m0), &x.links0)
+	for _, f := range []func() error{
+		func() error { return readN(tr, n, &x.upperOff) },
+		func() error { return readN(tr, nUpper, &x.upper) },
+		func() error { return readN(tr, n, &x.levels) },
+		func() error { return readN(tr, n*dim, &x.data) },
+		func() error { return readN(tr, n, &label) },
+		func() error { return readN(tr, n, &marks) },
+	} {
+		if err == nil {
+			err = f()
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("hnsw: body: %w", err)
+	}
+	sum := make([]byte, 4)
+	if _, err := io.ReadFull(br, sum); err != nil {
+		return nil, fmt.Errorf("hnsw: checksum: %w", err)
+	}
+	if got, want := h.Sum32(), binary.LittleEndian.Uint32(sum); got != want {
+		return nil, fmt.Errorf("hnsw: file has CRC-32 %08x, its contents %08x", want, got)
+	}
+	switch _, err := br.ReadByte(); {
+	case err == nil:
+		return nil, errors.New("hnsw: trailing data")
+	case !errors.Is(err, io.EOF):
+		return nil, fmt.Errorf("hnsw: after the index: %w", err)
+	}
+	m := &Mutable{
+		x:       x,
+		used:    int(used),
+		label:   label,
+		slot:    make(map[int32]int32),
+		deleted: make([]bool, n),
+		freed:   make([]bool, n),
+		share:   share,
+		workers: max(1, workers),
+		s:       x.newSearcher(),
+	}
+	for i, k := range marks {
+		switch {
+		case k == 1:
+			m.deleted[i] = true
+			m.ndel++
+		case k == 2:
+			m.freed[i] = true
+			m.free = append(m.free, int32(i))
+		case k != 0:
+			return nil, fmt.Errorf("hnsw: slot %d has mark %d", i, k)
+		case i < m.used:
+			m.slot[label[i]] = int32(i)
+		}
+	}
+	slices.Reverse(m.free)
+	x.pool.New = func() any { return x.newSearcher() }
+	if err := m.Check(); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// readN reads n little-endian values into *s. It allocates as the values
+// arrive, so that a count larger than the file holds costs memory in
+// proportion to the file, not to the count.
+func readN[T int32 | float32 | uint8](r io.Reader, n int64, s *[]T) error {
+	if n > math.MaxInt {
+		return fmt.Errorf("%d values exceed int", n)
+	}
+	const chunk = 1 << 16
+	v := make([]T, 0, min(int(n), chunk))
+	for len(v) < int(n) {
+		if len(v) == cap(v) {
+			v = append(make([]T, 0, min(int(n), 2*cap(v))), v...)
+		}
+		k := len(v)
+		v = v[:min(int(n), k+chunk, cap(v))]
+		if err := binary.Read(r, binary.LittleEndian, v[k:]); err != nil {
+			return err
+		}
+	}
+	*s = v
+	return nil
 }

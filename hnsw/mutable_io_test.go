@@ -1,0 +1,262 @@
+package hnsw
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+	"testing/iotest"
+)
+
+// stream draws inserts of new labels, inserts of deleted labels (a fifth of
+// the inserts), deletes (a third of the steps, all of them at maxLive live
+// labels) and a Repair every 500 steps from one PCG stream, and applies
+// each to every index it is given.
+type stream struct {
+	r          *rand.Rand
+	rows       []float32 // a row per label
+	dim        int
+	maxLive    int
+	live, dead []int32
+	fresh      int32
+	op         int
+}
+
+// run applies ops steps to ms. With queries, after each step it searches
+// every index with the next query, by Search with odd labels skipped and by
+// SearchFiltered over every third live label, and fails unless all return
+// the hits of ms[0] to the bit.
+func (s *stream) run(t *testing.T, ops int, ms []*Mutable, queries []float32) {
+	t.Helper()
+	for range ops {
+		var desc string
+		var err error
+		switch {
+		case s.op%500 == 499:
+			desc = "Repair"
+			for _, m := range ms {
+				m.Repair()
+			}
+		case len(s.live) > 0 && (len(s.live) == s.maxLive || s.r.IntN(3) == 0):
+			j := s.r.IntN(len(s.live))
+			l := s.live[j]
+			s.live = slices.Delete(s.live, j, j+1)
+			s.dead = append(s.dead, l)
+			desc = fmt.Sprintf("Delete(%d)", l)
+			for _, m := range ms {
+				err = errors.Join(err, m.Delete(l))
+			}
+		default:
+			var l int32
+			if len(s.dead) > 0 && s.r.IntN(5) == 0 {
+				j := s.r.IntN(len(s.dead))
+				l = s.dead[j]
+				s.dead = slices.Delete(s.dead, j, j+1)
+			} else {
+				l, s.fresh = s.fresh, s.fresh+1
+			}
+			s.live = append(s.live, l)
+			desc = fmt.Sprintf("Insert(%d)", l)
+			for _, m := range ms {
+				err = errors.Join(err, m.Insert(l, s.rows[int(l)*s.dim:(int(l)+1)*s.dim]))
+			}
+		}
+		if err != nil {
+			t.Fatalf("op %d: %s: %v", s.op, desc, err)
+		}
+		if queries != nil {
+			q := queries[s.op%(len(queries)/s.dim)*s.dim:][:s.dim]
+			var allowed []int32
+			for j, l := range slices.Sorted(slices.Values(s.live)) {
+				if j%3 == 0 {
+					allowed = append(allowed, l)
+				}
+			}
+			hits, filtered := ms[0].Search(q, 10, 40, oddIDs), ms[0].SearchFiltered(q, 10, 40, allowed)
+			for k, m := range ms[1:] {
+				if got := m.Search(q, 10, 40, oddIDs); !sameBits(got, hits) {
+					t.Fatalf("op %d: %s: Search of index %d: %v, index 0: %v", s.op, desc, k+1, got, hits)
+				}
+				if got := m.SearchFiltered(q, 10, 40, allowed); !sameBits(got, filtered) {
+					t.Fatalf("op %d: %s: SearchFiltered of index %d: %v, index 0: %v", s.op, desc, k+1, got, filtered)
+				}
+			}
+		}
+		s.op++
+	}
+}
+
+func saveMutable(t *testing.T, m *Mutable) []byte {
+	t.Helper()
+	var file bytes.Buffer
+	n, err := m.WriteTo(&file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != int64(file.Len()) {
+		t.Fatalf("WriteTo returned %d bytes, wrote %d", n, file.Len())
+	}
+	return file.Bytes()
+}
+
+// TestMutableSaveLoad saves an index after a stream of 6,100 inserts,
+// deletes and repairs, at a repair share other than the default, and loads
+// it on another number of workers. The loaded index equals the saved one
+// in every slot, saves the same bytes, and gives the same results as the
+// original over the next 1,000 steps of the stream, with two searches
+// after each, and the same state at the end.
+func TestMutableSaveLoad(t *testing.T) {
+	const maxLive, dim, ops, more, nq = 400, 8, 6100, 1000, 50
+	all := hashVectors(ops+more+nq, dim)
+	s := &stream{r: rand.New(rand.NewPCG(7, 7)), rows: all[:(ops+more)*dim], dim: dim, maxLive: maxLive}
+	queries := all[(ops+more)*dim:]
+	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0.15)
+	s.run(t, ops, []*Mutable{m}, nil)
+	if m.Deleted() == 0 || len(m.free) == 0 {
+		t.Fatalf("%d deleted and %d freed slots: the saved state does not hold every kind of slot", m.Deleted(), len(m.free))
+	}
+	saved := saveMutable(t, m)
+	loaded, err := ReadMutable(bytes.NewReader(saved), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sameState(m, loaded); err != nil || loaded.share != m.share {
+		t.Fatalf("loaded index differs: %v; repair share %v, saved %v", err, loaded.share, m.share)
+	}
+	if again := saveMutable(t, loaded); !bytes.Equal(again, saved) {
+		t.Fatal("the loaded index saves other bytes than the saved one")
+	}
+	s.run(t, more, []*Mutable{m, loaded}, queries)
+	if err := sameState(m, loaded); err != nil {
+		t.Fatalf("after %d more steps: %v", more, err)
+	}
+	if err := loaded.Check(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An empty index, saved and loaded, takes inserts as a new one does.
+func TestMutableSaveLoadEmpty(t *testing.T) {
+	rows := hashVectors(10, 4)
+	var ms []*Mutable
+	m, err := NewMutable(4, 10, Config{M: 4, EfConstruction: 16, Seed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms = append(ms, m, loaded)
+	for _, m := range ms {
+		for i := range 10 {
+			if err := m.Insert(int32(i), rows[i*4:(i+1)*4]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := sameState(ms[0], ms[1]); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const smallCap = 80
+
+// smallSaved returns the file of an index of smallCap slots with live,
+// deleted, freed and unused slots.
+func smallSaved(t *testing.T) []byte {
+	t.Helper()
+	const dim = 4
+	s := &stream{r: rand.New(rand.NewPCG(9, 9)), rows: hashVectors(600, dim), dim: dim, maxLive: 50}
+	m, err := NewMutable(dim, smallCap, Config{M: 4, EfConstruction: 16, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0.2)
+	s.run(t, 520, []*Mutable{m}, nil)
+	if m.Deleted() == 0 || len(m.free) == 0 || m.used == m.Cap() {
+		t.Fatalf("%d deleted, %d freed, %d of %d slots used", m.Deleted(), len(m.free), m.used, m.Cap())
+	}
+	return saveMutable(t, m)
+}
+
+// withCRC returns b with its last four bytes set to the CRC-32 of the rest.
+func withCRC(b []byte) []byte {
+	b = slices.Clone(b)
+	binary.LittleEndian.PutUint32(b[len(b)-4:], crc32.ChecksumIEEE(b[:len(b)-4]))
+	return b
+}
+
+// TestReadMutableRejects loads the file cut at every length, extended, with
+// each byte flipped in turn, with another magic or version, and with
+// headers whose counts do not fit the file under a CRC-32 that does: each
+// is an error, not a panic.
+func TestReadMutableRejects(t *testing.T) {
+	saved := smallSaved(t)
+	if _, err := ReadMutable(bytes.NewReader(saved), 1); err != nil {
+		t.Fatalf("the saved index: %v", err)
+	}
+	load := func(name string, b []byte, want string) {
+		t.Helper()
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("%s: ReadMutable panicked: %v", name, r)
+			}
+		}()
+		if _, err := ReadMutable(bytes.NewReader(b), 1); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: got %v, want an error with %q", name, err, want)
+		}
+	}
+	for n := range len(saved) {
+		load(fmt.Sprintf("cut to %d bytes", n), saved[:n], "hnsw: ")
+	}
+	load("trailing", append(slices.Clone(saved), 0), "trailing")
+	for i := range saved {
+		b := slices.Clone(saved)
+		b[i] ^= 0xff
+		load(fmt.Sprintf("byte %d flipped", i), b, "hnsw: ")
+	}
+	for _, magic := range []string{alignedMagic, "vecindex-mutable-2\n"} {
+		load(magic, slices.Concat([]byte(magic), saved[len(mutableMagic):]), "magic")
+	}
+	// The header: n, dim, M, Mmax0, efConstruction, entry, top, len(upper),
+	// used and the repair share.
+	field := func(k int, v int64) []byte {
+		b := slices.Clone(saved)
+		binary.LittleEndian.PutUint64(b[len(mutableMagic)+8*k:], uint64(v))
+		return withCRC(b)
+	}
+	for name, c := range map[string]struct {
+		b    []byte
+		want string
+	}{
+		"one more slot":           {field(0, smallCap+1), "EOF"},
+		"2^31-1 slots":            {field(0, 1<<31-1), "EOF"},
+		"2^31 slots":              {field(0, 1<<31), "slots"},
+		"rows of 2^40 values":     {field(1, 1<<40), "EOF"},
+		"wrapping rows":           {field(1, 1<<62), "slots"},
+		"len(upper) of 2^40":      {field(7, 1<<40), "out of range"},
+		"len(upper) one more":     {field(7, int64(binary.LittleEndian.Uint64(saved[len(mutableMagic)+8*7:]))+1), "EOF"},
+		"a slot more used":        {field(8, smallCap+1), "out of range"},
+		"entry point outside":     {field(5, smallCap), "out of range"},
+		"negative repair share":   {field(9, -1), "out of range"},
+		"a mark that is no state": {withCRC(slices.Concat(saved[:len(saved)-5], []byte{3}, saved[len(saved)-4:])), "mark"},
+	} {
+		load(name, c.b, c.want)
+	}
+	// A reader's error is returned as the cause.
+	errRead := errors.New("disk failure")
+	if _, err := ReadMutable(io.MultiReader(bytes.NewReader(saved[:100]), iotest.ErrReader(errRead)), 1); !errors.Is(err, errRead) {
+		t.Errorf("failing reader: got %v, want %v", err, errRead)
+	}
+}

@@ -313,8 +313,8 @@ func TestMutableCheckCatches(t *testing.T) {
 	}
 }
 
-// Searches run while inserts and deletes do; with -race this checks that
-// they share no unguarded state.
+// Searches and saves run while inserts and deletes do; with -race this
+// checks that they share no unguarded state, and each saved file loads.
 func TestMutableConcurrent(t *testing.T) {
 	const capacity, dim = 600, 8
 	rows := hashVectors(capacity, dim)
@@ -346,6 +346,25 @@ func TestMutableConcurrent(t *testing.T) {
 			}
 		})
 	}
+	var saveErr error
+	wg.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			var file bytes.Buffer
+			if _, err := m.WriteTo(&file); err != nil {
+				saveErr = err
+				return
+			}
+			if _, err := ReadMutable(&file, 1); err != nil {
+				saveErr = err
+				return
+			}
+		}
+	})
 	var errs []error
 	for i := 100; i < capacity; i++ {
 		errs = append(errs, m.Insert(int32(i), rows[i*dim:(i+1)*dim]))
@@ -355,7 +374,7 @@ func TestMutableConcurrent(t *testing.T) {
 	}
 	close(done)
 	wg.Wait()
-	if err := errors.Join(append(errs, m.Check())...); err != nil {
+	if err := errors.Join(append(errs, m.Check(), saveErr)...); err != nil {
 		t.Fatal(err)
 	}
 }
