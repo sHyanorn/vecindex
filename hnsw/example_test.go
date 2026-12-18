@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 )
@@ -43,4 +45,62 @@ func Example() {
 	// node 2, inner product 0.0
 	// node 1, inner product 0.8
 	// node 3, inner product -1.0
+}
+
+// Save an index after each insert, each time over the file of the last
+// save, and load the last one. save writes a new file and renames it over
+// the old one, so a crash leaves one of the two whole.
+func ExampleMutable_WriteTo() {
+	dir, err := os.MkdirTemp("", "vecindex")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "index")
+	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for label, row := range [][]float32{{1, 0}, {0.8, 0.6}, {0, 1}} {
+		if err := m.Insert(int32(label), row); err != nil {
+			log.Fatal(err)
+		}
+		if err := save(m, path); err != nil {
+			log.Fatal(err)
+		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer f.Close()
+	m, err = hnsw.ReadMutable(f, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(m.Len(), "labels")
+	// Output: 3 labels
+}
+
+// save writes m to a temporary file in path's directory, syncs it to the
+// disk, closes it and renames it over path.
+func save(m *hnsw.Mutable, path string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
+	if err != nil {
+		return err
+	}
+	_, err = m.WriteTo(f)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }

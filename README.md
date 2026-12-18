@@ -80,6 +80,31 @@ The example is `hnsw/example_test.go`, so `go test` checks its output. It saves 
 
 `NewMutable(dim, capacity, cfg)` makes an empty index that takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). Each insert takes one of its capacity slots. `Insert(label, row)` refuses a label that is live, copies the row into the lowest freed slot or else the next unused one, and links it as `Build` would. `Delete(label)` marks the label's node deleted: searches go through it and never return it. Once deleted nodes reach a tenth of the graph (`SetRepairShare`), a repair relinks their neighbors and frees their slots; `Repair` runs one at once (D021). `Search(q, k, ef, skip)` returns labels, and skip is given labels; `SearchFiltered` takes allowed labels, leaves out those not live and applies its limit to the nodes in the graph, live and deleted. Inserts, deletes and repairs run one at a time; searches run concurrently, also while a repair computes its new lists, and wait only while it writes them (D026). `WriteTo` saves the index with its rows, the state of every slot and a CRC-32 of the file, and `ReadMutable(r, workers)` loads it, so a restarted service does not insert its rows again: the loaded index gives the same results as the saved one for the same later inserts, deletes and searches, and a file that is cut, extended or changed is an error (D025). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
 
+To replace a saved file, write the new one beside it and rename it over the old one: a save written over the old file in place loses both if the process or the machine stops partway. `save`, from `ExampleMutable_WriteTo` in `hnsw/example_test.go`, writes a temporary file in the same directory, syncs it to the disk, closes it and renames it over the old one, so a crash leaves the old file or the new one whole. The same goes for an `Index` saved with `WriteTo` or `WriteAligned`.
+
+```go
+func save(m *hnsw.Mutable, path string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
+	if err != nil {
+		return err
+	}
+	_, err = m.WriteTo(f)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
+}
+```
+
 ## What the tests pin
 
 `hnsw/hash_test.go` builds a graph over 5,000 fixed vectors of 50 values with M 16, efConstruction 200, seed 1 and one goroutine. It checks the SHA-256 of the input (those vectors and 100 more used as queries), of `WriteTo`'s output, and of the hits of the 100 queries at ef 10, 50, 100 and 400, at ef 100 with odd IDs skipped, and at ef 10 with only the IDs divisible by 100 kept. The values were taken with recserve's code at 35a47a2. They hold with `vec.Dot32` in AVX2 assembly and in Go on amd64, and on arm64. The tests of `vec` check that `Dot` and `Dot32` equal their definitions to the bit, in Go and, on CPUs with AVX2 and FMA, in assembly, for lengths 0 to 300, and under `go test -fuzz` on random lengths and values. `DotInt8`'s Go code and assembly equal the exact sum wrapped into int32 (D009), and `SearchFunc` with −`Dot32` as its distance returns what `Search` returns in the six cases of the hash test (D011). The hash test's 5,000 vectors inserted one at a time into a `Mutable` of 5,000 slots give the same `WriteTo` hash and the same six search hashes; after random inserts, deletes and inserts of deleted labels, on a graph strongly connected on layer 0 as the test checks, a `Mutable` search with ef at least the capacity returns the exact top k of the live labels and no deleted one, a check that fails when deleted nodes are not skipped (D019). With repair on, the same holds with freed slots taken again, and one and four repair workers give the same index byte for byte after every step of a stream of inserts and deletes (D021). A repair parked between computing its new lists and writing them lets `Search`, `SearchFiltered` and `WriteTo` return what they returned before it, a stream of 6,000 inserts, deletes and repairs saves after each of its 95 repairs the file of the code that held the lock through the whole repair, and under `-race` searches beside inserts, deletes and repairs return no label deleted before they began (D026). A `Mutable` saved after 6,100 inserts, deletes and repairs loads equal in every slot, saves the same bytes again and gives the same hits over the next 1,000 steps, and its file cut at any length or with any one byte flipped is an error (D025). A NaN, +Inf or -Inf in a row is an error naming it in `Build`, `Read`, `View`, `Insert` and `ReadMutable`, and a repair over finite rows whose inner products overflow to NaN leaves a graph that passes `Check` and loads again, which fails when the repair compares its candidates by distance too (D027). Up to its limit `SearchFiltered` returns the exact top k among the allowed nodes to the bit, and its scan marks as visited one node per allowed node and no other, none when none is allowed, where the search with a skip function marks every node; from one above the limit it returns `Search`'s hits with the other nodes skipped, to the bit; the checks fail when the two paths are swapped at the limit, and the limit is where the two paths' counts meet within a factor of 2 on 16,000 synthetic rows (D024). docs/DECISIONS.md D006 gives the reasons for each choice.
