@@ -8,6 +8,7 @@ import (
 	"hash/crc32"
 	"io"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -142,6 +143,33 @@ func TestMutableSaveLoad(t *testing.T) {
 	}
 	if err := loaded.Check(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// WriteTo allocates the copy it takes under the read lock and little else:
+// at most 1.1 times the file for 100,000 slots, where encoding each array
+// whole took about twice the file.
+func TestMutableWriteToMemory(t *testing.T) {
+	const capacity, dim = 100000, 16
+	rows := hashVectors(1000, dim)
+	m, err := NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 1000 {
+		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	n, err := m.WriteTo(io.Discard)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alloc := after.TotalAlloc - before.TotalAlloc; float64(alloc) > 1.1*float64(n) {
+		t.Fatalf("WriteTo allocated %d bytes for a file of %d, %.2f times", alloc, n, float64(alloc)/float64(n))
 	}
 }
 

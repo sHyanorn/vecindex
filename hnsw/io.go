@@ -72,12 +72,44 @@ func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int6
 	if _, err := io.WriteString(cw, magic); err != nil {
 		return cw.n, err
 	}
+	buf := make([]byte, 0, 8*chunk)
 	for _, v := range append([]any{head}, body...) {
-		if err := binary.Write(cw, binary.LittleEndian, v); err != nil {
+		var err error
+		switch v := v.(type) {
+		case []int64:
+			err = writeLE(cw, buf, v)
+		case []int32:
+			err = writeLE(cw, buf, v)
+		case []float32:
+			err = writeLE(cw, buf, v)
+		case []uint8:
+			_, err = cw.Write(v)
+		}
+		if err != nil {
 			return cw.n, err
 		}
 	}
 	return cw.n, bw.Flush()
+}
+
+// chunk is the number of values writeLE encodes at a time.
+const chunk = 1 << 12
+
+// writeLE writes s in little-endian order, chunk values at a time through
+// buf, where binary.Write would encode all of s into a new buffer first.
+func writeLE[T int64 | int32 | float32](w io.Writer, buf []byte, s []T) error {
+	for len(s) > 0 {
+		k := min(len(s), chunk)
+		b, err := binary.Append(buf[:0], binary.LittleEndian, s[:k])
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(b); err != nil {
+			return err
+		}
+		s = s[k:]
+	}
+	return nil
 }
 
 // newIndex checks the header that follows a magic against data and dim,
