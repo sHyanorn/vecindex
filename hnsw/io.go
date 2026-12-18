@@ -80,8 +80,8 @@ func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int6
 	return cw.n, bw.Flush()
 }
 
-// newIndex checks the header that follows a magic against data and dim and
-// returns an index without its arrays.
+// newIndex checks the header that follows a magic against data and dim,
+// and data's values, and returns an index without its arrays.
 func newIndex(head []int64, data []float32, dim int) (*Index, error) {
 	n, d, m, m0, efc, entry, top := head[0], head[1], head[2], head[3], head[4], head[5], head[6]
 	// The row count is compared with the data's, not multiplied by dim: a
@@ -91,6 +91,9 @@ func newIndex(head []int64, data []float32, dim int) (*Index, error) {
 		return nil, fmt.Errorf("hnsw: index of %d rows of %d values, data has %d values of rows of %d", n, d, len(data), dim)
 	case !headerInRange(head):
 		return nil, errors.New("hnsw: header values out of range")
+	}
+	if err := checkRows(data, dim); err != nil {
+		return nil, err
 	}
 	return &Index{dim: dim, n: int(n), data: data, m: int(m), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top)}, nil
 }
@@ -112,7 +115,8 @@ func (x *Index) ready() (*Index, error) {
 }
 
 // Read reads a graph written by WriteTo and attaches it to data, the rows
-// it was built over, dim values each. The graph is checked before use.
+// it was built over, dim values each. A NaN or infinite value in data is
+// an error. The graph is checked before use.
 func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 	br := bufio.NewReader(r)
 	magic := make([]byte, len(fileMagic))
@@ -150,15 +154,15 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 }
 
 // View returns the graph in buf, as WriteAligned wrote it, attached to data,
-// the rows it was built over, dim values each. It returns an error if the
-// CRC-32 of data differs from the one WriteAligned recorded; a graph written
-// before v0.7.0 has none and is viewed without this check. The index uses
-// buf in place, without copying: buf must start at an address that is a
-// multiple of 4, as a mapped file does, and stay mapped and unchanged while
-// the index is in use. A mapped file that is truncated meanwhile can crash
-// the process with SIGBUS; replace a file by writing a new one and renaming
-// it. The graph is checked before use: Check reads the levels, the offsets
-// and every list.
+// the rows it was built over, dim values each. It returns an error if data
+// holds a NaN or infinite value, or if the CRC-32 of data differs from the
+// one WriteAligned recorded; a graph written before v0.7.0 has none and is
+// viewed without this check. The index uses buf in place, without copying:
+// buf must start at an address that is a multiple of 4, as a mapped file
+// does, and stay mapped and unchanged while the index is in use. A mapped
+// file that is truncated meanwhile can crash the process with SIGBUS;
+// replace a file by writing a new one and renaming it. The graph is checked
+// before use: Check reads the levels, the offsets and every list.
 func View(buf []byte, data []float32, dim int) (*Index, error) {
 	if binary.NativeEndian.Uint16([]byte{1, 0}) != 1 {
 		return nil, errors.New("hnsw: View needs a little-endian CPU")
@@ -261,11 +265,11 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 }
 
 // ReadMutable reads an index written by Mutable.WriteTo; its repairs run on
-// workers goroutines, as NewMutable's on cfg.Workers. It returns an error
-// if the file is cut, extended or changed, by its CRC-32, and checks the
-// index (Check) before it returns it. Memory is allocated as the file is
-// read, so a header that claims more slots than the file holds fails at
-// the file's end.
+// workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
+// the file is cut, extended or changed, by its CRC-32, or holds a NaN or
+// infinite value in a row, and checks the index (Check) before it returns
+// it. Memory is allocated as the file is read, so a header that claims more
+// slots than the file holds fails at the file's end.
 func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	br := bufio.NewReader(r)
 	h := crc32.NewIEEE()
@@ -348,6 +352,9 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	}
 	slices.Reverse(m.free)
 	x.pool.New = func() any { return x.newSearcher() }
+	if err := checkRows(x.data, x.dim); err != nil {
+		return nil, err
+	}
 	if err := m.Check(); err != nil {
 		return nil, err
 	}

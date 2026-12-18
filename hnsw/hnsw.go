@@ -77,7 +77,8 @@ func cmpItems(a, b item) int {
 	return 0
 }
 
-// Build indexes the rows of data, dim values each.
+// Build indexes the rows of data, dim values each. A NaN or infinite value
+// is an error.
 func Build(data []float32, dim int, cfg Config) (*Index, error) {
 	return build(data, dim, cfg, mutation{})
 }
@@ -92,6 +93,9 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	n := len(data) / dim
 	if n > math.MaxInt32 {
 		return nil, fmt.Errorf("hnsw: %d rows exceed int32 IDs", n)
+	}
+	if err := checkRows(data, dim); err != nil {
+		return nil, err
 	}
 	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), mut: mut}
 	if mut.layer0M {
@@ -124,6 +128,33 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	wg.Wait()
 	x.locks = nil
 	return x, nil
+}
+
+// nonFinite returns the index of the first value of v that is NaN or
+// infinite, or -1 if there is none.
+func nonFinite(v []float32) int {
+	for i, x := range v {
+		if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) {
+			return i
+		}
+	}
+	return -1
+}
+
+// checkRows returns an error naming the first NaN or infinite value of
+// data, rows of dim values: its inner products are NaN or infinite, which
+// no search can order (D027). It finds the row by the row's inner product
+// with zeros, 0 if every value is finite and NaN if not, as 0 times NaN or
+// an infinity is NaN: one call of the kernel per row.
+func checkRows(data []float32, dim int) error {
+	zero := make([]float32, dim)
+	for r := 0; r < len(data); r += dim {
+		if row := data[r : r+dim]; vec.Dot32(row, zero) != 0 {
+			j := nonFinite(row)
+			return fmt.Errorf("hnsw: row %d, dimension %d is %v", r/dim, j, row[j])
+		}
+	}
+	return nil
 }
 
 // drawLevels draws each node's level as floor(-ln U / ln M), U uniform on (0, 1].

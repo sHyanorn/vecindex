@@ -98,8 +98,9 @@ func (m *Mutable) SetRepairShare(share float64) {
 
 // Insert copies v under label into the lowest freed slot, or else the next
 // unused one, and links it into the graph by Build's algorithm and
-// parameters; the slot keeps the level drawn for it. It refuses a label
-// that is live; a deleted label can be inserted again, into another slot.
+// parameters; the slot keeps the level drawn for it. It refuses a row with
+// a NaN or infinite value and a label that is live; a deleted label can be
+// inserted again, into another slot.
 // With no slot left it repairs the graph if any node is deleted, and
 // returns an error if none is.
 func (m *Mutable) Insert(label int32, v []float32) error {
@@ -108,6 +109,9 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	x := m.x
 	if len(v) != x.dim {
 		return fmt.Errorf("hnsw: row of %d values, index of %d", len(v), x.dim)
+	}
+	if j := nonFinite(v); j >= 0 {
+		return fmt.Errorf("hnsw: label %d, dimension %d is %v", label, j, v[j])
 	}
 	if _, ok := m.slot[label]; ok {
 		return fmt.Errorf("hnsw: label %d is already in the index", label)
@@ -238,7 +242,8 @@ func (m *Mutable) repair() {
 						if len(sel) == x.capacity(layer) {
 							break
 						}
-						if !slices.Contains(sel, c) {
+						// By node: a NaN distance is unequal to itself.
+						if !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
 							sel = append(sel, c)
 						}
 					}

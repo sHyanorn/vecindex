@@ -11,6 +11,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/sHyanorn/vecindex/vec"
 )
 
 // inGraphStronglyConnected reports whether every used slot not freed reaches
@@ -145,6 +147,44 @@ func TestRepairRemovesDeleted(t *testing.T) {
 		t.Fatalf("insert took slot %d, want the lowest freed slot %d with its level kept", s, lowest)
 	}
 	if err := m.Check(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Finite rows can have inner products that overflow float32: a sum of
+// +Inf and -Inf products is NaN, and a NaN distance is unequal to itself.
+// A repair must still write each node once into a list, so that the saved
+// index loads (D027).
+func TestRepairWithNaNDistances(t *testing.T) {
+	const n, dim = 40, 4
+	r := rand.New(rand.NewPCG(1, 1))
+	m, err := NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	for i := range n {
+		row := make([]float32, dim)
+		for j := range row {
+			row[j] = 1e20 * float32(2*r.IntN(2)-1) // each product overflows to +Inf or -Inf
+		}
+		if err := m.Insert(int32(i), row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := vec.Dot32(m.x.vec(0), m.x.vec(1)); d == d {
+		t.Fatalf("rows 0 and 1 have the inner product %v, want NaN", d)
+	}
+	for i := range 10 {
+		if err := m.Delete(int32(3 * i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.Repair()
+	if err := m.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1); err != nil {
 		t.Fatal(err)
 	}
 }

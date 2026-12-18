@@ -408,6 +408,66 @@ func TestSearchRejectsQueryOfOtherDimension(t *testing.T) {
 	}
 }
 
+// A row with a NaN or infinite value is an error wherever rows enter an
+// index, naming the row, the dimension and the value: its inner products
+// are NaN or infinite, which no search can order (D027).
+func TestRowsMustBeFinite(t *testing.T) {
+	const n, dim, row, j = 10, 4, 6, 2
+	cfg := Config{M: 4, EfConstruction: 16, Seed: 1}
+	good := hashVectors(n, dim)
+	ix, err := Build(good, dim, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file, alignedFile bytes.Buffer
+	if _, err := ix.WriteTo(&file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ix.WriteAligned(&alignedFile); err != nil {
+		t.Fatal(err)
+	}
+	buf, _ := aligned(alignedFile.Bytes())
+	m, err := NewMutable(dim, n+1, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		if err := m.Insert(int32(100+i), good[i*dim:(i+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved := saveMutable(t, m)
+	// The value in m's file: after the magic, the header's ten int64, the
+	// links, the upper offsets and the levels.
+	at := len(mutableMagic) + 80 + 4*(len(m.x.links0)+m.x.n+len(m.x.upper)) + m.x.n + 4*(row*dim+j)
+	for _, bad := range []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		data := slices.Clone(good)
+		data[row*dim+j] = bad
+		mfile := slices.Clone(saved)
+		binary.LittleEndian.PutUint32(mfile[at:], math.Float32bits(bad))
+		_, errBuild := Build(data, dim, cfg)
+		_, errRead := Read(bytes.NewReader(file.Bytes()), data, dim)
+		_, errView := View(buf, data, dim)
+		_, errMutable := ReadMutable(bytes.NewReader(withCRC(mfile)), 1)
+		want := fmt.Sprintf("row %d, dimension %d is %v", row, j, bad)
+		for name, err := range map[string]error{"Build": errBuild, "Read": errRead, "View": errView, "ReadMutable": errMutable} {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s, %v: got %v, want an error with %q", name, bad, err, want)
+			}
+		}
+		err := m.Insert(200, data[row*dim:(row+1)*dim])
+		if want := fmt.Sprintf("label 200, dimension %d is %v", j, bad); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Insert, %v: got %v, want an error with %q", bad, err, want)
+		}
+	}
+	if err := m.Check(); err != nil || m.Len() != n {
+		t.Fatalf("after the refused inserts: %v, %d labels", err, m.Len())
+	}
+	if err := m.Insert(200, []float32{math.MaxFloat32, -math.MaxFloat32, math.SmallestNonzeroFloat32, 0}); err != nil {
+		t.Fatalf("finite extremes: %v", err)
+	}
+}
+
 // TestReadRejectsWrappingRowCount gives Read headers whose row count times
 // dim wraps around to the length of the data: Read must return an error,
 // not allocate from the row count.
