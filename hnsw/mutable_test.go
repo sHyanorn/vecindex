@@ -327,6 +327,10 @@ func TestMutableConcurrent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	evens := make([]int32, 200) // above the filtered search's limit at first, below it at the end
+	for i := range evens {
+		evens[i] = int32(2 * i)
+	}
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	for g := range 4 {
@@ -338,6 +342,7 @@ func TestMutableConcurrent(t *testing.T) {
 				default:
 				}
 				m.Search(rows[(i%capacity)*dim:(i%capacity+1)*dim], 5, 20, oddIDs)
+				m.SearchFiltered(rows[(i%capacity)*dim:(i%capacity+1)*dim], 5, 20, evens)
 			}
 		})
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // Build a graph over four unit vectors, save it, read it back over the same
-// vectors and search it, leaving node 0 out.
+// vectors and search it, leaving node 0 out; then search only nodes 1 and 3.
 func Example() {
 	data := []float32{ // node i is row i
 		1, 0,
@@ -33,7 +33,13 @@ func Example() {
 	for _, h := range ix.Search([]float32{1, 0}, 2, 100, skip) {
 		fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
 	}
+	allowed := []int32{1, 3} // increasing node IDs
+	for _, h := range ix.SearchFiltered([]float32{1, 0}, 2, 100, allowed) {
+		fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
+	}
 	// Output:
 	// node 1, inner product 0.8
 	// node 2, inner product 0.0
+	// node 1, inner product 0.8
+	// node 3, inner product -1.0
 }
