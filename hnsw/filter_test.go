@@ -3,6 +3,8 @@ package hnsw
 import (
 	"math"
 	"math/rand/v2"
+	"os"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -99,6 +101,80 @@ func TestFilterLimit(t *testing.T) {
 			t.Errorf("ef %d: a search computes as many inner products as a scan at %d allowed nodes, outside half to twice the limit %d", ef, a, limit)
 		}
 	}
+}
+
+// TestFilterCalibration logs the crossovers D024 gives, as ratios to
+// sqrt(n·ef·M), when FILTER_CALIBRATION is set; it takes minutes:
+//
+//	FILTER_CALIBRATION=1 go test -run TestFilterCalibration -v ./hnsw
+//
+// uniform: the 33 settings that fix the limit's factor, unit rows of
+// hashVectors built with efConstruction 200, seed 1 and one goroutine,
+// queried with the 100 rows that follow them. 256000: the same at 256,000
+// rows. clustered: the loose and tight sets as the other tests build them,
+// queried with their own queries.
+func TestFilterCalibration(t *testing.T) {
+	if os.Getenv("FILTER_CALIBRATION") == "" {
+		t.Skip("set FILTER_CALIBRATION to run")
+	}
+	efs := []int{10, 40, 160}
+	type setting struct{ n, dim, m int }
+	hashCrossovers := func(t *testing.T, ss []setting) []float64 {
+		cross := make([][]int, len(ss))
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, runtime.GOMAXPROCS(0))
+		for i, s := range ss {
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				all := hashVectors(s.n+filterQueries, s.dim)
+				ix, err := Build(all[:s.n*s.dim], s.dim, Config{M: s.m, EfConstruction: 200, Seed: 1, Workers: 1})
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				for _, ef := range efs {
+					cross[i] = append(cross[i], crossover(ix, all[s.n*s.dim:], ef))
+				}
+			})
+		}
+		wg.Wait()
+		var ratios []float64
+		for i, s := range ss {
+			for j, ef := range efs {
+				r := float64(cross[i][j]) / math.Sqrt(float64(s.n*ef*s.m))
+				ratios = append(ratios, r)
+				t.Logf("%d rows of %d values, M %d, ef %d: crossover %d, ratio %.3f", s.n, s.dim, s.m, ef, cross[i][j], r)
+			}
+		}
+		return ratios
+	}
+	t.Run("uniform", func(t *testing.T) {
+		var ss []setting
+		for _, dim := range []int{16, 32, 64} {
+			for _, n := range []int{4000, 16000, 64000} {
+				ss = append(ss, setting{n, dim, 16})
+			}
+		}
+		ratios := hashCrossovers(t, append(ss, setting{16000, 32, 8}, setting{16000, 32, 32}))
+		slices.Sort(ratios)
+		t.Logf("%d settings: ratio %.3f to %.3f, median %.3f", len(ratios), ratios[0], ratios[len(ratios)-1], ratios[len(ratios)/2])
+	})
+	t.Run("256000", func(t *testing.T) { hashCrossovers(t, []setting{{256000, 32, 16}}) })
+	t.Run("clustered", func(t *testing.T) {
+		for _, c := range []struct {
+			name string
+			ix   *Index
+			d    dataset
+			cfg  Config
+		}{{"loose", looseIx(t), loose, looseCfg}, {"tight", tightIx(t), tight, tightCfg}} {
+			for _, ef := range efs {
+				a := crossover(c.ix, c.d.queries, ef)
+				t.Logf("%s, %d rows of %d values, M %d, efConstruction %d, %d queries, ef %d: crossover %d, ratio %.3f",
+					c.name, c.ix.n, c.d.dim, c.cfg.M, c.cfg.EfConstruction, len(c.d.queries)/c.d.dim, ef, a, float64(a)/math.Sqrt(float64(c.ix.n*ef*c.cfg.M)))
+			}
+		}
+	})
 }
 
 // sameBits reports whether a and b hold the same IDs with the same score
@@ -348,6 +424,33 @@ func TestMutableSearchFiltered(t *testing.T) {
 			}
 		}
 	}
+	// With k above ef the limit is k's: a list longer than ef's limit and
+	// no longer than k's is scanned, where the search with a skip function
+	// misses some of the exact top k.
+	const kAbove, ef = 20, 10
+	n := m.Len() + m.Deleted()
+	a := filterLimit(n, ef, m.x.m) + 1
+	if a > filterLimit(n, kAbove, m.x.m) || a > len(pool) {
+		t.Fatalf("precondition: %d allowed of %d labels, limits %d and %d", a, len(pool), filterLimit(n, ef, m.x.m), filterLimit(n, kAbove, m.x.m))
+	}
+	other := 0
+	for i := range nq {
+		q := queries[i*filterDim : (i+1)*filterDim]
+		allowed := randomIDs(r, len(pool), a)
+		for j, p := range allowed {
+			allowed[j] = pool[p]
+		}
+		exact := exactLive(m, q, kAbove, notIn(allowed))
+		if got := m.SearchFiltered(q, kAbove, ef, allowed); !sameBits(got, exact) {
+			t.Fatalf("k %d, ef %d, %d allowed, query %d: got %v, want %v", kAbove, ef, a, i, got, exact)
+		}
+		if !sameBits(exact, m.Search(q, kAbove, ef, notIn(allowed))) {
+			other++
+		}
+	}
+	if other == 0 {
+		t.Errorf("k %d, ef %d, %d allowed: the search with a skip function returned the exact top k for every query", kAbove, ef, a)
+	}
 }
 
 // The scan breaks ties as Search does, to the lower ID or slot, also when
@@ -424,6 +527,13 @@ func TestSearchFilteredRejects(t *testing.T) {
 	if got := ix.SearchFiltered(q, 0, 10, []int32{0}); got != nil {
 		t.Fatalf("k 0: %v", got)
 	}
+	// A list above the limit, which the search answers without reaching
+	// its last ID.
+	long := make([]int32, filterLimit(ix.n, 10, ix.m)+1)
+	for i := range long {
+		long[i] = int32(i)
+	}
+	long[len(long)-1] = filterRows
 	for _, c := range []struct {
 		q       []float32
 		allowed []int32
@@ -434,6 +544,7 @@ func TestSearchFilteredRejects(t *testing.T) {
 		{q, []int32{2, 2}, false},
 		{q, []int32{-1, 2}, false},
 		{q, []int32{2, filterRows}, false},
+		{q, long, false},
 		{q[:filterDim-1], []int32{0}, true},
 		{q, []int32{0, -1}, true},
 	} {
