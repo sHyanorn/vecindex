@@ -408,25 +408,13 @@ func TestSearchRejectsQueryOfOtherDimension(t *testing.T) {
 	}
 }
 
-// A row with a NaN or infinite value is an error wherever rows enter an
-// index, naming the row, the dimension and the value: its inner products
-// are NaN or infinite, which no search can order (D027).
+// A row with a NaN or infinite value is an error in Build, Insert and
+// ReadMutable, naming the row, the dimension and the value: its inner
+// products are NaN or infinite, which no search can order (D027).
 func TestRowsMustBeFinite(t *testing.T) {
 	const n, dim, row, j = 10, 4, 6, 2
 	cfg := Config{M: 4, EfConstruction: 16, Seed: 1}
 	good := hashVectors(n, dim)
-	ix, err := Build(good, dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file, alignedFile bytes.Buffer
-	if _, err := ix.WriteTo(&file); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ix.WriteAligned(&alignedFile); err != nil {
-		t.Fatal(err)
-	}
-	buf, _ := aligned(alignedFile.Bytes())
 	m, err := NewMutable(dim, n+1, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -446,11 +434,9 @@ func TestRowsMustBeFinite(t *testing.T) {
 		mfile := slices.Clone(saved)
 		binary.LittleEndian.PutUint32(mfile[at:], math.Float32bits(bad))
 		_, errBuild := Build(data, dim, cfg)
-		_, errRead := Read(bytes.NewReader(file.Bytes()), data, dim)
-		_, errView := View(buf, data, dim)
 		_, errMutable := ReadMutable(bytes.NewReader(withCRC(mfile)), 1)
 		want := fmt.Sprintf("row %d, dimension %d is %v", row, j, bad)
-		for name, err := range map[string]error{"Build": errBuild, "Read": errRead, "View": errView, "ReadMutable": errMutable} {
+		for name, err := range map[string]error{"Build": errBuild, "ReadMutable": errMutable} {
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s, %v: got %v, want an error with %q", name, bad, err, want)
 			}

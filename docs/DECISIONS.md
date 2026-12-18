@@ -236,6 +236,6 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D027 Rows with a NaN or infinite value are an error, and a repair compares its candidates by node
 - Date: 2026-12-18
-- Decision: `Build`, `Read`, `View`, `Mutable.Insert` and `ReadMutable` return an error for a row with a NaN or infinite value, naming the row (for `Insert` its label), the dimension and the value. A repair that fills a list with the candidates its selection left out compares them with the list by node, where it compared node and distance
+- Decision: `Build`, `Mutable.Insert` and `ReadMutable` return an error for a row with a NaN or infinite value, naming the row (for `Insert` its label), the dimension and the value; `Read` and `View` still accept such rows, so that files saved by v0.8.0 and earlier, whose `Build` took them, keep loading. A repair that fills a list with the candidates its selection left out compares them with the list by node, where it compared node and distance
 - Rationale: a NaN distance is unequal to itself, so the repair wrote a node twice into a list, `WriteTo` saved it and `ReadMutable` refused the file: with one NaN row among 40 and 10 deletes, in 200 of 200 seeds, with +Inf in 34. Finite rows give NaN distances too when their products overflow float32 to +Inf and -Inf, as with values near 1e20, which is why the repair's comparison changes as well
 - Limits: queries are not checked, and a query with a NaN or infinite value returns hits scored NaN or infinite

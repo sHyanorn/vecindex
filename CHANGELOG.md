@@ -13,7 +13,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 ### Changed
 
 - A repair computes its new lists while searches and saves run, and holds them only while it writes the lists: beside a repair of 100,000 rows that took 2.6 to 4.6 s, no search took more than 52 ms, where before a search waited for the whole repair (D026; 3ea0815).
-- `Build`, `Read`, `View`, `Mutable.Insert` and `ReadMutable` return an error for a row with a NaN or infinite value, naming the row, the dimension and the value (D027; 88f30b9).
+- `Build`, `Mutable.Insert` and `ReadMutable` return an error for a row with a NaN or infinite value, naming the row, the dimension and the value (D027; 88f30b9).
 - `WriteTo`, `WriteAligned` and `Mutable.WriteTo` encode their arrays a chunk at a time, into the same bytes: a `Mutable` of 100,000 rows of 100 values at M 16 allocates 51.7 MiB to save its 54.7 MB file, the copy it takes under the read lock, where it allocated 103.6 MiB, and an `Index` no longer copies its graph to save it (ba76640).
 
 ### Fixed
