@@ -1,11 +1,16 @@
 package hnsw
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
 	"slices"
 	"testing"
+	"time"
 )
 
 // inGraphStronglyConnected reports whether every used slot not freed reaches
@@ -325,4 +330,123 @@ func TestMutableSearchIsExactWithRepair(t *testing.T) {
 		t.Fatalf("%d of %d inserts took a freed slot", reused, inserts)
 	}
 	t.Logf("%d of %d inserts took a freed slot; %d slots used", reused, inserts, m.used)
+}
+
+// A repair parked between computing its new lists and writing them holds
+// neither searches nor saves: Search, SearchFiltered and WriteTo return what
+// they returned before the repair began, and the repair ends once let go.
+// A repair that holds the lock throughout fails this after 10 s.
+func TestRepairComputesWhileSearchesRun(t *testing.T) {
+	const n, dim = 600, 8
+	all := hashVectors(n+1, dim)
+	q := all[n*dim:]
+	m, err := NewMutable(dim, n, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	var allowed []int32
+	for i := range int32(n) {
+		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+		if i%2 == 0 {
+			allowed = append(allowed, i)
+		}
+	}
+	for i := int32(0); i < n; i += 3 {
+		if err := m.Delete(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hits, filtered, saved := m.Search(q, 10, 40, nil), m.SearchFiltered(q, 10, 40, allowed), saveMutable(t, m)
+	parked, release, repaired := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	m.beforeWrite = func() {
+		close(parked)
+		<-release
+	}
+	go func() {
+		m.Repair()
+		close(repaired)
+	}()
+	<-parked
+	calls := []struct {
+		name string
+		run  func() error
+	}{
+		{"Search", func() error {
+			if got := m.Search(q, 10, 40, nil); !sameBits(got, hits) {
+				return fmt.Errorf("%v, before the repair %v", got, hits)
+			}
+			return nil
+		}},
+		{"SearchFiltered", func() error {
+			if got := m.SearchFiltered(q, 10, 40, allowed); !sameBits(got, filtered) {
+				return fmt.Errorf("%v, before the repair %v", got, filtered)
+			}
+			return nil
+		}},
+		{"WriteTo", func() error {
+			var file bytes.Buffer
+			if _, err := m.WriteTo(&file); err != nil {
+				return err
+			}
+			if !bytes.Equal(file.Bytes(), saved) {
+				return errors.New("the file differs from the one saved before the repair")
+			}
+			return nil
+		}},
+	}
+	done := make([]chan error, len(calls))
+	for j, c := range calls {
+		done[j] = make(chan error, 1)
+		go func() { done[j] <- c.run() }()
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for j, c := range calls {
+		select {
+		case err := <-done[j]:
+			if err != nil {
+				t.Errorf("%s during the repair: %v", c.name, err)
+			}
+		case <-time.After(time.Until(deadline)):
+			t.Errorf("%s has not returned after 10 s with a repair parked before writing its lists", c.name)
+		}
+	}
+	close(release)
+	<-repaired
+	if err := m.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Deleted() != 0 {
+		t.Fatalf("%d deleted nodes after the repair", m.Deleted())
+	}
+}
+
+// A repair that computes while searches run writes the graph that one
+// holding the lock throughout wrote: a PCG stream of 6,000 inserts, deletes
+// and repairs, at the repair share 0.1 and with a Repair every 500 steps,
+// gives after every repair the WriteTo file of the code of ccdf77e (D026).
+// The hash is the SHA-256 of those files in order, taken with that code.
+func TestRepairStreamFiles(t *testing.T) {
+	const maxLive, dim, ops = 400, 8, 6000
+	s := &stream{r: rand.New(rand.NewPCG(11, 11)), rows: hashVectors(ops, dim), dim: dim, maxLive: maxLive}
+	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.New()
+	repairs := 0
+	for range ops {
+		before := m.Deleted()
+		s.run(t, 1, []*Mutable{m}, nil)
+		if m.Deleted() < before {
+			repairs++
+			h.Write(saveMutable(t, m))
+		}
+	}
+	const want = "47cbc7dfb3ed088b2a6d18408747940046151bc1efdc4f08077ecc7d4d35a07d"
+	if got := hex.EncodeToString(h.Sum(nil)); repairs != 95 || got != want {
+		t.Fatalf("%d repairs, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
+	}
 }

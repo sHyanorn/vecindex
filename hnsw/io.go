@@ -231,8 +231,9 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // WriteTo writes the index, its rows and the state of every slot, with a
 // CRC-32 of all of it; ReadMutable reads it back. It holds the read lock,
 // as Search does, while it copies the rows, the links and the slots' state,
-// and writes the copy after releasing it, so searches run meanwhile and
-// inserts, deletes and repairs wait only for the copy.
+// and writes the copy after releasing it, so searches and a repair's
+// computation run meanwhile and inserts, deletes and a repair's writes wait
+// only for the copy.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.mu.RLock()
 	x := m.x

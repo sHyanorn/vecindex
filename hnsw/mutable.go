@@ -19,10 +19,14 @@ import (
 // repair relinks their live neighbors and frees their slots, which later
 // inserts take (D021).
 //
-// Inserts, deletes and repairs run one at a time and wait for running
-// searches; searches run concurrently.
+// Inserts, deletes and repairs run one at a time. Searches and saves run
+// concurrently with each other and with a repair while it computes its new
+// lists; inserts, deletes and a repair's writing of its lists wait for
+// running searches and saves and hold new ones.
 type Mutable struct {
-	mu      sync.RWMutex
+	wmu sync.Mutex   // held by the writers: Insert, Delete, Repair and SetRepairShare
+	mu  sync.RWMutex // held by a writer to change the fields below, read-held by searches and saves
+
 	x       *Index          // n is the capacity; data is the mutable's own copy
 	used    int             // slots 0 to used-1 hold rows
 	label   []int32         // per slot, the label its row was inserted with
@@ -35,6 +39,8 @@ type Mutable struct {
 	workers int             // goroutines of a repair
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
+
+	beforeWrite func() // called by a repair between computing its lists and writing them, for the test that parks one there
 }
 
 // NewMutable returns an empty index of capacity slots for rows of dim
@@ -83,6 +89,8 @@ func checkSlots(dim, capacity int64) error {
 // graph, live and deleted, at which Delete repairs the graph; 0 turns
 // that off, leaving repairs to Repair and to an Insert that finds no slot.
 func (m *Mutable) SetRepairShare(share float64) {
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.share = max(0, share)
@@ -95,8 +103,8 @@ func (m *Mutable) SetRepairShare(share float64) {
 // With no slot left it repairs the graph if any node is deleted, and
 // returns an error if none is.
 func (m *Mutable) Insert(label int32, v []float32) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
 	x := m.x
 	if len(v) != x.dim {
 		return fmt.Errorf("hnsw: row of %d values, index of %d", len(v), x.dim)
@@ -110,6 +118,8 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		}
 		m.repair()
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	var i int32
 	if n := len(m.free); n > 0 {
 		i, m.free = m.free[n-1], m.free[:n-1]
@@ -133,15 +143,17 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 // searches and inserts still go through it, until a repair: Delete runs one
 // once deleted nodes reach the repair share of the nodes in the graph.
 func (m *Mutable) Delete(label int32) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
 	i, ok := m.slot[label]
 	if !ok {
 		return fmt.Errorf("hnsw: label %d is not in the index", label)
 	}
+	m.mu.Lock()
 	delete(m.slot, label)
 	m.deleted[i] = true
 	m.ndel++
+	m.mu.Unlock()
 	if m.share > 0 && float64(m.ndel) >= m.share*float64(len(m.slot)+m.ndel) {
 		m.repair()
 	}
@@ -150,8 +162,8 @@ func (m *Mutable) Delete(label int32) error {
 
 // Repair removes the deleted nodes from the graph now (D021).
 func (m *Mutable) Repair() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
 	m.repair()
 }
 
@@ -163,7 +175,10 @@ func (m *Mutable) Repair() {
 // candidates the selection left out. Every new list is computed from the
 // graph as it stands, then all are written, so the result does not depend
 // on the workers. The deleted nodes' slots are then freed, and a deleted
-// entry point gives way to the lowest live slot of the highest level.
+// entry point gives way to the lowest live slot of the highest level. The
+// caller holds wmu, so the graph does not change while the lists are
+// computed and searches and saves run meanwhile; repair takes mu only to
+// write the lists, free the slots and move the entry point.
 func (m *Mutable) repair() {
 	if m.ndel == 0 {
 		return
@@ -236,6 +251,11 @@ func (m *Mutable) repair() {
 		})
 	}
 	wg.Wait()
+	if m.beforeWrite != nil {
+		m.beforeWrite()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	for _, r := range res {
 		for _, l := range r.lists {
 			dst := x.list(l.i, l.layer)

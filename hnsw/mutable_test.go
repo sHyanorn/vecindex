@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/sHyanorn/vecindex/vec"
@@ -313,12 +314,13 @@ func TestMutableCheckCatches(t *testing.T) {
 	}
 }
 
-// Searches and saves run while inserts and deletes do; with -race this
-// checks that they share no unguarded state, and each saved file loads.
+// Searches and saves run while inserts, deletes and repairs do; with -race
+// this checks that they share no unguarded state. No search returns a label
+// deleted before it began, and each saved file loads.
 func TestMutableConcurrent(t *testing.T) {
 	const capacity, dim = 600, 8
 	rows := hashVectors(capacity, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1})
+	m, err := NewMutable(dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,9 +333,23 @@ func TestMutableConcurrent(t *testing.T) {
 	for i := range evens {
 		evens[i] = int32(2 * i)
 	}
+	// Labels are not inserted again. Once Delete(l) returns, gone[l] and then
+	// deletes are set to the count of deletes done, so a search that loads
+	// deletes at gone[l] or above began after l was deleted.
+	var deletes atomic.Int64
+	gone := make([]atomic.Int64, capacity)
+	returnsDeleted := func(name string, before int64, hits []vec.Hit) error {
+		for _, h := range hits {
+			if d := gone[h.ID].Load(); d > 0 && d <= before {
+				return fmt.Errorf("%s returned label %d, deleted before it began", name, h.ID)
+			}
+		}
+		return nil
+	}
 	done := make(chan struct{})
 	var wg sync.WaitGroup
-	for g := range 4 {
+	searchErrs := make([]error, 4)
+	for g := range searchErrs {
 		wg.Go(func() {
 			for i := g; ; i++ {
 				select {
@@ -341,8 +357,17 @@ func TestMutableConcurrent(t *testing.T) {
 					return
 				default:
 				}
-				m.Search(rows[(i%capacity)*dim:(i%capacity+1)*dim], 5, 20, oddIDs)
-				m.SearchFiltered(rows[(i%capacity)*dim:(i%capacity+1)*dim], 5, 20, evens)
+				q := rows[(i%capacity)*dim : (i%capacity+1)*dim]
+				before := deletes.Load()
+				if err := returnsDeleted("Search", before, m.Search(q, 5, 20, oddIDs)); err != nil {
+					searchErrs[g] = err
+					return
+				}
+				before = deletes.Load()
+				if err := returnsDeleted("SearchFiltered", before, m.SearchFiltered(q, 5, 20, evens)); err != nil {
+					searchErrs[g] = err
+					return
+				}
 			}
 		})
 	}
@@ -366,15 +391,30 @@ func TestMutableConcurrent(t *testing.T) {
 		}
 	})
 	var errs []error
+	repairs := 0
 	for i := 100; i < capacity; i++ {
 		errs = append(errs, m.Insert(int32(i), rows[i*dim:(i+1)*dim]))
 		if i%3 == 0 {
-			errs = append(errs, m.Delete(int32(i-50)))
+			l, before := int32(i-50), m.Deleted()
+			errs = append(errs, m.Delete(l))
+			n := deletes.Load() + 1
+			gone[l].Store(n)
+			deletes.Store(n)
+			if m.Deleted() <= before {
+				repairs++
+			}
+		}
+		if i%25 == 0 && m.Deleted() > 0 {
+			m.Repair()
+			repairs++
 		}
 	}
 	close(done)
 	wg.Wait()
-	if err := errors.Join(append(errs, m.Check(), saveErr)...); err != nil {
+	if err := errors.Join(append(append(errs, searchErrs...), m.Check(), saveErr)...); err != nil {
 		t.Fatal(err)
+	}
+	if repairs < 15 {
+		t.Fatalf("%d repairs: too few to test searches beside them", repairs)
 	}
 }
