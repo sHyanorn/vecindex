@@ -145,23 +145,28 @@ func floats(b []byte) []float32 {
 // ((l0 + l4) + (l2 + l6)) + ((l1 + l5) + (l3 + l7)), and the last elements
 // one at a time.
 func thirtyTwoLanes(a, b []float32) float32 {
+	return inThirtyTwoLanes(len(a), func(k int) float32 { return float32(a[k] * b[k]) })
+}
+
+// inThirtyTwoLanes adds term(0) to term(n-1) in thirtyTwoLanes' order.
+func inThirtyTwoLanes(n int, term func(k int) float32) float32 {
 	var s [32]float32
-	n32 := len(a) / 32 * 32
-	n8 := len(a) / 8 * 8
+	n32 := n / 32 * 32
+	n8 := n / 8 * 8
 	for k := range n8 {
 		lane := k % 32
 		if k >= n32 {
 			lane = k % 8
 		}
-		s[lane] += float32(a[k] * b[k])
+		s[lane] += term(k)
 	}
 	var l [8]float32
 	for i := range l {
 		l[i] = (s[i] + s[8+i]) + (s[16+i] + s[24+i])
 	}
 	sum := ((l[0] + l[4]) + (l[2] + l[6])) + ((l[1] + l[5]) + (l[3] + l[7]))
-	for k := n8; k < len(a); k++ {
-		sum += float32(a[k] * b[k])
+	for k := n8; k < n; k++ {
+		sum += term(k)
 	}
 	return sum
 }
@@ -253,10 +258,12 @@ func FuzzDot32(f *testing.F) {
 	})
 }
 
+type rowsFunc = func(q, data []float32, ids []int32, out []float32)
+
 // rowImplementations are Dot32Rows, its Go loop and its assembly, where the
 // CPU runs it; GODEBUG=cpu.avx2=off turns the assembly off.
-func rowImplementations() map[string]func(q, data []float32, ids []int32, out []float32) {
-	m := map[string]func(q, data []float32, ids []int32, out []float32){"Dot32Rows": Dot32Rows, "Go": dot32RowsGo}
+func rowImplementations() map[string]rowsFunc {
+	m := map[string]rowsFunc{"Dot32Rows": Dot32Rows, "Go": dot32RowsGo}
 	if useAVX2 {
 		m["AVX2"] = dot32RowsAVX2
 	}
@@ -268,16 +275,22 @@ func rowImplementations() map[string]func(q, data []float32, ids []int32, out []
 // after the last to stay as it was.
 func checkRows(t *testing.T, q, data []float32, ids []int32) {
 	t.Helper()
+	checkRowsOf(t, rowImplementations(), Dot32, q, data, ids)
+}
+
+// checkRowsOf is checkRows for the row implementations impls of the kernel one.
+func checkRowsOf(t *testing.T, impls map[string]rowsFunc, one func(a, b []float32) float32, q, data []float32, ids []int32) {
+	t.Helper()
 	n := len(q)
 	const mark = 0x7fc0dead // a NaN no product makes
-	for name, rows := range rowImplementations() {
+	for name, rows := range impls {
 		out := make([]float32, len(ids)+1)
 		out[len(ids)] = math.Float32frombits(mark)
 		rows(q, data, ids, out)
 		for k, id := range ids {
-			want := Dot32(q, data[int(id)*n:][:n])
+			want := one(q, data[int(id)*n:][:n])
 			if got := out[k]; math.Float32bits(got) != math.Float32bits(want) && !(isNaN32(got) && isNaN32(want)) {
-				t.Fatalf("n %d, ids %v: %s out[%d] %v, want Dot32 %v", n, ids, name, k, got, want)
+				t.Fatalf("n %d, ids %v: %s out[%d] %v, want %v", n, ids, name, k, got, want)
 			}
 		}
 		if math.Float32bits(out[len(ids)]) != mark {
