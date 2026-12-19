@@ -304,11 +304,10 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // WriteTo writes the index, its rows and the state of every slot, with a
 // CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index and
 // vecindex-mutable-2 with the metric for an L2 index; ReadMutable reads both
-// back. It holds the read lock,
-// as Search does, while it copies the rows, the links and the slots' state,
-// and writes the copy after releasing it, so searches and a repair's
-// computation run meanwhile and inserts, deletes and a repair's swap wait
-// only for the copy.
+// back. It holds the read lock, as Search does, while it copies the rows,
+// the links and the slots' state, and writes the copy after releasing it,
+// so searches and a repair's computation run meanwhile, and inserts,
+// deletes and the swaps of a repair or a Grow wait only for the copy.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.mu.RLock()
 	x := m.x

@@ -14,19 +14,24 @@ import (
 // Mutable is an HNSW graph that takes inserts and deletes after it is made
 // (docs/DECISIONS.md D019). It copies each inserted row into the next of
 // its slots, allocated at once and raised by Grow (D032), and maps the
-// caller's labels to slots. A delete marks the node as deleted: the node stays in the graph,
-// where searches and inserts still go through it, and searches do not
-// return it. Once deleted nodes reach a set share of the graph's nodes, a
-// repair relinks their live neighbors and frees their slots, which later
-// inserts take (D021).
+// caller's labels to slots. A delete marks the node as deleted: the node
+// stays in the graph, where searches and inserts still go through it, and
+// searches do not return it. Once deleted nodes reach a set share of the
+// graph's nodes, a repair relinks their live neighbors and frees their
+// slots, which later inserts take (D021).
 //
-// Inserts, deletes and repairs run one at a time. Searches and saves run
-// concurrently with each other and with a repair until it swaps in its new
-// lists; inserts, deletes and that swap wait for running searches and saves
-// and hold new ones.
+// Inserts, deletes, repairs and Grow run one at a time. Searches, saves and
+// the methods that read the index run concurrently with each other, and
+// with a repair or a Grow until it swaps in its new arrays; inserts,
+// deletes and those swaps wait for running readers and hold new ones.
 type Mutable struct {
-	wmu sync.Mutex   // held by the writers: Insert, Delete, Repair and SetRepairShare
-	mu  sync.RWMutex // held by a writer to change the fields below, read-held by searches and saves
+	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
+	// and Grow.
+	wmu sync.Mutex
+	// mu is held by a writer to change the fields below, and read-held by
+	// Search, SearchFiltered, WriteTo's copy, Vector, Labels, Len,
+	// Deleted, Cap, Dim, Metric, Unreachable and Check.
+	mu sync.RWMutex
 
 	x       *Index          // n is the capacity; data is the mutable's own copy
 	used    int             // slots 0 to used-1 hold rows
@@ -142,12 +147,13 @@ func checkSlots(dim, capacity int64) error {
 // Grow moves the index to capacity slots, keeping every slot's row, links,
 // label and state. Each new slot gets the level NewMutable draws for it
 // with capacity slots from cfg.Seed, so the index grown equals the one
-// NewMutable(dim, capacity, cfg) gives after the same inserts, deletes and
-// repairs (D032). An index from ReadMutable, whose file does not record the
-// seed, draws them as with Seed 0. Grow copies the index into larger arrays
-// while searches and saves run and inserts, deletes and repairs wait, and
-// takes the write lock only to swap them in. A capacity that is not above
-// Cap() is an error.
+// NewMutable(dim, capacity, cfg) gives that ran the same inserts, deletes
+// and repairs, including a repair that an insert into the full index ran
+// (D032). An index from ReadMutable, whose file does not record the seed,
+// draws them as with Seed 0. Grow copies the index into larger arrays while
+// searches and saves run and inserts, deletes and repairs wait, and takes
+// the write lock only to swap them in. A capacity that is not above Cap(),
+// or whose slots exceed int32 IDs or int, is an error.
 func (m *Mutable) Grow(capacity int) error {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
