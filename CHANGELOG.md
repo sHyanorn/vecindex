@@ -14,6 +14,10 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `Index.Dim`, `Index.Metric`, `Mutable.Dim` and `Mutable.Metric` return the row length a query must have and the metric, also of an index read back with `View` or `ReadMutable`, so a service can check a client's query before it searches, where a query of the wrong dimension panics.
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
 
+### Changed
+
+- The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
+
 ### Fixed
 
 - README's install line is `go get github.com/sHyanorn/vecindex/hnsw@latest`: `go get github.com/sHyanorn/vecindex` added the module to a new module's go.mod but not the go.sum entry of `golang.org/x/sys`, so the build failed.

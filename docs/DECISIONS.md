@@ -45,6 +45,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision: go.mod declares go 1.27.3 and requires golang.org/x/sys v0.48.0, which `vec/dot_amd64.go` imports for its CPU check
 - Rationale: 1.27.3 is retrieval-lab's go directive, so it imports the module without raising its own; recserve declares 1.27.4. CI installs the version go.mod names, so the hash tests run on the toolchain retrieval-lab builds with. x/sys v0.48.0 is the version both projects require
 - Alternatives: go 1.26.0, the lowest that builds (x/sys v0.48.0 requires it; the code needs 1.25 for `sync.WaitGroup.Go`); CI would then test a toolchain neither project uses
+- Amended 2026-12-19: go.mod and bench/go.mod declare go 1.26.0, the lowest that builds, and toolchain go1.27.3. The go line is the oldest Go that a module importing this one may run: at 1.27.3, Go 1.26 with GOTOOLCHAIN=local refused `go get` of the module, and with the default GOTOOLCHAIN=auto `go get` raised the importer's go line to 1.27.3 and downloaded that toolchain. Go 1.26 is the older of the two Go releases supported now. The toolchain line applies only where this module is the main module, so setup-go still installs 1.27.3 from go.mod and the hash tests still run on retrieval-lab's toolchain; CI's test job also runs everything on the latest Go 1.26, on amd64 and arm64. `go vet` reports a standard library function newer than the go line, so code that needs Go 1.27 fails CI
 
 ## D006 Hash tests pin the first version
 - Date: 2026-11-23

@@ -1,6 +1,8 @@
 module github.com/sHyanorn/vecindex/bench
 
-go 1.27.3
+go 1.26.0
+
+toolchain go1.27.3
 
 require (
 	github.com/coder/hnsw v0.6.2-0.20260622133054-36cab6028fed
