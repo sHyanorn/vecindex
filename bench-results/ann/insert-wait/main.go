@@ -1,0 +1,137 @@
+//go:build ignore
+
+// main.go counts the searches of three goroutines on a Mutable of 100,000
+// rows of 128 values at M 16 with no writer, beside one goroutine that
+// inserts into another Mutable, and beside one that inserts into the same
+// one, in phases that alternate with phases with no writer. It is left out
+// of the module's packages; run it from the repository's root with
+// go run bench-results/ann/insert-wait/main.go (README.md).
+package main
+
+import (
+	"fmt"
+	"log"
+	"math/rand/v2"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/sHyanorn/vecindex/hnsw"
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+const (
+	n, dim, nq, extra = 100000, 128, 1000, 50000
+	searchers         = 3
+	k, ef             = 10, 40
+	phase             = 5 * time.Second
+	cycles            = 3
+)
+
+var cfg = hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1}
+
+// synth returns rows unit rows of dim Gaussian values from PCG(1, 1).
+func synth(rows int) []float32 {
+	r := rand.New(rand.NewPCG(1, 1))
+	out := make([]float32, rows*dim)
+	for i := range out {
+		out[i] = float32(r.NormFloat64())
+	}
+	if err := vec.Normalize(out, dim); err != nil {
+		log.Fatal(err)
+	}
+	return out
+}
+
+func load() string {
+	b, _ := os.ReadFile("/proc/loadavg")
+	return strings.Fields(string(b))[0]
+}
+
+func main() {
+	all := synth(n + nq + extra)
+	rows, queries, more := all[:n*dim], all[n*dim:(n+nq)*dim], all[(n+nq)*dim:]
+	t0 := time.Now()
+	x, err := hnsw.Build(rows, dim, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("# %s %s GOMAXPROCS %d, %d unit rows of %d values from PCG(1, 1), M %d, efConstruction %d, seed %d, Build on one goroutine in %.1f s; %d searchers at k %d, ef %d; phases of %v\n",
+		t0.UTC().Format(time.RFC3339), runtime.Version(), runtime.GOMAXPROCS(0), n, dim, cfg.M, cfg.EfConstruction, cfg.Seed, time.Since(t0).Seconds(), searchers, k, ef, phase)
+	searched, err := hnsw.NewMutableFrom(x, n+extra, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	other, err := hnsw.NewMutableFrom(x, n+extra, cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	inserted := 0 // rows of more inserted so far, into both indexes in turn
+	fmt.Println("phase\twriter\tsearches_per_s\tp50_ms\tp99_ms\tmax_ms\tinserts_per_s\tload1_before\tload1_after")
+	phases := []string{"none"}
+	for range cycles {
+		phases = append(phases, "other", "none", "same", "none")
+	}
+	rate := make([]float64, len(phases))
+	for i, writer := range phases {
+		var into *hnsw.Mutable
+		switch writer {
+		case "other":
+			into = other
+		case "same":
+			into = searched
+		}
+		l0 := load()
+		done := make(chan struct{})
+		var wg sync.WaitGroup
+		lat := make([][]time.Duration, searchers)
+		for g := range searchers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for j := g; ; j = (j + searchers) % nq {
+					select {
+					case <-done:
+						return
+					default:
+					}
+					t := time.Now()
+					searched.Search(queries[j*dim:(j+1)*dim], k, ef, nil)
+					lat[g] = append(lat[g], time.Since(t))
+				}
+			}()
+		}
+		ins := 0
+		start := time.Now()
+		for time.Since(start) < phase {
+			if into == nil {
+				time.Sleep(phase - time.Since(start))
+				continue
+			}
+			j := inserted % extra
+			if err := into.Insert(int32(n+inserted), more[j*dim:(j+1)*dim]); err != nil {
+				log.Fatal(err)
+			}
+			inserted++
+			ins++
+		}
+		close(done)
+		wg.Wait()
+		took := time.Since(start).Seconds()
+		ls := slices.Concat(lat...)
+		slices.Sort(ls)
+		ms := func(d time.Duration) float64 { return d.Seconds() * 1000 }
+		rate[i] = float64(len(ls)) / took
+		fmt.Printf("%d\t%s\t%.0f\t%.3f\t%.3f\t%.3f\t%.0f\t%s\t%s\n", i+1, writer, rate[i], ms(ls[len(ls)/2]), ms(ls[len(ls)*99/100]), ms(ls[len(ls)-1]), float64(ins)/took, l0, load())
+	}
+	// Each writer phase against the mean of the phases with no writer
+	// before and after it.
+	ratio := map[string][]string{}
+	for i := 1; i < len(phases); i += 2 {
+		ratio[phases[i]] = append(ratio[phases[i]], fmt.Sprintf("%.2f", 2*rate[i]/(rate[i-1]+rate[i+1])))
+	}
+	fmt.Printf("# searches per second against the phases with no writer beside it: writer on another index %s; on the same index %s\n", strings.Join(ratio["other"], ", "), strings.Join(ratio["same"], ", "))
+}
