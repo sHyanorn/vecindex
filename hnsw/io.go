@@ -205,8 +205,8 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 
 // View returns the graph in buf, as WriteAligned wrote it, attached to data,
 // the rows it was built over, dim values each, searched by the metric the
-// file records: inner product for vecindex-hnsw-2 and -3, the header's for
-// vecindex-hnsw-4. It returns an error if the
+// file records: inner product for vecindex-hnsw-2 and -3, L2 for
+// vecindex-hnsw-4, whose header must say L2. It returns an error if the
 // CRC-32 of data differs from the one WriteAligned recorded; a graph written
 // before v0.7.0 has none and is viewed without this check. The index uses
 // buf in place, without copying: buf must start at an address that is a
@@ -270,12 +270,14 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	return x.ready()
 }
 
-// readMetric returns the metric a header holds.
+// readMetric returns the metric of a vecindex-hnsw-4 or vecindex-mutable-2
+// header, which only an L2 index writes: an inner-product index writes the
+// versions before them, so any other value is an error.
 func readMetric(v int64) (Metric, error) {
-	if v < int64(InnerProduct) || v > int64(L2) {
-		return 0, fmt.Errorf("hnsw: metric %d is no Metric", v)
+	if v != int64(L2) {
+		return 0, fmt.Errorf("hnsw: metric %d in a file written for L2 (%d) only", v, L2)
 	}
-	return Metric(v), nil
+	return L2, nil
 }
 
 // int32s returns the n int32 at byte offset off of buf, in place, and the
@@ -337,8 +339,8 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 }
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
-// file records: inner product for vecindex-mutable-1, the header's for
-// vecindex-mutable-2. Its repairs run on
+// file records: inner product for vecindex-mutable-1, L2 for
+// vecindex-mutable-2, whose header must say L2. Its repairs run on
 // workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns

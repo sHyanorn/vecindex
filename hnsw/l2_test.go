@@ -386,15 +386,19 @@ func TestL2Files(t *testing.T) {
 	if magic := string(ibuf[:len(alignedMagic)]); magic != alignedMagic || vi.metric != InnerProduct {
 		t.Fatalf("inner product: magic %q, metric %d", magic, vi.metric)
 	}
-	metric := slices.Clone(buf)
-	binary.LittleEndian.PutUint64(metric[len(alignedMagic4)+headerLen+8:], 2)
+	metric := func(v uint64) []byte {
+		b := slices.Clone(buf)
+		binary.LittleEndian.PutUint64(b[len(alignedMagic4)+headerLen+8:], v)
+		return b
+	}
 	for name, c := range map[string]struct {
 		b    []byte
 		want string
 	}{
 		"v4 contents under v3's magic": {slices.Concat([]byte(alignedMagic), buf[len(alignedMagic4):]), "bytes, want"},
 		"v3 contents under v4's magic": {slices.Concat([]byte(alignedMagic4), ibuf[len(alignedMagic):]), "bytes, want"},
-		"a metric that is no Metric":   {metric, "metric 2"},
+		"inner product under v4":       {metric(0), "metric 0"}, // v4 holds L2 graphs only
+		"a metric that is no Metric":   {metric(2), "metric 2"},
 	} {
 		b, _ := aligned(c.b)
 		if _, err := View(b, data, dim); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -457,15 +461,19 @@ func TestL2MutableFiles(t *testing.T) {
 	if l, err := ReadMutable(bytes.NewReader(ipSaved), 1); err != nil || l.x.metric != InnerProduct {
 		t.Fatalf("inner product: %v", err)
 	}
-	metric := slices.Clone(saved)
-	binary.LittleEndian.PutUint64(metric[len(mutableMagic2)+8*10:], 2)
+	metric := func(v uint64) []byte {
+		b := slices.Clone(saved)
+		binary.LittleEndian.PutUint64(b[len(mutableMagic2)+8*10:], v)
+		return withCRC(b)
+	}
 	for name, c := range map[string]struct {
 		b    []byte
 		want string
 	}{
 		"v2 contents under v1's magic": {withCRC(slices.Concat([]byte(mutableMagic), saved[len(mutableMagic2):])), "hnsw: "},
 		"v1 contents under v2's magic": {withCRC(slices.Concat([]byte(mutableMagic2), ipSaved[len(mutableMagic):])), "hnsw: "},
-		"a metric that is no Metric":   {withCRC(metric), "metric 2"},
+		"inner product under v2":       {metric(0), "metric 0"}, // mutable-2 holds L2 indexes only
+		"a metric that is no Metric":   {metric(2), "metric 2"},
 	} {
 		if _, err := ReadMutable(bytes.NewReader(c.b), 1); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", name, err, c.want)
