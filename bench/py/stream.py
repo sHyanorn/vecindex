@@ -27,6 +27,7 @@ from importlib import metadata
 import numpy as np
 
 import matrix
+from annbench import read_space
 
 
 def vmhwm():
@@ -126,6 +127,8 @@ def main(argv):
     lists = [int(v) for v in a.search.split(",") if v]
     if not lists:
         ap.error("--search is required")
+    if (space := read_space(a.dir)) != "angular":
+        raise ValueError(f"{a.dir}: space {space}: stream.py scores by inner product and takes angular sets only")
     train = matrix.read(os.path.join(a.dir, "train.f32"), np.float32, mmap=True)
     test = np.ascontiguousarray(matrix.read(os.path.join(a.dir, "test.f32"), np.float32))
     with open(a.ops) as f:

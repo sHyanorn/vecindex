@@ -100,6 +100,16 @@ func synth(args []string) error {
 	return ann.WriteMatrix(filepath.Join(*dir, "test.f32"), test)
 }
 
+// angularOnly returns an error unless the dataset directory's space is
+// angular: the streaming and cycle commands score by inner product only.
+func angularOnly(dir string) error {
+	space, err := ann.ReadSpace(dir)
+	if err == nil && space.Name != ann.Angular.Name {
+		err = fmt.Errorf("%s: space %s: the streaming and cycle commands score by inner product and take angular sets only", dir, space.Name)
+	}
+	return err
+}
+
 // loadSet maps the rows and reads the queries of a dataset directory and
 // checks both as its space wants them, unit rows for an angular set, which
 // also maps every page of the rows.

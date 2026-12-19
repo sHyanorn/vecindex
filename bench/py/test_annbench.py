@@ -263,6 +263,23 @@ def test_convert_euclidean(tmp_path, impl):
         annbench.load_set(out)
 
 
+def test_inner_product_runners_refuse_euclidean(tmp_path):
+    """stream.py and cycle.py score by inner product, so each refuses a
+    euclidean set and names its space."""
+    d = str(tmp_path / "d")
+    os.makedirs(d)
+    rng = np.random.default_rng(1)
+    matrix.write(os.path.join(d, "train.f32"), rng.standard_normal((100, 4)).astype(np.float32))
+    matrix.write(os.path.join(d, "test.f32"), rng.standard_normal((5, 4)).astype(np.float32))
+    with open(os.path.join(d, "space"), "w") as f:
+        f.write("euclidean\n")
+    here, out = os.path.dirname(__file__), str(tmp_path / "out")
+    for args in (["stream.py", "--impl", "hnswlib", "--dir", d, "--ops", out, "--out", out, "--search", "10", "--capacity", "100"],
+                 ["cycle.py", "--dir", d, "--rows", "100", "--schedule", out, "--out", out]):
+        r = subprocess.run([sys.executable, "-E", "-s", os.path.join(here, args[0]), *args[1:]], capture_output=True, text=True)
+        assert r.returncode != 0 and "space euclidean" in r.stderr, (args[0], r.returncode, r.stderr[-300:])
+
+
 def test_convert_refuses(tmp_path):
     src = str(tmp_path / "x.hdf5")
     fixture_hdf5(src, distance="hamming")

@@ -218,8 +218,12 @@ func recallOf(counts []int, k int) float64 {
 	return float64(sum) / float64(len(counts)*k)
 }
 
-// cycleData reads the first rows of a dataset's train.f32 and its test.f32.
+// cycleData reads the first rows of a dataset's train.f32 and its test.f32,
+// of an angular set only.
 func cycleData(dir string, rows int) (ann.Matrix[float32], ann.Matrix[float32], error) {
+	if err := angularOnly(dir); err != nil {
+		return ann.Matrix[float32]{}, ann.Matrix[float32]{}, err
+	}
 	data, err := ann.ReadMatrix[float32](filepath.Join(dir, "train.f32"))
 	if err != nil {
 		return data, data, err

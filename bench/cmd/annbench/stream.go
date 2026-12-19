@@ -39,6 +39,9 @@ func stream(args []string) error {
 	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
 		return errors.New("-runbook, -name, -dir and -out are required")
 	}
+	if err := angularOnly(*dir); err != nil {
+		return err
+	}
 	data, err := ann.ReadMatrix[float32](filepath.Join(*dir, "train.f32"))
 	if err != nil {
 		return err
@@ -122,6 +125,9 @@ func streamOps(args []string) error {
 	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
 		return errors.New("-runbook, -name, -dir and -out are required")
 	}
+	if err := angularOnly(*dir); err != nil {
+		return err
+	}
 	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
 	if err != nil {
 		return err
@@ -154,6 +160,9 @@ func streamScore(args []string) error {
 	fs.Parse(args)
 	if *runbook == "" || *name == "" || *dir == "" || *truth == "" || *idsDir == "" || *label == "" || *out == "" {
 		return errors.New("-runbook, -name, -dir, -truth, -ids, -label and -out are required")
+	}
+	if err := angularOnly(*dir); err != nil {
+		return err
 	}
 	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
 	if err != nil {
@@ -210,6 +219,9 @@ func streamTruth(args []string) error {
 	fs.Parse(args)
 	if *runbook == "" || *name == "" || *dir == "" || *out == "" {
 		return errors.New("-runbook, -name, -dir and -out are required")
+	}
+	if err := angularOnly(*dir); err != nil {
+		return err
 	}
 	data, err := ann.MapMatrix[float32](filepath.Join(*dir, "train.f32"))
 	if err != nil {

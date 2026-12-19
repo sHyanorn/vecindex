@@ -82,3 +82,42 @@ func TestStreamCommands(t *testing.T) {
 		t.Errorf("stream -static: %q", static)
 	}
 }
+
+// The streaming and cycle commands score by inner product, so each refuses
+// a euclidean set and names its space, where it would rank the rows by the
+// wrong distance (D029).
+func TestInnerProductCommandsRefuseEuclidean(t *testing.T) {
+	const rb = "../../runbooks/synth-ip.yaml"
+	dir, work := t.TempDir(), t.TempDir()
+	all := ann.Uniform(ciStreamRows+ciStreamQueries, ciStreamDim, 1)
+	split := ciStreamRows * ciStreamDim
+	if err := ann.WriteMatrix(filepath.Join(dir, "train.f32"), ann.Matrix[float32]{Rows: ciStreamRows, Cols: ciStreamDim, Data: all.Data[:split]}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ann.WriteMatrix(filepath.Join(dir, "test.f32"), ann.Matrix[float32]{Rows: ciStreamQueries, Cols: ciStreamDim, Data: all.Data[split:]}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "space"), []byte("euclidean\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	common := func(name string, args ...string) []string {
+		return append([]string{"-runbook", rb, "-name", "synth-ip", "-dir", dir, "-out", filepath.Join(work, name)}, args...)
+	}
+	cycleArgs := []string{"-dir", dir, "-rows", "2000", "-work", work}
+	for name, c := range map[string]struct {
+		cmd  func([]string) error
+		args []string
+	}{
+		"stream-truth": {streamTruth, common("truth", "-workers", "2")},
+		"stream":       {stream, common("stream.tsv", "-workers", "2")},
+		"stream-ops":   {streamOps, common("ops.tsv")},
+		"stream-score": {streamScore, common("score.tsv", "-truth", work, "-ids", work, "-label", "x")},
+		"cycle": {cycle, append(slices.Clone(cycleArgs), "-rounds", "1", "-frac", "0.05", "-k", "10", "-truth-k", "10", "-ef", "100",
+			"-workers", "2", "-m", "8", "-efc", "64", "-out", filepath.Join(work, "cycle.tsv"))},
+		"cycle-score": {cycleScore, append(slices.Clone(cycleArgs), "-ids", filepath.Join(work, "ids.i32"))},
+	} {
+		if err := c.cmd(c.args); err == nil || !strings.Contains(err.Error(), "space euclidean") {
+			t.Errorf("%s on a euclidean set: %v, want an error naming its space", name, err)
+		}
+	}
+}

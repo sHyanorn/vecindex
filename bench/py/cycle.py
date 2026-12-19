@@ -22,6 +22,7 @@ import hnswlib
 import numpy as np
 
 import matrix
+from annbench import read_space
 
 
 def unreachable(p):
@@ -59,6 +60,8 @@ def main(argv):
     ap.add_argument("--out", required=True, help="prefix of the TSV and IDs files")
     a = ap.parse_args(argv)
     efs = [int(v) for v in a.ef.split(",")]
+    if (space := read_space(a.dir)) != "angular":
+        raise ValueError(f"{a.dir}: space {space}: cycle.py scores by inner product and takes angular sets only")
     train = matrix.read(f"{a.dir}/train.f32", np.float32, mmap=True)[: a.rows]
     test = np.ascontiguousarray(matrix.read(f"{a.dir}/test.f32", np.float32))
     sched = matrix.read(a.schedule, np.int32)
