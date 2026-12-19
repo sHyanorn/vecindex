@@ -312,7 +312,7 @@ func (c *countWriter) Write(p []byte) (int, error) {
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.mu.RLock()
 	x := m.x
-	// The levels and upper offsets are drawn by NewMutable and never change.
+	// The levels and upper offsets never change in place: Grow replaces them.
 	c := &Index{dim: x.dim, n: x.n, data: slices.Clone(x.data), m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
 	magic, more := mutableMagic, []int64{int64(m.used), int64(math.Float64bits(m.share))}

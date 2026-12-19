@@ -11,9 +11,9 @@ import (
 )
 
 // Mutable is an HNSW graph that takes inserts and deletes after it is made
-// (docs/DECISIONS.md D019). It copies each inserted row into the next of a
-// fixed number of slots, allocated at once, and maps the caller's labels to
-// slots. A delete marks the node as deleted: the node stays in the graph,
+// (docs/DECISIONS.md D019). It copies each inserted row into the next of
+// its slots, allocated at once and raised by Grow (D032), and maps the
+// caller's labels to slots. A delete marks the node as deleted: the node stays in the graph,
 // where searches and inserts still go through it, and searches do not
 // return it. Once deleted nodes reach a set share of the graph's nodes, a
 // repair relinks their live neighbors and frees their slots, which later
@@ -37,6 +37,7 @@ type Mutable struct {
 	free    []int32         // the freed slots, highest first: Insert takes the last
 	share   float64         // Delete repairs once ndel reaches this share of the nodes in the graph; 0 never
 	workers int             // goroutines of a repair
+	seed    uint64          // Config.Seed, from which Grow draws the new slots' levels; 0 for ReadMutable's
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
 
@@ -75,6 +76,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 		freed:   make([]bool, capacity),
 		share:   0.1,
 		workers: max(1, cfg.Workers),
+		seed:    cfg.Seed,
 		s:       x.newSearcher(),
 	}, nil
 }
@@ -133,6 +135,46 @@ func checkSlots(dim, capacity int64) error {
 	if capacity > math.MaxInt32 || capacity > math.MaxInt/dim {
 		return fmt.Errorf("hnsw: %d slots of %d values exceed int32 IDs or int", capacity, dim)
 	}
+	return nil
+}
+
+// Grow moves the index to capacity slots, keeping every slot's row, links,
+// label and state. Each new slot gets the level NewMutable draws for it
+// with capacity slots from cfg.Seed, so the index grown equals the one
+// NewMutable(dim, capacity, cfg) gives after the same inserts, deletes and
+// repairs (D032). An index from ReadMutable, whose file does not record the
+// seed, draws them as with Seed 0. Grow copies the index into larger arrays
+// while searches and saves run and inserts, deletes and repairs wait, and
+// takes the write lock only to swap them in. A capacity that is not above
+// Cap() is an error.
+func (m *Mutable) Grow(capacity int) error {
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
+	x := m.x
+	if capacity <= x.n {
+		return fmt.Errorf("hnsw: capacity %d is not above the index's %d slots", capacity, x.n)
+	}
+	if err := checkSlots(int64(x.dim), int64(capacity)); err != nil {
+		return err
+	}
+	levels := drawLevels(capacity, x.m, m.seed)
+	copy(levels, x.levels)
+	g, err := newMutable(x.dim, levels, Config{M: x.m, EfConstruction: x.efc, Metric: x.metric})
+	if err != nil {
+		return err
+	}
+	// allocate lays out the upper lists in slot order, so x's are a prefix.
+	y := g.x
+	copy(y.data, x.data)
+	copy(y.links0, x.links0)
+	copy(y.upper, x.upper)
+	y.entry, y.top, y.mut = x.entry, x.top, x.mut
+	copy(g.label, m.label)
+	copy(g.deleted, m.deleted)
+	copy(g.freed, m.freed)
+	m.mu.Lock()
+	m.x, m.s, m.label, m.deleted, m.freed = y, g.s, g.label, g.deleted, g.freed
+	m.mu.Unlock()
 	return nil
 }
 
@@ -378,13 +420,25 @@ func (m *Mutable) Deleted() int {
 }
 
 // Cap returns the number of slots.
-func (m *Mutable) Cap() int { return m.x.n }
+func (m *Mutable) Cap() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.x.n
+}
 
 // Dim returns the number of values in a row, which a query must have.
-func (m *Mutable) Dim() int { return m.x.dim }
+func (m *Mutable) Dim() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.x.dim
+}
 
 // Metric returns what the index links and searches by.
-func (m *Mutable) Metric() Metric { return m.x.metric }
+func (m *Mutable) Metric() Metric {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.x.metric
+}
 
 // Unreachable returns the number of live nodes that a search cannot
 // return: those not reached on layer 0 from the entry point, through
