@@ -3,6 +3,7 @@ package hnsw
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -417,6 +418,26 @@ func (m *Mutable) Deleted() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.ndel
+}
+
+// Vector returns a copy of the row of label, as it was inserted. A label
+// that is deleted or was never inserted is an error, as in Delete.
+func (m *Mutable) Vector(label int32) ([]float32, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	i, ok := m.slot[label]
+	if !ok {
+		return nil, fmt.Errorf("hnsw: label %d is not in the index", label)
+	}
+	return slices.Clone(m.x.vec(i)), nil
+}
+
+// Labels returns the live labels in increasing order, as SearchFiltered
+// takes its allowed labels.
+func (m *Mutable) Labels() []int32 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return slices.Sorted(maps.Keys(m.slot))
 }
 
 // Cap returns the number of slots.

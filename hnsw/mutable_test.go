@@ -418,3 +418,52 @@ func TestMutableConcurrent(t *testing.T) {
 		t.Fatalf("%d repairs: too few to test searches beside them", repairs)
 	}
 }
+
+// After a stream of inserts, deletes, inserts of deleted labels into other
+// slots and repairs that free slots for other labels, Vector returns a copy
+// of each live label's row, the row it was last inserted with, Labels
+// returns the live labels in increasing order, and a deleted or unknown
+// label is the error Delete gives; the same holds for the index saved and
+// loaded back.
+func TestMutableVectorAndLabels(t *testing.T) {
+	const capacity, dim, ops = 400, 8, 3000
+	rows := hashVectors(ops, dim)
+	m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Labels(); len(got) != 0 {
+		t.Fatalf("empty index: Labels %v", got)
+	}
+	s := &stream{r: rand.New(rand.NewPCG(4, 4)), rows: rows, dim: dim, maxLive: capacity - capacity/10}
+	s.run(t, ops, []*Mutable{m}, nil)
+	if s.fresh <= capacity {
+		t.Fatalf("%d labels inserted: no slot held two labels", s.fresh)
+	}
+	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := slices.Sorted(slices.Values(s.live))
+	for _, x := range []*Mutable{m, loaded} {
+		if got := x.Labels(); !slices.Equal(got, live) {
+			t.Fatalf("Labels returned %d labels, not the %d live ones in increasing order", len(got), len(live))
+		}
+		for _, l := range live {
+			v, err := x.Vector(l)
+			if err != nil || !slices.Equal(v, rows[int(l)*dim:(int(l)+1)*dim]) {
+				t.Fatalf("Vector(%d): %v, %v; want its row", l, v, err)
+			}
+			v[0]++ // a copy: the index keeps its row
+		}
+		for _, l := range append(slices.Clone(s.dead[:min(len(s.dead), 50)]), s.fresh, -1) {
+			want := fmt.Sprintf("hnsw: label %d is not in the index", l)
+			if v, err := x.Vector(l); v != nil || err == nil || err.Error() != want {
+				t.Fatalf("Vector(%d) of a deleted or unknown label: %v, %v; want %q", l, v, err, want)
+			}
+		}
+	}
+	if v, _ := m.Vector(live[0]); !slices.Equal(v, rows[int(live[0])*dim:(int(live[0])+1)*dim]) {
+		t.Fatal("a change to the returned row changed the index")
+	}
+}
