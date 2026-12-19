@@ -12,6 +12,10 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `bench/` takes euclidean datasets: `annbench fetch` knows sift-128-euclidean, `py/convert.py` keeps a euclidean file's rows as they are, the truth and the recall use the Euclidean distance in float64, hnswlib gets its space `l2`, and CI requires the recall on a synthetic euclidean set, `bench-results/ann/ci-recall-l2.tsv`; the streaming and cycle runs, which score by inner product, refuse a euclidean set (D029).
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
 
+### Fixed
+
+- README's install line is `go get github.com/sHyanorn/vecindex/hnsw@latest`: `go get github.com/sHyanorn/vecindex` added the module to a new module's go.mod but not the go.sum entry of `golang.org/x/sys`, so the build failed.
+
 ## [0.9.0] - 2026-12-19
 
 ### Upgrading from v0.8.0

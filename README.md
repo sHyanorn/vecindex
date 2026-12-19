@@ -34,7 +34,7 @@ flowchart LR
 ## Use
 
 ```bash
-go get github.com/sHyanorn/vecindex
+go get github.com/sHyanorn/vecindex/hnsw@latest
 ```
 
 ```go
@@ -74,7 +74,7 @@ The example is `hnsw/example_test.go`, so `go test` checks its output; `hnsw/rea
 
 `SearchFiltered(q, k, ef, allowed)` searches only the nodes listed in allowed, in increasing order, such as the rows of one tenant or category. When there are at most sqrt(n·max(ef, k)·M) of them, n the node count, it computes the inner product of q with each and returns their exact top k, ties to the lower ID, whatever ef; otherwise it returns what `Search` returns with the other nodes skipped (D024). The limit is where the two compute about as many inner products on synthetic rows: a search with a skip function goes through the skipped nodes and computes more the fewer nodes are allowed, up to one for every node it reaches when none is.
 
-`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine (`vec.Normalize`, D028). `L2` is for rows whose length carries meaning, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row by Euclidean distance can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Example_l2` in `hnsw/example_test.go`:
+`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine (`vec.Normalize`, D028). `L2` is for rows whose length carries meaning, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row by Euclidean distance can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Config.Metric` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`. `Example_l2` in `hnsw/example_test.go`:
 
 ```go
 data := []float32{
