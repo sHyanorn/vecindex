@@ -221,6 +221,12 @@ func (x *Index) Len() int { return x.n }
 // Params returns M and the efConstruction the graph was built with.
 func (x *Index) Params() (m, efConstruction int) { return x.m, x.efc }
 
+// Dim returns the number of values in a row, which a query must have.
+func (x *Index) Dim() int { return x.dim }
+
+// Metric returns what the graph links and searches by.
+func (x *Index) Metric() Metric { return x.metric }
+
 func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)*x.dim] }
 
 // dist is the distance from q to node i.

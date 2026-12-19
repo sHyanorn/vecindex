@@ -329,6 +329,12 @@ func (m *Mutable) Deleted() int {
 // Cap returns the number of slots.
 func (m *Mutable) Cap() int { return m.x.n }
 
+// Dim returns the number of values in a row, which a query must have.
+func (m *Mutable) Dim() int { return m.x.dim }
+
+// Metric returns what the index links and searches by.
+func (m *Mutable) Metric() Metric { return m.x.metric }
+
 // Unreachable returns the number of live nodes that a search cannot
 // return: those not reached on layer 0 from the entry point, through
 // deleted nodes too, which searches go through.

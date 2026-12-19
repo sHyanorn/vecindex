@@ -366,8 +366,8 @@ func TestL2Files(t *testing.T) {
 		t.Errorf("WriteTo of an L2 index: %d bytes, %v; want none and an error naming WriteAligned", k, err)
 	}
 	v, buf := viewOf(t, ix, data, dim)
-	if magic := string(buf[:len(alignedMagic4)]); magic != alignedMagic4 || v.metric != L2 {
-		t.Fatalf("magic %q, metric %d", magic, v.metric)
+	if magic := string(buf[:len(alignedMagic4)]); magic != alignedMagic4 || v.Metric() != L2 || v.Dim() != dim {
+		t.Fatalf("magic %q, metric %d, dim %d", magic, v.Metric(), v.Dim())
 	}
 	if want := unsafe.Pointer(&buf[len(alignedMagic4)+headerLen+16]); unsafe.Pointer(unsafe.SliceData(v.links0)) != want {
 		t.Error("links0 does not start after the 96 bytes of the magic and the header")
@@ -383,8 +383,8 @@ func TestL2Files(t *testing.T) {
 		t.Fatal(err)
 	}
 	vi, ibuf := viewOf(t, ipx, data, dim)
-	if magic := string(ibuf[:len(alignedMagic)]); magic != alignedMagic || vi.metric != InnerProduct {
-		t.Fatalf("inner product: magic %q, metric %d", magic, vi.metric)
+	if magic := string(ibuf[:len(alignedMagic)]); magic != alignedMagic || vi.Metric() != InnerProduct {
+		t.Fatalf("inner product: magic %q, metric %d", magic, vi.Metric())
 	}
 	metric := func(v uint64) []byte {
 		b := slices.Clone(buf)
@@ -442,8 +442,8 @@ func TestL2MutableFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sameState(m, loaded); err != nil || loaded.x.metric != L2 {
-		t.Fatalf("loaded index differs: %v; metric %d", err, loaded.x.metric)
+	if err := sameState(m, loaded); err != nil || loaded.Metric() != L2 || loaded.Dim() != dim {
+		t.Fatalf("loaded index differs: %v; metric %d, dim %d", err, loaded.Metric(), loaded.Dim())
 	}
 	if again := saveMutable(t, loaded); !bytes.Equal(again, saved) {
 		t.Fatal("the loaded index saves other bytes than the saved one")
@@ -458,7 +458,7 @@ func TestL2MutableFiles(t *testing.T) {
 	if magic := string(ipSaved[:len(mutableMagic)]); magic != mutableMagic {
 		t.Fatalf("inner product: magic %q, want %q", magic, mutableMagic)
 	}
-	if l, err := ReadMutable(bytes.NewReader(ipSaved), 1); err != nil || l.x.metric != InnerProduct {
+	if l, err := ReadMutable(bytes.NewReader(ipSaved), 1); err != nil || l.Metric() != InnerProduct {
 		t.Fatalf("inner product: %v", err)
 	}
 	metric := func(v uint64) []byte {
