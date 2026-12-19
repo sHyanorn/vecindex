@@ -56,8 +56,13 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 	if err := cfg.check(); err != nil {
 		return nil, err
 	}
-	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric}
-	x.levels = drawLevels(capacity, cfg.M, cfg.Seed)
+	return newMutable(dim, drawLevels(capacity, cfg.M, cfg.Seed), cfg)
+}
+
+// newMutable returns an empty index of a slot per level.
+func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
+	capacity := len(levels)
+	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), levels: levels, metric: cfg.Metric}
 	if err := x.allocate(); err != nil {
 		return nil, err
 	}
@@ -72,6 +77,52 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 		workers: max(1, cfg.Workers),
 		s:       x.newSearcher(),
 	}, nil
+}
+
+// NewMutableFrom returns an index of capacity slots that holds x's graph
+// and a copy of its rows, row i under label i, so that a built index takes
+// inserts and deletes without inserting its rows again (D031). cfg is the
+// Config x was built with: its M, EfConstruction and Metric must be x's.
+// The slots from x.Len() on get the levels NewMutable draws for them from
+// cfg.Seed, and a repair runs on cfg.Workers goroutines, so for an index
+// built on one goroutine the result is NewMutable(x.Dim(), capacity, cfg)
+// after inserting x's rows in order. The Mutable owns its memory: x stays
+// valid, and may be a View of a mapped file. A capacity below x.Len() is an
+// error, and so is a row with a NaN or infinite value, which Read and View
+// accept.
+func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
+	if capacity < x.n {
+		return nil, fmt.Errorf("hnsw: capacity %d is below the index's %d rows", capacity, x.n)
+	}
+	if err := checkSlots(int64(x.dim), int64(capacity)); err != nil {
+		return nil, err
+	}
+	if cfg.M != x.m || x.m0 != 2*cfg.M || max(cfg.EfConstruction, cfg.M) != x.efc || cfg.Metric != x.metric {
+		return nil, fmt.Errorf("hnsw: config of M %d, efConstruction %d and metric %d; the index has M %d, Mmax0 %d, efConstruction %d and metric %d",
+			cfg.M, max(cfg.EfConstruction, cfg.M), cfg.Metric, x.m, x.m0, x.efc, x.metric)
+	}
+	if err := checkRows(x.data, x.dim); err != nil {
+		return nil, err
+	}
+	levels := drawLevels(capacity, cfg.M, cfg.Seed)
+	copy(levels, x.levels)
+	m, err := newMutable(x.dim, levels, cfg)
+	if err != nil {
+		return nil, err
+	}
+	// allocate lays out the upper lists in slot order, so x's are a prefix.
+	y := m.x
+	copy(y.data, x.data)
+	copy(y.links0, x.links0)
+	copy(y.upper, x.upper)
+	y.entry, y.top = x.entry, x.top
+	m.used = x.n
+	m.slot = make(map[int32]int32, x.n)
+	for i := range int32(x.n) {
+		m.label[i] = i
+		m.slot[i] = i
+	}
+	return m, nil
 }
 
 // checkSlots checks a Mutable's dimension and capacity.
