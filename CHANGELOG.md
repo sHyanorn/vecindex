@@ -19,6 +19,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ### Changed
 
+- README lists `Mutable`'s functions and methods one a line, where one paragraph named 13 of them, and `hnsw/readme_test.go` fails when an exported method of `Mutable` has no line there.
 - The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
 
 ### Fixed

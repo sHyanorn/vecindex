@@ -5,9 +5,12 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/sHyanorn/vecindex/hnsw"
 )
 
 // readmeBlocks names, in order, the function in example_test.go that each
@@ -65,6 +68,25 @@ func TestREADMEBlocks(t *testing.T) {
 			if j := firstDiff(c.got, c.want); j >= 0 {
 				t.Errorf("block %d, %s line %d: README.md has %q, %s in example_test.go %q", i+1, c.what, j+1, at(c.got, j), name, at(c.want, j))
 			}
+		}
+	}
+}
+
+// Each exported method of Mutable has a line of README.md's list that starts
+// with its name and arguments, so a method added without one fails.
+func TestREADMEMutableMethods(t *testing.T) {
+	readme, err := os.ReadFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, m := range regexp.MustCompile("(?m)^- `(\\w+)\\(").FindAllSubmatch(readme, -1) {
+		listed[string(m[1])] = true
+	}
+	typ := reflect.TypeFor[*hnsw.Mutable]()
+	for i := range typ.NumMethod() {
+		if name := typ.Method(i).Name; !listed[name] {
+			t.Errorf("README.md has no line starting with - `%s(", name)
 		}
 	}
 }
