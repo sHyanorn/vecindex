@@ -61,6 +61,8 @@ func sameState(a, b *Mutable) error {
 	switch {
 	case a.used != b.used || a.ndel != b.ndel:
 		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used, b.used, a.ndel, b.ndel)
+	case x.metric != y.metric:
+		return fmt.Errorf("metrics %d and %d", x.metric, y.metric)
 	case !slices.Equal(x.data, y.data):
 		return fmt.Errorf("rows differ")
 	case !slices.Equal(x.links0, y.links0) || !slices.Equal(x.upper, y.upper):

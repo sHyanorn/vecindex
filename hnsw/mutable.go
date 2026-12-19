@@ -53,10 +53,10 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 	if err := checkSlots(int64(dim), int64(capacity)); err != nil {
 		return nil, err
 	}
-	if cfg.M < 2 || cfg.EfConstruction < 1 {
-		return nil, errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
+	if err := cfg.check(); err != nil {
+		return nil, err
 	}
-	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M)}
+	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric}
 	x.levels = drawLevels(capacity, cfg.M, cfg.Seed)
 	if err := x.allocate(); err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ func (m *Mutable) repair() {
 					iv := x.vec(i)
 					cand = cand[:0]
 					for _, j := range ids {
-						cand = append(cand, item{-vec.Dot32(iv, x.vec(j)), j})
+						cand = append(cand, item{x.between(iv, x.vec(j)), j})
 					}
 					slices.SortFunc(cand, cmpItems)
 					sel = x.selectNeighbors(cand, x.capacity(layer), sel)
@@ -281,8 +281,8 @@ func (m *Mutable) repair() {
 	m.mu.Unlock()
 }
 
-// Search returns the k live labels whose rows have the highest inner
-// product with q, best first, ties to the lower slot, which after a
+// Search returns the k live labels whose rows have the highest score for q,
+// as Index.Search scores them, best first, ties to the lower slot, which after a
 // repair frees slots can hold the later insert. It is
 // Index.Search on the graph with the deleted nodes and the nodes whose
 // labels skip returns true for merged into one skip function; skip may be

@@ -69,12 +69,12 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 }
 
 // exactLive returns the top k of m's live labels that skip keeps, by the
-// float32 inner product of their rows with q, ties to the lower slot.
+// score of their rows for q by m's metric, ties to the lower slot.
 func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit {
 	var all []vec.Hit
 	for i := range int32(m.used) {
 		if !m.deleted[i] && !m.freed[i] && (skip == nil || !skip(m.label[i])) {
-			all = append(all, vec.Hit{ID: i, Score: float64(vec.Dot32(q, m.x.vec(i)))})
+			all = append(all, vec.Hit{ID: i, Score: score(m.x.metric, q, m.x.vec(i))})
 		}
 	}
 	slices.SortFunc(all, func(a, b vec.Hit) int {

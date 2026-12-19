@@ -26,6 +26,30 @@ type Config struct {
 	EfConstruction int    // result list size of the searches that insert a node
 	Seed           uint64 // seed of the level draw
 	Workers        int    // goroutines inserting nodes; 1 or less builds reproducibly
+	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
+}
+
+// Metric is the score an index ranks rows by, higher is better.
+type Metric uint8
+
+const (
+	// InnerProduct scores a row by its float32 inner product with the
+	// query, vec.Dot32: the only metric up to v0.9.0.
+	InnerProduct Metric = iota
+	// L2 scores a row by minus its squared Euclidean distance from the
+	// query, vec.L2Sq32, so the nearest row scores highest (D029).
+	L2
+)
+
+// check checks M, EfConstruction and Metric.
+func (cfg Config) check() error {
+	if cfg.M < 2 || cfg.EfConstruction < 1 {
+		return errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
+	}
+	if cfg.Metric > L2 {
+		return fmt.Errorf("hnsw: metric %d is no Metric", cfg.Metric)
+	}
+	return nil
 }
 
 // maxLevel caps a node's level; with M >= 2 a level above 30 has
@@ -45,6 +69,8 @@ type Index struct {
 	entry    int32
 	top      int // level of the entry point
 
+	metric Metric
+
 	locks  []sync.Mutex // per node, during a parallel build only
 	global sync.Mutex   // during a parallel build: guards entry and top
 	pool   sync.Pool    // *searcher
@@ -56,10 +82,11 @@ type mutation struct {
 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
 	layer0M      bool // cap layer 0 at M links instead of 2M
 	frozenEntry  bool // never move the entry point
+	innerProduct bool // link an L2 graph by inner product: connect, selectNeighbors and repair
 }
 
-// item is a node and its distance to the current base point: the negative
-// inner product, so smaller is closer.
+// item is a node and its distance to the current base point, smaller is
+// closer: minus the inner product, or for L2 the squared distance.
 type item struct {
 	d  float32
 	id int32
@@ -87,8 +114,8 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	if dim <= 0 || len(data)%dim != 0 {
 		return nil, fmt.Errorf("hnsw: %d values do not form rows of %d", len(data), dim)
 	}
-	if cfg.M < 2 || cfg.EfConstruction < 1 {
-		return nil, errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
+	if err := cfg.check(); err != nil {
+		return nil, err
 	}
 	n := len(data) / dim
 	if n > math.MaxInt32 {
@@ -97,7 +124,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	if err := checkRows(data, dim); err != nil {
 		return nil, err
 	}
-	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), mut: mut}
+	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric, mut: mut}
 	if mut.layer0M {
 		x.m0 = x.m
 	}
@@ -196,15 +223,39 @@ func (x *Index) Params() (m, efConstruction int) { return x.m, x.efc }
 
 func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)*x.dim] }
 
-func (x *Index) dist(q []float32, i int32) float32 { return -vec.Dot32(q, x.vec(i)) }
+// dist is the distance from q to node i.
+func (x *Index) dist(q []float32, i int32) float32 {
+	if x.metric == L2 {
+		return vec.L2Sq32(q, x.vec(i))
+	}
+	return -vec.Dot32(q, x.vec(i))
+}
 
-// dots returns the inner products of q with the rows ids in one call to
-// vec.Dot32Rows, which prefetches each row while it computes the one before
+// dots returns the scores of the rows ids for q, their inner products or
+// for L2 minus their squared distances, in one call to vec.Dot32Rows or
+// vec.L2Sq32Rows, which prefetch each row while they compute the one before
 // (D016): -dots[k] is x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+	if x.metric == L2 {
+		vec.L2Sq32Rows(q, x.data, ids, s.dots)
+		for k, d := range s.dots {
+			s.dots[k] = -d
+		}
+		return s.dots
+	}
 	vec.Dot32Rows(q, x.data, ids, s.dots)
 	return s.dots
+}
+
+// between is the distance between two rows as dist computes it, for the
+// links a build or a repair chooses; the mutation innerProduct links an L2
+// graph by inner product.
+func (x *Index) between(a, b []float32) float32 {
+	if x.metric == L2 && !x.mut.innerProduct {
+		return vec.L2Sq32(a, b)
+	}
+	return -vec.Dot32(a, b)
 }
 
 func (x *Index) capacity(layer int) int {
@@ -253,7 +304,7 @@ type searcher struct {
 	ids     []int32
 	ids2    []int32
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
-	dots    []float32 // the query's inner products with rows, from vec.Dot32Rows
+	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
 }
 
 func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
@@ -368,7 +419,7 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 		if !x.mut.simpleSelect {
 			cv := x.vec(c.id)
 			for _, r := range out {
-				if -vec.Dot32(cv, x.vec(r.id)) < c.d {
+				if x.between(cv, x.vec(r.id)) < c.d {
 					good = false
 					break
 				}
@@ -452,7 +503,7 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	ev := x.vec(e)
 	s.ov = s.ov[:0]
 	for _, j := range append(s.ids2, l[1:1+l[0]]...) {
-		s.ov = append(s.ov, item{-vec.Dot32(ev, x.vec(j)), j})
+		s.ov = append(s.ov, item{x.between(ev, x.vec(j)), j})
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
@@ -469,8 +520,10 @@ func sortedNear(dst, h []item) []item {
 	return dst
 }
 
-// Search returns the k nodes with the highest inner product with q, best
-// first, ties to the lower ID, searching layer 0 with max(ef, k) results.
+// Search returns the k nodes with the highest score for q, best first, ties
+// to the lower ID, searching layer 0 with max(ef, k) results. The score is
+// the inner product, or for L2 minus the squared distance: the nearest node
+// comes first, and an identical row scores 0.
 // Nodes for which skip returns true are not returned; skip may be nil.
 // It returns nil for an empty index or k <= 0; otherwise it panics if q
 // does not have the index's dimension.

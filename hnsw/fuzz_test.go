@@ -13,10 +13,13 @@ import (
 
 const fuzzRows, fuzzDim = 40, 4
 
+// fuzzGraphs returns inner-product graphs at M 2 and 4 and an L2 graph at
+// M 4 over the same rows.
 func fuzzGraphs(f *testing.F) (data []float32, ixs []*Index) {
 	data = hashVectors(fuzzRows, fuzzDim)
-	for _, m := range []int{2, 4} {
-		ix, err := Build(data, fuzzDim, Config{M: m, EfConstruction: 16, Seed: 1, Workers: 1})
+	for _, cfg := range []Config{{M: 2}, {M: 4}, {M: 4, Metric: L2}} {
+		cfg.EfConstruction, cfg.Seed, cfg.Workers = 16, 1, 1
+		ix, err := Build(data, fuzzDim, cfg)
 		if err != nil {
 			f.Fatal(err)
 		}
@@ -27,7 +30,7 @@ func fuzzGraphs(f *testing.F) (data []float32, ixs []*Index) {
 
 func FuzzRead(f *testing.F) {
 	data, ixs := fuzzGraphs(f)
-	for _, ix := range ixs {
+	for _, ix := range ixs[:2] { // WriteTo saves no L2 graph
 		var file bytes.Buffer
 		if _, err := ix.WriteTo(&file); err != nil {
 			f.Fatal(err)
@@ -43,7 +46,7 @@ func FuzzRead(f *testing.F) {
 	})
 }
 
-// FuzzView seeds files of both versions: the one without the rows'
+// FuzzView seeds files of every version: the one without the rows'
 // checksum lets mutations reach the graph's checks.
 func FuzzView(f *testing.F) {
 	data, ixs := fuzzGraphs(f)
@@ -54,7 +57,9 @@ func FuzzView(f *testing.F) {
 		}
 		b := file.Bytes()
 		f.Add(b)
-		f.Add(append([]byte(alignedMagic2+string(b[len(alignedMagic):len(alignedMagic)+headerLen])), b[len(alignedMagic)+headerLen+8:]...))
+		if ix.metric == InnerProduct {
+			f.Add(append([]byte(alignedMagic2+string(b[len(alignedMagic):len(alignedMagic)+headerLen])), b[len(alignedMagic)+headerLen+8:]...))
+		}
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		buf, _ := aligned(b)
@@ -77,6 +82,18 @@ func FuzzReadMutable(f *testing.F) {
 	}
 	f.Add(saveMutable(f, empty))
 	f.Add(smallSaved(f))
+	l2, err := NewMutable(fuzzDim, 10, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: L2})
+	if err != nil {
+		f.Fatal(err)
+	}
+	rows := hashVectors(8, fuzzDim)
+	for i := range 8 {
+		if err := l2.Insert(int32(i), rows[i*fuzzDim:(i+1)*fuzzDim]); err != nil {
+			f.Fatal(err)
+		}
+	}
+	l2.Delete(3)
+	f.Add(saveMutable(f, l2))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		inputs := [][]byte{b}
 		if len(b) >= 4 {

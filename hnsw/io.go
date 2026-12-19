@@ -14,15 +14,22 @@ import (
 
 // fileMagic starts a saved index; the layout follows it in little-endian:
 // n, dim, M, Mmax0, efConstruction, entry, top and len(upper) as int64,
-// then the levels as bytes and links0, upperOff and upper as int32.
+// then the levels as bytes and links0, upperOff and upper as int32. The
+// format is pinned since v0.1.0 and holds inner-product graphs only.
 const fileMagic = "recserve-hnsw-1\n"
 
-// alignedMagic starts a graph written by WriteAligned. The same eight int64
-// follow it and a ninth, the CRC-32 of the rows the graph was built over,
-// then links0, upperOff and upper as int32 and the levels as bytes, all
-// little-endian. The magic and the header take 88 bytes, so every int32
-// lies at an offset that is a multiple of 4.
+// alignedMagic starts an inner-product graph written by WriteAligned. The
+// same eight int64 follow it and a ninth, the CRC-32 of the rows the graph
+// was built over, then links0, upperOff and upper as int32 and the levels as
+// bytes, all little-endian. The magic and the header take 88 bytes, so every
+// int32 lies at an offset that is a multiple of 4.
 const alignedMagic = "vecindex-hnsw-3\n"
+
+// alignedMagic4 starts an L2 graph written by WriteAligned: alignedMagic's
+// layout with a tenth int64 after the CRC-32, the metric. The magic and the
+// header take 96 bytes. Versions before it refuse the magic, so they never
+// read an L2 graph as an inner-product one.
+const alignedMagic4 = "vecindex-hnsw-4\n"
 
 // alignedMagic2 starts a graph written by WriteAligned before v0.7.0: the
 // same layout without the ninth int64. View reads it without checking the
@@ -36,6 +43,10 @@ const alignedMagic2 = "vecindex-hnsw-2\n"
 // float32, the labels as int32 and a byte per slot: 0 live or unused, 1
 // deleted, 2 freed; then the CRC-32 (IEEE) of every byte before it.
 const mutableMagic = "vecindex-mutable-1\n"
+
+// mutableMagic2 starts an L2 Mutable: mutableMagic's layout with an int64
+// after the repair share, the metric.
+const mutableMagic2 = "vecindex-mutable-2\n"
 
 const headerLen = 8 * 8
 
@@ -54,15 +65,26 @@ func rowsCRC(data []float32) uint32 {
 	return crc32.Update(c, crc32.IEEETable, b)
 }
 
-// WriteTo writes the graph, without the vectors.
+// WriteTo writes the graph, without the vectors. Its format, pinned since
+// v0.1.0, has no room for the metric: for an L2 index it writes nothing and
+// returns an error; WriteAligned saves one.
 func (x *Index) WriteTo(w io.Writer) (int64, error) {
+	if x.metric != InnerProduct {
+		return 0, errors.New("hnsw: WriteTo saves inner-product graphs only; save an L2 graph with WriteAligned")
+	}
 	return x.write(w, fileMagic, nil, []any{x.levels, x.links0, x.upperOff, x.upper})
 }
 
 // WriteAligned writes the graph, without the vectors, in the layout that
-// View reads in place, with a checksum of the rows it was built over.
+// View reads in place, with a checksum of the rows it was built over: as
+// vecindex-hnsw-3 for an inner-product graph, as vecindex-hnsw-4 with the
+// metric for an L2 graph.
 func (x *Index) WriteAligned(w io.Writer) (int64, error) {
-	return x.write(w, alignedMagic, []int64{int64(rowsCRC(x.data))}, []any{x.links0, x.upperOff, x.upper, x.levels})
+	body := []any{x.links0, x.upperOff, x.upper, x.levels}
+	if x.metric == InnerProduct {
+		return x.write(w, alignedMagic, []int64{int64(rowsCRC(x.data))}, body)
+	}
+	return x.write(w, alignedMagic4, []int64{int64(rowsCRC(x.data)), int64(x.metric)}, body)
 }
 
 func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int64, error) {
@@ -182,7 +204,9 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 }
 
 // View returns the graph in buf, as WriteAligned wrote it, attached to data,
-// the rows it was built over, dim values each. It returns an error if the
+// the rows it was built over, dim values each, searched by the metric the
+// file records: inner product for vecindex-hnsw-2 and -3, the header's for
+// vecindex-hnsw-4. It returns an error if the
 // CRC-32 of data differs from the one WriteAligned recorded; a graph written
 // before v0.7.0 has none and is viewed without this check. The index uses
 // buf in place, without copying: buf must start at an address that is a
@@ -200,6 +224,8 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	}
 	off := len(alignedMagic) + headerLen
 	switch magic := string(buf[:len(alignedMagic)]); magic {
+	case alignedMagic4:
+		off += 16
 	case alignedMagic:
 		off += 8
 	case alignedMagic2:
@@ -227,6 +253,11 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	if want := int64(off) + 4*(n0+n+nUp) + n; int64(len(buf)) != want {
 		return nil, fmt.Errorf("hnsw: aligned graph of %d bytes, want %d", len(buf), want)
 	}
+	if len(head) > 9 {
+		if x.metric, err = readMetric(head[9]); err != nil {
+			return nil, err
+		}
+	}
 	if len(head) > 8 {
 		if got := int64(rowsCRC(data)); got != head[8] {
 			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
@@ -237,6 +268,14 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	x.upper, off = int32s(buf, off, int(nUp))
 	x.levels = buf[off:]
 	return x.ready()
+}
+
+// readMetric returns the metric a header holds.
+func readMetric(v int64) (Metric, error) {
+	if v < int64(InnerProduct) || v > int64(L2) {
+		return 0, fmt.Errorf("hnsw: metric %d is no Metric", v)
+	}
+	return Metric(v), nil
 }
 
 // int32s returns the n int32 at byte offset off of buf, in place, and the
@@ -261,7 +300,9 @@ func (c *countWriter) Write(p []byte) (int, error) {
 }
 
 // WriteTo writes the index, its rows and the state of every slot, with a
-// CRC-32 of all of it; ReadMutable reads it back. It holds the read lock,
+// CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index and
+// vecindex-mutable-2 with the metric for an L2 index; ReadMutable reads both
+// back. It holds the read lock,
 // as Search does, while it copies the rows, the links and the slots' state,
 // and writes the copy after releasing it, so searches and a repair's
 // computation run meanwhile and inserts, deletes and a repair's swap wait
@@ -272,7 +313,10 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	// The levels and upper offsets are drawn by NewMutable and never change.
 	c := &Index{dim: x.dim, n: x.n, data: slices.Clone(x.data), m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
-	more := []int64{int64(m.used), int64(math.Float64bits(m.share))}
+	magic, more := mutableMagic, []int64{int64(m.used), int64(math.Float64bits(m.share))}
+	if x.metric != InnerProduct {
+		magic, more = mutableMagic2, append(more, int64(x.metric))
+	}
 	label := slices.Clone(m.label)
 	marks := make([]uint8, x.n)
 	for i := range marks {
@@ -284,7 +328,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	}
 	m.mu.RUnlock()
 	h := crc32.NewIEEE()
-	n, err := c.write(io.MultiWriter(w, h), mutableMagic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
+	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
 	if err != nil {
 		return n, err
 	}
@@ -292,7 +336,9 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	return n + int64(k), err
 }
 
-// ReadMutable reads an index written by Mutable.WriteTo; its repairs run on
+// ReadMutable reads an index written by Mutable.WriteTo, with the metric the
+// file records: inner product for vecindex-mutable-1, the header's for
+// vecindex-mutable-2. Its repairs run on
 // workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
@@ -306,12 +352,23 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if _, err := io.ReadFull(tr, magic); err != nil {
 		return nil, fmt.Errorf("hnsw: magic: %w", err)
 	}
-	if string(magic) != mutableMagic {
+	head := make([]int64, 10)
+	switch string(magic) {
+	case mutableMagic:
+	case mutableMagic2:
+		head = append(head, 0)
+	default:
 		return nil, fmt.Errorf("hnsw: not a saved mutable index: magic %q, want %q", magic, mutableMagic)
 	}
-	head := make([]int64, 10)
 	if err := binary.Read(tr, binary.LittleEndian, head); err != nil {
 		return nil, fmt.Errorf("hnsw: header: %w", err)
+	}
+	var metric Metric
+	if len(head) > 10 {
+		var err error
+		if metric, err = readMetric(head[10]); err != nil {
+			return nil, err
+		}
 	}
 	n, dim, mm, m0, efc, entry, top, nUpper, used := head[0], head[1], head[2], head[3], head[4], head[5], head[6], head[7], head[8]
 	share := math.Float64frombits(uint64(head[9]))
@@ -321,7 +378,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if !headerInRange(head) || m0 != 2*mm || efc < mm || entry < 0 || entry >= n || used < 0 || used > n || !(share >= 0) {
 		return nil, errors.New("hnsw: header values out of range")
 	}
-	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top)}
+	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top), metric: metric}
 	var label []int32
 	var marks []uint8
 	err := readN(tr, n*(1+m0), &x.links0)

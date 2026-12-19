@@ -47,6 +47,29 @@ func Example() {
 	// node 3, inner product -1.0
 }
 
+// Build a graph by Euclidean distance and search it: each hit's score is
+// minus its squared distance from the query. By inner product node 3 would
+// come first.
+func Example_l2() {
+	data := []float32{
+		0, 0,
+		3, 4,
+		1, 1,
+		10, 0,
+	}
+	ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1, Metric: hnsw.L2})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
+		fmt.Printf("node %d, squared distance %.0f\n", h.ID, -h.Score)
+	}
+	// Output:
+	// node 2, squared distance 2
+	// node 1, squared distance 5
+	// node 0, squared distance 8
+}
+
 // Save an index after each insert, each time over the file of the last
 // save, and load the last one. save writes a new file and renames it over
 // the old one, so a crash leaves one of the two whole.

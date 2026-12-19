@@ -254,7 +254,7 @@ func TestReadMutableRejects(t *testing.T) {
 		b[i] ^= 0xff
 		load(fmt.Sprintf("byte %d flipped", i), b, "hnsw: ")
 	}
-	for _, magic := range []string{alignedMagic, "vecindex-mutable-2\n"} {
+	for _, magic := range []string{alignedMagic, "vecindex-mutable-3\n"} {
 		load(magic, slices.Concat([]byte(magic), saved[len(mutableMagic):]), "magic")
 	}
 	// The header: n, dim, M, Mmax0, efConstruction, entry, top, len(upper),

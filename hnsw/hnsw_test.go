@@ -221,12 +221,21 @@ func TestMutantsAreCaught(t *testing.T) {
 	}
 }
 
-// exactAmong returns the top k of ids by the float32 inner product with q,
+// score is the score of row for q by metric m: the float32 inner product,
+// or minus the float32 squared distance.
+func score(m Metric, q, row []float32) float64 {
+	if m == L2 {
+		return -float64(vec.L2Sq32(q, row))
+	}
+	return float64(vec.Dot32(q, row))
+}
+
+// exactAmong returns the top k of ids by their score for q by ix's metric,
 // ties to the lower ID.
 func exactAmong(ix *Index, q []float32, ids []int32, k int) []vec.Hit {
 	all := make([]vec.Hit, 0, len(ids))
 	for _, id := range ids {
-		all = append(all, vec.Hit{ID: id, Score: float64(vec.Dot32(q, ix.vec(id)))})
+		all = append(all, vec.Hit{ID: id, Score: score(ix.metric, q, ix.vec(id))})
 	}
 	slices.SortFunc(all, func(a, b vec.Hit) int {
 		if vec.Better(a, b) {
