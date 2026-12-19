@@ -65,6 +65,9 @@ func SplitBuilds(recs []Record, builds []S3Build) error {
 	return nil
 }
 
+// S3Datasets are the sets S3 timed, which D018's rule judges.
+var S3Datasets = []string{"glove-100-angular", "nytimes-256-angular", "yandex-200-cosine"}
+
 // D018's rule, fixed before S3's first timed pass, with its amendment, for
 // change Ck, build Bk against Bk−1.
 const (

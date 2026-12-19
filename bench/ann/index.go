@@ -50,20 +50,28 @@ func (s coderSearcher) Search(q []float32, k, ef int, out []int32) []int32 {
 	return out
 }
 
-// Build builds impl's graph over train on one goroutine and writes it to
-// path; it returns the file's SHA-256.
-func Build(impl string, train Matrix[float32], m, efc int, path string) (string, error) {
+// Build builds impl's graph over train for space on one goroutine and
+// writes it to path; it returns the file's SHA-256. vecindex writes an
+// angular graph with WriteTo, as before L2, and a euclidean one, which
+// WriteTo cannot hold, with WriteAligned.
+func Build(impl string, train Matrix[float32], m, efc int, space Space, path string) (string, error) {
 	var write func(io.Writer) error
 	switch impl {
 	case Vecindex:
-		ix, err := hnsw.Build(train.Data, train.Cols, hnsw.Config{M: m, EfConstruction: efc, Seed: 1, Workers: 1})
+		ix, err := hnsw.Build(train.Data, train.Cols, hnsw.Config{M: m, EfConstruction: efc, Seed: 1, Workers: 1, Metric: space.Metric})
 		if err != nil {
 			return "", err
 		}
 		write = func(w io.Writer) error { _, err := ix.WriteTo(w); return err }
+		if space.Metric != hnsw.InnerProduct {
+			write = func(w io.Writer) error { _, err := ix.WriteAligned(w); return err }
+		}
 	case Coder:
 		g := coder.NewGraph[int32]()
 		g.M, g.EfSearch, g.Rng = m, efc, rand.New(rand.NewSource(1))
+		if space.Metric == hnsw.L2 {
+			g.Distance = coder.EuclideanDistance
+		}
 		for i := range train.Rows {
 			g.Add(coder.MakeNode(int32(i), train.Row(i)))
 		}
@@ -89,7 +97,8 @@ func Build(impl string, train Matrix[float32], m, efc int, path string) (string,
 }
 
 // Load reads impl's graph from path; vecindex's needs the rows it was built
-// over, coder/hnsw's file holds them.
+// over, coder/hnsw's file holds them. A vecindex file written by
+// WriteAligned, which records its metric, is viewed in memory.
 func Load(impl string, train Matrix[float32], path string) (Searcher, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -99,7 +108,17 @@ func Load(impl string, train Matrix[float32], path string) (Searcher, error) {
 	r := bufio.NewReaderSize(f, 1<<20)
 	switch impl {
 	case Vecindex:
-		ix, err := hnsw.Read(r, train.Data, train.Cols)
+		read := func() (*hnsw.Index, error) { return hnsw.Read(r, train.Data, train.Cols) }
+		if magic, _ := r.Peek(len("vecindex-hnsw-")); string(magic) == "vecindex-hnsw-" {
+			read = func() (*hnsw.Index, error) {
+				b, err := io.ReadAll(r)
+				if err != nil {
+					return nil, err
+				}
+				return hnsw.View(b, train.Data, train.Cols)
+			}
+		}
+		ix, err := read()
 		if err != nil {
 			return nil, err
 		}

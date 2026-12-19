@@ -29,6 +29,7 @@ The ANN benchmark is the nested module `bench/` (D012); `go test ./...` at the r
 ```bash
 go test ./... && go vet ./...                           # its tests
 go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv   # what CI compares
+go run ./cmd/annbench ci -space euclidean -out ../bench-results/ann/ci-recall-l2.tsv   # and for L2
 go run ./cmd/annbench                                   # the commands: synth, truth, check, build, search, report, fetch, machine
 ANNBENCH=<annbench binary> OMP_NUM_THREADS=1 python -m pytest -q py   # the Python runner, in the env of py/conda-lock.txt
 ```

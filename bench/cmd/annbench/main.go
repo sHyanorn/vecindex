@@ -1,10 +1,12 @@
 // Command annbench runs the ANN benchmark of docs/BENCHMARKS.md for the Go
 // implementations and makes its tables and curves.
 //
-// A dataset directory holds matrix files: train.f32 and test.f32, unit
-// rows; truth-ids.i32 and truth-dist.f64, the exact neighbors of each
-// query; and, for a downloaded set, file-ids.i32, the neighbors the file
-// gives (py/convert.py writes it).
+// A dataset directory holds matrix files: train.f32 and test.f32, the rows
+// and queries, of unit length for an angular set; truth-ids.i32 and
+// truth-dist.f64, the exact neighbors of each query; and, for a downloaded
+// set, file-ids.i32, the neighbors the file gives, and space, the set's
+// distance, angular or euclidean (py/convert.py writes both; a directory
+// without space is angular).
 package main
 
 import (
@@ -40,7 +42,7 @@ commands:
   report     check records and write tables and curves
   fetch      download a dataset and check its SHA-256
   machine    print the machine record
-  ci         the CI check: vecindex's recalls on a synthetic set
+  ci         the CI check: vecindex's recalls on a synthetic set, angular or euclidean
   stream     run a streaming runbook with vecindex's mutable index, or build on its last live rows
   stream-truth  compute each search step's true neighbors of a runbook once, for stream -truth
   stream-ops  write a runbook's steps for py/stream.py
@@ -99,8 +101,12 @@ func synth(args []string) error {
 }
 
 // loadSet maps the rows and reads the queries of a dataset directory and
-// checks that both are unit rows, which also maps every page of the rows.
-func loadSet(dir string) (train, test ann.Matrix[float32], err error) {
+// checks both as its space wants them, unit rows for an angular set, which
+// also maps every page of the rows.
+func loadSet(dir string) (train, test ann.Matrix[float32], space ann.Space, err error) {
+	if space, err = ann.ReadSpace(dir); err != nil {
+		return
+	}
 	if train, err = ann.MapMatrix[float32](filepath.Join(dir, "train.f32")); err != nil {
 		return
 	}
@@ -111,11 +117,11 @@ func loadSet(dir string) (train, test ann.Matrix[float32], err error) {
 		err = fmt.Errorf("train has %d columns, test %d", train.Cols, test.Cols)
 		return
 	}
-	if err = ann.CheckUnit(train); err != nil {
+	if err = space.Check(train); err != nil {
 		err = fmt.Errorf("train: %w", err)
 		return
 	}
-	if err = ann.CheckUnit(test); err != nil {
+	if err = space.Check(test); err != nil {
 		err = fmt.Errorf("test: %w", err)
 	}
 	return
@@ -128,11 +134,11 @@ func truth(args []string) error {
 	workers := fs.Int("workers", 4, "goroutines")
 	fs.Parse(args)
 	runtime.GOMAXPROCS(*workers)
-	train, test, err := loadSet(*dir)
+	train, test, space, err := loadSet(*dir)
 	if err != nil {
 		return err
 	}
-	ids, ds := ann.Truth(train, test, *k, *workers)
+	ids, ds := ann.Truth(train, test, *k, *workers, space.Dist)
 	if err := ann.WriteMatrix(filepath.Join(*dir, "truth-ids.i32"), ids); err != nil {
 		return err
 	}
@@ -146,7 +152,7 @@ func check(args []string) error {
 	dir := fs.String("dir", "", "dataset directory")
 	k := fs.Int("k", 10, "neighbors checked per query")
 	fs.Parse(args)
-	train, test, err := loadSet(*dir)
+	train, test, space, err := loadSet(*dir)
 	if err != nil {
 		return err
 	}
@@ -159,7 +165,7 @@ func check(args []string) error {
 		return err
 	}
 	bad := 0
-	for i, c := range ann.Counts(train, test, td, fileIDs, *k) {
+	for i, c := range ann.Counts(train, test, td, fileIDs, *k, space.Dist) {
 		if c != *k {
 			if bad < 10 {
 				fmt.Printf("query %d: %d of the file's top %d within the recomputed distance\n", i, c, *k)
@@ -183,12 +189,12 @@ func build(args []string) error {
 	graph := fs.String("graph", "", "graph file to write")
 	fs.Parse(args)
 	runtime.GOMAXPROCS(1)
-	train, _, err := loadSet(*dir)
+	train, _, space, err := loadSet(*dir)
 	if err != nil {
 		return err
 	}
 	t0 := time.Now()
-	sum, err := ann.Build(*impl, train, *m, *efc, *graph)
+	sum, err := ann.Build(*impl, train, *m, *efc, space, *graph)
 	if err != nil {
 		return err
 	}
@@ -225,7 +231,7 @@ func search(args []string) error {
 		}
 		efList = append(efList, ef)
 	}
-	train, test, err := loadSet(*dir)
+	train, test, space, err := loadSet(*dir)
 	if err != nil {
 		return err
 	}
@@ -267,7 +273,7 @@ func search(args []string) error {
 		if r.Deterministic && p.Differ > 0 {
 			return checkFailed{fmt.Errorf("%s ef %d: %d calls after the first run returned other IDs than the first run", *impl, ef, p.Differ)}
 		}
-		counts := ann.Counts(train, test, td, p.IDs, *k)
+		counts := ann.Counts(train, test, td, p.IDs, *k, space.Dist)
 		r.Fill(p, ann.Recall(counts, *k))
 		if *dump != "" {
 			if err := dumpPass(fmt.Sprintf("%s.ef%d", *dump, ef), p.IDs, counts); err != nil {
@@ -383,11 +389,7 @@ func report(args []string) error {
 	}
 	tables := ann.Tables(points)
 	if builds != nil {
-		var datasets []string
-		for _, d := range ann.Datasets {
-			datasets = append(datasets, d.Name)
-		}
-		changes := ann.Judge(recs, points, builds, datasets)
+		changes := ann.Judge(recs, points, builds, ann.S3Datasets)
 		if *outcome {
 			fmt.Print(ann.SentinelMedians(recs, builds))
 			var again []string

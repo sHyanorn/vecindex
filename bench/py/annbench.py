@@ -50,14 +50,34 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def read_space(d):
+    """The set's distance from its space file, angular without one, as bench/ann/truth.go's ReadSpace."""
+    try:
+        with open(os.path.join(d, "space")) as f:
+            space = f.read().strip()
+    except FileNotFoundError:
+        return "angular"
+    if space not in ("angular", "euclidean"):
+        raise ValueError(f"{d}: space {space!r}, want angular or euclidean")
+    return space
+
+
 def load_set(d):
-    """Map the rows and read the queries, and check both are unit rows,
-    CHUNK rows at a time; the check maps every page of the rows."""
+    """Map the rows and read the queries, and check both as the set's space
+    wants them, CHUNK rows at a time: unit rows for an angular set, finite
+    values for a euclidean one. The check maps every page of the rows."""
+    space = read_space(d)
     train = matrix.read(os.path.join(d, "train.f32"), np.float32, mmap=True)
     test = matrix.read(os.path.join(d, "test.f32"), np.float32)
     for name, a in (("train", train), ("test", test)):
         for s in range(0, a.shape[0], CHUNK):
-            n = np.linalg.norm(np.asarray(a[s : s + CHUNK], dtype=np.float64), axis=1)
+            x = np.asarray(a[s : s + CHUNK], dtype=np.float64)
+            if space == "euclidean":
+                bad = np.flatnonzero(~np.isfinite(x).all(axis=1))
+                if bad.size:
+                    raise ValueError(f"{name} row {s + int(bad[0])} holds a NaN or infinite value")
+                continue
+            n = np.linalg.norm(x, axis=1)
             bad = np.flatnonzero(~(np.abs(n - 1) <= 1e-5))
             if bad.size:
                 i = int(bad[0])
@@ -66,9 +86,12 @@ def load_set(d):
 
 
 class Hnswlib:
-    """hnswlib's space cosine, as ann-benchmarks' wrapper calls it."""
+    """hnswlib's space cosine, or l2 for a euclidean set, as ann-benchmarks' wrapper calls it."""
 
     name = "hnswlib"
+
+    def __init__(self, space="angular"):
+        self.space = {"angular": "cosine", "euclidean": "l2"}[space]
 
     @staticmethod
     def version():
@@ -77,7 +100,7 @@ class Hnswlib:
     def build(self, train, m, efc, path):
         import hnswlib
 
-        p = hnswlib.Index(space="cosine", dim=train.shape[1])
+        p = hnswlib.Index(space=self.space, dim=train.shape[1])
         p.init_index(max_elements=train.shape[0], ef_construction=efc, M=m, random_seed=100)
         p.set_num_threads(1)
         p.add_items(train, np.arange(train.shape[0]), num_threads=1)
@@ -86,7 +109,7 @@ class Hnswlib:
     def load(self, train, path):
         import hnswlib
 
-        self.p = hnswlib.Index(space="cosine", dim=train.shape[1])
+        self.p = hnswlib.Index(space=self.space, dim=train.shape[1])
         self.p.load_index(path, max_elements=train.shape[0])
         self.p.set_num_threads(1)
         if self.p.get_current_count() != train.shape[0]:
@@ -100,9 +123,12 @@ class Hnswlib:
 
 
 class Faiss:
-    """faiss IndexHNSWFlat (L2 on the unit rows), as ann-benchmarks' wrapper builds it."""
+    """faiss IndexHNSWFlat (L2, on the unit rows of an angular set), as ann-benchmarks' wrapper builds it."""
 
     name = "faiss"
+
+    def __init__(self, space="angular"):
+        pass
 
     @staticmethod
     def version():
@@ -216,14 +242,16 @@ def timing(times, searched, batch):
     return total, searched / (total / 1e9), 0 if batch else nearest_rank(st, 50), 0 if batch else nearest_rank(st, 99)
 
 
-def counts(train, test, truth_dist, ids, k):
-    """Per-query counts by ann-benchmarks' get_recall_values, on distances
-    1 - inner product in float64, as bench/ann/truth.go's Dist."""
+def counts(train, test, truth_dist, ids, k, space="angular"):
+    """Per-query counts by ann-benchmarks' get_recall_values, on distances in
+    float64 as bench/ann/truth.go's: 1 - inner product (Dist), or for a
+    euclidean set the Euclidean distance (L2Dist)."""
     run = []
     for i in range(test.shape[0]):
         row = ids[i, :k]
         row = row[row >= 0]
-        run.append(1 - train[row].astype(np.float64) @ test[i].astype(np.float64))
+        x, q = train[row].astype(np.float64), test[i].astype(np.float64)
+        run.append(np.linalg.norm(x - q, axis=1) if space == "euclidean" else 1 - x @ q)
     return get_recall_values(truth_dist, run, k, knn_threshold)[2].astype(np.int64)
 
 
@@ -234,7 +262,7 @@ def nearest_rank(sorted_times, pct):
 
 def cmd_build(a):
     train, _ = load_set(a.dir)
-    impl = IMPLS[a.impl]()
+    impl = IMPLS[a.impl](read_space(a.dir))
     t0 = time.perf_counter()
     impl.build(train, a.m, a.efc, a.graph)
     print(json.dumps({"impl": a.impl, "version": impl.version(), "m": a.m, "ef_construction": a.efc, "rows": int(train.shape[0]),
@@ -247,7 +275,8 @@ def cmd_search(a):
     if truth.shape[1] < a.k:
         raise ValueError(f"truth holds {truth.shape[1]} neighbors per query, want at least {a.k}")
     efs = [int(e) for e in a.ef.split(",")]
-    impl = IMPLS[a.impl]()
+    space = read_space(a.dir)
+    impl = IMPLS[a.impl](space)
     impl.load(train, a.graph)
     graph = file_sha256(a.graph)
     impl.set_ef(efs[0])
@@ -257,7 +286,7 @@ def cmd_search(a):
             impl.set_ef(ef)
             start = now()
             ids, times, runs, sentinels = run_pass(impl, test, a.k, a.batch, a.min_pass)
-            c = counts(train, test, truth, ids, a.k)
+            c = counts(train, test, truth, ids, a.k, space)
             total, qps, p50, p99 = timing(times, test.shape[0] * runs, a.batch)
             rec = {
                 "lang": "python", "slot": a.slot, "impl": a.impl, "version": impl.version(), "dataset": a.dataset,

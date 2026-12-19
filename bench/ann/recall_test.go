@@ -39,18 +39,18 @@ func TestCountsByDistance(t *testing.T) {
 	copy(m.Row(5), m.Row(2)) // rows 2 and 5 tie
 	train, test := split(m, 100)
 	copy(test.Row(0), train.Row(2))
-	tids, td := Truth(train, test, 10, 1)
+	tids, td := Truth(train, test, 10, 1, Dist)
 	if tids.Row(0)[0] != 2 || tids.Row(0)[1] != 5 {
 		t.Fatalf("truth of query 0 starts %v", tids.Row(0)[:2])
 	}
 	ids := Matrix[int32]{Rows: 3, Cols: 10, Data: slices.Clone(tids.Data[:30])}
 	ids.Row(0)[0] = 5 // rank 0 returns the tied row twice
 	ids.Row(1)[9] = -1
-	got := Counts(train, test, td, ids, 1)
+	got := Counts(train, test, td, ids, 1, Dist)
 	if !slices.Equal(got, []int{1, 1, 1}) {
 		t.Errorf("k 1: %v, want [1 1 1]", got)
 	}
-	got = Counts(train, test, td, ids, 10)
+	got = Counts(train, test, td, ids, 10, Dist)
 	if !slices.Equal(got, []int{10, 9, 10}) {
 		t.Errorf("k 10: %v, want [10 9 10]", got)
 	}

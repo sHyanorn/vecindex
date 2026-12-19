@@ -161,16 +161,20 @@ def test_counts_equal_ann_benchmarks(synth, tmp_path):
 
 def fixture_hdf5(path, distance="angular", zero_rows=False):
     """An ann-benchmarks-style file: rows of varied length, neighbors by
-    cosine distance. With zero_rows, row 7 and query 3 have length 0, and
-    their distances are NaN, as in nytimes-256-angular."""
+    cosine distance, or by Euclidean distance for a euclidean file. With
+    zero_rows, row 7 and query 3 have length 0, and their cosine distances
+    are NaN, as in nytimes-256-angular."""
     rng = np.random.default_rng(5)
     train = (rng.standard_normal((500, 12)) * rng.uniform(0.5, 3, (500, 1))).astype(np.float32)
     test = (rng.standard_normal((20, 12)) * 2).astype(np.float32)
     if zero_rows:
         train[7], test[3] = 0, 0
-    with np.errstate(invalid="ignore"):  # the zero rows
-        un = train / np.linalg.norm(train, axis=1, keepdims=True)
-        d = 1 - (test / np.linalg.norm(test, axis=1, keepdims=True)) @ un.T
+    if distance == "euclidean":
+        d = np.linalg.norm(test.astype(np.float64)[:, None, :] - train.astype(np.float64)[None, :, :], axis=2)
+    else:
+        with np.errstate(invalid="ignore"):  # the zero rows
+            un = train / np.linalg.norm(train, axis=1, keepdims=True)
+            d = 1 - (test / np.linalg.norm(test, axis=1, keepdims=True)) @ un.T
     nb = np.argsort(d, axis=1, kind="stable")[:, :100]  # NaN sorts last
     with h5py.File(path, "w") as f:
         f.attrs["distance"] = distance
@@ -224,9 +228,44 @@ def test_convert_drops_zero_rows(tmp_path):
     assert go("check", "-dir", out).returncode != 0
 
 
+@needs_go
+@pytest.mark.parametrize("impl", sorted(annbench.IMPLS))
+def test_convert_euclidean(tmp_path, impl):
+    """A euclidean file converts to its own rows, a row of length 0
+    included, and passes `annbench check`; with ef at least the row count,
+    each Python comparator returns the exact top 10 by Euclidean distance,
+    all of them counted, and an angular check of the same rows fails."""
+    src = str(tmp_path / "x.hdf5")
+    fixture_hdf5(src, distance="euclidean", zero_rows=True)
+    out = str(tmp_path / "out")
+    convert.convert(src, out)
+    train, test = annbench.load_set(out)
+    with h5py.File(src) as f:
+        assert np.array_equal(train, f["train"][:]) and np.array_equal(test, f["test"][:])
+    assert annbench.read_space(out) == "euclidean"
+    assert go("truth", "-dir", out, "-k", "100", "-workers", "2").returncode == 0
+    r = go("check", "-dir", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "20 of 20 queries" in r.stdout
+    truth = matrix.read(os.path.join(out, "truth-ids.i32"), np.int32)[:, :10]
+    ix = annbench.IMPLS[impl]("euclidean")
+    graph = str(tmp_path / "g")
+    ix.build(train, 16, 100, graph)
+    ix.load(train, graph)
+    ix.set_ef(500)
+    got = np.vstack([ix.search(test[i : i + 1], 10) for i in range(test.shape[0])]).astype(np.int32)
+    assert np.array_equal(got, truth)
+    dist = matrix.read(os.path.join(out, "truth-dist.f64"), np.float64)
+    assert annbench.counts(train, test, dist, got, 10, "euclidean").tolist() == [10] * 20
+    with open(os.path.join(out, "space"), "w") as f:
+        f.write("angular\n")
+    with pytest.raises(ValueError, match="unit length"):
+        annbench.load_set(out)
+
+
 def test_convert_refuses(tmp_path):
     src = str(tmp_path / "x.hdf5")
-    fixture_hdf5(src, distance="euclidean")
+    fixture_hdf5(src, distance="hamming")
     with pytest.raises(ValueError, match="distance"):
         convert.convert(src, str(tmp_path / "out"))
     fixture_hdf5(src, zero_rows=True)

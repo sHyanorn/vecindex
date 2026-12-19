@@ -7,17 +7,17 @@ const Epsilon = 1e-3
 
 // Counts returns per query how many of the first k IDs in ids lie within
 // the query's k-th true distance plus Epsilon, the distance computed by
-// Dist from the rows; ann-benchmarks' get_recall_values counts the same
+// dist from the rows; ann-benchmarks' get_recall_values counts the same
 // way. ids holds at least k columns, -1 where a search returned fewer;
-// truth holds each query's true distances, nearest first, at least k.
-func Counts(train, test Matrix[float32], truth Matrix[float64], ids Matrix[int32], k int) []int {
+// truth holds each query's true distances by dist, nearest first, at least k.
+func Counts(train, test Matrix[float32], truth Matrix[float64], ids Matrix[int32], k int, dist func(a, b []float32) float64) []int {
 	out := make([]int, test.Rows)
 	d := make([]float64, 0, k)
 	for i := range test.Rows {
 		d = d[:0]
 		for _, id := range ids.Row(i)[:k] {
 			if id >= 0 {
-				d = append(d, Dist(test.Row(i), train.Row(int(id))))
+				d = append(d, dist(test.Row(i), train.Row(int(id))))
 			}
 		}
 		out[i] = countWithin(d, truth.Row(i), k)

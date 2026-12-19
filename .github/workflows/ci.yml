@@ -34,7 +34,8 @@ jobs:
         run: go test -run '^$' -bench . -benchtime 1x ./...
 
   # The ANN benchmark's nested module (docs/DECISIONS.md D012): its tests, and
-  # vecindex's recall on a synthetic set equal to the committed file.
+  # vecindex's recall on synthetic sets equal to the committed files, by inner
+  # product on unit rows and by L2 on the same values unscaled (D029).
   bench:
     runs-on: ubuntu-latest
     defaults:
@@ -50,10 +51,11 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
-      - name: Recall on the synthetic set
+      - name: Recall on the synthetic sets
         run: |
           go run ./cmd/annbench ci -out ../bench-results/ann/ci-recall.tsv
-          git diff --exit-code ../bench-results/ann/ci-recall.tsv
+          go run ./cmd/annbench ci -space euclidean -out ../bench-results/ann/ci-recall-l2.tsv
+          git diff --exit-code ../bench-results/ann/ci-recall.tsv ../bench-results/ann/ci-recall-l2.tsv
       # The mutable index over a synthetic runbook (docs/DECISIONS.md D020):
       # each search step's recall and IDs, with vec's AVX2 assembly and its Go code.
       - name: Recall over a synthetic runbook

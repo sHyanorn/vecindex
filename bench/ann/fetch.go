@@ -22,6 +22,7 @@ var Datasets = []Dataset{
 	{"glove-100-angular", "https://ann-benchmarks.com/glove-100-angular.hdf5", 485413888},
 	{"nytimes-256-angular", "https://ann-benchmarks.com/nytimes-256-angular.hdf5", 315208288},
 	{"yandex-200-cosine", "https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/yandex-200-cosine.hdf5", 2002416192},
+	{"sift-128-euclidean", "https://ann-benchmarks.com/sift-128-euclidean.hdf5", 525128288}, // L2 (D029); ANN_SIFT1M, CC0
 }
 
 // ReadSums reads a sha256sum-style file: per line a hex SHA-256, two
