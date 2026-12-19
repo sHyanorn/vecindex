@@ -1,0 +1,11 @@
+# 2026-12-19T17:23:56Z go1.27.3 GOMAXPROCS 4, ann.Synth(100000, 100, 1), M 16, efConstruction 200, capacity 110000, Build on 4 goroutines
+rep	step	wall_s	cpu_s	load1_before	load1_after
+1	Build	64.249	43.203	17.76	21.53
+1	NewMutableFrom	0.131	0.037	21.53	21.53
+1	Insert per row	70.246	40.622	21.53	24.07
+2	Insert per row	63.623	38.834	24.07	20.80
+2	Build	49.374	38.538	20.80	18.61
+2	NewMutableFrom	0.115	0.036	18.61	18.61
+3	Build	60.499	40.660	18.61	20.66
+3	NewMutableFrom	0.072	0.025	20.66	20.66
+3	Insert per row	53.253	37.699	20.66	17.02
