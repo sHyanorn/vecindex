@@ -144,6 +144,20 @@ func TestViewRejects(t *testing.T) {
 	saved := file.Bytes()
 	corrupt := slices.Clone(saved)
 	corrupt[len(corrupt)-1] = 200 // the last node's level, above the cap
+	// The same graph with node 0's first link on layer 0 pointing at itself.
+	own, err := Read(bytes.NewReader(old.Bytes()), loose.data, loose.dim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := own.list(0, 0); l[0] == 0 {
+		t.Fatal("node 0 has no links on layer 0")
+	} else {
+		l[1] = 0
+	}
+	var selfLinked bytes.Buffer
+	if _, err := own.WriteAligned(&selfLinked); err != nil {
+		t.Fatal(err)
+	}
 	// n, dim, M, Mmax0, efConstruction, entry, top, len(upper) and the
 	// rows' CRC-32, where n times dim wraps around to the 8 values of the
 	// data.
@@ -160,6 +174,7 @@ func TestViewRejects(t *testing.T) {
 		"truncated":            {saved[:len(saved)-1], loose.data, loose.dim, "bytes, want"},
 		"trailing":             {append(slices.Clone(saved), 0), loose.data, loose.dim, "bytes, want"},
 		"corrupt":              {corrupt, loose.data, loose.dim, "level"},
+		"linked to itself":     {selfLinked.Bytes(), loose.data, loose.dim, "links to itself"},
 		"in WriteTo's format":  {old.Bytes(), loose.data, loose.dim, "magic"},
 		"without a header":     {saved[:40], loose.data, loose.dim, "no header"},
 		"data of another size": {saved, loose.data[:len(loose.data)-loose.dim], loose.dim, "rows"},
