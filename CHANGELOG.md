@@ -8,8 +8,8 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 - `Config.Metric`: `L2` links and searches a graph by Euclidean distance, and each hit scores minus its squared distance, so the nearest row comes first; the zero value, `InnerProduct`, searches and saves as before (D029).
 - `vec.L2Sq32(a, b)` and `vec.L2Sq32Rows(q, data, ids, out)`, the squared Euclidean distance in float32 summed in `Dot32`'s order, in Go and in AVX2 assembly with the same result to the bit (D029).
-- `WriteAligned` saves an L2 graph as `vecindex-hnsw-4` and `Mutable.WriteTo` an L2 index as `vecindex-mutable-2`, each with the metric; `View` and `ReadMutable` read them back, and v0.9.0 and earlier refuse them. `WriteTo` returns an error for an L2 graph, since its pinned format has no room for the metric (D029).
-- `bench/` takes euclidean datasets: `annbench fetch` knows sift-128-euclidean, `py/convert.py` keeps a euclidean file's rows as they are, the truth and the recall use the Euclidean distance in float64, hnswlib gets its space `l2`, and CI requires the recall on a synthetic euclidean set, `bench-results/ann/ci-recall-l2.tsv` (D029).
+- `WriteAligned` saves an L2 graph as `vecindex-hnsw-4` and `Mutable.WriteTo` an L2 index as `vecindex-mutable-2`, each with the metric; `View` and `ReadMutable` read them back, refusing one whose header names another metric, and v0.9.0 and earlier refuse them. `WriteTo` returns an error for an L2 graph, since its pinned format has no room for the metric (D029).
+- `bench/` takes euclidean datasets: `annbench fetch` knows sift-128-euclidean, `py/convert.py` keeps a euclidean file's rows as they are, the truth and the recall use the Euclidean distance in float64, hnswlib gets its space `l2`, and CI requires the recall on a synthetic euclidean set, `bench-results/ann/ci-recall-l2.tsv`; the streaming and cycle runs, which score by inner product, refuse a euclidean set (D029).
 
 ## [0.9.0] - 2026-12-19
 

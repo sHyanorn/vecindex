@@ -1,7 +1,8 @@
 #!/bin/bash
-# S4's timed slot (D029), on S3's laptop under S3's protocol (docs/BENCHMARKS.md, D018): vecindex's L2
-# graphs against hnswlib's space l2 on sift-128-euclidean, and this commit's inner-product search (BL)
-# against S3's B2 on glove-100-angular's S1 graphs. W is the work directory, outside any git repository.
+# S4's timed slot (D029; its rule is D030), on S3's laptop under S3's protocol (docs/BENCHMARKS.md,
+# D018): vecindex's L2 graphs against hnswlib's space l2 on sift-128-euclidean, and this commit's
+# inner-product search (BL) against S3's B2 on glove-100-angular's S1 graphs. W is the work directory,
+# outside any git repository.
 #
 #   W=<dir> DATA=<dir> GRAPHS=<dir> PY=<python> bash s4-slot.sh prep <tree tar> <B2 tar> <S3 tree tar>
 #   W=<dir> DATA=<dir> GRAPHS=<dir> PY=<python> [CPU=2] [CAP=<s>] [DRY=1] bash <W>/src/bench/s4-slot.sh run
