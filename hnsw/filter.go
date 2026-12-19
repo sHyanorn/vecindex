@@ -19,15 +19,15 @@ func filterLimit(n, ef, m int) int {
 	return int(math.Sqrt(float64(n) * float64(ef) * float64(m)))
 }
 
-// SearchFiltered returns the k nodes of allowed with the highest inner
-// product with q, best first, ties to the lower ID. allowed lists node IDs
-// in increasing order. When it holds at most sqrt(n·max(ef, k)·M) IDs, n
-// the node count and M the graph's, SearchFiltered computes the inner
-// product of q with each allowed row and returns their exact top k, and
-// ef has no effect; otherwise it returns what Search(q, k, ef, skip)
-// returns, skip true for the nodes not in allowed (D024). It returns nil
-// for an empty index or k <= 0; otherwise it panics if q does not have the
-// index's dimension or allowed is not increasing IDs of nodes.
+// SearchFiltered returns the k nodes of allowed with the highest score for
+// q, as Search scores them, best first, ties to the lower ID. allowed lists
+// node IDs in increasing order. When it holds at most sqrt(n·max(ef, k)·M)
+// IDs, n the node count and M the graph's, SearchFiltered scores q against
+// each allowed row and returns their exact top k, and ef has no effect;
+// otherwise it returns what Search(q, k, ef, skip) returns, skip true for
+// the nodes not in allowed (D024). It returns nil for an empty index or
+// k <= 0; otherwise it panics if q does not have the index's dimension or
+// allowed is not increasing IDs of nodes.
 func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
 	if x.n == 0 || k <= 0 {
 		return nil
@@ -64,10 +64,10 @@ func checkIncreasing(ids []int32) {
 	}
 }
 
-// scan returns the k of ids with the highest inner product with q, best
-// first, ties to the lower ID, computing the products in one call to
-// vec.Dot32Rows. It marks each of ids visited on s, as searchLayer marks
-// the nodes whose products it computes, so that tests count both alike.
+// scan returns the k of ids with the highest score for q, best first, ties
+// to the lower ID, computing the scores in one call to dots. It marks each
+// of ids visited on s, as searchLayer marks the nodes it scores, so that
+// tests count both alike.
 func (x *Index) scan(s *searcher, q []float32, k int, ids []int32) []vec.Hit {
 	s.nextEpoch()
 	s.res = s.res[:0]
@@ -102,14 +102,15 @@ func best(s *searcher, k int) []vec.Hit {
 }
 
 // SearchFiltered returns the k live labels of allowed whose rows have the
-// highest inner product with q, best first, ties to the lower slot.
-// allowed lists labels in increasing order; labels not live are left out
-// but count toward the limit. Index.SearchFiltered's rule applies with n
-// the nodes in the graph, live and deleted: up to the limit it scores the
-// rows of the live labels of allowed, otherwise it returns what Search(q,
-// k, ef, skip) returns, skip true for the labels not in allowed (D024). It
-// returns nil when no label is live or k <= 0; otherwise it panics if q
-// does not have the index's dimension or allowed is not increasing.
+// highest score for q, as Index.Search scores them, best first, ties to the
+// lower slot. allowed lists labels in increasing order; labels not live are
+// left out but count toward the limit. Index.SearchFiltered's rule applies
+// with n the nodes in the graph, live and deleted: up to the limit it
+// scores the rows of the live labels of allowed, otherwise it returns what
+// Search(q, k, ef, skip) returns, skip true for the labels not in allowed
+// (D024). It returns nil when no label is live or k <= 0; otherwise it
+// panics if q does not have the index's dimension or allowed is not
+// increasing.
 func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

@@ -6,13 +6,13 @@ import (
 	"github.com/sHyanorn/vecindex/vec"
 )
 
-// SearchFunc searches the graph with dist in place of the float32 inner
-// product: dist(i) is the distance from the query to node i, smaller is
-// closer, computed by the caller, for example from codes of the rows. It
-// returns the up to ef nodes of the layer-0 result list, nearest first,
-// ties to the lower ID, each with Score -dist. Nodes for which skip returns
-// true are traversed but not returned; skip may be nil. dist must not
-// return NaN, which would break the order of the search's heaps.
+// SearchFunc searches the graph with dist in place of the index's Metric:
+// dist(i) is the distance from the query to node i, smaller is closer,
+// computed by the caller, for example from codes of the rows. It returns
+// the up to ef nodes of the layer-0 result list, nearest first, ties to
+// the lower ID, each with Score -dist. Nodes for which skip returns true
+// are traversed but not returned; skip may be nil. dist must not return
+// NaN, which would break the order of the search's heaps.
 //
 // With ef at least the node count the result list never fills before the
 // search ends, so every node reachable on layer 0 from where the layer-0

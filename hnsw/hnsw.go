@@ -1,7 +1,7 @@
 // Package hnsw is a hierarchical navigable small world graph (Malkov and
-// Yashunin, arXiv:1603.09320) over float32 vectors, searched by inner
-// product. It comes from github.com/sHyanorn/recserve at commit 35a47a2;
-// docs/DECISIONS.md records the design.
+// Yashunin, arXiv:1603.09320) over float32 vectors, linked and searched by
+// the Metric its Config names. It comes from github.com/sHyanorn/recserve at
+// commit 35a47a2; docs/DECISIONS.md records the design.
 //
 // Node i is row i of the vector array the index is built over. Neighbor
 // lists live in flat int32 arrays, so the garbage collector has no pointers
