@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -264,14 +265,20 @@ func TestReadMutableRejects(t *testing.T) {
 		binary.LittleEndian.PutUint64(b[len(mutableMagic)+8*k:], uint64(v))
 		return withCRC(b)
 	}
+	// Slots whose rows hold more values than a 32-bit int counts are refused
+	// before the file is read on; with a 64-bit int the file ends first.
+	beyondInt := "EOF"
+	if strconv.IntSize == 32 {
+		beyondInt = "slots"
+	}
 	for name, c := range map[string]struct {
 		b    []byte
 		want string
 	}{
 		"one more slot":           {field(0, smallCap+1), "EOF"},
-		"2^31-1 slots":            {field(0, 1<<31-1), "EOF"},
+		"2^31-1 slots":            {field(0, 1<<31-1), beyondInt},
 		"2^31 slots":              {field(0, 1<<31), "slots"},
-		"rows of 2^40 values":     {field(1, 1<<40), "EOF"},
+		"rows of 2^40 values":     {field(1, 1<<40), beyondInt},
 		"wrapping rows":           {field(1, 1<<62), "slots"},
 		"len(upper) of 2^40":      {field(7, 1<<40), "out of range"},
 		"len(upper) one more":     {field(7, int64(binary.LittleEndian.Uint64(saved[len(mutableMagic)+8*7:]))+1), "EOF"},

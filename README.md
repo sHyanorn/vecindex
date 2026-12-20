@@ -209,7 +209,7 @@ go test -run '^$' -bench . -benchmem ./vec
 test -z "$(gofmt -l .)" && go vet ./...
 ```
 
-CI's test job runs on amd64 and arm64, each with Go 1.27.3, the toolchain go.mod names, and with Go 1.26: gofmt, go vet, the race tests, the tests once more on amd64 with AVX2 off, and each benchmark once. The bench job requires vecindex's recall and returned IDs at each ef on a synthetic angular set and a synthetic euclidean one, `bench-results/ann/ci-recall.tsv` and `ci-recall-l2.tsv`, and of each search step of a synthetic streaming runbook, `bench-results/ann/ci-stream.tsv`, to stay as committed (D012, D020, D029).
+CI's test job runs on Linux on amd64 and arm64, macOS on arm64 and Windows on amd64, each with Go 1.27.3, the toolchain go.mod names, and with Go 1.26: gofmt, go vet, the race tests, the tests once more on amd64 with AVX2 off, and each benchmark once. The bench job requires vecindex's recall and returned IDs at each ef on a synthetic angular set and a synthetic euclidean one, `bench-results/ann/ci-recall.tsv` and `ci-recall-l2.tsv`, and of each search step of a synthetic streaming runbook, `bench-results/ann/ci-stream.tsv`, to stay as committed (D012, D020, D029).
 
 ## Speed
 

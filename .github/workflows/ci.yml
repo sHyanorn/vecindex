@@ -9,11 +9,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # amd64 runs vec's AVX2 assembly, arm64 its Go code.
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        # amd64 runs vec's AVX2 assembly, arm64 its Go code: Linux on both,
+        # macOS on arm64 and Windows on amd64.
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
         # go.mod's toolchain line, and the oldest Go its go line allows (D005).
         go: [go.mod, '1.26']
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0

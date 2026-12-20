@@ -1,0 +1,3 @@
+# No line-ending conversion on checkout: gofmt and the README test read
+# the files as committed, on Windows too.
+* -text

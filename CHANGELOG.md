@@ -26,6 +26,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - README's limits give the searches beside an `Insert`, the memory and growth of a `Mutable`, its labels and its file one item each, the searches first, where one item held them all with the searches last.
 - README splits four long items one topic an item, with the same sentences: what `View` needs of a buffer and what it checks, the insert tests and `TestInsertLinksItsListsBeforeOthersLinkToIt`, the L2 tests, and the repair's limits, where the recall lost by deleting rows and inserting them again is an item of its own.
 - README's section on what the tests pin is a list with an item per area, where it was one paragraph, and gives the cases that `TestInsertLinksItsListsBeforeOthersLinkToIt`, `TestViewRejects` and `TestMutableCheckCatches` add.
+- CI's test job runs on macOS on arm64 and Windows on amd64 too, with the race tests, where it ran on Linux only; `.gitattributes` turns off line-ending conversion, so gofmt and the README test see the files as committed on Windows. `TestReadMutableRejects` expects the error of a 32-bit int where a file's slots hold more values than one counts, so it passes with `GOARCH=386`.
 - The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
 
 ### Fixed
