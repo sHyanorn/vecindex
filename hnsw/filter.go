@@ -114,7 +114,8 @@ func best(s *searcher, k int) []vec.Hit {
 func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	if len(m.slot) == 0 || k <= 0 {
+	live := m.live()
+	if live == 0 || k <= 0 {
 		return nil
 	}
 	x := m.x
@@ -124,7 +125,7 @@ func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.
 	checkIncreasing(allowed)
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return m.searchFiltered(s, q, k, ef, allowed, filterLimit(len(m.slot)+m.ndel, max(ef, k), x.m))
+	return m.searchFiltered(s, q, k, ef, allowed, filterLimit(live+m.ndel, max(ef, k), x.m))
 }
 
 // searchFiltered is SearchFiltered on s, scanning up to limit allowed labels.
@@ -132,11 +133,13 @@ func (m *Mutable) searchFiltered(s *searcher, q []float32, k, ef int, allowed []
 	var hits []vec.Hit
 	if len(allowed) <= limit {
 		s.ids = s.ids[:0]
+		m.smu.RLock()
 		for _, l := range allowed {
 			if i, ok := m.slot[l]; ok {
 				s.ids = append(s.ids, i)
 			}
 		}
+		m.smu.RUnlock()
 		hits = m.x.scan(s, q, k, s.ids)
 	} else {
 		hits = m.x.search(s, q, k, ef, func(i int32) bool {

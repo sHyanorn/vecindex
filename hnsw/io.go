@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"sync/atomic"
 	"unsafe"
 )
 
@@ -307,8 +308,10 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // back. It holds the read lock, as Search does, while it copies the rows,
 // the links and the slots' state, and writes the copy after releasing it,
 // so searches and a repair's computation run meanwhile, and inserts,
-// deletes and the swaps of a repair or a Grow wait only for the copy.
+// deletes and the swaps of a repair or a Grow wait only for the copy. The
+// copy waits for an insert.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
+	m.lmu.RLock()
 	m.mu.RLock()
 	x := m.x
 	// The levels and upper offsets never change in place: Grow replaces them.
@@ -328,6 +331,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 		}
 	}
 	m.mu.RUnlock()
+	m.lmu.RUnlock()
 	h := crc32.NewIEEE()
 	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
 	if err != nil {
@@ -422,6 +426,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		workers: max(1, workers),
 		s:       x.newSearcher(),
 	}
+	m.s.writer = true
 	for i, k := range marks {
 		switch {
 		case k == 1:
@@ -438,6 +443,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	}
 	slices.Reverse(m.free)
 	x.pool.New = func() any { return x.newSearcher() }
+	x.vers = make([]atomic.Uint32, n)
 	if err := checkRows(x.data, x.dim); err != nil {
 		return nil, err
 	}

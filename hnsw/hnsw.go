@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -73,8 +74,18 @@ type Index struct {
 
 	locks  []sync.Mutex // per node, during a parallel build only
 	global sync.Mutex   // during a parallel build: guards entry and top
-	pool   sync.Pool    // *searcher
-	mut    mutation
+	// vers holds, per node of a Mutable's index, a version that connect
+	// increments before and after it changes the node's list, so a search
+	// that reads the same even version before and after copying a list has
+	// copied a list that no insert changed meanwhile. This holds with one
+	// writer at a time, which the Mutable's wmu ensures: two writers of a
+	// node could leave its version even while both change the list.
+	vers []atomic.Uint32
+	pool sync.Pool // *searcher
+	mut  mutation
+
+	midWrite func(e int32, layer int) // called by connect between its first increment of e's version and its writes, for the tests that park an insert there
+	midRead  func(i int32, layer int) // called by a search between reading i's version and copying its list, for the test that parks one there
 }
 
 // mutation breaks the algorithm on purpose, for tests that must catch it.
@@ -282,8 +293,29 @@ func (x *Index) list(i int32, layer int) []int32 {
 }
 
 // neighbors returns node i's links on layer. During a parallel build it
-// copies them under the node's lock into s.nb.
+// copies them under the node's lock into s.nb. A search of a Mutable's
+// index copies them into s.nb until it reads the node's version even and
+// unchanged around the copy; the Mutable's insert, their only writer, reads
+// them in place.
 func (x *Index) neighbors(s *searcher, i int32, layer int) []int32 {
+	if x.vers != nil && !s.writer {
+		for {
+			v := x.vers[i].Load()
+			if x.midRead != nil {
+				x.midRead(i, layer)
+			}
+			l := x.list(i, layer)
+			nb := s.nb[:0]
+			for k := range min(int(atomic.LoadInt32(&l[0])), len(l)-1) {
+				nb = append(nb, atomic.LoadInt32(&l[1+k]))
+			}
+			s.nb = nb
+			if v&1 == 0 && x.vers[i].Load() == v {
+				return nb
+			}
+			runtime.Gosched()
+		}
+	}
 	if x.locks == nil {
 		l := x.list(i, layer)
 		return l[1 : 1+l[0]]
@@ -311,6 +343,7 @@ type searcher struct {
 	ids2    []int32
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
+	writer  bool      // a Mutable's insert, which reads the lists in place
 }
 
 func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
@@ -490,14 +523,21 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 		x.locks[e].Lock()
 		defer x.locks[e].Unlock()
 	}
+	if x.vers != nil {
+		x.vers[e].Add(1)
+		defer x.vers[e].Add(1)
+		if x.midWrite != nil {
+			x.midWrite(e, layer)
+		}
+	}
 	l := x.list(e, layer)
 	limit := x.capacity(layer)
 	s.ids2 = s.ids2[:0]
 	for _, j := range add {
 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
 			if int(l[0]) < limit {
-				l[1+l[0]] = j
-				l[0]++
+				x.set(l, 1+int(l[0]), j)
+				x.set(l, 0, l[0]+1)
 			} else {
 				s.ids2 = append(s.ids2, j)
 			}
@@ -513,9 +553,19 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
-	l[0] = int32(len(s.ovSel))
+	x.set(l, 0, int32(len(s.ovSel)))
 	for k, it := range s.ovSel {
-		l[1+k] = it.id
+		x.set(l, 1+k, it.id)
+	}
+}
+
+// set writes v at l[k], atomically in a Mutable's index, whose searches
+// copy the lists while an insert changes them.
+func (x *Index) set(l []int32, k int, v int32) {
+	if x.vers != nil {
+		atomic.StoreInt32(&l[k], v)
+	} else {
+		l[k] = v
 	}
 }
 

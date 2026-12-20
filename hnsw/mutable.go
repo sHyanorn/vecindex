@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -21,17 +22,32 @@ import (
 // slots, which later inserts take (D021).
 //
 // Inserts, deletes, repairs and Grow run one at a time. Searches, saves and
-// the methods that read the index run concurrently with each other, and
-// with a repair or a Grow until it swaps in its new arrays; inserts,
-// deletes and those swaps wait for running readers and hold new ones.
+// the methods that read the index run concurrently with each other, with
+// an insert, and with a repair or a Grow until it swaps in its new arrays.
+// Deletes, those swaps and an insert whose row becomes the entry point wait
+// for running readers and hold new ones; a save, Check and Unreachable wait
+// for an insert. An insert changes a node's lists between two increments of
+// the node's version, and a search copies a list again until it reads the
+// same even version before and after the copy.
 type Mutable struct {
 	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
-	// and Grow.
+	// and Grow. Keeping them to one at a time makes the versions of the
+	// graph's lists sound.
 	wmu sync.Mutex
+	// lmu is held by Insert, and read-held by WriteTo's copy, Check and
+	// Unreachable, which read the whole graph. It is taken after wmu and
+	// before mu.
+	lmu sync.RWMutex
 	// mu is held by a writer to change the fields below, and read-held by
 	// Search, SearchFiltered, WriteTo's copy, Vector, Labels, Len,
-	// Deleted, Cap, Dim, Metric, Unreachable and Check.
+	// Deleted, Cap, Dim, Metric, Unreachable and Check. Insert holds it
+	// only for a row that becomes the entry point: otherwise it changes
+	// used, free, freed, its slot's row and label and the graph's lists
+	// holding lmu, and slot holding smu.
 	mu sync.RWMutex
+	// smu is held by Insert and Delete to change slot, and read-held by
+	// the methods that read slot without lmu. It is taken after mu.
+	smu sync.RWMutex
 
 	x       *Index          // n is the capacity; data is the mutable's own copy
 	used    int             // slots 0 to used-1 hold rows
@@ -48,6 +64,7 @@ type Mutable struct {
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
 
 	beforeWrite func() // called by a repair between computing its new arrays and swapping them in, for the tests that park one there and time the swap
+	beforeLink  func() // called by an insert between making its label live and linking its row, for the test that parks one there
 }
 
 // NewMutable returns an empty index of capacity slots for rows of dim
@@ -74,6 +91,9 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 		return nil, err
 	}
 	x.pool.New = func() any { return x.newSearcher() }
+	x.vers = make([]atomic.Uint32, capacity)
+	s := x.newSearcher()
+	s.writer = true
 	return &Mutable{
 		x:       x,
 		label:   make([]int32, capacity),
@@ -83,7 +103,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 		share:   0.1,
 		workers: max(1, cfg.Workers),
 		seed:    cfg.Seed,
-		s:       x.newSearcher(),
+		s:       s,
 	}, nil
 }
 
@@ -203,6 +223,13 @@ func (m *Mutable) SetRepairShare(share float64) {
 // inserted again, into another slot.
 // With no slot left it repairs the graph if any node is deleted, and
 // returns an error if none is.
+// Searches and the methods that read labels and rows run while Insert
+// takes the slot and links the row: they find the label once its row is
+// copied, and may or may not reach its node through the graph until Insert
+// returns, each list as it was before or after the insert changed it. The
+// first row and a row whose level is above the graph's top level become
+// the entry point, and searches wait while Insert links them. A save,
+// Check and Unreachable wait for the whole insert.
 func (m *Mutable) Insert(label int32, v []float32) error {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
@@ -222,8 +249,8 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		}
 		m.repair()
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	m.lmu.Lock()
+	defer m.lmu.Unlock()
 	var i int32
 	if n := len(m.free); n > 0 {
 		i, m.free = m.free[n-1], m.free[:n-1]
@@ -232,14 +259,31 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		i = int32(m.used)
 		m.used++
 	}
+	// No list links to slot i yet: a search reads its row and label after
+	// reading a link to it, or its slot under smu.
 	copy(x.vec(i), v)
-	if len(m.slot)+m.ndel == 0 {
-		x.entry, x.top = i, int(x.levels[i]) // as Build starts
-	} else {
-		x.insert(m.s, i)
-	}
 	m.label[i] = label
+	if first := len(m.slot)+m.ndel == 0; first || int(x.levels[i]) > x.top {
+		// Searches read the entry point and the top level under mu.
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if first {
+			x.entry, x.top = i, int(x.levels[i]) // as Build starts
+		} else {
+			x.insert(m.s, i)
+		}
+		m.smu.Lock()
+		m.slot[label] = i
+		m.smu.Unlock()
+		return nil
+	}
+	m.smu.Lock()
 	m.slot[label] = i
+	m.smu.Unlock()
+	if m.beforeLink != nil {
+		m.beforeLink()
+	}
+	x.insert(m.s, i)
 	return nil
 }
 
@@ -254,7 +298,9 @@ func (m *Mutable) Delete(label int32) error {
 		return fmt.Errorf("hnsw: label %d is not in the index", label)
 	}
 	m.mu.Lock()
+	m.smu.Lock()
 	delete(m.slot, label)
+	m.smu.Unlock()
 	m.deleted[i] = true
 	m.ndel++
 	m.mu.Unlock()
@@ -393,7 +439,7 @@ func (m *Mutable) repair() {
 func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []vec.Hit {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	if len(m.slot) == 0 || k <= 0 {
+	if m.live() == 0 || k <= 0 {
 		return nil
 	}
 	var drop func(int32) bool
@@ -416,6 +462,13 @@ func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []
 func (m *Mutable) Len() int {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	return m.live()
+}
+
+// live returns the number of live labels; the caller holds mu or lmu.
+func (m *Mutable) live() int {
+	m.smu.RLock()
+	defer m.smu.RUnlock()
 	return len(m.slot)
 }
 
@@ -431,7 +484,9 @@ func (m *Mutable) Deleted() int {
 func (m *Mutable) Vector(label int32) ([]float32, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	m.smu.RLock()
 	i, ok := m.slot[label]
+	m.smu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("hnsw: label %d is not in the index", label)
 	}
@@ -443,6 +498,8 @@ func (m *Mutable) Vector(label int32) ([]float32, error) {
 func (m *Mutable) Labels() []int32 {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	m.smu.RLock()
+	defer m.smu.RUnlock()
 	return slices.Sorted(maps.Keys(m.slot))
 }
 
@@ -469,8 +526,10 @@ func (m *Mutable) Metric() Metric {
 
 // Unreachable returns the number of live nodes that a search cannot
 // return: those not reached on layer 0 from the entry point, through
-// deleted nodes too, which searches go through.
+// deleted nodes too, which searches go through. It waits for an insert.
 func (m *Mutable) Unreachable() int {
+	m.lmu.RLock()
+	defer m.lmu.RUnlock()
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if len(m.slot) == 0 {
@@ -491,14 +550,22 @@ func (m *Mutable) Unreachable() int {
 // the slot layout covers them all; that the entry point is a node of the
 // graph's top level; that the free list holds the freed slots; and that
 // the live labels map one to one to the used slots neither deleted nor
-// freed.
+// freed. It waits for an insert, and verifies that no node's version is
+// left odd.
 func (m *Mutable) Check() error {
+	m.lmu.RLock()
+	defer m.lmu.RUnlock()
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	x := m.x
 	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
-		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
+		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.vers) != x.n {
 		return errors.New("hnsw: array sizes do not match the capacity")
+	}
+	for i := range x.vers {
+		if v := x.vers[i].Load(); v&1 != 0 {
+			return fmt.Errorf("hnsw: node %d has odd version %d with no insert running", i, v)
+		}
 	}
 	off := 0
 	for i, l := range x.levels {
