@@ -103,12 +103,12 @@ By inner product node 3 would come first. `Mutable`, `SearchFiltered` and the sa
 
 `SearchFunc` searches the graph with a distance the caller gives, such as one computed from codes of the rows, and returns up to ef nodes it finds, nearest by that distance first, each scored −dist; `vec` has an int8 code (`FitInt8`, `Encode`, `Query`, `DotInt8`, D009) and a binary one (`SignBits`, `Hamming`, D010). With ef at least the node count, `SearchFunc` returns every node reachable on layer 0 from where its layer-0 search starts and not skipped, whatever the distance, as long as it returns no NaN; `StronglyConnected` tells when that is every node for any start (D011).
 
-A `Mutable` takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). Inserts, deletes and repairs run one at a time; searches run concurrently, also while a repair computes its new lists, and wait only while it swaps them in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+A `Mutable` takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). Inserts, deletes and repairs run one at a time. Searches run concurrently with each other and with a repair while it computes its new lists; they wait for an insert from the time it takes its slot until `Insert` returns, for a delete while it marks its node, and for a repair while it swaps its new lists in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
 
 - `NewMutable(dim, capacity, cfg)` makes an empty index. Each insert takes one of its capacity slots.
 - `NewMutableFrom(idx, capacity, cfg)` makes one from an index that `Build`, `Read` or `View` returned, with `cfg` the `Config` it was built with: it copies the graph link for link and the rows, row i under label i, into memory of its own, so the index stays valid, also over a mapped file. On 100,000 rows of 100 values that took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031). `NewMutableFrom` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`.
 - `Grow(capacity)` gives an index more slots, keeping every slot as it was and giving each new one the level `NewMutable` would have drawn for it with that capacity, so the grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran (D032); searches and saves run while it copies the index into the larger arrays and wait only while it swaps them in. `Grow` is not in v0.9.0 either.
-- `Insert(label, row)` refuses a label that is live, copies the row into the lowest freed slot or else the next unused one, and links it as `Build` would.
+- `Insert(label, row)` refuses a label that is live, copies the row into the lowest freed slot or else the next unused one, and links it as `Build` would; searches wait from the time it takes the slot until it returns ([Limits](#limits)).
 - `Delete(label)` marks the label's node deleted: searches go through it and never return it. Once deleted nodes reach a tenth of the graph, a repair relinks their neighbors and frees their slots (D021).
 - `SetRepairShare(share)` sets the share at which a delete starts a repair; 0 leaves repairs to `Repair` and to an insert that finds no free slot.
 - `Repair()` runs a repair at once.
@@ -119,8 +119,8 @@ A `Mutable` takes inserts and deletes (D019; the example is `hnsw/mutable_exampl
 - `Len()` returns the number of live labels.
 - `Deleted()` returns the number of deleted nodes that no repair has removed yet.
 - `Cap()` returns the number of slots.
-- `Dim()` returns the number of values in a row, which a query must have.
-- `Metric()` returns the metric the index links and searches by.
+- `Dim()` returns the number of values in a row, which a query must have. `Dim` is not in v0.9.0 either.
+- `Metric()` returns the metric the index links and searches by. `Metric` is not in v0.9.0 either.
 - `Unreachable()` returns the number of live nodes that a search cannot return, those not reached on layer 0 from the entry point.
 - `Check()` verifies the graph and the state of every slot, as `ReadMutable` does before it returns an index.
 - `WriteTo(w)` saves the index with its rows, the state of every slot and a CRC-32 of the file.
