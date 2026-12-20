@@ -15,11 +15,10 @@ import (
 // 2,000 queries, `annbench synth -n 20000 -q 2000 -dim 32 -seed 7`: 20
 // rounds of 5% and 5 rounds of 50%, repair at the share 0.1 on 25,000
 // slots. Every round must pass Check (cycle runs it) and leave no live node
-// unreachable. Deleting rows and inserting them again costs about 0.02 of
-// recall@10 at ef 40 on these rows with or without repair, so the bound is
-// on the last round: within 0.025 of the static build after 20 rounds of
-// 5% (repair by the selection alone loses 0.034) and within 0.02 after 5
-// rounds of 50%.
+// unreachable, and recall@10 at ef 40 after the last round may lose at
+// most 0.005 against the static build after 20 rounds of 5% and at most
+// 0.02 after 5 rounds of 50%. Before D021's amendment of 2026-12-20 the 5%
+// cycle ended at 0.8626 against 0.8799 after the build.
 func TestCycle(t *testing.T) {
 	const rows, queries = 20000, 2000
 	dir := t.TempDir()
@@ -35,7 +34,7 @@ func TestCycle(t *testing.T) {
 		frac   string
 		rounds int
 		bound  float64 // of the last round's loss
-	}{{"0.05", 20, 0.025}, {"0.5", 5, 0.02}} {
+	}{{"0.05", 20, 0.005}, {"0.5", 5, 0.02}} {
 		out := filepath.Join(dir, "cycle-"+c.frac+".tsv")
 		err := cycle([]string{"-dir", dir, "-rows", strconv.Itoa(rows), "-frac", c.frac, "-rounds", strconv.Itoa(c.rounds),
 			"-share", "0.1", "-ef", "40", "-work", dir, "-out", out})

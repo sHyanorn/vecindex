@@ -1,0 +1,16 @@
+=== RUN   TestCountDistances
+    count_test.go:70: round 0	ef 30	recall 0.8177	distances 770
+    count_test.go:70: round 0	ef 40	recall 0.8799	distances 952
+    count_test.go:70: round 0	ef 50	recall 0.9152	distances 1126
+    count_test.go:70: round 0	ef 60	recall 0.9402	distances 1299
+    count_test.go:70: round 20	ef 30	recall 0.8681	distances 914
+    count_test.go:70: round 20	ef 40	recall 0.9196	distances 1136
+    count_test.go:70: round 20	ef 50	recall 0.9474	distances 1352
+    count_test.go:70: round 20	ef 60	recall 0.9662	distances 1564
+    count_test.go:70: round 60	ef 30	recall 0.8756	distances 941
+    count_test.go:70: round 60	ef 40	recall 0.9213	distances 1168
+    count_test.go:70: round 60	ef 50	recall 0.9491	distances 1391
+    count_test.go:70: round 60	ef 60	recall 0.9665	distances 1610
+--- PASS: TestCountDistances (82.94s)
+PASS
+ok  	github.com/sHyanorn/vecindex/hnsw	82.972s

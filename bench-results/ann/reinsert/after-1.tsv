@@ -1,0 +1,2 @@
+build_inserts_per_s	round_inserts_per_s	round_deletes_per_s	searches_per_s_no_writer	searches_per_s_deletes	searches_per_s_inserts	recall_build	recall_rounds	load
+9038	5499	19685	83191	33106	64647	0.8250	0.8763	2.39 8.21 19.04 4/200 20376

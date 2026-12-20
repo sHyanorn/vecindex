@@ -20,7 +20,7 @@ python -E -s -B cycle.py --dir DIR --schedule WORK/schedule-100000-5000-20-1.i32
 annbench cycle-score -dir DIR -rows 100000 -work WORK -ids p5-hnswlib-ef40.i32,p5-hnswlib-ef100.i32
 ```
 
-At 16c90c7, `-variant fill` and `-variant exclude` gave the runs of those names. From v0.6.0 every repair fills, so `-variant repair` gives `fill-0.1`; the selection alone and hnswlib's rule are no longer in the code.
+At 16c90c7, `-variant fill` and `-variant exclude` gave the runs of those names. From v0.6.0 every repair fills, so `-variant repair` gave `fill-0.1` until D021's amendment of 2026-12-20, from which a repair fills each list up to the length it had and a row in a freed slot selects up to 2M neighbors on layer 0 (`bench-results/ann/reinsert` runs both cycles with that code); the selection alone and hnswlib's rule are no longer in the code.
 
 Departures: hnswlib runs in space `ip`, where D014 uses `cosine`; on unit rows both give the same order, and `ip` stores the rows as given. hnswlib inserts each round's rows under new labels, since `replace_deleted` loses a deleted label that is inserted again (hnswalg.h line 984 at d9b3608; `hnswlib-replace-label.py` shows it on 50 rows). The Python packages are PyPI wheels of the versions in `bench/py/conda-lock.txt` on CPython 3.12.13, in place of the lock's conda builds and 3.12.16 (`env.txt`). Search times come from one pass each on a cloud machine shared with other work: the same search over the same static build took 0.631 s in hnswlib's 5% run and 1.155 s in its 50% run.
 

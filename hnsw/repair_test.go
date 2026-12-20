@@ -511,8 +511,11 @@ func TestRepairHoldsLockBriefly(t *testing.T) {
 // A repair that computes while searches run writes the graph that one
 // holding the lock throughout wrote: a PCG stream of 6,000 inserts, deletes
 // and repairs, at the repair share 0.1 and with a Repair every 500 steps,
-// gives after every repair the WriteTo file of the code of ccdf77e (D026).
-// The hash is the SHA-256 of those files in order, taken with that code.
+// gives after every repair the WriteTo file of the code of ccdf77e (D026)
+// with D021's amendment of 2026-12-20: a repair fills a list up to the
+// length it had, and a row in a freed slot links to up to 2M nodes on
+// layer 0. The hash is the SHA-256 of those files in order, taken with that
+// code.
 func TestRepairStreamFiles(t *testing.T) {
 	const maxLive, dim, ops = 400, 8, 6000
 	s := &stream{r: rand.New(rand.NewPCG(11, 11)), rows: hashVectors(ops, dim), dim: dim, maxLive: maxLive}
@@ -530,7 +533,7 @@ func TestRepairStreamFiles(t *testing.T) {
 			h.Write(saveMutable(t, m))
 		}
 	}
-	const want = "47cbc7dfb3ed088b2a6d18408747940046151bc1efdc4f08077ecc7d4d35a07d"
+	const want = "65282545e58677f4b299a1de6a790ee4c96cd854d751764481d9844ce29da804"
 	if got := hex.EncodeToString(h.Sum(nil)); repairs != 95 || got != want {
 		t.Fatalf("%d repairs, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
 	}

@@ -219,9 +219,10 @@ func (m *Mutable) SetRepairShare(share float64) {
 
 // Insert copies v under label into the lowest freed slot, or else the next
 // unused one, and links it into the graph by Build's algorithm and
-// parameters; the slot keeps the level drawn for it. It refuses a row with
-// a NaN or infinite value and a label that is live; a deleted label can be
-// inserted again, into another slot.
+// parameters; the slot keeps the level drawn for it. A row in a freed slot
+// selects up to 2M neighbors on layer 0, where Build selects M (D021). It
+// refuses a row with a NaN or infinite value and a label that is live; a
+// deleted label can be inserted again, into another slot.
 // With no slot left it repairs the graph if any node is deleted, and
 // returns an error if none is.
 // Searches and the methods that read labels and rows run while Insert
@@ -253,9 +254,15 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	m.lmu.Lock()
 	defer m.lmu.Unlock()
 	var i int32
+	sel0 := x.m
 	if n := len(m.free); n > 0 {
 		i, m.free = m.free[n-1], m.free[:n-1]
 		m.freed[i] = false
+		// The row takes the place of deleted ones, whose in-links the repair
+		// gave to their neighbors: it links to as many nodes as layer 0
+		// holds, or rows inserted in place of deleted ones would end with
+		// fewer in-links each round (D021).
+		sel0 = x.m0
 	} else {
 		i = int32(m.used)
 		m.used++
@@ -271,7 +278,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		if first {
 			x.entry, x.top = i, int(x.levels[i]) // as Build starts
 		} else {
-			x.insert(m.s, i)
+			x.insert(m.s, i, sel0)
 		}
 		m.smu.Lock()
 		m.slot[label] = i
@@ -284,7 +291,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	if m.beforeLink != nil {
 		m.beforeLink()
 	}
-	x.insert(m.s, i)
+	x.insert(m.s, i, sel0)
 	return nil
 }
 
@@ -322,7 +329,7 @@ func (m *Mutable) Repair() {
 // arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of
 // HNSW: each live node with a deleted neighbor on a layer selects its new
 // list there from its live neighbors and its deleted neighbors' live
-// neighbors, then fills the list up to its capacity with the nearest
+// neighbors, then fills the list up to the length it had with the nearest
 // candidates the selection left out. Every new list is computed from the
 // graph as it stands and written into a copy of the link arrays, so the
 // result does not depend on the workers. The deleted nodes' lists are
@@ -374,10 +381,13 @@ func (m *Mutable) repair() {
 					}
 					slices.SortFunc(cand, cmpItems)
 					sel = x.selectNeighbors(cand, x.capacity(layer), sel)
-					// Fill the list up to its capacity with the nearest candidates
-					// the selection left out (HNSW's keepPrunedConnections).
+					// Fill the list up to the length it had with the nearest
+					// candidates the selection left out (HNSW's
+					// keepPrunedConnections). A list filled to its capacity would
+					// make the next insert that links to i select again without
+					// filling, which drops links (D021).
 					for _, c := range cand {
-						if len(sel) == x.capacity(layer) {
+						if len(sel) >= int(l[0]) {
 							break
 						}
 						// By node: a NaN distance is unequal to itself.

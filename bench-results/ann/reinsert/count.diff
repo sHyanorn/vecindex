@@ -1,0 +1,18 @@
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -249,11 +249,15 @@
+ 	return -vec.Dot32(q, x.vec(i))
+ }
+ 
++// dotsCount counts the rows dots scores, for count_test.go.
++var dotsCount atomic.Int64
++
+ // dots returns the scores of the rows ids for q, their inner products or
+ // for L2 minus their squared distances, in one call to vec.Dot32Rows or
+ // vec.L2Sq32Rows, which prefetch each row while they compute the one before
+ // (D016): -dots[k] is x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
++	dotsCount.Add(int64(len(ids)))
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+ 	if x.metric == L2 {
+ 		vec.L2Sq32Rows(q, x.data, ids, s.dots)

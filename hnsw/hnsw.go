@@ -160,7 +160,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 		wg.Go(func() {
 			s := x.newSearcher()
 			for i := next.Add(1) - 1; i < int64(n); i = next.Add(1) - 1 {
-				x.insert(s, int32(i))
+				x.insert(s, int32(i), x.m)
 			}
 		})
 	}
@@ -473,8 +473,10 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 	return out
 }
 
-// insert is Algorithm 1 for node i.
-func (x *Index) insert(s *searcher, i int32) {
+// insert is Algorithm 1 for node i. It selects up to sel0 neighbors on
+// layer 0 and up to M above. sel0 is M, except for a row that a Mutable
+// inserts into a freed slot, where it is 2M (D021).
+func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	q := x.vec(i)
 	level := int(x.levels[i])
 	held := false
@@ -497,7 +499,11 @@ func (x *Index) insert(s *searcher, i int32) {
 		// In a parallel build a node inserted at the same time may already
 		// link to i, so i can find itself (faiss skips it the same way).
 		s.w = slices.DeleteFunc(s.w, func(it item) bool { return it.id == i })
-		s.sel = x.selectNeighbors(s.w, x.m, s.sel)
+		limit := x.m
+		if layer == 0 {
+			limit = sel0
+		}
+		s.sel = x.selectNeighbors(s.w, limit, s.sel)
 		s.ids = s.ids[:0]
 		for _, e := range s.sel {
 			s.ids = append(s.ids, e.id)
