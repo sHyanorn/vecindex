@@ -1,16 +1,16 @@
-# 2026-12-19T23:50:03Z go1.27.3 GOMAXPROCS 4, 100000 unit rows of 128 values from PCG(1, 1), M 16, efConstruction 200, seed 1, Build on one goroutine in 50.2 s; 3 searchers at k 10, ef 40; phases of 5s
+# 2026-12-20T00:50:29Z go1.27.3 GOMAXPROCS 4, 100000 unit rows of 128 values from PCG(1, 1), M 16, efConstruction 200, seed 1, Build on one goroutine in 87.7 s; 3 searchers at k 10, ef 40; phases of 5s
 phase	writer	searches_per_s	p50_ms	p99_ms	max_ms	inserts_per_s	load1_before	load1_after
-1	none	10310	0.083	7.370	32.148	0	17.99	18.15
-2	other	6710	0.097	15.271	40.143	328	18.15	17.82
-3	none	9184	0.089	8.173	26.271	0	17.82	18.31
-4	same	3902	0.114	10.014	70.640	921	18.31	18.29
-5	none	10957	0.074	8.166	28.124	0	18.29	18.50
-6	other	6497	0.088	15.110	54.355	361	18.50	18.86
-7	none	10460	0.076	8.393	38.166	0	18.86	19.04
-8	same	3604	0.132	10.407	87.949	879	19.04	19.19
-9	none	11226	0.073	8.099	32.180	0	19.19	19.34
-10	other	6011	0.096	16.154	36.165	355	19.34	19.63
-11	none	8721	0.087	11.763	32.138	0	19.63	19.90
-12	same	3113	0.159	12.255	59.123	793	19.90	19.51
-13	none	9766	0.085	7.622	34.288	0	19.51	20.35
-# searches per second against the phases with no writer beside it: writer on another index 0.69, 0.61, 0.60; on the same index 0.39, 0.33, 0.34
+1	none	3767	0.110	24.305	67.036	0	31.07	31.14
+2	other	3294	0.110	29.254	66.081	188	31.14	30.49
+3	none	4807	0.097	20.215	56.296	0	30.49	30.29
+4	same	1853	0.140	21.493	77.698	405	30.29	30.03
+5	none	3990	0.106	24.202	72.760	0	30.03	30.10
+6	other	3489	0.113	27.771	71.871	205	30.10	30.18
+7	none	5087	0.099	18.089	59.533	0	30.18	30.40
+8	same	1564	0.164	26.112	102.094	388	30.40	30.69
+9	none	4783	0.090	22.046	116.976	0	30.69	30.39
+10	other	3166	0.114	29.680	72.324	170	30.39	30.44
+11	none	4505	0.101	21.198	67.029	0	30.44	30.89
+12	same	1604	0.156	23.110	118.753	388	30.89	31.38
+13	none	4580	0.106	20.223	70.633	0	31.38	32.63
+# mean searches per second over the phases: none 4503; other 3316, 0.74 of none; same 1674, 0.37 of none; the searched Mutable grew from 100000 to 105901 rows, the other from 100000 to 102827

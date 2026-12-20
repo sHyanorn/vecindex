@@ -1,11 +1,14 @@
 //go:build ignore
 
-// main.go counts the searches of three goroutines on a Mutable of 100,000
-// rows of 128 values at M 16 with no writer, beside one goroutine that
-// inserts into another Mutable, and beside one that inserts into the same
-// one, in phases that alternate with phases with no writer. It is left out
-// of the module's packages; run it from the repository's root with
-// go run bench-results/ann/insert-wait/main.go (README.md).
+// main.go counts the searches of three goroutines on a Mutable that starts
+// with 100,000 rows of 128 values at M 16, with no writer, beside one
+// goroutine that inserts into another Mutable, and beside one that inserts
+// into the same one, in phases that alternate with phases with no writer.
+// Its last line gives the mean searches per second of the phases of each
+// writer against that of the phases with no writer, and the rows each
+// Mutable ends with. It is left out of the module's packages; run it from
+// the repository's root with go run bench-results/ann/insert-wait/main.go
+// (README.md).
 package main
 
 import (
@@ -76,6 +79,7 @@ func main() {
 		phases = append(phases, "other", "none", "same", "none")
 	}
 	rate := make([]float64, len(phases))
+	grew := map[string]int{} // rows inserted into each Mutable
 	for i, writer := range phases {
 		var into *hnsw.Mutable
 		switch writer {
@@ -118,6 +122,7 @@ func main() {
 			inserted++
 			ins++
 		}
+		grew[writer] += ins
 		close(done)
 		wg.Wait()
 		took := time.Since(start).Seconds()
@@ -127,11 +132,13 @@ func main() {
 		rate[i] = float64(len(ls)) / took
 		fmt.Printf("%d\t%s\t%.0f\t%.3f\t%.3f\t%.3f\t%.0f\t%s\t%s\n", i+1, writer, rate[i], ms(ls[len(ls)/2]), ms(ls[len(ls)*99/100]), ms(ls[len(ls)-1]), float64(ins)/took, l0, load())
 	}
-	// Each writer phase against the mean of the phases with no writer
-	// before and after it.
-	ratio := map[string][]string{}
-	for i := 1; i < len(phases); i += 2 {
-		ratio[phases[i]] = append(ratio[phases[i]], fmt.Sprintf("%.2f", 2*rate[i]/(rate[i-1]+rate[i+1])))
+	// The mean searches per second of each writer's phases.
+	sum, count := map[string]float64{}, map[string]int{}
+	for i, writer := range phases {
+		sum[writer] += rate[i]
+		count[writer]++
 	}
-	fmt.Printf("# searches per second against the phases with no writer beside it: writer on another index %s; on the same index %s\n", strings.Join(ratio["other"], ", "), strings.Join(ratio["same"], ", "))
+	mean := func(writer string) float64 { return sum[writer] / float64(count[writer]) }
+	fmt.Printf("# mean searches per second over the phases: none %.0f; other %.0f, %.2f of none; same %.0f, %.2f of none; the searched Mutable grew from %d to %d rows, the other from %d to %d\n",
+		mean("none"), mean("other"), mean("other")/mean("none"), mean("same"), mean("same")/mean("none"), n, n+grew["same"], n, n+grew["other"])
 }
