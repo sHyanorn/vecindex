@@ -16,7 +16,7 @@ import (
 // readmeBlocks names, in order, the function in example_test.go that each
 // Go block of README.md shows: a whole function where the block starts with
 // func, else an example's body with its output as comments.
-var readmeBlocks = []string{"Example", "Example_l2", "save"}
+var readmeBlocks = []string{"Example", "Example_l2", "ExampleMutable", "save"}
 
 // Each Go block of README.md has the code lines of its function in
 // example_test.go, which go test runs, and as its comment lines the

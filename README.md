@@ -103,7 +103,32 @@ By inner product node 3 would come first. `Mutable`, `SearchFiltered` and the sa
 
 `SearchFunc` searches the graph with a distance the caller gives, such as one computed from codes of the rows, and returns up to ef nodes it finds, nearest by that distance first, each scored −dist; `vec` has an int8 code (`FitInt8`, `Encode`, `Query`, `DotInt8`, D009) and a binary one (`SignBits`, `Hamming`, D010). With ef at least the node count, `SearchFunc` returns every node reachable on layer 0 from where its layer-0 search starts and not skipped, whatever the distance, as long as it returns no NaN; `StronglyConnected` tells when that is every node for any start (D011).
 
-A `Mutable` takes inserts and deletes (D019; the example is `hnsw/mutable_example_test.go`). Inserts, deletes and repairs run one at a time. Searches run concurrently with each other, with an insert and with a repair while it computes its new lists; they wait for an insert whose row becomes the entry point, for a delete while it marks its node, and for a repair while it swaps its new lists in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+A `Mutable` takes inserts and deletes (D019; `ExampleMutable` in `hnsw/example_test.go`, below). Inserts, deletes and repairs run one at a time. Searches run concurrently with each other, with an insert and with a repair while it computes its new lists; they wait for an insert whose row becomes the entry point, for a delete while it marks its node, and for a repair while it swaps its new lists in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+
+```go
+m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
+if err != nil {
+	log.Fatal(err)
+}
+for _, r := range []struct {
+	label int32
+	row   []float32
+}{{10, []float32{1, 0}}, {11, []float32{0.8, 0.6}}, {12, []float32{0, 1}}, {13, []float32{-1, 0}}} {
+	if err := m.Insert(r.label, r.row); err != nil {
+		log.Fatal(err)
+	}
+}
+if err := m.Delete(11); err != nil {
+	log.Fatal(err)
+}
+for _, h := range m.Search([]float32{1, 0}, 2, 100, nil) {
+	fmt.Printf("label %d, inner product %.1f\n", h.ID, h.Score)
+}
+fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
+// label 10, inner product 1.0
+// label 12, inner product 0.0
+// 3 live, 0 deleted, 8 slots
+```
 
 - `NewMutable(dim, capacity, cfg)` makes an empty index. Each insert takes one of its capacity slots.
 - `NewMutableFrom(idx, capacity, cfg)` makes one from an index that `Build`, `Read` or `View` returned, with `cfg` the `Config` it was built with: it copies the graph link for link and the rows, row i under label i, into memory of its own, so the index stays valid, also over a mapped file. On 100,000 rows of 100 values that took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031). `NewMutableFrom` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`.
