@@ -305,6 +305,7 @@ func TestMutableCheckCatches(t *testing.T) {
 		"free list repeats a slot":          func(m *Mutable) { m.free[1] = m.free[0] },
 		"free list out of order":            func(m *Mutable) { m.free[0], m.free[1] = m.free[1], m.free[0] },
 		"entry point on a freed slot":       func(m *Mutable) { m.x.entry = m.free[0] },
+		"odd version":                       func(m *Mutable) { m.x.vers[m.slot[101]].Add(1) },
 	} {
 		m := fresh()
 		corrupt(m)

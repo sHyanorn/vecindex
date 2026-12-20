@@ -14,7 +14,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `Mutable.Grow(capacity)` gives an index more slots, keeping every slot and drawing each new slot's level as `NewMutable` draws it from the seed, so the grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran; searches and saves run while it copies (D032).
 - `Mutable.Vector(label)` returns a copy of a live label's row and `Mutable.Labels()` the live labels in increasing order; a deleted or unknown label is an error, as in `Delete`.
 - `Index.Dim`, `Index.Metric`, `Mutable.Dim` and `Mutable.Metric` return the row length a query must have and the metric, also of an index read back with `View` or `ReadMutable`, so a service can check a client's query before it searches, where a query of the wrong dimension panics.
-- `TestViewRejects` views a file in which a node links to itself, which `Check` rejects.
+- `TestViewRejects` views files in which a list links to its own node, repeats a link, holds more links than its capacity or links to a node not on its layer, which `Check` rejects, and `TestMutableCheckCatches` checks an index with a node's version left odd.
 - `TestInsertLinksItsListsBeforeOthersLinkToIt` parks the inserts of a row of level 1 and of a row of level 2 or more on each layer above 0, once the nodes that link to the row on that layer have linked, and requires a search for the row, its label skipped, to return k hits at each park.
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
 

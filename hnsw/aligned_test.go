@@ -130,9 +130,11 @@ func TestViewSizes(t *testing.T) {
 	}
 }
 
-// TestViewRejects gives View buffers that are cut, extended, corrupt, in
-// WriteTo's format, misaligned or with a header that does not match the
-// data: each is an error that names its cause.
+// TestViewRejects gives View buffers that are cut, extended, corrupt, with
+// a list that links to its own node, repeats a link, holds more links than
+// its capacity or links to a node not on its layer, in WriteTo's format,
+// misaligned or with a header that does not match the data: each is an
+// error that names its cause.
 func TestViewRejects(t *testing.T) {
 	var file, old bytes.Buffer
 	if _, err := looseIx(t).WriteAligned(&file); err != nil {
@@ -144,20 +146,29 @@ func TestViewRejects(t *testing.T) {
 	saved := file.Bytes()
 	corrupt := slices.Clone(saved)
 	corrupt[len(corrupt)-1] = 200 // the last node's level, above the cap
-	// The same graph with node 0's first link on layer 0 pointing at itself.
-	own, err := Read(bytes.NewReader(old.Bytes()), loose.data, loose.dim)
-	if err != nil {
-		t.Fatal(err)
+	// The same graph with one list changed by edit.
+	edited := func(edit func(x *Index)) []byte {
+		x, err := Read(bytes.NewReader(old.Bytes()), loose.data, loose.dim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if x.list(0, 0)[0] < 2 || x.top < 1 || x.list(x.entry, 1)[0] == 0 {
+			t.Fatal("node 0 has fewer than 2 links on layer 0, or the entry point none on layer 1")
+		}
+		edit(x)
+		var b bytes.Buffer
+		if _, err := x.WriteAligned(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
 	}
-	if l := own.list(0, 0); l[0] == 0 {
-		t.Fatal("node 0 has no links on layer 0")
-	} else {
-		l[1] = 0
-	}
-	var selfLinked bytes.Buffer
-	if _, err := own.WriteAligned(&selfLinked); err != nil {
-		t.Fatal(err)
-	}
+	// Node 0's first link on layer 0 pointing at itself, its second
+	// repeating its first, its count one above the capacity, and the entry
+	// point's first link on layer 1 pointing at a node of level 0.
+	selfLinked := edited(func(x *Index) { x.list(0, 0)[1] = 0 })
+	repeated := edited(func(x *Index) { l := x.list(0, 0); l[2] = l[1] })
+	overfull := edited(func(x *Index) { x.list(0, 0)[0] = int32(x.m0) + 1 })
+	offLayer := edited(func(x *Index) { x.list(x.entry, 1)[1] = int32(slices.Index(x.levels, 0)) })
 	// n, dim, M, Mmax0, efConstruction, entry, top, len(upper) and the
 	// rows' CRC-32, where n times dim wraps around to the 8 values of the
 	// data.
@@ -174,7 +185,10 @@ func TestViewRejects(t *testing.T) {
 		"truncated":            {saved[:len(saved)-1], loose.data, loose.dim, "bytes, want"},
 		"trailing":             {append(slices.Clone(saved), 0), loose.data, loose.dim, "bytes, want"},
 		"corrupt":              {corrupt, loose.data, loose.dim, "level"},
-		"linked to itself":     {selfLinked.Bytes(), loose.data, loose.dim, "links to itself"},
+		"linked to itself":     {selfLinked, loose.data, loose.dim, "links to itself"},
+		"repeated link":        {repeated, loose.data, loose.dim, "repeats"},
+		"list above capacity":  {overfull, loose.data, loose.dim, "holds"},
+		"link off its layer":   {offLayer, loose.data, loose.dim, "not on that layer"},
 		"in WriteTo's format":  {old.Bytes(), loose.data, loose.dim, "magic"},
 		"without a header":     {saved[:40], loose.data, loose.dim, "no header"},
 		"data of another size": {saved, loose.data[:len(loose.data)-loose.dim], loose.dim, "rows"},
