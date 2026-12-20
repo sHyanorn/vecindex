@@ -24,6 +24,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - README shows `ExampleMutable`, which inserts four rows, deletes one and searches, where it only listed `Mutable`'s methods; the example moved into `hnsw/example_test.go`, so `hnsw/readme_test.go` fails when the README's block drifts from it.
 - README lists `Mutable`'s functions and methods one a line, where one paragraph named 13 of them, and `hnsw/readme_test.go` fails when an exported method of `Mutable` has no line there.
 - README's limits give the searches beside an `Insert`, the memory and growth of a `Mutable`, its labels and its file one item each, the searches first, where one item held them all with the searches last.
+- README splits four long items one topic an item, with the same sentences: what `View` needs of a buffer and what it checks, the insert tests and `TestInsertLinksItsListsBeforeOthersLinkToIt`, the L2 tests, and the repair's limits, where the recall lost by deleting rows and inserting them again is an item of its own.
 - README's section on what the tests pin is a list with an item per area, where it was one paragraph, and gives the cases that `TestInsertLinksItsListsBeforeOthersLinkToIt`, `TestViewRejects` and `TestMutableCheckCatches` add.
 - The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
 
