@@ -1,0 +1,25 @@
+=== RUN   TestZZLockCost
+phase 0 locks true 9523 per CPU s load 24.38
+phase 1 locks false 11472 per CPU s load 23.87
+phase 2 locks true 9864 per CPU s load 23.87
+phase 3 locks false 11341 per CPU s load 23.40
+phase 4 locks true 10665 per CPU s load 23.40
+phase 5 locks false 9830 per CPU s load 23.40
+phase 6 locks true 9604 per CPU s load 22.81
+phase 7 locks false 9634 per CPU s load 22.81
+phase 8 locks true 8567 per CPU s load 22.50
+phase 9 locks false 10023 per CPU s load 22.50
+phase 10 locks true 9034 per CPU s load 22.50
+phase 11 locks false 9322 per CPU s load 22.46
+phase 12 locks true 8710 per CPU s load 22.46
+phase 13 locks false 9841 per CPU s load 21.94
+phase 14 locks true 8928 per CPU s load 21.94
+phase 15 locks false 10092 per CPU s load 21.94
+phase 16 locks true 9096 per CPU s load 21.55
+phase 17 locks false 9507 per CPU s load 21.55
+phase 18 locks true 9404 per CPU s load 22.22
+phase 19 locks false 9619 per CPU s load 22.22
+mean with locks 9340, without 10068, ratio 0.928
+--- PASS: TestZZLockCost (103.65s)
+PASS
+ok  	github.com/sHyanorn/vecindex/hnsw	103.703s

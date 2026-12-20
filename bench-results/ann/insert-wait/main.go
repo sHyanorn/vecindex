@@ -6,7 +6,8 @@
 // into the same one, in phases that alternate with phases with no writer.
 // Its last line gives the mean searches per second of the phases of each
 // writer against that of the phases with no writer, and the rows each
-// Mutable ends with. It is left out of the module's packages; run it from
+// Mutable ends with; a line before the phases gives the heap each Mutable
+// takes. It is left out of the module's packages; run it from
 // the repository's root with go run bench-results/ann/insert-wait/main.go
 // (README.md).
 package main
@@ -49,6 +50,14 @@ func synth(rows int) []float32 {
 	return out
 }
 
+// heap returns the bytes of live heap objects after a garbage collection.
+func heap() int64 {
+	runtime.GC()
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return int64(ms.HeapAlloc)
+}
+
 func load() string {
 	b, _ := os.ReadFile("/proc/loadavg")
 	return strings.Fields(string(b))[0]
@@ -64,14 +73,17 @@ func main() {
 	}
 	fmt.Printf("# %s %s GOMAXPROCS %d, %d unit rows of %d values from PCG(1, 1), M %d, efConstruction %d, seed %d, Build on one goroutine in %.1f s; %d searchers at k %d, ef %d; phases of %v\n",
 		t0.UTC().Format(time.RFC3339), runtime.Version(), runtime.GOMAXPROCS(0), n, dim, cfg.M, cfg.EfConstruction, cfg.Seed, time.Since(t0).Seconds(), searchers, k, ef, phase)
+	h0 := heap()
 	searched, err := hnsw.NewMutableFrom(x, n+extra, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
+	h1 := heap()
 	other, err := hnsw.NewMutableFrom(x, n+extra, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
+	fmt.Printf("# heap of each Mutable of %d slots: %d and %d bytes\n", n+extra, h1-h0, heap()-h1)
 	inserted := 0 // rows of more inserted so far, into both indexes in turn
 	fmt.Println("phase\twriter\tsearches_per_s\tp50_ms\tp99_ms\tmax_ms\tinserts_per_s\tload1_before\tload1_after")
 	phases := []string{"none"}

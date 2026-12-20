@@ -1,0 +1,204 @@
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 393c997..e01a7c4 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -71,7 +71,7 @@ type Index struct {
+ 
+ 	metric Metric
+ 
+-	locks  []sync.Mutex // per node, during a parallel build only
++	locks  []sync.Mutex // per node, during a parallel build and in a Mutable's index
+ 	global sync.Mutex   // during a parallel build: guards entry and top
+ 	pool   sync.Pool    // *searcher
+ 	mut    mutation
+@@ -281,8 +281,9 @@ func (x *Index) list(i int32, layer int) []int32 {
+ 	return x.upper[s : s+1+x.m]
+ }
+ 
+-// neighbors returns node i's links on layer. During a parallel build it
+-// copies them under the node's lock into s.nb.
++// neighbors returns node i's links on layer. During a parallel build and
++// in a Mutable's index, whose searches run while an insert links its row,
++// it copies them under the node's lock into s.nb.
+ func (x *Index) neighbors(s *searcher, i int32, layer int) []int32 {
+ 	if x.locks == nil {
+ 		l := x.list(i, layer)
+diff --git a/hnsw/io.go b/hnsw/io.go
+index 8c3ddfa..99a21bd 100644
+--- a/hnsw/io.go
++++ b/hnsw/io.go
+@@ -9,6 +9,7 @@ import (
+ 	"io"
+ 	"math"
+ 	"slices"
++	"sync"
+ 	"unsafe"
+ )
+ 
+@@ -307,8 +308,10 @@ func (c *countWriter) Write(p []byte) (int, error) {
+ // back. It holds the read lock, as Search does, while it copies the rows,
+ // the links and the slots' state, and writes the copy after releasing it,
+ // so searches and a repair's computation run meanwhile, and inserts,
+-// deletes and the swaps of a repair or a Grow wait only for the copy.
++// deletes and the swaps of a repair or a Grow wait only for the copy. The
++// copy waits for an insert to link its row.
+ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
++	m.lmu.RLock()
+ 	m.mu.RLock()
+ 	x := m.x
+ 	// The levels and upper offsets never change in place: Grow replaces them.
+@@ -328,6 +331,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
+ 		}
+ 	}
+ 	m.mu.RUnlock()
++	m.lmu.RUnlock()
+ 	h := crc32.NewIEEE()
+ 	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
+ 	if err != nil {
+@@ -438,6 +442,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
+ 	}
+ 	slices.Reverse(m.free)
+ 	x.pool.New = func() any { return x.newSearcher() }
++	x.locks = make([]sync.Mutex, n)
+ 	if err := checkRows(x.data, x.dim); err != nil {
+ 		return nil, err
+ 	}
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index d92969c..b36981a 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -21,16 +21,26 @@ import (
+ // slots, which later inserts take (D021).
+ //
+ // Inserts, deletes, repairs and Grow run one at a time. Searches, saves and
+-// the methods that read the index run concurrently with each other, and
+-// with a repair or a Grow until it swaps in its new arrays; inserts,
+-// deletes and those swaps wait for running readers and hold new ones.
++// the methods that read the index run concurrently with each other, with
++// an insert while it links its row, and with a repair or a Grow until it
++// swaps in its new arrays. An insert while it takes its slot and copies its
++// row, or links a row that becomes the entry point, a delete while it
++// marks its node, and those swaps wait for running readers and hold new
++// ones; a save, Check and Unreachable also wait for an insert to link its
++// row. Each node's lists are changed and read under the node's lock, as in
++// a parallel Build.
+ type Mutable struct {
+ 	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
+ 	// and Grow.
+ 	wmu sync.Mutex
+-	// mu is held by a writer to change the fields below, and read-held by
+-	// Search, SearchFiltered, WriteTo's copy, Vector, Labels, Len,
+-	// Deleted, Cap, Dim, Metric, Unreachable and Check.
++	// lmu is held by Insert from taking its slot to linking its row, and
++	// read-held by WriteTo's copy, Check and Unreachable, which read the
++	// whole graph. It is taken after wmu and before mu.
++	lmu sync.RWMutex
++	// mu is held by a writer to change the fields below, other than the
++	// lists that Insert links outside it, and read-held by Search,
++	// SearchFiltered, WriteTo's copy, Vector, Labels, Len, Deleted, Cap,
++	// Dim, Metric, Unreachable and Check.
+ 	mu sync.RWMutex
+ 
+ 	x       *Index          // n is the capacity; data is the mutable's own copy
+@@ -48,6 +58,7 @@ type Mutable struct {
+ 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
+ 
+ 	beforeWrite func() // called by a repair between computing its new arrays and swapping them in, for the tests that park one there and time the swap
++	beforeLink  func() // called by an insert before it links its row, for the test that parks one there
+ }
+ 
+ // NewMutable returns an empty index of capacity slots for rows of dim
+@@ -74,6 +85,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
+ 		return nil, err
+ 	}
+ 	x.pool.New = func() any { return x.newSearcher() }
++	x.locks = make([]sync.Mutex, capacity)
+ 	return &Mutable{
+ 		x:       x,
+ 		label:   make([]int32, capacity),
+@@ -203,6 +215,13 @@ func (m *Mutable) SetRepairShare(share float64) {
+ // inserted again, into another slot.
+ // With no slot left it repairs the graph if any node is deleted, and
+ // returns an error if none is.
++// The label is live once its row is copied. Searches wait while Insert
++// takes the slot and copies the row, and run while it links the row,
++// unless the row becomes the entry point: the first row, and a row whose
++// level is above the graph's top level. Such a search may or may not reach
++// the new node; each list it reads is as it was before or after the
++// insert changed it. WriteTo, Check and Unreachable wait for the whole
++// insert.
+ func (m *Mutable) Insert(label int32, v []float32) error {
+ 	m.wmu.Lock()
+ 	defer m.wmu.Unlock()
+@@ -222,8 +241,9 @@ func (m *Mutable) Insert(label int32, v []float32) error {
+ 		}
+ 		m.repair()
+ 	}
++	m.lmu.Lock()
++	defer m.lmu.Unlock()
+ 	m.mu.Lock()
+-	defer m.mu.Unlock()
+ 	var i int32
+ 	if n := len(m.free); n > 0 {
+ 		i, m.free = m.free[n-1], m.free[:n-1]
+@@ -233,13 +253,25 @@ func (m *Mutable) Insert(label int32, v []float32) error {
+ 		m.used++
+ 	}
+ 	copy(x.vec(i), v)
+-	if len(m.slot)+m.ndel == 0 {
++	first := len(m.slot)+m.ndel == 0
++	m.label[i] = label
++	m.slot[label] = i
++	// No link reaches slot i yet, so a search reads its row and label only
++	// after taking the read lock that this write lock precedes. Searches
++	// read the entry point without node locks.
++	entry := first || int(x.levels[i]) > x.top
++	if first {
+ 		x.entry, x.top = i, int(x.levels[i]) // as Build starts
+-	} else {
++	} else if entry {
++		x.insert(m.s, i)
++	}
++	m.mu.Unlock()
++	if !entry {
++		if m.beforeLink != nil {
++			m.beforeLink()
++		}
+ 		x.insert(m.s, i)
+ 	}
+-	m.label[i] = label
+-	m.slot[label] = i
+ 	return nil
+ }
+ 
+@@ -469,8 +501,11 @@ func (m *Mutable) Metric() Metric {
+ 
+ // Unreachable returns the number of live nodes that a search cannot
+ // return: those not reached on layer 0 from the entry point, through
+-// deleted nodes too, which searches go through.
++// deleted nodes too, which searches go through. It waits for an insert to
++// link its row.
+ func (m *Mutable) Unreachable() int {
++	m.lmu.RLock()
++	defer m.lmu.RUnlock()
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
+ 	if len(m.slot) == 0 {
+@@ -491,13 +526,15 @@ func (m *Mutable) Unreachable() int {
+ // the slot layout covers them all; that the entry point is a node of the
+ // graph's top level; that the free list holds the freed slots; and that
+ // the live labels map one to one to the used slots neither deleted nor
+-// freed.
++// freed. It waits for an insert to link its row.
+ func (m *Mutable) Check() error {
++	m.lmu.RLock()
++	defer m.lmu.RUnlock()
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
+ 	x := m.x
+ 	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
+-		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
++		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.locks) != x.n {
+ 		return errors.New("hnsw: array sizes do not match the capacity")
+ 	}
+ 	off := 0

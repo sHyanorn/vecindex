@@ -1,0 +1,25 @@
+=== RUN   TestNoWriterCost
+phase 0 versions true: 9946 searches per CPU second, load 19.73
+phase 1 versions false: 9802 searches per CPU second, load 19.73
+phase 2 versions true: 10137 searches per CPU second, load 19.59
+phase 3 versions false: 10253 searches per CPU second, load 19.59
+phase 4 versions true: 9543 searches per CPU second, load 19.59
+phase 5 versions false: 10017 searches per CPU second, load 19.47
+phase 6 versions true: 11655 searches per CPU second, load 19.47
+phase 7 versions false: 10191 searches per CPU second, load 19.27
+phase 8 versions true: 10686 searches per CPU second, load 19.27
+phase 9 versions false: 11780 searches per CPU second, load 19.27
+phase 10 versions true: 11717 searches per CPU second, load 19.73
+phase 11 versions false: 9853 searches per CPU second, load 19.73
+phase 12 versions true: 9275 searches per CPU second, load 19.83
+phase 13 versions false: 10784 searches per CPU second, load 19.83
+phase 14 versions true: 9282 searches per CPU second, load 19.83
+phase 15 versions false: 9610 searches per CPU second, load 19.76
+phase 16 versions true: 10192 searches per CPU second, load 19.76
+phase 17 versions false: 10325 searches per CPU second, load 19.38
+phase 18 versions true: 9787 searches per CPU second, load 19.38
+phase 19 versions false: 10961 searches per CPU second, load 19.38
+mean with the versions 10222, without 10357, ratio 0.987
+--- PASS: TestNoWriterCost (100.69s)
+PASS
+ok  	github.com/sHyanorn/vecindex/hnsw	100.739s

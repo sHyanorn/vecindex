@@ -1,0 +1,430 @@
+diff --git a/hnsw/filter.go b/hnsw/filter.go
+index b78985e..f3cfb96 100644
+--- a/hnsw/filter.go
++++ b/hnsw/filter.go
+@@ -39,7 +39,7 @@ func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hi
+ 	if len(allowed) > 0 && (allowed[0] < 0 || int(allowed[len(allowed)-1]) >= x.n) {
+ 		panic(fmt.Sprintf("hnsw: allowed IDs %d to %d, nodes 0 to %d", allowed[0], allowed[len(allowed)-1], x.n-1))
+ 	}
+-	s := x.pool.Get().(*searcher)
++	s := x.getSearcher()
+ 	defer x.pool.Put(s)
+ 	return x.searchFiltered(s, q, k, ef, allowed, filterLimit(x.n, max(ef, k), x.m))
+ }
+@@ -114,6 +114,8 @@ func best(s *searcher, k int) []vec.Hit {
+ func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
++	m.smu.RLock()
++	defer m.smu.RUnlock()
+ 	if len(m.slot) == 0 || k <= 0 {
+ 		return nil
+ 	}
+@@ -122,7 +124,7 @@ func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.
+ 		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
+ 	}
+ 	checkIncreasing(allowed)
+-	s := x.pool.Get().(*searcher)
++	s := x.getSearcher()
+ 	defer x.pool.Put(s)
+ 	return m.searchFiltered(s, q, k, ef, allowed, filterLimit(len(m.slot)+m.ndel, max(ef, k), x.m))
+ }
+diff --git a/hnsw/func.go b/hnsw/func.go
+index e023112..6002275 100644
+--- a/hnsw/func.go
++++ b/hnsw/func.go
+@@ -29,7 +29,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
+ 	if x.n == 0 || ef <= 0 {
+ 		return nil
+ 	}
+-	s := x.pool.Get().(*searcher)
++	s := x.getSearcher()
+ 	defer x.pool.Put(s)
+ 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
+ 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 393c997..cc6dd7f 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -13,6 +13,7 @@ import (
+ 	"fmt"
+ 	"math"
+ 	"math/rand/v2"
++	"runtime"
+ 	"slices"
+ 	"sync"
+ 	"sync/atomic"
+@@ -71,9 +72,10 @@ type Index struct {
+ 
+ 	metric Metric
+ 
+-	locks  []sync.Mutex // per node, during a parallel build only
+-	global sync.Mutex   // during a parallel build: guards entry and top
+-	pool   sync.Pool    // *searcher
++	locks  []sync.Mutex    // per node, during a parallel build
++	vers   []atomic.Uint32 // per node in a Mutable's index: odd while an insert changes the node's lists
++	global sync.Mutex      // during a parallel build: guards entry and top
++	pool   sync.Pool       // *searcher
+ 	mut    mutation
+ }
+ 
+@@ -147,6 +149,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
+ 	for range workers {
+ 		wg.Go(func() {
+ 			s := x.newSearcher()
++			s.locked = workers > 1
+ 			for i := next.Add(1) - 1; i < int64(n); i = next.Add(1) - 1 {
+ 				x.insert(s, int32(i))
+ 			}
+@@ -281,13 +284,29 @@ func (x *Index) list(i int32, layer int) []int32 {
+ 	return x.upper[s : s+1+x.m]
+ }
+ 
+-// neighbors returns node i's links on layer. During a parallel build it
+-// copies them under the node's lock into s.nb.
++// neighbors returns node i's links on layer. A searcher that runs while
++// other goroutines link nodes, in a parallel build or beside a Mutable's
++// insert, copies them under the node's lock into s.nb.
+ func (x *Index) neighbors(s *searcher, i int32, layer int) []int32 {
+-	if x.locks == nil {
++	if !s.locked {
+ 		l := x.list(i, layer)
+ 		return l[1 : 1+l[0]]
+ 	}
++	if x.vers != nil {
++		for {
++			v := x.vers[i].Load()
++			l := x.list(i, layer)
++			nb := s.nb[:0]
++			for k := range min(int(atomic.LoadInt32(&l[0])), len(l)-1) {
++				nb = append(nb, atomic.LoadInt32(&l[1+k]))
++			}
++			s.nb = nb
++			if v&1 == 0 && x.vers[i].Load() == v {
++				return nb
++			}
++			runtime.Gosched()
++		}
++	}
+ 	x.locks[i].Lock()
+ 	l := x.list(i, layer)
+ 	s.nb = append(s.nb[:0], l[1:1+l[0]]...)
+@@ -311,10 +330,19 @@ type searcher struct {
+ 	ids2    []int32
+ 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
+ 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
++	locked  bool      // read lists under their nodes' locks
+ }
+ 
+ func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+ 
++// getSearcher takes a searcher from the pool for a search, which reads the
++// lists under their nodes' locks if a Mutable's insert is linking a row.
++func (x *Index) getSearcher() *searcher {
++	s := x.pool.Get().(*searcher)
++	s.locked = x.vers != nil
++	return s
++}
++
+ func (s *searcher) nextEpoch() {
+ 	s.epoch++
+ 	if s.epoch == 0 {
+@@ -490,14 +518,18 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 		x.locks[e].Lock()
+ 		defer x.locks[e].Unlock()
+ 	}
++	if x.vers != nil {
++		x.vers[e].Add(1)
++		defer x.vers[e].Add(1)
++	}
+ 	l := x.list(e, layer)
+ 	limit := x.capacity(layer)
+ 	s.ids2 = s.ids2[:0]
+ 	for _, j := range add {
+ 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
+ 			if int(l[0]) < limit {
+-				l[1+l[0]] = j
+-				l[0]++
++				x.set(l, 1+int(l[0]), j)
++				x.set(l, 0, l[0]+1)
+ 			} else {
+ 				s.ids2 = append(s.ids2, j)
+ 			}
+@@ -513,9 +545,19 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 	}
+ 	slices.SortFunc(s.ov, cmpItems)
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
+-	l[0] = int32(len(s.ovSel))
++	x.set(l, 0, int32(len(s.ovSel)))
+ 	for k, it := range s.ovSel {
+-		l[1+k] = it.id
++		x.set(l, 1+k, it.id)
++	}
++}
++
++// set writes v at l[k], atomically in a Mutable's index, whose searches
++// read the lists while an insert changes them.
++func (x *Index) set(l []int32, k int, v int32) {
++	if x.vers != nil {
++		atomic.StoreInt32(&l[k], v)
++	} else {
++		l[k] = v
+ 	}
+ }
+ 
+@@ -540,7 +582,7 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit
+ 	if len(q) != x.dim {
+ 		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
+ 	}
+-	s := x.pool.Get().(*searcher)
++	s := x.getSearcher()
+ 	defer x.pool.Put(s)
+ 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
+ 	x.searchLayer(s, q, append(s.eps[:0], cur), max(ef, k), 0, skip)
+diff --git a/hnsw/io.go b/hnsw/io.go
+index 8c3ddfa..fc6ee34 100644
+--- a/hnsw/io.go
++++ b/hnsw/io.go
+@@ -9,6 +9,7 @@ import (
+ 	"io"
+ 	"math"
+ 	"slices"
++	"sync/atomic"
+ 	"unsafe"
+ )
+ 
+@@ -307,8 +308,10 @@ func (c *countWriter) Write(p []byte) (int, error) {
+ // back. It holds the read lock, as Search does, while it copies the rows,
+ // the links and the slots' state, and writes the copy after releasing it,
+ // so searches and a repair's computation run meanwhile, and inserts,
+-// deletes and the swaps of a repair or a Grow wait only for the copy.
++// deletes and the swaps of a repair or a Grow wait only for the copy. The
++// copy waits for an insert to link its row.
+ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
++	m.lmu.RLock()
+ 	m.mu.RLock()
+ 	x := m.x
+ 	// The levels and upper offsets never change in place: Grow replaces them.
+@@ -328,6 +331,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
+ 		}
+ 	}
+ 	m.mu.RUnlock()
++	m.lmu.RUnlock()
+ 	h := crc32.NewIEEE()
+ 	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
+ 	if err != nil {
+@@ -438,6 +442,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
+ 	}
+ 	slices.Reverse(m.free)
+ 	x.pool.New = func() any { return x.newSearcher() }
++	x.vers = make([]atomic.Uint32, n)
+ 	if err := checkRows(x.data, x.dim); err != nil {
+ 		return nil, err
+ 	}
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index d92969c..d06684d 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -7,6 +7,7 @@ import (
+ 	"math"
+ 	"slices"
+ 	"sync"
++	"sync/atomic"
+ 
+ 	"github.com/sHyanorn/vecindex/vec"
+ )
+@@ -21,17 +22,31 @@ import (
+ // slots, which later inserts take (D021).
+ //
+ // Inserts, deletes, repairs and Grow run one at a time. Searches, saves and
+-// the methods that read the index run concurrently with each other, and
+-// with a repair or a Grow until it swaps in its new arrays; inserts,
+-// deletes and those swaps wait for running readers and hold new ones.
++// the methods that read the index run concurrently with each other, with
++// an insert while it links its row, and with a repair or a Grow until it
++// swaps in its new arrays. An insert while it takes its slot and copies its
++// row, or links a row that becomes the entry point, a delete while it
++// marks its node, and those swaps wait for running readers and hold new
++// ones; a save, Check and Unreachable also wait for an insert to link its
++// row. An insert changes each node's lists under the node's lock, and the
++// searches that run while it links its row read them under the lock, as in
++// a parallel Build.
+ type Mutable struct {
+ 	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
+ 	// and Grow.
+ 	wmu sync.Mutex
+-	// mu is held by a writer to change the fields below, and read-held by
+-	// Search, SearchFiltered, WriteTo's copy, Vector, Labels, Len,
+-	// Deleted, Cap, Dim, Metric, Unreachable and Check.
++	// lmu is held by Insert from taking its slot to linking its row, and
++	// read-held by WriteTo's copy, Check and Unreachable, which read the
++	// whole graph. It is taken after wmu and before mu.
++	lmu sync.RWMutex
++	// mu is held by a writer to change the fields below, other than the
++	// lists that Insert links outside it, and read-held by Search,
++	// SearchFiltered, WriteTo's copy, Vector, Labels, Len, Deleted, Cap,
++	// Dim, Metric, Unreachable and Check.
+ 	mu sync.RWMutex
++	// smu is held by Insert to add a label to slot, and with mu by Delete to
++	// remove one; it is read-held where slot is read outside lmu.
++	smu sync.RWMutex
+ 
+ 	x       *Index          // n is the capacity; data is the mutable's own copy
+ 	used    int             // slots 0 to used-1 hold rows
+@@ -48,6 +63,7 @@ type Mutable struct {
+ 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
+ 
+ 	beforeWrite func() // called by a repair between computing its new arrays and swapping them in, for the tests that park one there and time the swap
++	beforeLink  func() // called by an insert before it links its row, for the test that parks one there
+ }
+ 
+ // NewMutable returns an empty index of capacity slots for rows of dim
+@@ -74,6 +90,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
+ 		return nil, err
+ 	}
+ 	x.pool.New = func() any { return x.newSearcher() }
++	x.vers = make([]atomic.Uint32, capacity)
+ 	return &Mutable{
+ 		x:       x,
+ 		label:   make([]int32, capacity),
+@@ -203,6 +220,13 @@ func (m *Mutable) SetRepairShare(share float64) {
+ // inserted again, into another slot.
+ // With no slot left it repairs the graph if any node is deleted, and
+ // returns an error if none is.
++// The label is live once its row is copied. Searches wait while Insert
++// takes the slot and copies the row, and run while it links the row,
++// unless the row becomes the entry point: the first row, and a row whose
++// level is above the graph's top level. Such a search may or may not reach
++// the new node; each list it reads is as it was before or after the
++// insert changed it. WriteTo, Check and Unreachable wait for the whole
++// insert.
+ func (m *Mutable) Insert(label int32, v []float32) error {
+ 	m.wmu.Lock()
+ 	defer m.wmu.Unlock()
+@@ -222,8 +246,8 @@ func (m *Mutable) Insert(label int32, v []float32) error {
+ 		}
+ 		m.repair()
+ 	}
+-	m.mu.Lock()
+-	defer m.mu.Unlock()
++	m.lmu.Lock()
++	defer m.lmu.Unlock()
+ 	var i int32
+ 	if n := len(m.free); n > 0 {
+ 		i, m.free = m.free[n-1], m.free[:n-1]
+@@ -233,13 +257,30 @@ func (m *Mutable) Insert(label int32, v []float32) error {
+ 		m.used++
+ 	}
+ 	copy(x.vec(i), v)
+-	if len(m.slot)+m.ndel == 0 {
+-		x.entry, x.top = i, int(x.levels[i]) // as Build starts
+-	} else {
+-		x.insert(m.s, i)
+-	}
+ 	m.label[i] = label
++	if first := len(m.slot)+m.ndel == 0; first || int(x.levels[i]) > x.top {
++		// Searches read the entry point without node locks.
++		m.mu.Lock()
++		if first {
++			x.entry, x.top = i, int(x.levels[i]) // as Build starts
++		} else {
++			x.insert(m.s, i)
++		}
++		m.smu.Lock()
++		m.slot[label] = i
++		m.smu.Unlock()
++		m.mu.Unlock()
++		return nil
++	}
++	// No link reaches slot i yet: a search reads its row and label after
++	// reading a link to it, or after smu.
++	m.smu.Lock()
+ 	m.slot[label] = i
++	m.smu.Unlock()
++	if m.beforeLink != nil {
++		m.beforeLink()
++	}
++	x.insert(m.s, i)
+ 	return nil
+ }
+ 
+@@ -254,7 +295,9 @@ func (m *Mutable) Delete(label int32) error {
+ 		return fmt.Errorf("hnsw: label %d is not in the index", label)
+ 	}
+ 	m.mu.Lock()
++	m.smu.Lock()
+ 	delete(m.slot, label)
++	m.smu.Unlock()
+ 	m.deleted[i] = true
+ 	m.ndel++
+ 	m.mu.Unlock()
+@@ -393,7 +436,10 @@ func (m *Mutable) repair() {
+ func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []vec.Hit {
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
+-	if len(m.slot) == 0 || k <= 0 {
++	m.smu.RLock()
++	live := len(m.slot)
++	m.smu.RUnlock()
++	if live == 0 || k <= 0 {
+ 		return nil
+ 	}
+ 	var drop func(int32) bool
+@@ -416,6 +462,8 @@ func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []
+ func (m *Mutable) Len() int {
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
++	m.smu.RLock()
++	defer m.smu.RUnlock()
+ 	return len(m.slot)
+ }
+ 
+@@ -431,6 +479,8 @@ func (m *Mutable) Deleted() int {
+ func (m *Mutable) Vector(label int32) ([]float32, error) {
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
++	m.smu.RLock()
++	defer m.smu.RUnlock()
+ 	i, ok := m.slot[label]
+ 	if !ok {
+ 		return nil, fmt.Errorf("hnsw: label %d is not in the index", label)
+@@ -443,6 +493,8 @@ func (m *Mutable) Vector(label int32) ([]float32, error) {
+ func (m *Mutable) Labels() []int32 {
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
++	m.smu.RLock()
++	defer m.smu.RUnlock()
+ 	return slices.Sorted(maps.Keys(m.slot))
+ }
+ 
+@@ -469,8 +521,11 @@ func (m *Mutable) Metric() Metric {
+ 
+ // Unreachable returns the number of live nodes that a search cannot
+ // return: those not reached on layer 0 from the entry point, through
+-// deleted nodes too, which searches go through.
++// deleted nodes too, which searches go through. It waits for an insert to
++// link its row.
+ func (m *Mutable) Unreachable() int {
++	m.lmu.RLock()
++	defer m.lmu.RUnlock()
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
+ 	if len(m.slot) == 0 {
+@@ -491,13 +546,15 @@ func (m *Mutable) Unreachable() int {
+ // the slot layout covers them all; that the entry point is a node of the
+ // graph's top level; that the free list holds the freed slots; and that
+ // the live labels map one to one to the used slots neither deleted nor
+-// freed.
++// freed. It waits for an insert to link its row.
+ func (m *Mutable) Check() error {
++	m.lmu.RLock()
++	defer m.lmu.RUnlock()
+ 	m.mu.RLock()
+ 	defer m.mu.RUnlock()
+ 	x := m.x
+ 	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
+-		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
++		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.vers) != x.n {
+ 		return errors.New("hnsw: array sizes do not match the capacity")
+ 	}
+ 	off := 0

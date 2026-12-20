@@ -1,0 +1,17 @@
+# 2026-12-20T01:43:00Z go1.27.3 GOMAXPROCS 4, 100000 unit rows of 128 values from PCG(1, 1), M 16, efConstruction 200, seed 1, Build on one goroutine in 52.8 s; 3 searchers at k 10, ef 40; phases of 5s
+# heap of each Mutable of 150000 slots: 101703128 and 87520992 bytes
+phase	writer	searches_per_s	p50_ms	p99_ms	max_ms	inserts_per_s	load1_before	load1_after
+1	none	7752	0.091	13.563	44.161	0	13.92	14.16
+2	other	4634	0.115	20.226	64.147	224	14.16	14.39
+3	none	6490	0.094	16.170	40.201	0	14.39	14.76
+4	same	4804	0.107	14.340	51.264	121	14.76	15.10
+5	none	5662	0.114	16.223	48.501	0	15.10	16.45
+6	other	3501	0.131	24.176	48.265	324	16.45	16.98
+7	none	4975	0.117	17.740	40.212	0	16.98	17.62
+8	same	3841	0.123	16.241	52.866	131	17.62	17.57
+9	none	5280	0.104	18.291	55.689	0	17.57	18.57
+10	other	3937	0.099	27.687	56.229	216	18.57	19.72
+11	none	5269	0.103	18.650	44.235	0	19.72	20.23
+12	same	5256	0.092	15.091	30.188	74	20.23	20.53
+13	none	5279	0.106	17.608	51.890	0	20.53	21.05
+# mean searches per second over the phases: none 5815; other 4024, 0.69 of none; same 4634, 0.80 of none; the searched Mutable grew from 100000 to 101636 rows, the other from 100000 to 103828
