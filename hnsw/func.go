@@ -20,10 +20,11 @@ import (
 // the node the greedy descent through the upper layers ends at, not the
 // entry point; StronglyConnected tells when every start reaches every node.
 //
-// The search is Search's, with dist for vec.Dot32: with
-// dist(i) = -vec.Dot32(q, row i) it returns what Search(q, ef, ef, skip)
-// returns. The float32 path keeps its own copy so that its code, and with it
-// the hashes of D006, stay as they are.
+// The search is Search's, with dist for the Metric's distance: with
+// dist(i) = -vec.Dot32(q, row i) for an InnerProduct index and
+// dist(i) = vec.L2Sq32(q, row i) for an L2 index, it returns what
+// Search(q, ef, ef, skip) returns. The float32 path keeps its own copy so
+// that its code, and with it the hashes of D006, stay as they are.
 func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bool) []vec.Hit {
 	if x.n == 0 || ef <= 0 {
 		return nil

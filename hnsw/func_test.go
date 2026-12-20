@@ -52,6 +52,49 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 	}
 }
 
+// The distance that makes SearchFunc return what Search returns is the
+// index's Metric's: -vec.Dot32 for an inner-product index and vec.L2Sq32
+// for an L2 index. -vec.Dot32 on the L2 index must not pass, or the test
+// could not tell the two apart.
+func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
+	r := rand.New(rand.NewPCG(13, 13))
+	const n, dim, nq, ef = 2000, 16, 50, 40
+	data := make([]float32, (n+nq)*dim)
+	for i := range data {
+		data[i] = float32(r.NormFloat64())
+	}
+	dot := func(ix *Index, q []float32) func(int32) float32 {
+		return func(i int32) float32 { return -vec.Dot32(q, ix.vec(i)) }
+	}
+	l2 := func(ix *Index, q []float32) func(int32) float32 {
+		return func(i int32) float32 { return vec.L2Sq32(q, ix.vec(i)) }
+	}
+	for _, c := range []struct {
+		name   string
+		metric Metric
+		dist   func(*Index, []float32) func(int32) float32
+		equal  bool
+	}{{"inner product, -vec.Dot32", InnerProduct, dot, true}, {"L2, vec.L2Sq32", L2, l2, true}, {"L2, -vec.Dot32", L2, dot, false}} {
+		ix, err := Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1, Metric: c.metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		differ := 0
+		for i := range nq {
+			q := data[(n+i)*dim : (n+i+1)*dim]
+			if !slices.Equal(ix.SearchFunc(c.dist(ix, q), ef, nil), ix.Search(q, ef, ef, nil)) {
+				differ++
+			}
+		}
+		if c.equal && differ != 0 {
+			t.Errorf("%s: SearchFunc differs from Search in %d of %d queries", c.name, differ, nq)
+		}
+		if !c.equal && differ == 0 {
+			t.Errorf("%s: SearchFunc equals Search in all %d queries", c.name, nq)
+		}
+	}
+}
+
 // With ef at least the node count, a strongly connected graph returns every
 // node not skipped, ordered by dist, whatever dist is: here one unrelated
 // to the vectors the graph was built over.

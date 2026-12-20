@@ -25,7 +25,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ### Fixed
 
-- The package comment of `hnsw` and the comments of `Index.SearchFiltered`, `Mutable.SearchFiltered` and `Index.SearchFunc` hold for both metrics, where they said that the graph is searched by inner product.
+- The package comment of `hnsw` and the comments of `Index.SearchFiltered` and `Mutable.SearchFiltered` hold for both metrics, where they said that the graph is searched by inner product. `Index.SearchFunc`'s comment gives the distance with which it returns what `Search` returns for each metric, `-vec.Dot32` for `InnerProduct` and `vec.L2Sq32` for `L2`, where it gave `-vec.Dot32` for both; `TestSearchFuncEqualsSearchByMetric` checks the two.
 - README's install line is `go get github.com/sHyanorn/vecindex/hnsw@latest`: `go get github.com/sHyanorn/vecindex` added the module to a new module's go.mod but not the go.sum entry of `golang.org/x/sys`, so the build failed.
 
 ## [0.9.0] - 2026-12-19
