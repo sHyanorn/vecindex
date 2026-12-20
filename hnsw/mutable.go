@@ -22,13 +22,14 @@ import (
 // slots, which later inserts take (D021).
 //
 // Inserts, deletes, repairs and Grow run one at a time. Searches, saves and
-// the methods that read the index run concurrently with each other, with
-// an insert, and with a repair or a Grow until it swaps in its new arrays.
-// Deletes, those swaps and an insert whose row becomes the entry point wait
-// for running readers and hold new ones; a save, Check and Unreachable wait
-// for an insert. An insert changes a node's lists between two increments of
-// the node's version, and a search copies a list again until it reads the
-// same even version before and after the copy.
+// the methods that read the index run concurrently with each other, and
+// with a repair or a Grow until it swaps in its new arrays. All of them but
+// a save, Check and Unreachable also run with an insert, which those three
+// wait for. Deletes, those swaps and an insert whose row becomes the entry
+// point wait for running readers and hold new ones. An insert changes a
+// node's lists between two increments of the node's version, and a search
+// copies a list again until it reads the same even version before and
+// after the copy.
 type Mutable struct {
 	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
 	// and Grow. Keeping them to one at a time makes the versions of the

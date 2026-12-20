@@ -27,7 +27,7 @@ In the two runs a writer on the same index left the three goroutines 0.37 and 0.
 
 ## Versions per node against 5914407
 
-`run.sh` built this directory's `main.go` in checkouts of the code named and ran the builds in turns, in four batches on 2026-12-20 from 01:38:04 to 03:13:24 UTC, each run's start and end in `times.txt`; a file is named by batch, build and pass. The versions ran as `c-versions.diff` on 5914407 in batch c and as fa3104f in batch d, which holds the label map's lock in `SearchFiltered` only around the label lookups and adds the test hooks.
+`run.sh` built this directory's `main.go` in checkouts of the code named and ran the builds in turns, in four batches on 2026-12-20 from 01:38:04 to 03:13:24 UTC, each run's start and end in `times.txt`; a file is named by batch, build and pass. The versions ran as `c-versions.diff` on 5914407 in batch c and as fa3104f in batch d, which holds the label map's lock in `SearchFiltered` only around the label lookups and adds the test hooks. Every run here used the code before e87d125, which makes the same connects per insert and only moves those that link other nodes to the new node after its own.
 
 | Batch and pass | Versions: same and other index, of no writer | 5914407: same and other | Versions: inserts per second into the searched and the other index | 5914407: inserts per second | Load average |
 |---|---|---|---|---|---|
