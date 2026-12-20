@@ -14,19 +14,18 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `Mutable.Grow(capacity)` gives an index more slots, keeping every slot and drawing each new slot's level as `NewMutable` draws it from the seed, so the grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran; searches and saves run while it copies (D032).
 - `Mutable.Vector(label)` returns a copy of a live label's row and `Mutable.Labels()` the live labels in increasing order; a deleted or unknown label is an error, as in `Delete`.
 - `Index.Dim`, `Index.Metric`, `Mutable.Dim` and `Mutable.Metric` return the row length a query must have and the metric, also of an index read back with `View` or `ReadMutable`, so a service can check a client's query before it searches, where a query of the wrong dimension panics.
-- README's limits state that searches wait for each `Mutable.Insert`: in two runs on an index that started with 100,000 rows, a goroutine inserting without pause left three searching goroutines 0.37 and 0.35 of their searches per second with no writer, where one inserting into another index left them 0.74 and 0.65, measured with the program in `bench-results/ann/insert-wait`.
 - `TestViewRejects` views a file in which a node links to itself, which `Check` rejects.
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
 
 ### Changed
 
+- `Mutable.Insert` links its row while searches run and takes the write lock only for a row that becomes the entry point: it increments each node's version before and after changing the node's lists, and a search copies a list again until it reads the same even version around the copy. In six runs on an index that started with 100,000 rows of 128 values, a goroutine inserting without pause into the searched index left three searching goroutines 0.67 to 1.07 of their searches per second with no writer, where the write lock left them 0.29 to 0.35; with no writer the versions cost the searches 1.3 to 1.6% of their rate, and they take 4 bytes per slot. README says that searches wait for an insert only when its row becomes the entry point, for a delete while it marks its node and for a repair while it swaps its new lists in (D026; fa3104f, 0054f81, 37ef1d3).
 - README lists `Mutable`'s functions and methods one a line, where one paragraph named 13 of them, and `hnsw/readme_test.go` fails when an exported method of `Mutable` has no line there.
 - The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
 
 ### Fixed
 
 - The package comment of `hnsw` and the comments of `Index.SearchFiltered` and `Mutable.SearchFiltered` hold for both metrics, where they said that the graph is searched by inner product. `Index.SearchFunc`'s comment gives the distance with which it returns what `Search` returns for each metric, `-vec.Dot32` for `InnerProduct` and `vec.L2Sq32` for `L2`, where it gave `-vec.Dot32` for both; `TestSearchFuncEqualsSearchByMetric` checks the two.
-- README said that a `Mutable`'s searches wait only while a repair swaps in its new lists; it now says that they also wait for each `Insert` until it returns and for each `Delete` while it marks its node.
 - README's install line is `go get github.com/sHyanorn/vecindex/hnsw@latest`: `go get github.com/sHyanorn/vecindex` added the module to a new module's go.mod but not the go.sum entry of `golang.org/x/sys`, so the build failed.
 
 ## [0.9.0] - 2026-12-19
