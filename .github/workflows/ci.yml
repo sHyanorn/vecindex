@@ -32,7 +32,9 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test -race ./...
+      # macOS's race tests of hnsw took up to 595 s, near go test's default
+      # timeout of 600 s.
+      - run: go test -race -timeout 30m ./...
       # The Go code of the kernels on amd64 too: the hash tests hold on both paths.
       - name: Tests without AVX2
         if: runner.arch == 'X64'

@@ -1,3 +1,5 @@
-# No line-ending conversion on checkout: gofmt and the README test read
-# the files as committed, on Windows too.
-* -text
+# Text files are stored with LF line endings and checked out with them, on
+# Windows too, so gofmt and the README test read the files as committed.
+* text=auto eol=lf
+# The one file committed with CRLF line endings stays as it is.
+bench-results/ann/run-list.txt -text
