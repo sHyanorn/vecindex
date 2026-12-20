@@ -1,0 +1,10 @@
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -262,7 +262,6 @@
+ 		// gave to their neighbors: it links to as many nodes as layer 0
+ 		// holds, or rows inserted in place of deleted ones would end with
+ 		// fewer in-links each round (D021).
+-		sel0 = x.m0
+ 	} else {
+ 		i = int32(m.used)
+ 		m.used++

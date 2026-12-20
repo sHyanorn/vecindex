@@ -1,16 +1,56 @@
 === RUN   TestCountDistances
-    count_test.go:70: round 0	ef 30	recall 0.8177	distances 770
-    count_test.go:70: round 0	ef 40	recall 0.8799	distances 952
-    count_test.go:70: round 0	ef 50	recall 0.9152	distances 1126
-    count_test.go:70: round 0	ef 60	recall 0.9402	distances 1299
-    count_test.go:70: round 20	ef 30	recall 0.8033	distances 798
-    count_test.go:70: round 20	ef 40	recall 0.8626	distances 980
-    count_test.go:70: round 20	ef 50	recall 0.9028	distances 1162
-    count_test.go:70: round 20	ef 60	recall 0.9307	distances 1339
-    count_test.go:70: round 60	ef 30	recall 0.7719	distances 737
-    count_test.go:70: round 60	ef 40	recall 0.8354	distances 907
-    count_test.go:70: round 60	ef 50	recall 0.8800	distances 1074
-    count_test.go:70: round 60	ef 60	recall 0.9117	distances 1239
---- PASS: TestCountDistances (73.50s)
+    count_test.go:139: seed 7	inserted	ef 20	recall 0.7231	distances 584
+    count_test.go:139: seed 7	inserted	ef 30	recall 0.8177	distances 770
+    count_test.go:139: seed 7	inserted	ef 40	recall 0.8799	distances 952
+    count_test.go:139: seed 7	inserted	ef 50	recall 0.9152	distances 1126
+    count_test.go:139: seed 7	inserted	ef 60	recall 0.9402	distances 1299
+    count_test.go:139: seed 7	round 20	ef 20	recall 0.6996	distances 602
+    count_test.go:139: seed 7	round 20	ef 30	recall 0.8033	distances 798
+    count_test.go:139: seed 7	round 20	ef 40	recall 0.8626	distances 980
+    count_test.go:139: seed 7	round 20	ef 50	recall 0.9028	distances 1162
+    count_test.go:139: seed 7	round 20	ef 60	recall 0.9307	distances 1339
+    count_test.go:139: seed 7	round 60	ef 20	recall 0.6726	distances 557
+    count_test.go:139: seed 7	round 60	ef 30	recall 0.7719	distances 737
+    count_test.go:139: seed 7	round 60	ef 40	recall 0.8354	distances 907
+    count_test.go:139: seed 7	round 60	ef 50	recall 0.8800	distances 1074
+    count_test.go:139: seed 7	round 60	ef 60	recall 0.9117	distances 1239
+    count_test.go:139: seed 11	inserted	ef 20	recall 0.7229	distances 581
+    count_test.go:139: seed 11	inserted	ef 30	recall 0.8198	distances 769
+    count_test.go:139: seed 11	inserted	ef 40	recall 0.8779	distances 949
+    count_test.go:139: seed 11	inserted	ef 50	recall 0.9135	distances 1125
+    count_test.go:139: seed 11	inserted	ef 60	recall 0.9373	distances 1297
+    count_test.go:139: seed 11	round 20	ef 20	recall 0.7035	distances 603
+    count_test.go:139: seed 11	round 20	ef 30	recall 0.7995	distances 795
+    count_test.go:139: seed 11	round 20	ef 40	recall 0.8603	distances 979
+    count_test.go:139: seed 11	round 20	ef 50	recall 0.8990	distances 1160
+    count_test.go:139: seed 11	round 20	ef 60	recall 0.9258	distances 1338
+    count_test.go:139: seed 11	round 60	ef 20	recall 0.6658	distances 556
+    count_test.go:139: seed 11	round 60	ef 30	recall 0.7686	distances 735
+    count_test.go:139: seed 11	round 60	ef 40	recall 0.8377	distances 908
+    count_test.go:139: seed 11	round 60	ef 50	recall 0.8787	distances 1075
+    count_test.go:139: seed 11	round 60	ef 60	recall 0.9127	distances 1240
+    count_test.go:139: delete only	inserted	ef 20	recall 0.7231	distances 584
+    count_test.go:139: delete only	inserted	ef 30	recall 0.8177	distances 770
+    count_test.go:139: delete only	inserted	ef 40	recall 0.8799	distances 952
+    count_test.go:139: delete only	inserted	ef 50	recall 0.9152	distances 1126
+    count_test.go:139: delete only	inserted	ef 60	recall 0.9402	distances 1299
+    count_test.go:139: delete only	deleted	ef 20	recall 0.7635	distances 700
+    count_test.go:139: delete only	deleted	ef 30	recall 0.8545	distances 928
+    count_test.go:139: delete only	deleted	ef 40	recall 0.9070	distances 1150
+    count_test.go:139: delete only	deleted	ef 50	recall 0.9372	distances 1364
+    count_test.go:139: delete only	deleted	ef 60	recall 0.9566	distances 1573
+--- PASS: TestCountDistances (48.55s)
+=== RUN   TestCountDistancesGlove
+    count_test.go:139: glove	inserted	ef 20	recall 0.6702	distances 648
+    count_test.go:139: glove	inserted	ef 30	recall 0.7324	distances 847
+    count_test.go:139: glove	inserted	ef 40	recall 0.7716	distances 1036
+    count_test.go:139: glove	inserted	ef 50	recall 0.8006	distances 1222
+    count_test.go:139: glove	inserted	ef 60	recall 0.8226	distances 1402
+    count_test.go:139: glove	round 20	ef 20	recall 0.6717	distances 686
+    count_test.go:139: glove	round 20	ef 30	recall 0.7340	distances 897
+    count_test.go:139: glove	round 20	ef 40	recall 0.7730	distances 1099
+    count_test.go:139: glove	round 20	ef 50	recall 0.8014	distances 1297
+    count_test.go:139: glove	round 20	ef 60	recall 0.8240	distances 1489
+--- PASS: TestCountDistancesGlove (286.93s)
 PASS
-ok  	github.com/sHyanorn/vecindex/hnsw	73.519s
+ok  	github.com/sHyanorn/vecindex/hnsw	335.525s

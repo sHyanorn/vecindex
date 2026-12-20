@@ -18,7 +18,13 @@ import (
 // unreachable, and recall@10 at ef 40 after the last round may lose at
 // most 0.005 against the static build after 20 rounds of 5% and at most
 // 0.02 after 5 rounds of 50%. Before D021's amendment of 2026-12-20 the 5%
-// cycle ended at 0.8626 against 0.8799 after the build.
+// cycle ended at 0.8626 against 0.8799 after the build. Since it, the
+// cycles end 0.0397 and 0.0409 above the build, as the graph holds more
+// links, and must end at least 0.038 and 0.03 above it: with a repair
+// filling lists up to their capacity the 5% cycle ends 0.0364 above, and
+// with rows in freed slots selecting M neighbors 0.0053 and 0.016 below.
+// On the rows of seed 11 the amended code ends the cycles 0.0404 and
+// 0.0391 above the build (bench-results/ann/reinsert).
 func TestCycle(t *testing.T) {
 	const rows, queries = 20000, 2000
 	dir := t.TempDir()
@@ -33,8 +39,9 @@ func TestCycle(t *testing.T) {
 	for _, c := range []struct {
 		frac   string
 		rounds int
-		bound  float64 // of the last round's loss
-	}{{"0.05", 20, 0.005}, {"0.5", 5, 0.02}} {
+		loss   float64 // most the last round may lose against the build
+		gain   float64 // least it must gain over the build
+	}{{"0.05", 20, 0.005, 0.038}, {"0.5", 5, 0.02, 0.03}} {
 		out := filepath.Join(dir, "cycle-"+c.frac+".tsv")
 		err := cycle([]string{"-dir", dir, "-rows", strconv.Itoa(rows), "-frac", c.frac, "-rounds", strconv.Itoa(c.rounds),
 			"-share", "0.1", "-ef", "40", "-work", dir, "-out", out})
@@ -68,7 +75,7 @@ func TestCycle(t *testing.T) {
 				base = recall
 			}
 			repairs += rep
-			if (round == c.rounds && recall < base-c.bound) || unreachable != 0 || float64(slots) > rows/0.9+1 {
+			if (round == c.rounds && (recall < base-c.loss || recall < base+c.gain)) || unreachable != 0 || float64(slots) > rows/0.9+1 {
 				t.Errorf("%s round %d: recall@10 %.4f after %.4f at the build, %d unreachable, %d nodes in the graph", c.frac, round, recall, base, unreachable, slots)
 			}
 		}

@@ -1,0 +1,11 @@
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -387,7 +387,7 @@
+ 					// make the next insert that links to i select again without
+ 					// filling, which drops links (D021).
+ 					for _, c := range cand {
+-						if len(sel) >= int(l[0]) {
++						if len(sel) == x.capacity(layer) {
+ 							break
+ 						}
+ 						// By node: a NaN distance is unequal to itself.
