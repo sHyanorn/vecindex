@@ -506,3 +506,83 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// An insert of a row above layer 0, parked once it has linked to the row
+// every node that links to it on the row's top layer: a search for the row,
+// its label skipped, returns k hits, since the row's lists on the layers
+// below were linked before any node linked to it.
+func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
+	const dim, capacity, k, ef = 8, 1000, 10, 40
+	all := hashVectors(capacity, dim)
+	row := func(i int) []float32 { return all[i*dim : (i+1)*dim] }
+	m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first slot from 300 on whose level is 1 or more and not above the
+	// levels of the slots before it, so the insert takes no write lock.
+	n, top := -1, 0
+	for i, lv := range m.x.levels {
+		if i >= 300 && lv >= 1 && int(lv) <= top {
+			n = i
+			break
+		}
+		top = max(top, int(lv))
+	}
+	if n < 0 {
+		t.Fatal("no slot of level 1 or more below the top level")
+	}
+	for i := range n {
+		if err := m.Insert(int32(i), row(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	level := int(m.x.levels[n])
+	// The nodes the insert links to the row on its top layer, counted in the
+	// same insert into a copy.
+	c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := 0
+	c.x.linked = func(_ int32, layer int) {
+		if layer == level {
+			links++
+		}
+	}
+	if err := c.Insert(int32(n), row(n)); err != nil {
+		t.Fatal(err)
+	}
+	if links == 0 {
+		t.Fatalf("the insert of slot %d linked no node to it on layer %d", n, level)
+	}
+	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	seen := 0
+	m.x.linked = func(_ int32, layer int) {
+		if layer == level {
+			if seen++; seen == links {
+				close(parked)
+				<-release
+			}
+		}
+	}
+	go func() { inserted <- m.Insert(int32(n), row(n)) }()
+	select {
+	case <-parked:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the insert of slot %d has not linked %d nodes to it on layer %d after 10 s", n, links, level)
+	}
+	hits := m.Search(row(n), k, ef, func(l int32) bool { return l == int32(n) })
+	close(release)
+	select {
+	case err := <-inserted:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the insert has not returned 10 s after its release")
+	}
+	if len(hits) != k {
+		t.Errorf("a search for the row of slot %d, level %d, with its label skipped, returned %d hits once %d nodes linked to it on layer %d, %v; want %d", n, level, len(hits), links, level, hits, k)
+	}
+}

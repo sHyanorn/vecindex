@@ -86,6 +86,7 @@ type Index struct {
 
 	midWrite func(e int32, layer int) // called by connect between its first increment of e's version and its writes, for the tests that park an insert there
 	midRead  func(i int32, layer int) // called by a search between reading i's version and copying its list, for the test that parks one there
+	linked   func(e int32, layer int) // called by insert after it links node e to the new node on layer, for the test that parks an insert there
 }
 
 // mutation breaks the algorithm on purpose, for tests that must catch it.
@@ -343,6 +344,7 @@ type searcher struct {
 	ids2    []int32
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
+	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
 	writer  bool      // a Mutable's insert, which reads the lists in place
 }
 
@@ -488,6 +490,7 @@ func (x *Index) insert(s *searcher, i int32) {
 	// A node above the top level keeps the global lock until it is the entry point (hnswlib).
 	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
+	s.back = s.back[:0]
 	for layer := min(level, top); layer >= 0; layer-- {
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
@@ -500,10 +503,23 @@ func (x *Index) insert(s *searcher, i int32) {
 			s.ids = append(s.ids, e.id)
 		}
 		x.connect(s, i, layer, s.ids)
-		for _, e := range s.sel {
-			x.connect(s, e.id, layer, []int32{i})
-		}
+		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
+	}
+	// The selected nodes link to i only once i's lists on every layer are
+	// linked, so that a search that reaches i, beside an insert into a
+	// Mutable, goes on from it on the layers below. A layer's search reads
+	// only that layer's lists, so the graph is the one that linking them
+	// layer by layer gives.
+	for layer, k := min(level, top), 0; layer >= 0; layer-- {
+		sel := s.back[k+1 : k+1+int(s.back[k])]
+		k += 1 + len(sel)
+		for _, e := range sel {
+			x.connect(s, e, layer, []int32{i})
+			if x.linked != nil {
+				x.linked(e, layer)
+			}
+		}
 	}
 	if level > top && !x.mut.frozenEntry {
 		x.entry, x.top = i, level
