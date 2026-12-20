@@ -4,7 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math/rand/v2"
+	"runtime"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -144,5 +149,360 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 	}
 	if want := m.Unreachable(); unreachable != want {
 		t.Errorf("Unreachable during the insert gave %d, after it %d", unreachable, want)
+	}
+}
+
+// Two goroutines insert, one deletes and repairs and one grows the index
+// beside goroutines that search, read labels and rows, save and load, and
+// check the graph, from 32 slots at M 3, so that inserts raise the top
+// level while searches run: run it with -race. Each hit's label was
+// inserted before the search returned and not deleted before it began, and
+// its score is its row's to the bit.
+func TestMutableInsertConcurrent(t *testing.T) {
+	const labels, dim, start, step = 400, 8, 32, 37
+	rows := hashVectors(labels+1, dim) // label l's row is row l; 0 is never inserted
+	row := func(l int32) []float32 { return rows[int(l)*dim : (int(l)+1)*dim] }
+	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ops orders the events: inserted[l] is taken before Insert(l) is
+	// called, deleted[l] after Delete(l) returns, and a search's bounds
+	// before it begins and after it returns.
+	var ops atomic.Int64
+	inserted, deleted := make([]atomic.Int64, labels+1), make([]atomic.Int64, labels+1)
+	few := make([]int32, 0, 30) // below the filtered search's limit: it scores each row
+	for l := int32(50); l <= labels; l += 50 {
+		few = append(few, l)
+	}
+	evens := make([]int32, 0, labels/2) // above it: it searches the graph
+	for l := int32(2); l <= labels; l += 2 {
+		evens = append(evens, l)
+	}
+	done := make(chan struct{})
+	stopped := func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	}
+	errs := make([]error, 12)
+	var writers, deleter, readers sync.WaitGroup
+	var full atomic.Bool // set by an inserter that finds no slot
+	added := make(chan int32, labels)
+	for g := range 2 {
+		writers.Go(func() {
+			for l := int32(1 + g); l <= labels; l += 2 {
+				inserted[l].Store(ops.Add(1))
+				for wait := time.Now(); ; {
+					err := m.Insert(l, row(l))
+					if err == nil {
+						break
+					}
+					if !strings.Contains(err.Error(), "slots are used") || time.Since(wait) > 20*time.Second {
+						errs[g] = fmt.Errorf("label %d: %w", l, err)
+						return
+					}
+					full.Store(true)
+					runtime.Gosched()
+				}
+				added <- l
+			}
+		})
+	}
+	live := 0
+	deleter.Go(func() { // deletes every third label inserted, and repairs
+		n := 0
+		for l := range added {
+			n++
+			live++
+			if n%3 == 0 {
+				if err := m.Delete(l); err != nil {
+					errs[2] = err
+					return
+				}
+				deleted[l].Store(ops.Add(1))
+				live--
+			}
+			if n%100 == 0 {
+				m.Repair()
+			}
+		}
+	})
+	readers.Go(func() {
+		for !stopped() {
+			if c := m.Cap(); full.Swap(false) || m.Len()+m.Deleted() >= c-5 {
+				if err := m.Grow(c + step); err != nil {
+					errs[3] = err
+					return
+				}
+			}
+			runtime.Gosched()
+		}
+	})
+	check := func(name string, q []float32, hits []vec.Hit, before, after int64, allowed func(int32) bool) error {
+		seen := map[int32]bool{}
+		for _, h := range hits {
+			l := h.ID
+			switch {
+			case l < 1 || l > labels || seen[l]:
+				return fmt.Errorf("%s returned label %d, of hits %v", name, l, hits)
+			case inserted[l].Load() == 0 || inserted[l].Load() > after:
+				return fmt.Errorf("%s returned label %d, not inserted before it returned", name, l)
+			case deleted[l].Load() != 0 && deleted[l].Load() <= before:
+				return fmt.Errorf("%s returned label %d, deleted before it began", name, l)
+			case !allowed(l):
+				return fmt.Errorf("%s returned label %d, which it skips", name, l)
+			case h.Score != float64(vec.Dot32(q, row(l))):
+				return fmt.Errorf("%s scored label %d %v, its row %v", name, l, h.Score, vec.Dot32(q, row(l)))
+			}
+			seen[l] = true
+		}
+		return nil
+	}
+	all := func(int32) bool { return true }
+	for g := 4; g < 8; g++ {
+		readers.Go(func() {
+			for i := g; !stopped(); i++ {
+				q := rows[(i%labels)*dim : (i%labels+1)*dim]
+				before := ops.Load()
+				hits := m.Search(q, 5, 20, nil)
+				skipped := m.Search(q, 5, 20, oddIDs)
+				scanned := m.SearchFiltered(q, 5, 20, few)
+				searched := m.SearchFiltered(q, 5, 20, evens)
+				after := ops.Load()
+				if err := errors.Join(
+					check("Search", q, hits, before, after, all),
+					check("Search skipping odd labels", q, skipped, before, after, func(l int32) bool { return l%2 == 0 }),
+					check("SearchFiltered by scoring each row", q, scanned, before, after, func(l int32) bool { return l%50 == 0 }),
+					check("SearchFiltered through the graph", q, searched, before, after, func(l int32) bool { return l%2 == 0 }),
+				); err != nil {
+					errs[g] = err
+					return
+				}
+			}
+		})
+	}
+	readers.Go(func() {
+		for i := 0; !stopped(); i++ {
+			ls := m.Labels()
+			if !slices.IsSorted(ls) {
+				errs[8] = errors.New("Labels is not increasing")
+				return
+			}
+			if len(ls) > 0 {
+				l := ls[i%len(ls)]
+				if v, err := m.Vector(l); err == nil && !slices.Equal(v, row(l)) {
+					errs[8] = fmt.Errorf("Vector(%d) is not its row", l)
+					return
+				}
+			}
+			if m.Len() > labels || m.Cap() < start || m.Dim() != dim {
+				errs[8] = fmt.Errorf("Len %d, Cap %d, Dim %d", m.Len(), m.Cap(), m.Dim())
+				return
+			}
+		}
+	})
+	readers.Go(func() {
+		for !stopped() {
+			var file bytes.Buffer
+			if _, err := m.WriteTo(&file); err != nil {
+				errs[9] = err
+				return
+			}
+			if _, err := ReadMutable(&file, 1); err != nil {
+				errs[9] = err
+				return
+			}
+		}
+	})
+	readers.Go(func() {
+		for !stopped() {
+			if err := m.Check(); err != nil {
+				errs[10] = err
+				return
+			}
+			if u := m.Unreachable(); u < 0 || u > m.Len() {
+				errs[10] = fmt.Errorf("Unreachable %d of %d", u, m.Len())
+				return
+			}
+		}
+	})
+	writers.Wait()
+	close(added)
+	deleter.Wait()
+	close(done)
+	readers.Wait()
+	if err := errors.Join(append(errs, m.Check())...); err != nil {
+		t.Fatal(err)
+	}
+	if m.Len() != live {
+		t.Fatalf("Len %d, want %d", m.Len(), live)
+	}
+}
+
+// The same inserts, deletes, repairs and grows give the same index with
+// four goroutines searching beside them as with none.
+func TestMutableWritesBesideSearches(t *testing.T) {
+	const steps, dim = 1200, 8
+	rows := hashVectors(steps, dim)
+	run := func(searchers int) []byte {
+		m, err := NewMutable(dim, 300, Config{M: 6, EfConstruction: 24, Seed: 1, Workers: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		var wg sync.WaitGroup
+		for g := range searchers {
+			wg.Go(func() {
+				for i := g; ; i++ {
+					select {
+					case <-done:
+						return
+					default:
+					}
+					q := rows[(i%steps)*dim : (i%steps+1)*dim]
+					m.Search(q, 5, 20, oddIDs)
+					m.SearchFiltered(q, 5, 20, []int32{3, 30, 300})
+				}
+			})
+		}
+		r := rand.New(rand.NewPCG(3, 3))
+		var live []int32
+		for i := range int32(steps) {
+			if m.Len()+m.Deleted() >= m.Cap()-5 {
+				if err := m.Grow(m.Cap() + 150); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := m.Insert(i, rows[int(i)*dim:(int(i)+1)*dim]); err != nil {
+				t.Fatal(err)
+			}
+			live = append(live, i)
+			if i%3 == 2 {
+				k := r.IntN(len(live))
+				if err := m.Delete(live[k]); err != nil {
+					t.Fatal(err)
+				}
+				live = slices.Delete(live, k, k+1)
+			}
+			if i%100 == 99 {
+				m.Repair()
+			}
+		}
+		close(done)
+		wg.Wait()
+		return saveMutable(t, m)
+	}
+	if alone, beside := run(0), run(4); !bytes.Equal(alone, beside) {
+		t.Fatal("the index written beside searches differs from the one written alone")
+	}
+}
+
+// An insert parked between its two increments of a node's version, while it
+// changes the node's list: a search that read the version before the change
+// and one that starts during it return only once the insert has changed the
+// list, with the list it left, and Check finds no version left odd.
+func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
+	const n, dim = 300, 8
+	all := hashVectors(n+1, dim)
+	q := all[n*dim:]
+	m, err := NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range int32(n) {
+		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lv, top := int(m.x.levels[n]), m.x.top; lv > top {
+		t.Fatalf("slot %d has level %d, above the top level %d", n, lv, top)
+	}
+	// The first list of another node that the insert changes, found by the
+	// same insert into a copy.
+	c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, layer := int32(-1), 0
+	c.x.midWrite = func(j int32, l int) {
+		if e < 0 && j != n {
+			e, layer = j, l
+		}
+	}
+	if err := c.Insert(n, q); err != nil {
+		t.Fatal(err)
+	}
+	if e < 0 {
+		t.Fatal("the insert changed no other node's list")
+	}
+	x := m.x
+	read, copyList := make(chan struct{}), make(chan struct{})
+	var once atomic.Bool
+	x.midRead = func(j int32, l int) {
+		if j == e && l == layer && once.CompareAndSwap(false, true) {
+			close(read)
+			<-copyList
+		}
+	}
+	type reader struct {
+		name string
+		list chan []int32
+	}
+	search := func(name string) reader {
+		r := reader{name, make(chan []int32, 1)}
+		go func() {
+			s := x.pool.Get().(*searcher)
+			defer x.pool.Put(s)
+			r.list <- slices.Clone(x.neighbors(s, e, layer))
+		}()
+		return r
+	}
+	readers := []reader{search("read the version before the change")}
+	<-read
+	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	var parks atomic.Bool
+	x.midWrite = func(j int32, l int) {
+		if j == e && l == layer && parks.CompareAndSwap(false, true) {
+			close(parked)
+			<-release
+		}
+	}
+	go func() { inserted <- m.Insert(n, q) }()
+	<-parked
+	close(copyList)
+	readers = append(readers, search("started during the change"))
+	time.Sleep(100 * time.Millisecond)
+	waiting := readers[:0]
+	for _, r := range readers {
+		select {
+		case got := <-r.list:
+			t.Errorf("a search that %s returned node %d's list on layer %d, %v, while the insert was changing it", r.name, e, layer, got)
+		default:
+			waiting = append(waiting, r)
+		}
+	}
+	close(release)
+	if err := <-inserted; err != nil {
+		t.Fatal(err)
+	}
+	l := x.list(e, layer)
+	want := l[1 : 1+l[0]]
+	deadline := time.Now().Add(10 * time.Second)
+	for _, r := range waiting {
+		select {
+		case got := <-r.list:
+			if !slices.Equal(got, want) {
+				t.Errorf("a search that %s returned %v, the list after the insert %v", r.name, got, want)
+			}
+		case <-time.After(time.Until(deadline)):
+			t.Errorf("a search that %s has not returned 10 s after the insert", r.name)
+		}
+	}
+	if err := m.Check(); err != nil {
+		t.Error(err)
 	}
 }
