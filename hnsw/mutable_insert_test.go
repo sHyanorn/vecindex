@@ -522,10 +522,11 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 	}
 }
 
-// An insert of a row above layer 0, parked once it has linked to the row
-// every node that links to it on the row's top layer: a search for the row,
-// its label skipped, returns k hits, since the row's lists on the layers
-// below were linked before any node linked to it.
+// Inserts of a row of level 1 and of one of level 2 or more, each parked on
+// every layer above 0 once it has linked to the row every node that links
+// to it on that layer: a search for the row, its label skipped, returns k
+// hits at each park, since the row's lists on the layers below were linked
+// before any node linked to it.
 func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
 	const dim, capacity, k, ef = 8, 1000, 10, 40
 	all := hashVectors(capacity, dim)
@@ -534,70 +535,75 @@ func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first slot from 300 on whose level is 1 or more and not above the
-	// levels of the slots before it, so the insert takes no write lock.
-	n, top := -1, 0
+	// From 300 on, the first slot of level 1 or more and the first after it
+	// of level 2 or more whose levels are not above the levels of the slots
+	// before them, so the inserts take no write lock.
+	var slots []int
+	top := 0
 	for i, lv := range m.x.levels {
-		if i >= 300 && lv >= 1 && int(lv) <= top {
-			n = i
-			break
+		if i >= 300 && int(lv) > len(slots) && int(lv) <= top {
+			if slots = append(slots, i); len(slots) == 2 {
+				break
+			}
 		}
 		top = max(top, int(lv))
 	}
-	if n < 0 {
-		t.Fatal("no slot of level 1 or more below the top level")
+	if len(slots) < 2 {
+		t.Fatalf("slots %v: no slot of level 2 or more below the top level after them", slots)
 	}
-	for i := range n {
-		if err := m.Insert(int32(i), row(i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	level := int(m.x.levels[n])
-	// The nodes the insert links to the row on its top layer, counted in the
-	// same insert into a copy.
-	c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	links := 0
-	c.x.linked = func(_ int32, layer int) {
-		if layer == level {
-			links++
-		}
-	}
-	if err := c.Insert(int32(n), row(n)); err != nil {
-		t.Fatal(err)
-	}
-	if links == 0 {
-		t.Fatalf("the insert of slot %d linked no node to it on layer %d", n, level)
-	}
-	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-	seen := 0
-	m.x.linked = func(_ int32, layer int) {
-		if layer == level {
-			if seen++; seen == links {
-				close(parked)
-				<-release
+	next := 0 // the next label and slot to insert
+	for _, n := range slots {
+		for ; next < n; next++ {
+			if err := m.Insert(int32(next), row(next)); err != nil {
+				t.Fatal(err)
 			}
 		}
-	}
-	go func() { inserted <- m.Insert(int32(n), row(n)) }()
-	select {
-	case <-parked:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("the insert of slot %d has not linked %d nodes to it on layer %d after 10 s", n, links, level)
-	}
-	hits := m.Search(row(n), k, ef, func(l int32) bool { return l == int32(n) })
-	close(release)
-	select {
-	case err := <-inserted:
+		next++ // n, inserted below
+		level := int(m.x.levels[n])
+		// The nodes the insert links to the row on each layer, counted in the
+		// same insert into a copy.
+		c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the insert has not returned 10 s after its release")
-	}
-	if len(hits) != k {
-		t.Errorf("a search for the row of slot %d, level %d, with its label skipped, returned %d hits once %d nodes linked to it on layer %d, %v; want %d", n, level, len(hits), links, level, hits, k)
+		links := make([]int, level+1)
+		c.x.linked = func(_ int32, layer int) { links[layer]++ }
+		if err := c.Insert(int32(n), row(n)); err != nil {
+			t.Fatal(err)
+		}
+		if i := slices.Index(links, 0); i >= 0 {
+			t.Fatalf("the insert of slot %d linked no node to it on layer %d", n, i)
+		}
+		parked, release, inserted := make(chan int), make(chan struct{}), make(chan error, 1)
+		seen := make([]int, level+1)
+		m.x.linked = func(_ int32, layer int) {
+			if seen[layer]++; layer > 0 && seen[layer] == links[layer] {
+				parked <- layer
+				<-release
+			}
+		}
+		go func() { inserted <- m.Insert(int32(n), row(n)) }()
+		for range level {
+			var layer int
+			select {
+			case layer = <-parked:
+			case <-time.After(10 * time.Second):
+				t.Fatalf("the insert of slot %d, level %d, has not parked on every layer above 0 after 10 s", n, level)
+			}
+			hits := m.Search(row(n), k, ef, func(l int32) bool { return l == int32(n) })
+			release <- struct{}{}
+			if len(hits) != k {
+				t.Errorf("a search for the row of slot %d, level %d, with its label skipped, returned %d hits once %d nodes linked to it on layer %d, %v; want %d", n, level, len(hits), links[layer], layer, hits, k)
+			}
+		}
+		select {
+		case err := <-inserted:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the insert has not returned 10 s after its release")
+		}
+		m.x.linked = nil
 	}
 }
