@@ -440,6 +440,16 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		t.Fatal("the insert changed no other node's list")
 	}
 	x := m.x
+	// wait fails the test if c is not closed within 5 s, so that a hook that
+	// no longer fires fails it in seconds.
+	wait := func(c <-chan struct{}, what string) {
+		t.Helper()
+		select {
+		case <-c:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s after 5 s", what)
+		}
+	}
 	read, copyList := make(chan struct{}), make(chan struct{})
 	var once atomic.Bool
 	x.midRead = func(j int32, l int) {
@@ -462,7 +472,7 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		return r
 	}
 	readers := []reader{search("read the version before the change")}
-	<-read
+	wait(read, fmt.Sprintf("no search has read node %d's version on layer %d", e, layer))
 	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	var parks atomic.Bool
 	x.midWrite = func(j int32, l int) {
@@ -472,7 +482,7 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		}
 	}
 	go func() { inserted <- m.Insert(n, q) }()
-	<-parked
+	wait(parked, fmt.Sprintf("the insert has not begun to change node %d's list on layer %d", e, layer))
 	close(copyList)
 	readers = append(readers, search("started during the change"))
 	time.Sleep(100 * time.Millisecond)
@@ -486,8 +496,13 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		}
 	}
 	close(release)
-	if err := <-inserted; err != nil {
-		t.Fatal(err)
+	select {
+	case err := <-inserted:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the insert has not returned 5 s after its release")
 	}
 	l := x.list(e, layer)
 	want := l[1 : 1+l[0]]
