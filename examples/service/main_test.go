@@ -15,9 +15,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,15 +129,64 @@ func TestKill(t *testing.T) {
 	}
 }
 
+// A second process started by mistake on the first one's address, amid its
+// writes and saves, ends and leaves the files as they are.
+func TestStartedTwice(t *testing.T) {
+	dir := t.TempDir()
+	base, kill := start(t, dir)
+	want := map[string]document{}
+	var stop atomic.Bool
+	var writer sync.WaitGroup
+	writer.Go(func() {
+		for r := rand.New(rand.NewPCG(3, 3)); !stop.Load(); {
+			id, d := fmt.Sprint(r.IntN(100)), randomDocument(r)
+			if err := put(base, id, d); err != nil {
+				t.Error(err)
+				return
+			}
+			want[id] = d
+		}
+	})
+	startSecond := func() {
+		out, err := command(t.Context(), dir, strings.TrimPrefix(base, "http://")).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "listen tcp") {
+			t.Errorf("the second process: %v, %s; want an error from listen", err, out)
+		}
+	}
+	for range 30 {
+		startSecond()
+	}
+	stop.Store(true)
+	writer.Wait()
+	path := filepath.Join(dir, "log")
+	log, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log.WriteString("half") // of a line, as a write under way leaves the log
+	log.Close()
+	startSecond()
+	if b, err := os.ReadFile(path); !bytes.HasSuffix(b, []byte("half")) {
+		t.Errorf("the second process cut the log, %v", err)
+	}
+	kill()
+	base, _ = start(t, dir)
+	compare(t, base, want, randomVector(rand.New(rand.NewPCG(4, 4))))
+}
+
 // A process that stops after a save's rename and before the log is emptied,
-// and one that stops amid a line of the log, leave the documents whole.
+// and one that stops amid a line of the log, leave the documents whole, and
+// the writes it replays count toward the next save.
 func TestReplayOverSave(t *testing.T) {
 	dir := t.TempDir()
 	want := map[string]document{}
 	r := rand.New(rand.NewPCG(1, 1))
 	path := filepath.Join(dir, "log")
-	for range 3 {
+	for i := range 3 {
 		s := open(dir, dim)
+		if s.logged != 200*i {
+			t.Fatalf("%d writes counted after a replay of %d", s.logged, 200*i)
+		}
 		s.next = math.MaxInt32 - 50 // the labels wrap around
 		srv := httptest.NewServer(s)
 		compare(t, srv.URL, want, randomVector(r))
@@ -168,6 +219,53 @@ func TestReplayOverSave(t *testing.T) {
 	}
 }
 
+// A save that fails, at a write or at the rename, leaves the last save and
+// the log as they were and no temporary file.
+func TestFailedSave(t *testing.T) {
+	dir := t.TempDir()
+	index, tmp := filepath.Join(dir, "index"), filepath.Join(dir, "index.tmp")
+	s := open(dir, dim)
+	defer s.log.Close()
+	if err := s.write(entry{ID: "a", Vector: randomVector(rand.New(rand.NewPCG(5, 5)))}); err != nil {
+		t.Fatal(err)
+	}
+	faults := map[string]func() error{"rename": func() error { return os.Mkdir(index, 0o700) }}
+	if runtime.GOOS == "linux" {
+		faults["write"] = func() error { return os.Symlink("/dev/full", tmp) }
+	}
+	for name, fault := range faults {
+		if err := fault(); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.save(); err == nil {
+			t.Errorf("%s: the save returned no error", name)
+		}
+		if _, err := os.Lstat(tmp); err == nil {
+			t.Errorf("%s: the failed save left index.tmp", name)
+		}
+		os.Remove(index)
+		again := open(dir, dim)
+		if again.log.Close(); len(again.docs) != 1 {
+			t.Errorf("%s: a restart after the failed save has %d documents, want 1", name, len(again.docs))
+		}
+	}
+}
+
+// A write that the log does not take ends the process unconfirmed.
+func TestFailedLog(t *testing.T) {
+	if dir := os.Getenv("FAILED_LOG"); dir != "" {
+		s := open(dir, dim)
+		s.log, _ = os.Open(s.log.Name()) // for reading only
+		fmt.Println("confirmed", s.write(entry{ID: "a", Vector: randomVector(rand.New(rand.NewPCG(6, 6)))}))
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestFailedLog$")
+	cmd.Env = append(os.Environ(), "FAILED_LOG="+t.TempDir())
+	if out, err := cmd.CombinedOutput(); err == nil || strings.Contains(string(out), "confirmed") {
+		t.Errorf("a write that its log refused: %v, %s", err, out)
+	}
+}
+
 // A changed byte in the documents, the index or a line of the log stops the
 // service at start with an error.
 func TestDamage(t *testing.T) {
@@ -188,19 +286,19 @@ func TestDamage(t *testing.T) {
 	for _, c := range []struct {
 		file string
 		at   float64 // the byte, as a share of the file
-	}{{"index", 0}, {"index", 0.02}, {"index", 0.5}, {"log", 0}, {"log", 0.5}} {
+	}{{"index", 0}, {"index", 0.02}, {"index", 0.5}, {"log", 0}, {"log", 0.5}, {"log", 1}} {
 		path := filepath.Join(dir, c.file)
 		whole, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		b := slices.Clone(whole)
-		b[int(c.at*float64(len(b)))] ^= 1
+		b[int(c.at*float64(len(b)-1))] ^= 1
 		if err := os.WriteFile(path, b, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-		out, err := command(ctx, dir).CombinedOutput()
+		out, err := command(ctx, dir, "127.0.0.1:0").CombinedOutput()
 		cancel()
 		if err == nil || !strings.Contains(string(out), "CRC-32") {
 			t.Errorf("%s changed at %v of its length: %v, %s; want an error with CRC-32", c.file, c.at, err, out)
@@ -228,8 +326,14 @@ func TestRefuses(t *testing.T) {
 		if err := put(srv.URL, "a", document{"customer 1", v}); err == nil {
 			t.Errorf("a put of a vector that is %s was taken", name)
 		}
-		if _, err := query(srv.URL, "customer 0", v); err == nil {
-			t.Errorf("a query with a vector that is %s was answered", name)
+		if _, err := query(srv.URL, "customer 0", v); err == nil || !strings.HasPrefix(err.Error(), "400") {
+			t.Errorf("a query with a vector that is %s: %v, want status 400", name, err)
+		}
+	}
+	for _, k := range []any{nil, 0, -1, 101} {
+		err := call(srv.URL+"/search", map[string]any{"customer": "customer 0", "vector": want["a"].Vector, "k": k}, nil)
+		if err == nil || !strings.Contains(err.Error(), "1 to 100") {
+			t.Errorf("a query with k %v: %v, want an error with 1 to 100", k, err)
 		}
 	}
 	if err := put(srv.URL, "", document{"customer 0", randomVector(r)}); err == nil {
@@ -238,9 +342,9 @@ func TestRefuses(t *testing.T) {
 	compare(t, srv.URL, want, randomVector(r))
 }
 
-// command returns the command that runs the service on dir.
-func command(ctx context.Context, dir string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, os.Args[0], "-addr", "127.0.0.1:0", "-dir", dir, "-dim", fmt.Sprint(dim), "-save-every", "50")
+// command returns the command that runs the service on dir and addr.
+func command(ctx context.Context, dir, addr string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, os.Args[0], "-addr", addr, "-dir", dir, "-dim", fmt.Sprint(dim), "-save-every", "50")
 	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
 	return cmd
 }
@@ -249,7 +353,7 @@ func command(ctx context.Context, dir string) *exec.Cmd {
 // URL and a function that kills it, SIGKILL on Unix, and waits.
 func start(t *testing.T, dir string) (base string, kill func()) {
 	t.Helper()
-	cmd := command(context.Background(), dir)
+	cmd := command(context.Background(), dir, "127.0.0.1:0")
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +399,8 @@ func call(url string, in, out any) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("%s", resp.Status)
+		msg, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("%s: %s", resp.Status, msg)
 	}
 	if out == nil {
 		return nil

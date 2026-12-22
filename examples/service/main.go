@@ -8,7 +8,16 @@
 //
 // The file index is the last save: the documents on one line, then the
 // index. The file log has a line per write since then. Lines carry a CRC-32,
-// as the index does. One process may use a directory at a time.
+// as the index does. One process may use a directory at a time. Back up both
+// files together with the service stopped: files of two moments start without
+// an error and give an older state.
+//
+// IDs are one space for all customers: a write of customer B under an ID of
+// customer A replaces A's document.
+//
+// It calls functions that no release has yet. Until the next one, a copy needs
+//
+//	go get github.com/sHyanorn/vecindex/hnsw@main
 package main
 
 import (
@@ -185,6 +194,7 @@ func (s *store) save() error {
 	if err != nil {
 		return err
 	}
+	defer os.Remove(f.Name()) // of a failed save: left, it could fill the disk
 	_, err = f.Write(appendLine(s.docs))
 	_, ierr := s.index.WriteTo(f)
 	if err := errors.Join(err, ierr, f.Sync(), f.Close()); err != nil {
@@ -220,15 +230,20 @@ func appendLine(v any) []byte {
 }
 
 // readLine reads such a line into v and returns its length, or io.EOF where
-// no whole line is left.
+// no whole line is left. One that ends in another byte than a newline was
+// changed, not cut short.
 func readLine(r *bufio.Reader, v any) (int64, error) {
 	line, err := r.ReadBytes('\n')
-	if err != nil {
+	if len(line) == 0 {
 		return 0, err
 	}
-	b := line[min(8, len(line)-1) : len(line)-1]
-	if fmt.Sprintf("%08x%s\n", crc32.ChecksumIEEE(b), b) != string(line) {
-		return 0, errors.New("a line of index or log does not match its CRC-32")
+	end := len(line) - 1
+	b := line[min(8, end):end]
+	if whole := fmt.Sprintf("%08x%s", crc32.ChecksumIEEE(b), b) == string(line[:end]); whole != (err == nil) {
+		err = errors.New("a line of index or log does not match its CRC-32")
+	}
+	if err != nil {
+		return 0, err
 	}
 	return int64(len(line)), json.Unmarshal(b, v)
 }
@@ -239,13 +254,16 @@ func (s *store) search(customer string, q []float32, k int) ([]hit, error) {
 	if len(q) != s.index.Dim() {
 		return nil, fmt.Errorf("query of %d values, index of %d", len(q), s.index.Dim())
 	}
+	if k < 1 || k > 100 {
+		return nil, fmt.Errorf("k is %d, want 1 to 100", k)
+	}
 	if err := vec.Normalize(q, len(q)); err != nil {
 		return nil, err
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	ids, hits := s.customers[customer], []hit{}
-	for _, h := range s.index.SearchFiltered(q, min(k, 100), 100, slices.Sorted(maps.Keys(ids))) {
+	for _, h := range s.index.SearchFiltered(q, k, 100, slices.Sorted(maps.Keys(ids))) {
 		hits = append(hits, hit{ids[h.ID], h.Score})
 	}
 	return hits, nil
@@ -275,9 +293,9 @@ func main() {
 	dir := flag.String("dir", ".", "directory of the files")
 	dim := flag.Int("dim", 384, "values per vector of a new index")
 	flag.Parse()
-	s := open(*dir, *dim)
 	l, err := net.Listen("tcp", *addr)
-	must(err)
+	must(err) // a second process on the address ends before open cuts the log
+	s := open(*dir, *dim)
 	log.Printf("%d documents, listening on %s", len(s.docs), l.Addr())
 	http.Handle("POST /write", s)
 	http.Handle("POST /search", s)
