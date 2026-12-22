@@ -34,6 +34,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `ReadMutable` allocates each array once when it reads an `*os.File` of a regular file or a `*bytes.Reader`, whose length shows that it holds the array; other readers, and counts beyond the file's end, grow the arrays as before. A file of 168 MB, 100,000 rows of 384 values, loads in 0.18 to 0.23 s with a peak of 179 MB, where it took 0.75 to 1.01 s and 435 to 441 MB (D025).
 - README's first example and the `Mutable` example scale rows of different lengths and the query with `vec.Normalize`, without which their output changes, and the text beside the first says when to scale and when to use `L2`, where the examples had unit rows and did not mention it.
 - README's `Mutable` example sets `Workers`, and the item on `Delete` says how long the one that starts a repair holds all writes with it unset and with 4.
+- README says that writes after the last save are lost in a crash unless the caller logs them, and points to `examples/service`; `save` is no longer printed there and stays in `hnsw/example_test.go`.
 
 ### Fixed
 

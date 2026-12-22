@@ -163,30 +163,9 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `WriteTo(w)` saves the index with its rows, the state of every slot and a CRC-32 of the file.
 - `ReadMutable(r, workers)` loads what `WriteTo` saved, so a restarted service does not insert its rows again: the loaded index gives the same results as the saved one for the same later inserts, deletes and searches, and a file that is cut, extended or changed is an error (D025). Give it the `*os.File` itself, whose size lets it allocate each array once.
 
-To replace a saved file, write the new one beside it and rename it over the old one: a save written over the old file in place loses both if the process or the machine stops partway. `save`, from `ExampleMutable_WriteTo` in `hnsw/example_test.go`, writes a temporary file in the same directory, syncs it to the disk, closes it and renames it over the old one, so a crash leaves the old file or the new one whole. The same goes for an `Index` saved with `WriteTo` or `WriteAligned`.
+A save written over the old file in place loses both if the process or the machine stops partway. `save` in `hnsw/example_test.go` writes a temporary file beside the old one, syncs it to the disk, closes it and renames it over the old one, so a crash leaves one of the two whole. The same goes for an `Index` saved with `WriteTo` or `WriteAligned`.
 
-```go
-func save(m *hnsw.Mutable, path string) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
-	if err != nil {
-		return err
-	}
-	_, err = m.WriteTo(f)
-	if err == nil {
-		err = f.Sync()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
-}
-```
+Writes after the last save are lost in a crash unless the caller logs them, as [`examples/service`](examples/service/main.go) does, a program to copy: it keeps string IDs and each document's customer beside a `Mutable`, searches within one customer, and logs each write before it confirms it.
 
 ## What the tests pin
 
