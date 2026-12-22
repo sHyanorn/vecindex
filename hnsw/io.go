@@ -407,6 +407,9 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 			err = f()
 		}
 	}
+	if err == io.EOF { // where the file ends between two reads
+		err = io.ErrUnexpectedEOF
+	}
 	if err != nil {
 		return nil, fmt.Errorf("hnsw: body: %w", err)
 	}

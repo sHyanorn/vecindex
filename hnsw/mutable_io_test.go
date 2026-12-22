@@ -184,18 +184,19 @@ func TestMutableWriteToMemory(t *testing.T) {
 	}
 }
 
-// tempFile writes b to a file and returns it opened for reading.
+// tempFile returns a file that holds b after 16 MiB of zeros, at b.
 func tempFile(t *testing.T, b []byte) *os.File {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "index")
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.Open(path)
+	const before = 1 << 24
+	f, err := os.Create(filepath.Join(t.TempDir(), "index"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { f.Close() })
+	_, err = f.WriteAt(b, before)
+	if _, serr := f.Seek(before, io.SeekStart); err != nil || serr != nil {
+		t.Fatal(err, serr)
+	}
 	return f
 }
 
@@ -209,22 +210,17 @@ func readAlloc(r io.Reader) (*Mutable, uint64, error) {
 }
 
 // ReadMutable allocates each array once when it reads a regular file: at
-// most 1.3 times the file in all, where growing the arrays and a buffer per
+// most 1.3 times the index in all, where growing the arrays and a buffer per
 // chunk took 4 times it. A pipe, whose length is not known, loads the same
 // index.
 func TestReadMutableMemory(t *testing.T) {
 	saved := saveMutable(t, manySlots(t))
-	const line = "a line before the index\n"
-	f := tempFile(t, append([]byte(line), saved...))
-	if _, err := f.Seek(int64(len(line)), io.SeekStart); err != nil {
-		t.Fatal(err)
-	}
-	m, alloc, err := readAlloc(f)
+	m, alloc, err := readAlloc(tempFile(t, saved))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if float64(alloc) > 1.3*float64(len(saved)) {
-		t.Errorf("ReadMutable allocated %d bytes for a file of %d, %.2f times", alloc, len(saved), float64(alloc)/float64(len(saved)))
+		t.Errorf("ReadMutable allocated %d bytes for an index of %d, %.2f times", alloc, len(saved), float64(alloc)/float64(len(saved)))
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -245,9 +241,13 @@ func TestReadMutableMemory(t *testing.T) {
 }
 
 // A file whose header claims more than it holds is an error that allocates
-// in proportion to the file, also where the first arrays claimed fit in it.
+// in proportion to what follows the file's offset, also where the first
+// arrays claimed fit in it: an array that does not fit in the rest of the
+// file, the arrays before it taken off, grows as it is read.
 func TestReadMutableLyingCounts(t *testing.T) {
 	saved := saveMutable(t, manySlots(t))
+	const arrays = len(mutableMagic) + 80   // where they start
+	const lists = arrays + 4*100000*(1+8+1) // where links0 and upperOff end
 	for _, c := range []struct {
 		name  string
 		size  int   // bytes of the file kept
@@ -257,6 +257,9 @@ func TestReadMutableLyingCounts(t *testing.T) {
 	}{
 		{"2^26 slots in 1 KB", 1 << 10, 0, 1 << 26, 1 << 20},
 		{"rows of 2^14 values in 1 KB", 1 << 10, 1, 1 << 14, 1 << 20},
+		{"2^18 slots, whose links are fewer than the bytes before the index, in 1 KB", 1 << 10, 0, 1 << 18, 1 << 20},
+		{"116,000 slots, whose links are fewer than the file's bytes, in 1 MiB", arrays + 1<<20 - 1, 0, 116000, 3 << 20},
+		{"900,000 links above layer 0, fewer than layer 0 has, with none left", lists, 7, 900000, 1.5 * float64(lists)},
 		{"2^26 slots", len(saved), 0, 1 << 26, 4 * float64(len(saved))},
 		{"rows of 2^14 values", len(saved), 1, 1 << 14, 4 * float64(len(saved))},
 	} {
@@ -270,6 +273,22 @@ func TestReadMutableLyingCounts(t *testing.T) {
 			if float64(alloc) > c.limit {
 				t.Errorf("%s, %s: allocated %d bytes for a file of %d, want at most %.0f", c.name, name, alloc, len(b), c.limit)
 			}
+		}
+	}
+}
+
+// A file cut anywhere in its arrays gives io.ErrUnexpectedEOF, also at the
+// end of one of ReadMutable's 64 KiB reads, where io.ReadFull gives the
+// io.EOF that a caller may take for a normal end.
+func TestReadMutableCut(t *testing.T) {
+	m, err := NewMutable(16, 4000, Config{M: 4, EfConstruction: 16})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := saveMutable(t, m)
+	for n := len(mutableMagic) + 80; n < len(saved)-4; n += 1 << 16 {
+		if _, err := ReadMutable(bytes.NewReader(saved[:n]), 1); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("cut to %d bytes: got %v, want %v", n, err, io.ErrUnexpectedEOF)
 		}
 	}
 }
