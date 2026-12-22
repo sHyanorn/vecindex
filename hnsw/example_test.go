@@ -2,23 +2,31 @@ package hnsw_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 
 	"github.com/sHyanorn/vecindex/hnsw"
+	"github.com/sHyanorn/vecindex/vec"
 )
 
-// Build a graph over four unit vectors, save it, view it over the same
-// vectors, which View checks against the file, and search it, leaving node
-// 0 out; then search only nodes 1 and 3.
+// Scale four vectors and a query to unit length, build a graph over the
+// vectors, save it, view it over the same rows, which View checks against
+// the file, and search it, leaving node 0 out; then search only nodes 1 and
+// 3. Without vec.Normalize node 2, the longest vector, would come before
+// node 1, the nearest by cosine.
 func Example() {
 	data := []float32{ // node i is row i
-		1, 0,
+		2, 0,
 		0.8, 0.6,
-		0, 1,
+		0, 5,
 		-1, 0,
+	}
+	q := []float32{2, 1}
+	if err := errors.Join(vec.Normalize(data, 2), vec.Normalize(q, 2)); err != nil {
+		log.Fatal(err)
 	}
 	ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
 	if err != nil {
@@ -33,18 +41,18 @@ func Example() {
 		log.Fatal(err)
 	}
 	skip := func(id int32) bool { return id == 0 }
-	for _, h := range ix.Search([]float32{1, 0}, 2, 100, skip) {
-		fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
+	for _, h := range ix.Search(q, 2, 100, skip) {
+		fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	allowed := []int32{1, 3} // increasing node IDs
-	for _, h := range ix.SearchFiltered([]float32{1, 0}, 2, 100, allowed) {
-		fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
+	for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
+		fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	// Output:
-	// node 1, inner product 0.8
-	// node 2, inner product 0.0
-	// node 1, inner product 0.8
-	// node 3, inner product -1.0
+	// node 1, cosine 0.98
+	// node 2, cosine 0.45
+	// node 1, cosine 0.98
+	// node 3, cosine -0.89
 }
 
 // Build a graph by Euclidean distance and search it: each hit's score is
@@ -70,32 +78,34 @@ func Example_l2() {
 	// node 0, squared distance 8
 }
 
-// Insert four rows under labels of the caller's, delete one and search:
-// the deleted label is not returned. One node in four deleted passes the
-// repair share, so the delete also repaired the graph and freed the slot.
+// Insert four rows, scaled to unit length, under labels of the caller's,
+// delete one and search: the deleted label is not returned. One node in
+// four deleted passes the repair share, so the delete also repaired the
+// graph and freed the slot.
 func ExampleMutable() {
+	rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
+	if err := errors.Join(vec.Normalize(rows, 2), vec.Normalize(q, 2)); err != nil {
+		log.Fatal(err)
+	}
 	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, r := range []struct {
-		label int32
-		row   []float32
-	}{{10, []float32{1, 0}}, {11, []float32{0.8, 0.6}}, {12, []float32{0, 1}}, {13, []float32{-1, 0}}} {
-		if err := m.Insert(r.label, r.row); err != nil {
+	for i := range 4 {
+		if err := m.Insert(int32(10+i), rows[2*i:2*i+2]); err != nil {
 			log.Fatal(err)
 		}
 	}
 	if err := m.Delete(11); err != nil {
 		log.Fatal(err)
 	}
-	for _, h := range m.Search([]float32{1, 0}, 2, 100, nil) {
-		fmt.Printf("label %d, inner product %.1f\n", h.ID, h.Score)
+	for _, h := range m.Search(q, 2, 100, nil) {
+		fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 	// Output:
-	// label 10, inner product 1.0
-	// label 12, inner product 0.0
+	// label 10, cosine 0.89
+	// label 12, cosine 0.45
 	// 3 live, 0 deleted, 8 slots
 }
 

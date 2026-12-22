@@ -31,6 +31,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - CI's test job runs on macOS on arm64 and Windows on amd64 too, with the race tests, where it ran on Linux only, and gives them a timeout of 30 minutes, since macOS's took up to 595 s of go test's default 600; `.gitattributes` stores text files with LF line endings and checks them out with LF, on Windows too, so gofmt and the README test see the files as committed and an edit with CRLF line endings is stored with LF, all but `bench-results/ann/run-list.txt`, which keeps its CRLF. `TestReadMutableRejects` expects the error of a 32-bit int where a file's slots hold more values than one counts, so it passes with `GOARCH=386`.
 - The module needs Go 1.26 or later, where it needed 1.27.3: go.mod's go line is 1.26.0 and its toolchain line go1.27.3, and CI tests with both (D005).
 - `ReadMutable` allocates each array once when it reads an `*os.File` of a regular file or a `*bytes.Reader`, whose length shows that it holds the array; other readers, and counts beyond the file's end, grow the arrays as before. A file of 168 MB, 100,000 rows of 384 values, loads in 0.18 to 0.23 s with a peak of 179 MB, where it took 0.75 to 1.01 s and 435 to 441 MB (D025).
+- README's first example and the `Mutable` example scale rows of different lengths and the query with `vec.Normalize`, without which their output changes, and the text beside the first says when to scale and when to use `L2`, where the examples had unit rows and did not mention it.
 
 ### Fixed
 
