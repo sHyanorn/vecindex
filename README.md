@@ -41,10 +41,14 @@ go get github.com/sHyanorn/vecindex/hnsw@latest
 
 ```go
 data := []float32{ // node i is row i
-	1, 0,
+	2, 0,
 	0.8, 0.6,
-	0, 1,
+	0, 5,
 	-1, 0,
+}
+q := []float32{2, 1}
+if err := errors.Join(vec.Normalize(data, 2), vec.Normalize(q, 2)); err != nil {
+	log.Fatal(err)
 }
 ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
 if err != nil {
@@ -59,24 +63,26 @@ if err != nil {
 	log.Fatal(err)
 }
 skip := func(id int32) bool { return id == 0 }
-for _, h := range ix.Search([]float32{1, 0}, 2, 100, skip) {
-	fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
+for _, h := range ix.Search(q, 2, 100, skip) {
+	fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 }
-// node 1, inner product 0.8
-// node 2, inner product 0.0
+// node 1, cosine 0.98
+// node 2, cosine 0.45
 allowed := []int32{1, 3} // increasing node IDs
-for _, h := range ix.SearchFiltered([]float32{1, 0}, 2, 100, allowed) {
-	fmt.Printf("node %d, inner product %.1f\n", h.ID, h.Score)
+for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
+	fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 }
-// node 1, inner product 0.8
-// node 3, inner product -1.0
+// node 1, cosine 0.98
+// node 3, cosine -0.89
 ```
 
-The example is `hnsw/example_test.go`, so `go test` checks its output; `hnsw/readme_test.go` checks that each Go block of this README has the code and output of its function there. The example saves with `WriteAligned` and loads with `View`, which checks the rows against the CRC-32 the file records, from the file's bytes read into memory or from a mapped file; `WriteTo` and `Read` keep the format pinned since v0.1.0, which has no room for that check ([Limits](#limits)). `Search` returns the best k of the nodes it finds, by inner product, ties to the lower ID; with `Metric: L2`, below, by Euclidean distance. `ef` is the size of the result list of the layer-0 search, raised to k if it is smaller: a larger ef is slower and finds more of the true neighbors. A skip function keeps nodes out of the results but not out of the traversal. A built index is safe for concurrent searches.
+Scale rows and queries with `vec.Normalize` when they are compared by cosine, as most embeddings are, and use `Metric: L2`, below, when their length carries meaning: the index ranks by inner product and does not check lengths, so without the calls long rows rank too high, here node 2. `vec.Normalize` returns an error for a zero row (D028).
+
+The example is `hnsw/example_test.go`, so `go test` checks its output; `hnsw/readme_test.go` checks that each Go block of this README has the code and output of its function there. `Search` returns the best k of the nodes it finds, by inner product, ties to the lower ID; with `Metric: L2`, below, by Euclidean distance. `ef` is the size of the result list of the layer-0 search, raised to k if it is smaller: a larger ef is slower and finds more of the true neighbors. A skip function keeps nodes out of the results but not out of the traversal. A built index is safe for concurrent searches.
 
 `SearchFiltered(q, k, ef, allowed)` searches only the nodes listed in allowed, in increasing order, such as the rows of one tenant or category. When there are at most sqrt(n·max(ef, k)·M) of them, n the node count, it computes the inner product of q with each and returns their exact top k, ties to the lower ID, whatever ef; otherwise it returns what `Search` returns with the other nodes skipped (D024). The limit is where the two compute about as many inner products on synthetic rows: a search with a skip function goes through the skipped nodes and computes more the fewer nodes are allowed, up to one for every node it reaches when none is.
 
-`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine (`vec.Normalize`, D028). `L2` is for rows whose length carries meaning, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row by Euclidean distance can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Config.Metric` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`. `Example_l2` in `hnsw/example_test.go`:
+`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine. `L2` is for rows whose length carries meaning, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row by Euclidean distance can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Config.Metric` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`. `Example_l2` in `hnsw/example_test.go`:
 
 ```go
 data := []float32{
@@ -108,30 +114,31 @@ By inner product node 3 would come first. `Mutable`, `SearchFiltered` and the sa
 
 `SearchFunc` searches the graph with a distance the caller gives, such as one computed from codes of the rows, and returns up to ef nodes it finds, nearest by that distance first, each scored −dist; `vec` has an int8 code (`FitInt8`, `Encode`, `Query`, `DotInt8`, D009) and a binary one (`SignBits`, `Hamming`, D010). With ef at least the node count, `SearchFunc` returns every node reachable on layer 0 from where its layer-0 search starts and not skipped, whatever the distance, as long as it returns no NaN; `StronglyConnected` tells when that is every node for any start (D011).
 
-A `Mutable` takes inserts and deletes (D019; `ExampleMutable` in `hnsw/example_test.go`, below). Inserts, deletes and repairs run one at a time. Searches run concurrently with each other, with an insert and with a repair while it computes its new lists; they wait for an insert whose row becomes the entry point, for a delete while it marks its node, and for a repair while it swaps its new lists in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
+A `Mutable` takes inserts and deletes (D019). Inserts, deletes and repairs run one at a time. Searches run concurrently with each other, with an insert and with a repair while it computes its new lists; they wait for an insert whose row becomes the entry point, for a delete while it marks its node, and for a repair while it swaps its new lists in (D026). In `bench/`, `annbench stream` runs a runbook of the NeurIPS'23 streaming track with it and scores each search step as the track does (D020).
 
 ```go
+rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
+if err := errors.Join(vec.Normalize(rows, 2), vec.Normalize(q, 2)); err != nil {
+	log.Fatal(err)
+}
 m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
 if err != nil {
 	log.Fatal(err)
 }
-for _, r := range []struct {
-	label int32
-	row   []float32
-}{{10, []float32{1, 0}}, {11, []float32{0.8, 0.6}}, {12, []float32{0, 1}}, {13, []float32{-1, 0}}} {
-	if err := m.Insert(r.label, r.row); err != nil {
+for i := range 4 {
+	if err := m.Insert(int32(10+i), rows[2*i:2*i+2]); err != nil {
 		log.Fatal(err)
 	}
 }
 if err := m.Delete(11); err != nil {
 	log.Fatal(err)
 }
-for _, h := range m.Search([]float32{1, 0}, 2, 100, nil) {
-	fmt.Printf("label %d, inner product %.1f\n", h.ID, h.Score)
+for _, h := range m.Search(q, 2, 100, nil) {
+	fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
 }
 fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
-// label 10, inner product 1.0
-// label 12, inner product 0.0
+// label 10, cosine 0.89
+// label 12, cosine 0.45
 // 3 live, 0 deleted, 8 slots
 ```
 
@@ -255,7 +262,6 @@ Data: GloVe (Pennington, Socher and Manning, 2014), PDDL; New York Times article
 - A `Mutable`'s file holds every slot, so it takes the index's memory on disk, and `WriteTo` copies the index under the read lock and a lock that inserts take, which holds inserts, deletes and a repair's swap, and searches queued behind a delete or a swap, for the copy: 11 to 60 ms for 100,000 rows of 100 values at M 16, on a 4-core 2.3 GHz Xeon.
 - Only a one-goroutine build is reproducible. A build with `Workers` above 1 can give a different graph each time. A `Mutable` inserts one row at a time and repairs to the same graph on any number of workers, so the same inserts and deletes give the same graph.
 - Pruning can remove every link to a node, so a few nodes may be unreachable on layer 0 and never returned: 3 of 3,000 in one of the tests' data sets, built with M 4. Many identical vectors make this much worse: most copies of a vector may never be found.
-- Similarity is the inner product or, with `Metric: L2`, the Euclidean distance; for cosine, scale the rows and each query to unit length with `vec.Normalize(rows, dim)`, which divides each row by its norm in float64 and returns an error for a zero row (D028). `SearchFunc` takes the caller's distance whatever the metric.
 - The file holds the graph without the vectors, and `Read` and `View` need the rows the graph was built over. `View` checks their values against the CRC-32 that `WriteAligned` records; `Read` checks only their count and dimension, because `WriteTo`'s pinned format has no room for a checksum. `Build`, `Read` and `View` keep the caller's slice without copying it. `WriteTo`'s file starts with the bytes `recserve-hnsw-1\n`, kept because the format is pinned, and holds inner-product graphs only: for an L2 graph `WriteTo` returns an error. `WriteAligned`'s file starts with `vecindex-hnsw-3\n` for an inner-product graph and `vecindex-hnsw-4\n`, which records the metric, for an L2 graph, and `View` also reads the `vecindex-hnsw-2\n` files of v0.2.0 to v0.6.0. A `Mutable` with `Metric: L2` saves `vecindex-mutable-2\n`. v0.9.0 and earlier refuse the files of L2 graphs. `View` needs a little-endian CPU.
 - `SearchFiltered`'s limit is where the two paths compute as many inner products on uniform synthetic rows with allowed nodes drawn at random. On clustered rows the search is cheaper and the counts meet at about 0.6 of the limit; a filter whose nodes lie far from the query makes the search above the limit compute more, up to one inner product per node. Each call checks that allowed is increasing, a pass over it, and above the limit finds each node the search reaches in it by binary search. On a `Mutable`, allowed labels that are not live count toward the limit.
 - A row with a NaN or infinite value is an error in `Build`, `Insert` and `ReadMutable`, which name the row, the dimension and the value (D027). `Read` and `View` accept such rows, which `Build` took up to v0.8.0, and searches that reach them score NaN or infinite, as before. Queries are not validated further: `Search` returns nil for an empty graph or k <= 0, panics on a query whose dimension is not the graph's, and returns hits scored NaN or infinite for a query with such a value. The panic marks a programming error, as an index out of range does; a service that searches with vectors from its clients checks each one's length against the index's `Dim()` first, and `Metric()` tells it whether the index ranks by inner product or by L2. `Dim()` and `Metric()` are not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`.
