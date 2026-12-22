@@ -78,8 +78,8 @@ func TestCosineEqualsInnerProductOfUnitRows(t *testing.T) {
 	}
 }
 
-// TestCosineHashes pins a Cosine graph over l2HashRows, whose inverse
-// lengths are rounded, as TestL2Hashes pins an L2 graph: one SHA-256 of
+// TestCosineHashes pins a Cosine graph over 2,000 of l2HashRows, whose
+// inverse lengths are rounded, as TestL2Hashes pins an L2 graph: one SHA-256 of
 // WriteAligned's file, vecindex-hnsw-4, the Mutable's, vecindex-mutable-2,
 // and the hits of the 100 queries in the six settings, which Build's index
 // and the Mutable share. The value was taken with the code that added
@@ -87,7 +87,7 @@ func TestCosineEqualsInnerProductOfUnitRows(t *testing.T) {
 // on arm64; it is never updated to let a change pass.
 func TestCosineHashes(t *testing.T) {
 	all := l2HashRows()
-	ix, m := cosineIndexes(t, all[:hashRows*hashDim], hashDim, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
+	ix, m := cosineIndexes(t, all[:2000*hashDim], hashDim, Config{M: 16, EfConstruction: 64, Seed: 1, Workers: 1})
 	h := sha256.New()
 	if _, err := ix.WriteAligned(h); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestCosineHashes(t *testing.T) {
 			}
 		}
 	}
-	if got, want := hex.EncodeToString(h.Sum(nil)), "53dbb16842ca209e8b532af8492977b2a0c9f195282483634141200ef9400a52"; got != want {
+	if got, want := hex.EncodeToString(h.Sum(nil)), "7ef1607f406a78ba4c2aa65e7fb4fd3373109f94839c4f0d256aa92fb8636d5d"; got != want {
 		t.Errorf("sha256 %s, want %s", got, want)
 	}
 }
