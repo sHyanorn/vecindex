@@ -1,0 +1,26 @@
+inner product: ef 124, recall@10 0.9544, hits equal to the bit in 1000 of 1000 queries
+inner product: round 1: 1582 and 1580 queries a second, ratio 0.9987
+inner product: round 2: 1384 and 1389 queries a second, ratio 1.0036
+inner product: round 3: 1437 and 1435 queries a second, ratio 0.9982
+inner product: round 4: 1579 and 1582 queries a second, ratio 1.0021
+inner product: round 5: 1341 and 1334 queries a second, ratio 0.9947
+inner product: median ratio 0.9987, from 0.9947 to 1.0036
+L2: ef 124, recall@10 0.9544, hits equal to the bit in 1000 of 1000 queries
+L2: round 1: 1223 and 1228 queries a second, ratio 1.0042
+L2: round 2: 1150 and 1156 queries a second, ratio 1.0049
+L2: round 3: 1137 and 1142 queries a second, ratio 1.0047
+L2: round 4: 1284 and 1285 queries a second, ratio 1.0005
+L2: round 5: 1235 and 1248 queries a second, ratio 1.0102
+L2: median ratio 1.0047, from 1.0005 to 1.0102
+cosine: ef 124, recall@10 0.9544, hits equal to the bit in 2 of 1000 queries
+cosine: round 1: 1297 and 1240 queries a second, ratio 0.9564
+cosine: round 2: 1155 and 1113 queries a second, ratio 0.9632
+cosine: round 3: 1330 and 1274 queries a second, ratio 0.9578
+cosine: round 4: 1318 and 1257 queries a second, ratio 0.9540
+cosine: round 5: 1338 and 1286 queries a second, ratio 0.9609
+cosine: median ratio 0.9578, from 0.9540 to 0.9632
+View: inner product 23.9 ms, cosine 51.5 ms and 401432 bytes of heap
+View: inner product 24.6 ms, cosine 52.1 ms and 401352 bytes of heap
+View: inner product 24.4 ms, cosine 50.5 ms and 401352 bytes of heap
+View: inner product 20.7 ms, cosine 49.3 ms and 401352 bytes of heap
+View: inner product 21.4 ms, cosine 52.5 ms and 401352 bytes of heap
