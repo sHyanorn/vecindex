@@ -39,6 +39,8 @@ The module needs Go 1.26 or later (D005). v0.9.0 and earlier need Go 1.27.3: wit
 go get github.com/sHyanorn/vecindex/hnsw@latest
 ```
 
+The examples below call functions that no release has yet: until the next one, run `go get github.com/sHyanorn/vecindex/hnsw@main`.
+
 ```go
 data := []float32{ // node i is row i
 	2, 0,
@@ -76,13 +78,13 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 // node 3, cosine -0.89
 ```
 
-Scale rows and queries with `vec.Normalize` when they are compared by cosine, as most embeddings are, and use `Metric: L2`, below, when their length carries meaning: the index ranks by inner product and does not check lengths, so without the calls long rows rank too high, here node 2. `vec.Normalize` returns an error for a zero row (D028).
+Scale rows and queries with `vec.Normalize` when they are compared by cosine, as most embeddings are: the index ranks by inner product and does not check lengths, so without the calls long rows rank too high, here node 2. Leave vectors trained for the dot product as they are, since their length is part of the score, and use `Metric: L2`, below, for those compared by Euclidean distance. `vec.Normalize` returns an error for a zero row (D028).
 
 The example is `hnsw/example_test.go`, so `go test` checks its output; `hnsw/readme_test.go` checks that each Go block of this README has the code and output of its function there. `Search` returns the best k of the nodes it finds, by inner product, ties to the lower ID; with `Metric: L2`, below, by Euclidean distance. `ef` is the size of the result list of the layer-0 search, raised to k if it is smaller: a larger ef is slower and finds more of the true neighbors. A skip function keeps nodes out of the results but not out of the traversal. A built index is safe for concurrent searches.
 
 `SearchFiltered(q, k, ef, allowed)` searches only the nodes listed in allowed, in increasing order, such as the rows of one tenant or category. When there are at most sqrt(n·max(ef, k)·M) of them, n the node count, it computes the inner product of q with each and returns their exact top k, ties to the lower ID, whatever ef; otherwise it returns what `Search` returns with the other nodes skipped (D024). The limit is where the two compute about as many inner products on synthetic rows: a search with a skip function goes through the skipped nodes and computes more the fewer nodes are allowed, up to one for every node it reaches when none is.
 
-`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine. `L2` is for rows whose length carries meaning, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row by Euclidean distance can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Config.Metric` is not in v0.9.0: until the next release, install from main with `go get github.com/sHyanorn/vecindex/hnsw@main`. `Example_l2` in `hnsw/example_test.go`:
+`Config.Metric` chooses what a graph links and searches by. The zero value, `InnerProduct`, scores a row by its inner product with the query, which for unit rows is their cosine. `L2` is for rows compared by Euclidean distance, such as SIFT descriptors or embeddings trained with a Euclidean loss, where the nearest row can have a small inner product: the graph links and searches by squared distance (`vec.L2Sq32`), and each hit's score is minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029). `Example_l2` in `hnsw/example_test.go`:
 
 ```go
 data := []float32{
@@ -165,7 +167,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 
 A save written over the old file in place loses both if the process or the machine stops partway. `save` in `hnsw/example_test.go` writes a temporary file beside the old one, syncs it to the disk, closes it and renames it over the old one, so a crash leaves one of the two whole. The same goes for an `Index` saved with `WriteTo` or `WriteAligned`.
 
-Writes after the last save are lost in a crash unless the caller logs them, as [`examples/service`](examples/service/main.go) does, a program to copy: it keeps string IDs and each document's customer beside a `Mutable`, searches within one customer, and logs each write before it confirms it.
+Writes after the last save are lost in a crash unless the caller logs them, as [`examples/service`](examples/service/main.go) does, a program to copy that needs main until the next release too: it keeps string IDs and each document's customer beside a `Mutable`, searches within one customer, and logs each write before it confirms it.
 
 ## What the tests pin
 
@@ -183,7 +185,7 @@ Writes after the last save are lost in a crash unless the caller logs them, as [
 - With `Metric: L2`, on a graph of 2,000 rows strongly connected on layer 0, `Search` at ef at least the node count returns the exact top k by squared distance to the bit, and so do `SearchFiltered` and a `Mutable` after deletes, a repair and inserts into freed slots.
 - On 5,000 rows whose norms run from 0.1 to 10, recall@10 at ef 100 is 0.999 for an L2 graph and 1.000 for an L2 `Mutable` after deletes and a repair, against 0.017 for an inner-product graph, and below 0.95 when the build or the inserts link by inner product; a repair that orders its candidates by inner product fails a test of its own.
 - A second hash test pins one L2 graph's `WriteAligned` file, a `Mutable`'s file and six searches as the first pins the inner-product graph, whose hashes are unchanged, and the files of L2 graphs load back as L2, while each version's magic over the other's contents is an error (D029).
-- `examples/service`'s test kills the program amid concurrent writes, saves among them: after each restart every confirmed write is there and each customer's search returns what scoring all of its documents returns (D034).
+- `examples/service`'s tests kill the program amid concurrent writes, saves among them: after each restart every confirmed write is there and each customer's search returns what scoring all of its documents returns; they also start it twice, make a save and a write of the log fail, and change bytes of its files (D034).
 
 docs/DECISIONS.md D006 gives the reasons for each choice.
 
