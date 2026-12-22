@@ -17,6 +17,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `TestViewRejects` views files in which a list links to its own node, repeats a link, holds more links than its capacity or links to a node not on its layer, which `Check` rejects, and `TestMutableCheckCatches` checks an index with a node's version left odd.
 - `TestInsertLinksItsListsBeforeOthersLinkToIt` parks the inserts of a row of level 1 and of a row of level 2 or more on each layer above 0, once the nodes that link to the row on that layer have linked, and requires a search for the row, its label skipped, to return k hits at each park.
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
+- `examples/service`, a program to copy that keeps string IDs and each document's customer beside a `Mutable`: it inserts, replaces and deletes documents, searches within one customer with `SearchFiltered`, saves by a temporary file, a sync and a rename, and logs each write before it confirms it, so that a restart replays the writes after the last save. Its test kills it amid writes and finds every confirmed document (D034).
 - `TestInsertIntoFreedEntrySlot` requires an insert into a freed slot that becomes the entry point to select more than M neighbors on layer 0, which no test did (D021).
 
 ### Changed

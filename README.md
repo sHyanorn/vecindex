@@ -204,6 +204,7 @@ func save(m *hnsw.Mutable, path string) error {
 - With `Metric: L2`, on a graph of 2,000 rows strongly connected on layer 0, `Search` at ef at least the node count returns the exact top k by squared distance to the bit, and so do `SearchFiltered` and a `Mutable` after deletes, a repair and inserts into freed slots.
 - On 5,000 rows whose norms run from 0.1 to 10, recall@10 at ef 100 is 0.999 for an L2 graph and 1.000 for an L2 `Mutable` after deletes and a repair, against 0.017 for an inner-product graph, and below 0.95 when the build or the inserts link by inner product; a repair that orders its candidates by inner product fails a test of its own.
 - A second hash test pins one L2 graph's `WriteAligned` file, a `Mutable`'s file and six searches as the first pins the inner-product graph, whose hashes are unchanged, and the files of L2 graphs load back as L2, while each version's magic over the other's contents is an error (D029).
+- `examples/service`'s test kills the program amid concurrent writes, saves among them: after each restart every confirmed write is there and each customer's search returns what scoring all of its documents returns (D034).
 
 docs/DECISIONS.md D006 gives the reasons for each choice.
 
