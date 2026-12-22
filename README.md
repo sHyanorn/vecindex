@@ -15,13 +15,13 @@ Take it if your program is in Go and its vectors fit on one machine. If comparin
 
 ## Install
 
-The module needs Go 1.26 or later.
+v0.9.0 and later need Go 1.26 or later, earlier versions Go 1.27.3.
 
 ```bash
 go get github.com/sHyanorn/vecindex/hnsw@latest
 ```
 
-The examples on this page do not run with v0.9.0. Until the next release, install `@main`.
+The examples on this page need v0.9.0 or later, or the main branch: `go get github.com/sHyanorn/vecindex/hnsw@main`.
 
 ## Build and search
 
@@ -132,7 +132,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 
 ## A service to copy
 
-[examples/service](examples/service/main.go) puts a `Mutable` behind HTTP, in one file. It adds string IDs and a filter by customer. It logs each write before it confirms it, so a killed process comes back with every confirmed write. It needs `@main` too.
+[examples/service](examples/service/main.go) puts a `Mutable` behind HTTP, in one file. It adds string IDs and a filter by customer. It logs each write before it confirms it, so a killed process comes back with every confirmed write. It needs v0.9.0 or later too.
 
 ```bash
 go run ./examples/service -dir . -dim 3
@@ -164,7 +164,7 @@ Recall@10 on FiQA's 57,638 documents (BGE-base-en-v1.5) is 0.9265 at `ef` 40 and
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
 - `Index.WriteTo` and `Read` are an older format for inner product only. `Read` does not check that the rows are the right ones.
-- v0.9.0 and earlier refuse the files of `Cosine` and `L2` indexes.
+- v0.8.0 and earlier refuse the files of `Cosine` and `L2` indexes.
 
 ## Links
 

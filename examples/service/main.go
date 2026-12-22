@@ -15,7 +15,7 @@
 // IDs are one space for all customers: a write of customer B under an ID of
 // customer A replaces A's document.
 //
-// It calls functions that no release has yet. Until the next one, a copy needs
+// A copy needs vecindex v0.9.0 or later, or the main branch:
 //
 //	go get github.com/sHyanorn/vecindex/hnsw@main
 package main

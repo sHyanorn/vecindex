@@ -11,7 +11,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
-**Not in v0.9.0:** `Config.Metric` with `L2` and `Cosine`; `NewMutableFrom`; `Grow`, `Vector`, `Labels`, `Dim` and `Metric` of `Mutable`; `Dim` and `Metric` of `Index`. v0.9.0 and earlier need Go 1.27.3.
+**New in v0.9.0:** `Config.Metric` with `L2` and `Cosine`; `NewMutableFrom` and `ReadMutable`; `WriteTo`, `Grow`, `Vector`, `Labels`, `Dim` and `Metric` of `Mutable`; `Dim` and `Metric` of `Index`; `Normalize`, `L2Sq32` and `L2Sq32Rows` of `vec`. v0.8.0 and earlier need Go 1.27.3.
 
 ## Metrics
 
@@ -153,7 +153,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-1\n` | inner product | graph, rows, slots and a CRC-32 of the file |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-2\n` | `L2` or `Cosine`, recorded | graph, rows, slots and a CRC-32 of the file |
 
-v0.9.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
+v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 **An `Index`'s file does not hold the rows.** `Read` and `View` need the rows the graph was built over.
 
