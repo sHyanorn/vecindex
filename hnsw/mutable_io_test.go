@@ -8,6 +8,8 @@ import (
 	"hash/crc32"
 	"io"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -147,10 +149,10 @@ func TestMutableSaveLoad(t *testing.T) {
 	}
 }
 
-// WriteTo allocates the copy it takes under the read lock and little else:
-// at most 1.1 times the file for 100,000 slots, where encoding each array
-// whole took about twice the file.
-func TestMutableWriteToMemory(t *testing.T) {
+// manySlots returns an index of 100,000 slots of 16 values, 1,000 of them
+// used.
+func manySlots(t *testing.T) *Mutable {
+	t.Helper()
 	const capacity, dim = 100000, 16
 	rows := hashVectors(1000, dim)
 	m, err := NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1})
@@ -162,6 +164,14 @@ func TestMutableWriteToMemory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return m
+}
+
+// WriteTo allocates the copy it takes under the read lock and little else:
+// at most 1.1 times the file for 100,000 slots, where encoding each array
+// whole took about twice the file.
+func TestMutableWriteToMemory(t *testing.T) {
+	m := manySlots(t)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	n, err := m.WriteTo(io.Discard)
@@ -171,6 +181,96 @@ func TestMutableWriteToMemory(t *testing.T) {
 	}
 	if alloc := after.TotalAlloc - before.TotalAlloc; float64(alloc) > 1.1*float64(n) {
 		t.Fatalf("WriteTo allocated %d bytes for a file of %d, %.2f times", alloc, n, float64(alloc)/float64(n))
+	}
+}
+
+// tempFile writes b to a file and returns it opened for reading.
+func tempFile(t *testing.T, b []byte) *os.File {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "index")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return f
+}
+
+// readAlloc returns ReadMutable's result on r and the bytes it allocated.
+func readAlloc(r io.Reader) (*Mutable, uint64, error) {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	m, err := ReadMutable(r, 1)
+	runtime.ReadMemStats(&after)
+	return m, after.TotalAlloc - before.TotalAlloc, err
+}
+
+// ReadMutable allocates each array once when it reads a regular file: at
+// most 1.3 times the file in all, where growing the arrays and a buffer per
+// chunk took 4 times it. A pipe, whose length is not known, loads the same
+// index.
+func TestReadMutableMemory(t *testing.T) {
+	saved := saveMutable(t, manySlots(t))
+	const line = "a line before the index\n"
+	f := tempFile(t, append([]byte(line), saved...))
+	if _, err := f.Seek(int64(len(line)), io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	m, alloc, err := readAlloc(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if float64(alloc) > 1.3*float64(len(saved)) {
+		t.Errorf("ReadMutable allocated %d bytes for a file of %d, %.2f times", alloc, len(saved), float64(alloc)/float64(len(saved)))
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	go func() {
+		w.Write(saved)
+		w.Close()
+	}()
+	piped, err := ReadMutable(r, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sameState(m, piped); err != nil {
+		t.Errorf("the index read from a pipe differs from the one read from the file: %v", err)
+	}
+}
+
+// A file whose header claims more than it holds is an error that allocates
+// in proportion to the file, also where the first arrays claimed fit in it.
+func TestReadMutableLyingCounts(t *testing.T) {
+	saved := saveMutable(t, manySlots(t))
+	for _, c := range []struct {
+		name  string
+		size  int   // bytes of the file kept
+		field int   // of the header
+		v     int64 // its value
+		limit float64
+	}{
+		{"2^26 slots in 1 KB", 1 << 10, 0, 1 << 26, 1 << 20},
+		{"rows of 2^14 values in 1 KB", 1 << 10, 1, 1 << 14, 1 << 20},
+		{"2^26 slots", len(saved), 0, 1 << 26, 4 * float64(len(saved))},
+		{"rows of 2^14 values", len(saved), 1, 1 << 14, 4 * float64(len(saved))},
+	} {
+		b := slices.Clone(saved[:c.size])
+		binary.LittleEndian.PutUint64(b[len(mutableMagic)+8*c.field:], uint64(c.v))
+		for name, r := range map[string]io.Reader{"file": tempFile(t, b), "reader": bytes.NewReader(b)} {
+			_, alloc, err := readAlloc(r)
+			if err == nil || !strings.Contains(err.Error(), "EOF") {
+				t.Errorf("%s, %s: got %v, want an error with EOF", c.name, name, err)
+			}
+			if float64(alloc) > c.limit {
+				t.Errorf("%s, %s: allocated %d bytes for a file of %d, want at most %.0f", c.name, name, alloc, len(b), c.limit)
+			}
+		}
 	}
 }
 
