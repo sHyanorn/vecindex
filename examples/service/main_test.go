@@ -439,13 +439,13 @@ func compare(t *testing.T, base string, want map[string]document, q []float32) {
 	}
 }
 
-// score returns the cosine of q and v as the service computes it.
+// score returns the cosine of q and v as hnsw.Cosine computes it.
 func score(q, v []float32) float64 {
-	q, v = slices.Clone(q), slices.Clone(v)
-	if vec.Normalize(q, dim) != nil || vec.Normalize(v, dim) != nil {
+	q = slices.Clone(q)
+	if vec.Normalize(q, dim) != nil {
 		return 0
 	}
-	return float64(vec.Dot32(q, v))
+	return float64(vec.Dot32(q, v) * vec.Matrix{Dim: dim, Data: v}.InvNorms()[0])
 }
 
 // randomDocument returns no document in one call of four.

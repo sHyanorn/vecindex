@@ -2,7 +2,6 @@ package hnsw_test
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -10,14 +9,12 @@ import (
 	"runtime"
 
 	"github.com/sHyanorn/vecindex/hnsw"
-	"github.com/sHyanorn/vecindex/vec"
 )
 
-// Scale four vectors and a query to unit length, build a graph over the
-// vectors, save it, view it over the same rows, which View checks against
-// the file, and search it, leaving node 0 out; then search only nodes 1 and
-// 3. Without vec.Normalize node 2, the longest vector, would come before
-// node 1, the nearest by cosine.
+// Build a graph over four vectors by cosine, save it, view it over the same
+// rows, which View checks against the file, and search it, leaving node 0
+// out; then search only nodes 1 and 3. By inner product node 2, the longest
+// vector, would come before node 1, the nearest by cosine.
 func Example() {
 	data := []float32{ // node i is row i
 		2, 0,
@@ -26,10 +23,7 @@ func Example() {
 		-1, 0,
 	}
 	q := []float32{2, 1}
-	if err := errors.Join(vec.Normalize(data, 2), vec.Normalize(q, 2)); err != nil {
-		log.Fatal(err)
-	}
-	ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
+	ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1, Metric: hnsw.Cosine})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -79,16 +73,13 @@ func Example_l2() {
 	// node 0, squared distance 8
 }
 
-// Insert four rows, scaled to unit length, under labels of the caller's,
-// delete one and search: the deleted label is not returned. One node in
-// four deleted passes the repair share, so the delete also repaired the
-// graph, on Workers goroutines, and freed the slot.
+// Insert four rows under labels of the caller's, delete one and search by
+// cosine: the deleted label is not returned. One node in four deleted
+// passes the repair share, so the delete also repaired the graph, on
+// Workers goroutines, and freed the slot.
 func ExampleMutable() {
 	rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
-	if err := errors.Join(vec.Normalize(rows, 2), vec.Normalize(q, 2)); err != nil {
-		log.Fatal(err)
-	}
-	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0)})
+	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Cosine})
 	if err != nil {
 		log.Fatal(err)
 	}

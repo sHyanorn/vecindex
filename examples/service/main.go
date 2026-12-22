@@ -88,7 +88,7 @@ func must(err error) {
 func open(dir string, dim int) *store {
 	s := &store{dir: dir, docs: map[string]doc{}, customers: map[string]map[int32]string{}}
 	// Workers shorten a repair, for which the Delete that starts it holds the writes.
-	cfg := hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0)}
+	cfg := hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Cosine}
 	f, err := os.Open(filepath.Join(dir, "index"))
 	if errors.Is(err, os.ErrNotExist) {
 		s.index, err = hnsw.NewMutable(dim, 64, cfg) // apply gives it more slots
@@ -127,11 +127,10 @@ func open(dir string, dim int) *store {
 func (s *store) write(e entry) error {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
-	line := appendLine(e) // before apply scales the vector
 	if err := s.apply(e); err != nil {
 		return err
 	}
-	_, err := s.log.Write(line)
+	_, err := s.log.Write(appendLine(e))
 	must(errors.Join(err, s.log.Sync()))
 	if s.logged++; s.logged >= *saveEvery {
 		if err := s.save(); err != nil {
@@ -151,14 +150,12 @@ func (s *store) apply(e entry) error {
 		for _, err := s.index.Vector(s.next); err == nil; _, err = s.index.Vector(s.next) {
 			s.next = (s.next + 1) & math.MaxInt32 // past the labels in use
 		}
-		err := vec.Normalize(e.Vector, len(e.Vector))
-		if n := s.index.Cap(); err == nil && s.index.Len()+s.index.Deleted() == n {
-			err = s.index.Grow(n + n/2)
+		if n := s.index.Cap(); s.index.Len()+s.index.Deleted() == n {
+			if err := s.index.Grow(n + n/2); err != nil {
+				return err
+			}
 		}
-		if err == nil {
-			err = s.index.Insert(s.next, e.Vector)
-		}
-		if err != nil {
+		if err := s.index.Insert(s.next, e.Vector); err != nil {
 			return err
 		}
 	}
@@ -257,8 +254,8 @@ func (s *store) search(customer string, q []float32, k int) ([]hit, error) {
 	if k < 1 || k > 100 {
 		return nil, fmt.Errorf("k is %d, want 1 to 100", k)
 	}
-	if err := vec.Normalize(q, len(q)); err != nil {
-		return nil, err
+	if vec.Dot(q, q) == 0 {
+		return nil, errors.New("a query of zeros has no cosine")
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
