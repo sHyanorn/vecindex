@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,7 +12,6 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -37,8 +38,8 @@ func TestMain(m *testing.M) {
 
 // document is what a client sent; the zero value stands for no document.
 type document struct {
-	Customer string    `json:"customer"`
-	Vector   []float32 `json:"vector"`
+	Customer string
+	Vector   []float32
 }
 
 // Clients put, replace, move to another customer and delete documents while
@@ -61,7 +62,7 @@ func TestKill(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, h := range hits {
-				found[h.ID] = h.Score
+				found[h.ID] = h.Cosine
 			}
 		}
 		for id, d := range unconfirmed {
@@ -134,12 +135,9 @@ func TestReplayOverSave(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
 	path := filepath.Join(dir, "log")
 	for range 3 {
-		s, err := open(dir, dim, 1000)
-		if err != nil {
-			t.Fatal(err)
-		}
+		s := open(dir, dim)
 		s.next = math.MaxInt32 - 50 // the labels wrap around
-		srv := httptest.NewServer(s.handler())
+		srv := httptest.NewServer(s)
 		compare(t, srv.URL, want, randomVector(r))
 		for range 200 {
 			id := fmt.Sprint(r.IntN(100))
@@ -159,6 +157,9 @@ func TestReplayOverSave(t *testing.T) {
 		if err := s.save(); err != nil {
 			t.Fatal(err)
 		}
+		if fi, err := s.log.Stat(); err != nil || fi.Size() != 0 {
+			t.Fatalf("after a save the log holds %d bytes, %v", fi.Size(), err)
+		}
 		srv.Close()
 		s.log.Close()
 		if err := os.WriteFile(path, append(log, log[:20]...), 0o600); err != nil {
@@ -167,14 +168,56 @@ func TestReplayOverSave(t *testing.T) {
 	}
 }
 
+// A changed byte in the documents, the index or a line of the log stops the
+// service at start with an error.
+func TestDamage(t *testing.T) {
+	dir := t.TempDir()
+	s := open(dir, dim)
+	r := rand.New(rand.NewPCG(2, 2))
+	for i := range 20 {
+		if i == 10 {
+			if err := s.save(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.write(entry{ID: fmt.Sprint(i), Vector: randomVector(r)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.log.Close()
+	for _, c := range []struct {
+		file string
+		at   float64 // the byte, as a share of the file
+	}{{"index", 0}, {"index", 0.02}, {"index", 0.5}, {"log", 0}, {"log", 0.5}} {
+		path := filepath.Join(dir, c.file)
+		whole, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := slices.Clone(whole)
+		b[int(c.at*float64(len(b)))] ^= 1
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		out, err := command(ctx, dir).CombinedOutput()
+		cancel()
+		if err == nil || !strings.Contains(string(out), "CRC-32") {
+			t.Errorf("%s changed at %v of its length: %v, %s; want an error with CRC-32", c.file, c.at, err, out)
+		}
+		if err := os.WriteFile(path, whole, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, kill := start(t, dir)
+	kill()
+}
+
 // Requests the index cannot take are refused and change nothing.
 func TestRefuses(t *testing.T) {
-	s, err := open(t.TempDir(), dim, 1000)
-	if err != nil {
-		t.Fatal(err)
-	}
+	s := open(t.TempDir(), dim)
 	defer s.log.Close()
-	srv := httptest.NewServer(s.handler())
+	srv := httptest.NewServer(s)
 	defer srv.Close()
 	r := rand.New(rand.NewPCG(1, 1))
 	want := map[string]document{"a": {"customer 0", randomVector(r)}}
@@ -189,20 +232,24 @@ func TestRefuses(t *testing.T) {
 			t.Errorf("a query with a vector that is %s was answered", name)
 		}
 	}
-	for _, id := range []string{"", "\xff"} {
-		if err := put(srv.URL, id, document{"customer 0", randomVector(r)}); err == nil {
-			t.Errorf("a put under the ID %q was taken", id)
-		}
+	if err := put(srv.URL, "", document{"customer 0", randomVector(r)}); err == nil {
+		t.Error("a put without an ID was taken")
 	}
 	compare(t, srv.URL, want, randomVector(r))
+}
+
+// command returns the command that runs the service on dir.
+func command(ctx context.Context, dir string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, os.Args[0], "-addr", "127.0.0.1:0", "-dir", dir, "-dim", fmt.Sprint(dim), "-save-every", "50")
+	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
+	return cmd
 }
 
 // start runs the service on dir in a process of its own and returns its
 // URL and a function that kills it, SIGKILL on Unix, and waits.
 func start(t *testing.T, dir string) (base string, kill func()) {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], "-addr", "127.0.0.1:0", "-dir", dir, "-dim", fmt.Sprint(dim), "-save-every", "50")
-	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
+	cmd := command(context.Background(), dir)
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -229,28 +276,20 @@ func start(t *testing.T, dir string) (base string, kill func()) {
 
 // put puts d under id, or deletes id where d is the zero document.
 func put(base, id string, d document) error {
-	method := http.MethodPut
-	if d.Vector == nil {
-		method = http.MethodDelete
-	}
-	return call(method, base+"/docs/"+url.PathEscape(id), d, nil)
+	return call(base+"/write", entry{id, d.Customer, d.Vector, d.Vector == nil}, nil)
 }
 
 func query(base, customer string, q []float32) (hits []hit, err error) {
-	err = call(http.MethodPost, base+"/search", map[string]any{"customer": customer, "vector": q, "k": 100}, &hits)
+	err = call(base+"/search", map[string]any{"customer": customer, "vector": q, "k": 100}, &hits)
 	return hits, err
 }
 
-func call(method, url string, in, out any) error {
+func call(url string, in, out any) error {
 	b, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest(method, url, bytes.NewReader(b))
-	if err != nil {
-		return err
-	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := http.Post(url, "application/json", bytes.NewReader(b))
 	if err != nil {
 		return err
 	}
@@ -277,7 +316,7 @@ func compare(t *testing.T, base string, want map[string]document, q []float32) {
 			}
 		}
 		slices.SortStableFunc(exact, func(a, b hit) int {
-			if a.Score > b.Score {
+			if a.Cosine > b.Cosine {
 				return -1
 			}
 			return 1
