@@ -18,6 +18,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 - `TestInsertLinksItsListsBeforeOthersLinkToIt` parks the inserts of a row of level 1 and of a row of level 2 or more on each layer above 0, once the nodes that link to the row on that layer have linked, and requires a search for the row, its label skipped, to return k hits at each park.
 - `hnsw/readme_test.go` checks that each Go block of README.md has the code and output of its function in `hnsw/example_test.go`, so a README example that drifts fails the tests.
 - The release workflow also runs by hand from GitHub's Actions page: on main it releases the version of CHANGELOG.md's newest section and makes the tag with the release page, once CI is green on that commit; on another branch it runs the same checks and publishes nothing (D033).
+- `TestInsertIntoFreedEntrySlot` requires an insert into a freed slot that becomes the entry point to select more than M neighbors on layer 0, which no test did (D021).
 
 ### Changed
 

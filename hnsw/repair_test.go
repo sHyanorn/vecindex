@@ -153,6 +153,40 @@ func TestRepairRemovesDeleted(t *testing.T) {
 	}
 }
 
+// An insert into a freed slot whose level is above the top level becomes the
+// entry point and selects up to 2M neighbors on layer 0, as any insert into
+// a freed slot does (D021).
+func TestInsertIntoFreedEntrySlot(t *testing.T) {
+	const n, dim, M = 300, 16, 4
+	rows := hashVectors(n+1, dim)
+	m, err := NewMutable(dim, n, Config{M: M, EfConstruction: 64, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// With every node of the top level deleted, each freed slot is above the
+	// new top level.
+	for top := m.x.top; m.x.top == top; m.Repair() {
+		if err := m.Delete(m.label[m.x.entry]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	i := m.free[len(m.free)-1] // the slot the insert takes
+	if err := m.Insert(n, rows[n*dim:]); err != nil {
+		t.Fatal(err)
+	}
+	if links := m.x.list(i, 0)[0]; m.x.entry != i || links <= M {
+		t.Errorf("entry point %d, want slot %d; it holds %d links on layer 0, want more than M, %d", m.x.entry, i, links, M)
+	}
+	if err := m.Check(); err != nil {
+		t.Error(err)
+	}
+}
+
 // Finite rows can have inner products that overflow float32: a sum of
 // +Inf and -Inf products is NaN, and a NaN distance is unequal to itself.
 // A repair must still write each node once into a list, so that the saved
