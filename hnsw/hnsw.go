@@ -40,6 +40,14 @@ const (
 	// L2 scores a row by minus its squared Euclidean distance from the
 	// query, vec.L2Sq32, so the nearest row scores highest (D029).
 	L2
+	// Cosine scores a row by its cosine with the query, whatever their
+	// lengths: vec.Dot32 of the row and of the query scaled to unit length,
+	// times the inverse of the row's length, which the index keeps in 4
+	// bytes a row beside the rows as they were given (D035). A row shorter
+	// than 1e-18 or longer than 1e18, such as a row of zeros, is an error. A
+	// query of zeros or with a NaN or infinite value has no cosine, and its
+	// hits score NaN.
+	Cosine
 )
 
 // check checks M, EfConstruction and Metric.
@@ -47,7 +55,7 @@ func (cfg Config) check() error {
 	if cfg.M < 2 || cfg.EfConstruction < 1 {
 		return errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
 	}
-	if cfg.Metric > L2 {
+	if cfg.Metric > Cosine {
 		return fmt.Errorf("hnsw: metric %d is no Metric", cfg.Metric)
 	}
 	return nil
@@ -71,6 +79,7 @@ type Index struct {
 	top      int // level of the entry point
 
 	metric Metric
+	inv    []float32 // for Cosine, per row the inverse of its length
 
 	locks  []sync.Mutex // per node, during a parallel build only
 	global sync.Mutex   // during a parallel build: guards entry and top
@@ -94,11 +103,11 @@ type mutation struct {
 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
 	layer0M      bool // cap layer 0 at M links instead of 2M
 	frozenEntry  bool // never move the entry point
-	innerProduct bool // link an L2 graph by inner product: connect, selectNeighbors and repair
+	innerProduct bool // link an L2 or Cosine graph by inner product: connect, selectNeighbors and repair
 }
 
 // item is a node and its distance to the current base point, smaller is
-// closer: minus the inner product, or for L2 the squared distance.
+// closer: minus the inner product or the cosine, or the squared distance.
 type item struct {
 	d  float32
 	id int32
@@ -117,7 +126,7 @@ func cmpItems(a, b item) int {
 }
 
 // Build indexes the rows of data, dim values each. A NaN or infinite value
-// is an error.
+// is an error, and so is a row whose length Cosine does not take.
 func Build(data []float32, dim int, cfg Config) (*Index, error) {
 	return build(data, dim, cfg, mutation{})
 }
@@ -137,6 +146,9 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 		return nil, err
 	}
 	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric, mut: mut}
+	if err := x.invert(n); err != nil {
+		return nil, err
+	}
 	if mut.layer0M {
 		x.m0 = x.m
 	}
@@ -196,6 +208,31 @@ func checkRows(data []float32, dim int) error {
 	return nil
 }
 
+// inverseLength returns the inverse of row's Euclidean length for Cosine. A
+// length outside 1e-18 to 1e18 is an error: the inner product of two such
+// rows can leave float32's range.
+func inverseLength(row []float32) (float32, error) {
+	n := math.Sqrt(vec.Dot(row, row))
+	if !(n >= 1e-18 && n <= 1e18) {
+		return 0, fmt.Errorf("has length %v, Cosine takes 1e-18 to 1e18", n)
+	}
+	return float32(1 / n), nil
+}
+
+// invert sets a Cosine index's inverse lengths of its first rows rows.
+func (x *Index) invert(rows int) (err error) {
+	if x.metric != Cosine {
+		return nil
+	}
+	x.inv = make([]float32, x.n)
+	for i := range int32(rows) {
+		if x.inv[i], err = inverseLength(x.vec(i)); err != nil {
+			return fmt.Errorf("hnsw: row %d %w", i, err)
+		}
+	}
+	return nil
+}
+
 // drawLevels draws each node's level as floor(-ln U / ln M), U uniform on (0, 1].
 func drawLevels(n, m int, seed uint64) []uint8 {
 	r := rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))
@@ -241,16 +278,32 @@ func (x *Index) Metric() Metric { return x.metric }
 
 func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)*x.dim] }
 
-// dist is the distance from q to node i.
+// unit returns q as dist takes it: for Cosine a copy on s, scaled to unit
+// length or, where q has no direction, with a NaN that makes each score NaN.
+func (x *Index) unit(s *searcher, q []float32) []float32 {
+	if x.metric != Cosine {
+		return q
+	}
+	s.q = append(s.q[:0], q...)
+	if vec.Normalize(s.q, x.dim) != nil {
+		s.q[0] = float32(math.NaN())
+	}
+	return s.q
+}
+
+// dist is the distance from q, which unit returned, to node i.
 func (x *Index) dist(q []float32, i int32) float32 {
-	if x.metric == L2 {
+	switch x.metric {
+	case L2:
 		return vec.L2Sq32(q, x.vec(i))
+	case Cosine:
+		return -vec.Dot32(q, x.vec(i)) * x.inv[i]
 	}
 	return -vec.Dot32(q, x.vec(i))
 }
 
 // dots returns the scores of the rows ids for q, their inner products or
-// for L2 minus their squared distances, in one call to vec.Dot32Rows or
+// cosines or minus their squared distances, in one call to vec.Dot32Rows or
 // vec.L2Sq32Rows, which prefetch each row while they compute the one before
 // (D016): -dots[k] is x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
@@ -263,17 +316,26 @@ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 		return s.dots
 	}
 	vec.Dot32Rows(q, x.data, ids, s.dots)
+	if x.metric == Cosine {
+		for k, id := range ids {
+			s.dots[k] *= x.inv[id]
+		}
+	}
 	return s.dots
 }
 
-// between is the distance between two rows as dist computes it, for the
-// links a build or a repair chooses; the mutation innerProduct links an L2
-// graph by inner product.
-func (x *Index) between(a, b []float32) float32 {
-	if x.metric == L2 && !x.mut.innerProduct {
+// between is the distance between rows i and j by the index's metric, for
+// the links a build or a repair chooses; the mutation innerProduct links by
+// inner product whatever the metric.
+func (x *Index) between(i, j int32) float32 {
+	switch a, b := x.vec(i), x.vec(j); {
+	case x.metric == InnerProduct || x.mut.innerProduct:
+		return -vec.Dot32(a, b)
+	case x.metric == L2:
 		return vec.L2Sq32(a, b)
+	default:
+		return -vec.Dot32(a, b) * (x.inv[i] * x.inv[j])
 	}
-	return -vec.Dot32(a, b)
 }
 
 func (x *Index) capacity(layer int) int {
@@ -345,6 +407,7 @@ type searcher struct {
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
 	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+	q       []float32 // for Cosine, the query scaled by unit
 	writer  bool      // a Mutable's insert, which reads the lists in place
 }
 
@@ -458,9 +521,8 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 		}
 		good := true
 		if !x.mut.simpleSelect {
-			cv := x.vec(c.id)
 			for _, r := range out {
-				if x.between(cv, x.vec(r.id)) < c.d {
+				if x.between(c.id, r.id) < c.d {
 					good = false
 					break
 				}
@@ -477,7 +539,7 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 // layer 0 and up to M above. sel0 is M, except for a row that a Mutable
 // inserts into a freed slot, where it is 2M (D021).
 func (x *Index) insert(s *searcher, i int32, sel0 int) {
-	q := x.vec(i)
+	q := x.unit(s, x.vec(i))
 	level := int(x.levels[i])
 	held := false
 	if x.locks != nil {
@@ -568,10 +630,9 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	if len(s.ids2) == 0 {
 		return
 	}
-	ev := x.vec(e)
 	s.ov = s.ov[:0]
 	for _, j := range append(s.ids2, l[1:1+l[0]]...) {
-		s.ov = append(s.ov, item{x.between(ev, x.vec(j)), j})
+		s.ov = append(s.ov, item{x.between(e, j), j})
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
@@ -600,8 +661,8 @@ func sortedNear(dst, h []item) []item {
 
 // Search returns the k nodes with the highest score for q, best first, ties
 // to the lower ID, searching layer 0 with max(ef, k) results. The score is
-// the inner product, or for L2 minus the squared distance: the nearest node
-// comes first, and an identical row scores 0.
+// the inner product, for L2 minus the squared distance, by which the nearest
+// node comes first and an identical row scores 0, or for Cosine the cosine.
 // Nodes for which skip returns true are not returned; skip may be nil.
 // It returns nil for an empty index or k <= 0; otherwise it panics if q
 // does not have the index's dimension.
@@ -614,6 +675,7 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit 
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
+	q = x.unit(s, q)
 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
 	x.searchLayer(s, q, append(s.eps[:0], cur), max(ef, k), 0, skip)
 	s.w = sortedNear(s.w, s.res)

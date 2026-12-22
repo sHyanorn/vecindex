@@ -13,11 +13,11 @@ import (
 
 const fuzzRows, fuzzDim = 40, 4
 
-// fuzzGraphs returns inner-product graphs at M 2 and 4 and an L2 graph at
-// M 4 over the same rows.
+// fuzzGraphs returns inner-product graphs at M 2 and 4 and an L2 and a
+// Cosine graph at M 4 over the same rows.
 func fuzzGraphs(f *testing.F) (data []float32, ixs []*Index) {
 	data = hashVectors(fuzzRows, fuzzDim)
-	for _, cfg := range []Config{{M: 2}, {M: 4}, {M: 4, Metric: L2}} {
+	for _, cfg := range []Config{{M: 2}, {M: 4}, {M: 4, Metric: L2}, {M: 4, Metric: Cosine}} {
 		cfg.EfConstruction, cfg.Seed, cfg.Workers = 16, 1, 1
 		ix, err := Build(data, fuzzDim, cfg)
 		if err != nil {
@@ -30,7 +30,7 @@ func fuzzGraphs(f *testing.F) (data []float32, ixs []*Index) {
 
 func FuzzRead(f *testing.F) {
 	data, ixs := fuzzGraphs(f)
-	for _, ix := range ixs[:2] { // WriteTo saves no L2 graph
+	for _, ix := range ixs[:2] { // WriteTo saves inner-product graphs only
 		var file bytes.Buffer
 		if _, err := ix.WriteTo(&file); err != nil {
 			f.Fatal(err)
@@ -82,18 +82,20 @@ func FuzzReadMutable(f *testing.F) {
 	}
 	f.Add(saveMutable(f, empty))
 	f.Add(smallSaved(f))
-	l2, err := NewMutable(fuzzDim, 10, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: L2})
-	if err != nil {
-		f.Fatal(err)
-	}
 	rows := hashVectors(8, fuzzDim)
-	for i := range 8 {
-		if err := l2.Insert(int32(i), rows[i*fuzzDim:(i+1)*fuzzDim]); err != nil {
+	for _, metric := range []Metric{L2, Cosine} {
+		m, err := NewMutable(fuzzDim, 10, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric})
+		if err != nil {
 			f.Fatal(err)
 		}
+		for i := range 8 {
+			if err := m.Insert(int32(i), rows[i*fuzzDim:(i+1)*fuzzDim]); err != nil {
+				f.Fatal(err)
+			}
+		}
+		m.Delete(3)
+		f.Add(saveMutable(f, m))
 	}
-	l2.Delete(3)
-	f.Add(saveMutable(f, l2))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		inputs := [][]byte{b}
 		if len(b) >= 4 {

@@ -157,12 +157,18 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 // check the graph, from 32 slots at M 3, so that inserts raise the top
 // level while searches run: run it with -race. Each hit's label was
 // inserted before the search returned and not deleted before it began, and
-// its score is its row's to the bit.
+// its score is its row's to the bit, under Cosine too, where each search
+// scales its own query.
 func TestMutableInsertConcurrent(t *testing.T) {
-	const labels, dim, start, step = 400, 8, 32, 37
-	rows := hashVectors(labels+1, dim) // label l's row is row l; 0 is never inserted
+	const labels, dim = 400, 8
+	t.Run("inner product", func(t *testing.T) { insertConcurrent(t, hashVectors(labels+1, dim), labels, dim, InnerProduct) })
+	t.Run("cosine", func(t *testing.T) { insertConcurrent(t, spread(14, labels+1, dim, 0.01, 100), labels, dim, Cosine) })
+}
+
+func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metric Metric) {
+	const start, step = 32, 37 // label l's row is row l; 0 is never inserted
 	row := func(l int32) []float32 { return rows[int(l)*dim : (int(l)+1)*dim] }
-	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2})
+	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2, Metric: metric})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,8 +261,8 @@ func TestMutableInsertConcurrent(t *testing.T) {
 				return fmt.Errorf("%s returned label %d, deleted before it began", name, l)
 			case !allowed(l):
 				return fmt.Errorf("%s returned label %d, which it skips", name, l)
-			case h.Score != float64(vec.Dot32(q, row(l))):
-				return fmt.Errorf("%s scored label %d %v, its row %v", name, l, h.Score, vec.Dot32(q, row(l)))
+			case h.Score != score(metric, q, row(l)):
+				return fmt.Errorf("%s scored label %d %v, its row %v", name, l, h.Score, score(metric, q, row(l)))
 			}
 			seen[l] = true
 		}
@@ -266,7 +272,7 @@ func TestMutableInsertConcurrent(t *testing.T) {
 	for g := 4; g < 8; g++ {
 		readers.Go(func() {
 			for i := g; !stopped(); i++ {
-				q := rows[(i%labels)*dim : (i%labels+1)*dim]
+				q := row(int32(i) % labels)
 				before := ops.Load()
 				hits := m.Search(q, 5, 20, nil)
 				skipped := m.Search(q, 5, 20, oddIDs)
@@ -299,7 +305,7 @@ func TestMutableInsertConcurrent(t *testing.T) {
 					return
 				}
 			}
-			if m.Len() > labels || m.Cap() < start || m.Dim() != dim {
+			if m.Len() > int(labels) || m.Cap() < start || m.Dim() != dim {
 				errs[8] = fmt.Errorf("Len %d, Cap %d, Dim %d", m.Len(), m.Cap(), m.Dim())
 				return
 			}

@@ -43,16 +43,24 @@ func allIDs(n int) []int32 {
 	return ids
 }
 
-// On an L2 graph strongly connected on layer 0, a search with k and ef at
-// the node count returns every node in the exact order of the squared
-// distance, IDs and scores to the bit, and SearchFiltered's scan scores the
-// allowed nodes the same way. On a Mutable after inserts, deletes, a repair
-// and inserts into the freed slots, the same holds over the live labels.
-func TestL2ExhaustiveSearchIsExact(t *testing.T) {
+// On an L2 or Cosine graph strongly connected on layer 0, a search with k
+// and ef at the node count returns every node in the exact order of the
+// metric, IDs and scores to the bit, and SearchFiltered's scan scores the
+// allowed nodes the same way. On a Mutable after inserts, deletes, a repair,
+// a Grow and inserts into the freed and the new slots, the same holds over
+// the live labels.
+func TestMetricExhaustiveSearchIsExact(t *testing.T) {
+	t.Run("L2", func(t *testing.T) { exhaustiveSearchIsExact(t, L2, 0.1, 10) })
+	t.Run("cosine", func(t *testing.T) { exhaustiveSearchIsExact(t, Cosine, 0.01, 100) })
+}
+
+// exhaustiveSearchIsExact searches rows of lengths from lo to hi.
+func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64) {
 	const n, nq, dim = 2000, 20, 8
-	all := spread(5, n+nq, dim, 0.1, 10)
+	all := spread(5, n+nq, dim, lo, hi)
+	given := slices.Clone(all)
 	data, queries := all[:n*dim], all[n*dim:]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: L2})
+	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +79,7 @@ func TestL2ExhaustiveSearchIsExact(t *testing.T) {
 		}
 	}
 
-	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: L2})
+	m, err := NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +95,9 @@ func TestL2ExhaustiveSearchIsExact(t *testing.T) {
 		}
 	}
 	m.Repair()
+	if err := m.Grow(n); err != nil {
+		t.Fatal(err)
+	}
 	for i := n - 200; i < n; i++ {
 		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -98,21 +109,29 @@ func TestL2ExhaustiveSearchIsExact(t *testing.T) {
 	if err := liveSearchIsExact(t, m, queries); err != nil {
 		t.Fatal(err)
 	}
+	if !slices.Equal(all, given) {
+		t.Fatal("an index changed the caller's rows or queries")
+	}
 }
 
-// l2Recall is the share of the k hits of each query whose squared distance
-// in float64 is at most the k-th smallest over the rows that skip does not
-// leave out, within float32's precision: the recall of an L2 search
-// whatever the index's metric.
-func l2Recall(search func(q []float32) []int32, data, queries []float32, dim, k int, skip func(int32) bool) float64 {
+// metricRecall is the share of the k hits of each query whose distance by
+// metric in float64, the squared distance or 1 minus the cosine, is at most
+// the k-th smallest over the rows that skip does not leave out, within
+// float32's precision: the recall by metric whatever the index's.
+func metricRecall(metric Metric, search func(q []float32) []int32, data, queries []float32, dim, k int, skip func(int32) bool) float64 {
 	d64 := func(q []float32, i int32) float64 {
-		var s float64
+		var s, qv, qq, vv float64
 		for j, v := range data[int(i)*dim : (int(i)+1)*dim] {
-			d := float64(q[j]) - float64(v)
-			s += d * d
+			a, b := float64(q[j]), float64(v)
+			s += (a - b) * (a - b)
+			qv, qq, vv = qv+a*b, qq+a*a, vv+b*b
+		}
+		if metric == Cosine {
+			return 1 - qv/math.Sqrt(qq*vv)
 		}
 		return s
 	}
+	slack := map[Metric]float64{Cosine: 1e-6}[metric] // a cosine is rounded near 1, not near its distance from it
 	found, n := 0, len(data)/dim
 	ds := make([]float64, n)
 	var kth []float64
@@ -127,7 +146,7 @@ func l2Recall(search func(q []float32) []int32, data, queries []float32, dim, k 
 		}
 		slices.Sort(kth)
 		for _, id := range search(q) {
-			if ds[id] <= kth[k-1]*(1+1e-5) {
+			if ds[id] <= kth[k-1]*(1+1e-5)+slack {
 				found++
 			}
 		}
@@ -141,17 +160,23 @@ func l2Recall(search func(q []float32) []int32, data, queries []float32, dim, k 
 // quarter of its rows are deleted and repaired out, where an inner-product
 // graph of the same rows finds at most 0.5, and an L2 graph whose links
 // were chosen by inner product, in Build or in a Mutable's inserts, below
-// 0.95.
-func TestL2WrongMetricIsCaught(t *testing.T) {
-	const n, nq, dim, k, ef = 5000, 100, 8, 10, 100
-	all := spread(8, n+nq, dim, 0.1, 10)
+// 0.95. The same holds for a Cosine graph by the cosine, on norms from 0.01
+// to 100 and at ef 20.
+func TestWrongMetricIsCaught(t *testing.T) {
+	t.Run("L2", func(t *testing.T) { wrongMetricIsCaught(t, L2, 0.1, 10, 100) })
+	t.Run("cosine", func(t *testing.T) { wrongMetricIsCaught(t, Cosine, 0.01, 100, 20) })
+}
+
+func wrongMetricIsCaught(t *testing.T, metric Metric, lo, hi float64, ef int) {
+	const n, nq, dim, k = 5000, 100, 8, 10
+	all := spread(8, n+nq, dim, lo, hi)
 	data, queries := all[:n*dim], all[n*dim:]
-	cfg := Config{M: 16, EfConstruction: 100, Seed: 1, Metric: L2}
+	cfg := Config{M: 16, EfConstruction: 100, Seed: 1, Metric: metric}
 	ipCfg := cfg
 	ipCfg.Metric = InnerProduct
 	deleted := func(l int32) bool { return l%4 == 0 }
 	recall := func(search func(q []float32, k, ef int, skip func(int32) bool) []vec.Hit, skip func(int32) bool) float64 {
-		return l2Recall(func(q []float32) []int32 {
+		return metricRecall(metric, func(q []float32) []int32 {
 			var ids []int32
 			for _, h := range search(q, k, ef, nil) {
 				ids = append(ids, h.ID)
@@ -183,34 +208,44 @@ func TestL2WrongMetricIsCaught(t *testing.T) {
 		m.Repair()
 		return recall(m.Search, deleted)
 	}
-	l2, ip, linkedIP := build(cfg, mutation{}), build(ipCfg, mutation{}), build(cfg, mutation{innerProduct: true})
-	ml2, mlinkedIP := mutable(mutation{}), mutable(mutation{innerProduct: true})
-	t.Logf("recall@%d at ef %d against exact L2: L2 graph %.4f, inner-product graph %.4f, L2 graph linked by inner product %.4f; Mutable %.4f, linked by inner product %.4f",
-		k, ef, l2, ip, linkedIP, ml2, mlinkedIP)
-	if l2 < 0.95 || ml2 < 0.95 {
-		t.Errorf("L2 recall %.4f, Mutable %.4f, want at least 0.95", l2, ml2)
+	right, ip, linkedIP := build(cfg, mutation{}), build(ipCfg, mutation{}), build(cfg, mutation{innerProduct: true})
+	mright, mlinkedIP := mutable(mutation{}), mutable(mutation{innerProduct: true})
+	t.Logf("recall@%d at ef %d by the metric: its graph %.4f, inner-product graph %.4f, its graph linked by inner product %.4f; Mutable %.4f, linked by inner product %.4f",
+		k, ef, right, ip, linkedIP, mright, mlinkedIP)
+	if right < 0.95 || mright < 0.95 {
+		t.Errorf("recall %.4f, Mutable %.4f, want at least 0.95", right, mright)
 	}
 	if ip > 0.5 {
-		t.Errorf("inner-product graph's L2 recall %.4f, want at most 0.5", ip)
+		t.Errorf("inner-product graph's recall %.4f, want at most 0.5", ip)
 	}
 	for name, r := range map[string]float64{"Build": linkedIP, "Mutable": mlinkedIP} {
 		if r >= 0.95 {
-			t.Errorf("%s linked by inner product: L2 recall %.4f passes the floor of 0.95", name, r)
+			t.Errorf("%s linked by inner product: recall %.4f passes the floor of 0.95", name, r)
 		}
 	}
 }
 
 // A repair writes each list it changes in Algorithm 4's order, so the
-// list's first link is the candidate nearest to its node, and on an L2
-// graph by squared distance: no other link of the list is nearer. Recall
-// barely shows the repair's metric, since its candidates are its node's
-// neighbors and theirs, near in the graph already; a repair that orders
-// them by inner product fails this check.
-func TestL2RepairOrdersBySquaredDistance(t *testing.T) {
+// list's first link is the candidate nearest to its node by the index's
+// metric, L2's squared distance or the cosine: no other link of the list is
+// nearer. Recall barely shows the repair's metric, since its candidates are
+// its node's neighbors and theirs, near in the graph already; a repair that
+// orders them by inner product fails this check.
+func TestRepairOrdersByMetric(t *testing.T) {
+	t.Run("L2", func(t *testing.T) { repairOrdersByMetric(t, L2, vec.L2Sq32) })
+	t.Run("cosine", func(t *testing.T) {
+		repairOrdersByMetric(t, Cosine, func(a, b []float32) float32 {
+			inv := vec.Matrix{Dim: len(a), Data: slices.Concat(a, b)}.InvNorms()
+			return -vec.Dot32(a, b) * (inv[0] * inv[1])
+		})
+	})
+}
+
+func repairOrdersByMetric(t *testing.T, metric Metric, dist func(a, b []float32) float32) {
 	const n, dim = 2000, 8
 	data := spread(10, n, dim, 0.1, 10)
 	for _, mut := range []bool{false, true} {
-		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: L2})
+		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,9 +272,9 @@ func TestL2RepairOrdersBySquaredDistance(t *testing.T) {
 		out := 0
 		for _, i := range changed {
 			l := m.x.list(i, 0)
-			first := item{vec.L2Sq32(m.x.vec(i), m.x.vec(l[1])), l[1]}
+			first := item{dist(m.x.vec(i), m.x.vec(l[1])), l[1]}
 			for _, j := range l[2 : 1+l[0]] {
-				if closer(item{vec.L2Sq32(m.x.vec(i), m.x.vec(j)), j}, first) {
+				if closer(item{dist(m.x.vec(i), m.x.vec(j)), j}, first) {
 					out++
 					break
 				}
@@ -347,26 +382,31 @@ func TestL2Hashes(t *testing.T) {
 	}
 }
 
-// An L2 index saves with WriteAligned as vecindex-hnsw-4, whose header
-// holds a tenth int64, the metric, and View reads it back as L2 with its
-// arrays in place; WriteTo's pinned format has no room for the metric and
-// refuses it. An inner-product index writes vecindex-hnsw-3 as before,
-// read as inner product. A file whose magic and contents do not agree, or
-// with a metric that is no Metric, is an error.
-func TestL2Files(t *testing.T) {
+// An L2 or Cosine index saves with WriteAligned as vecindex-hnsw-4, whose
+// header holds a tenth int64, the metric, and View reads it back with that
+// metric and its arrays in place; WriteTo's pinned format has no room for
+// the metric and refuses it. An inner-product index writes vecindex-hnsw-3
+// as before, read as inner product. A file whose magic and contents do not
+// agree, or with a metric that is no Metric, is an error.
+func TestMetricFiles(t *testing.T) {
+	t.Run("L2", func(t *testing.T) { metricFiles(t, L2) })
+	t.Run("cosine", func(t *testing.T) { metricFiles(t, Cosine) })
+}
+
+func metricFiles(t *testing.T, by Metric) {
 	const n, nq, dim = 1001, 20, 8
 	all := spread(7, n+nq, dim, 0.1, 10)
 	data, queries := all[:n*dim], all[n*dim:]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: L2})
+	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: by})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var old bytes.Buffer
 	if k, err := ix.WriteTo(&old); err == nil || !strings.Contains(err.Error(), "WriteAligned") || k != 0 || old.Len() != 0 {
-		t.Errorf("WriteTo of an L2 index: %d bytes, %v; want none and an error naming WriteAligned", k, err)
+		t.Errorf("WriteTo of the index: %d bytes, %v; want none and an error naming WriteAligned", k, err)
 	}
 	v, buf := viewOf(t, ix, data, dim)
-	if magic := string(buf[:len(alignedMagic4)]); magic != alignedMagic4 || v.Metric() != L2 || v.Dim() != dim {
+	if magic := string(buf[:len(alignedMagic4)]); magic != alignedMagic4 || v.Metric() != by || v.Dim() != dim {
 		t.Fatalf("magic %q, metric %d, dim %d", magic, v.Metric(), v.Dim())
 	}
 	if want := unsafe.Pointer(&buf[len(alignedMagic4)+headerLen+16]); unsafe.Pointer(unsafe.SliceData(v.links0)) != want {
@@ -397,8 +437,8 @@ func TestL2Files(t *testing.T) {
 	}{
 		"v4 contents under v3's magic": {slices.Concat([]byte(alignedMagic), buf[len(alignedMagic4):]), "bytes, want"},
 		"v3 contents under v4's magic": {slices.Concat([]byte(alignedMagic4), ibuf[len(alignedMagic):]), "bytes, want"},
-		"inner product under v4":       {metric(0), "metric 0"}, // v4 holds L2 graphs only
-		"a metric that is no Metric":   {metric(2), "metric 2"},
+		"inner product under v4":       {metric(0), "metric 0"}, // v4 holds L2 and Cosine graphs only
+		"a metric that is no Metric":   {metric(3), "metric 3"},
 	} {
 		b, _ := aligned(c.b)
 		if _, err := View(b, data, dim); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -408,7 +448,7 @@ func TestL2Files(t *testing.T) {
 	if _, err := Read(bytes.NewReader(buf), data, dim); err == nil || !strings.Contains(err.Error(), "magic") {
 		t.Errorf("Read of a v4 file: got %v, want an error naming the magic", err)
 	}
-	for _, m := range []Metric{2, 255} {
+	for _, m := range []Metric{3, 255} {
 		if _, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Metric: m}); err == nil {
 			t.Errorf("Build with metric %d accepted", m)
 		}
@@ -418,18 +458,23 @@ func TestL2Files(t *testing.T) {
 	}
 }
 
-// An L2 Mutable saves as vecindex-mutable-2, whose header holds the metric
-// after the repair share, and loads back equal in every slot, saving the
-// same bytes and giving the same results over the next steps. An
+// An L2 or Cosine Mutable saves as vecindex-mutable-2, whose header holds the
+// metric after the repair share, and loads back equal in every slot, saving
+// the same bytes and giving the same results over the next steps. An
 // inner-product Mutable saves vecindex-mutable-1 as before and loads as
 // inner product. A file whose magic and contents do not agree, or with a
 // metric that is no Metric, is an error under a CRC-32 that matches.
-func TestL2MutableFiles(t *testing.T) {
+func TestMetricMutableFiles(t *testing.T) {
+	t.Run("L2", func(t *testing.T) { metricMutableFiles(t, L2) })
+	t.Run("cosine", func(t *testing.T) { metricMutableFiles(t, Cosine) })
+}
+
+func metricMutableFiles(t *testing.T, by Metric) {
 	const maxLive, dim, ops, more, nq = 300, 8, 3000, 500, 30
 	all := spread(9, ops+more+nq, dim, 0.1, 10)
 	s := &stream{r: rand.New(rand.NewPCG(9, 9)), rows: all[:(ops+more)*dim], dim: dim, maxLive: maxLive}
 	queries := all[(ops+more)*dim:]
-	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: L2})
+	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: by})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +487,7 @@ func TestL2MutableFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sameState(m, loaded); err != nil || loaded.Metric() != L2 || loaded.Dim() != dim {
+	if err := sameState(m, loaded); err != nil || loaded.Metric() != by || loaded.Dim() != dim {
 		t.Fatalf("loaded index differs: %v; metric %d, dim %d", err, loaded.Metric(), loaded.Dim())
 	}
 	if again := saveMutable(t, loaded); !bytes.Equal(again, saved) {
@@ -472,8 +517,8 @@ func TestL2MutableFiles(t *testing.T) {
 	}{
 		"v2 contents under v1's magic": {withCRC(slices.Concat([]byte(mutableMagic), saved[len(mutableMagic2):])), "hnsw: "},
 		"v1 contents under v2's magic": {withCRC(slices.Concat([]byte(mutableMagic2), ipSaved[len(mutableMagic):])), "hnsw: "},
-		"inner product under v2":       {metric(0), "metric 0"}, // mutable-2 holds L2 indexes only
-		"a metric that is no Metric":   {metric(2), "metric 2"},
+		"inner product under v2":       {metric(0), "metric 0"}, // mutable-2 holds L2 and Cosine indexes only
+		"a metric that is no Metric":   {metric(3), "metric 3"},
 	} {
 		if _, err := ReadMutable(bytes.NewReader(c.b), 1); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error with %q", name, err, c.want)

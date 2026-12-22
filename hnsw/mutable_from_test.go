@@ -59,8 +59,8 @@ func sameGraphFrom(t *testing.T, ix *Index, m *Mutable) {
 
 // A Mutable made from an index holds its graph link for link and its rows,
 // row i under label i, with free slots after them, and answers the queries
-// of TestFirstVersionHashes and TestL2Hashes in their six settings with the
-// index's hits. That holds for a one-goroutine build, whose hits those
+// of TestFirstVersionHashes, TestL2Hashes and TestCosineHashes in their six
+// settings with the index's hits. That holds for a one-goroutine build, whose hits those
 // tests pin, and for a build on four goroutines, whose graph the rows
 // inserted in order would not give.
 func TestMutableFromIndex(t *testing.T) {
@@ -68,7 +68,7 @@ func TestMutableFromIndex(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(hashRows+hashQueries, hashDim), InnerProduct}, {"L2", l2HashRows(), L2}} {
+	}{{"inner product", hashVectors(hashRows+hashQueries, hashDim), InnerProduct}, {"L2", l2HashRows(), L2}, {"cosine", l2HashRows(), Cosine}} {
 		data, queries := c.all[:hashRows*hashDim], c.all[hashRows*hashDim:]
 		for _, workers := range []int{1, 4} {
 			cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: c.metric}
@@ -103,7 +103,7 @@ func TestMutableFromEqualsInserts(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(n+ops+nq, dim), InnerProduct}, {"L2", spread(11, n+ops+nq, dim, 0.1, 10), L2}} {
+	}{{"inner product", hashVectors(n+ops+nq, dim), InnerProduct}, {"L2", spread(11, n+ops+nq, dim, 0.1, 10), L2}, {"cosine", spread(11, n+ops+nq, dim, 0.01, 100), Cosine}} {
 		rows, queries := c.all[:(n+ops)*dim], c.all[(n+ops)*dim:]
 		data := slices.Clone(rows[:n*dim])
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 1, Metric: c.metric}

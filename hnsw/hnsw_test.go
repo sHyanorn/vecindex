@@ -222,10 +222,18 @@ func TestMutantsAreCaught(t *testing.T) {
 }
 
 // score is the score of row for q by metric m: the float32 inner product,
-// or minus the float32 squared distance.
+// minus the float32 squared distance, or the inner product of q, scaled to
+// unit length, and row times the inverse of row's length.
 func score(m Metric, q, row []float32) float64 {
-	if m == L2 {
+	switch m {
+	case L2:
 		return -float64(vec.L2Sq32(q, row))
+	case Cosine:
+		q = slices.Clone(q)
+		if err := vec.Normalize(q, len(q)); err != nil {
+			panic(err)
+		}
+		return float64(float32(vec.Dot32(q, row) * vec.Matrix{Dim: len(row), Data: row}.InvNorms()[0]))
 	}
 	return float64(vec.Dot32(q, row))
 }

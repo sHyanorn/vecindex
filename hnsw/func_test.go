@@ -53,9 +53,9 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 }
 
 // The distance that makes SearchFunc return what Search returns is the
-// index's Metric's: -vec.Dot32 for an inner-product index and vec.L2Sq32
-// for an L2 index. -vec.Dot32 on the L2 index must not pass, or the test
-// could not tell the two apart.
+// index's Metric's: -vec.Dot32 for an inner-product index, vec.L2Sq32 for an
+// L2 index and minus the cosine for a Cosine index. -vec.Dot32 on the other
+// two must not pass, or the test could not tell them apart.
 func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
 	r := rand.New(rand.NewPCG(13, 13))
 	const n, dim, nq, ef = 2000, 16, 50, 40
@@ -69,12 +69,24 @@ func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
 	l2 := func(ix *Index, q []float32) func(int32) float32 {
 		return func(i int32) float32 { return vec.L2Sq32(q, ix.vec(i)) }
 	}
+	cosine := func(ix *Index, q []float32) func(int32) float32 {
+		inv := vec.Matrix{Dim: dim, Data: ix.data}.InvNorms()
+		u := slices.Clone(q)
+		if err := vec.Normalize(u, dim); err != nil {
+			t.Fatal(err)
+		}
+		return func(i int32) float32 { return -vec.Dot32(u, ix.vec(i)) * inv[i] }
+	}
 	for _, c := range []struct {
 		name   string
 		metric Metric
 		dist   func(*Index, []float32) func(int32) float32
 		equal  bool
-	}{{"inner product, -vec.Dot32", InnerProduct, dot, true}, {"L2, vec.L2Sq32", L2, l2, true}, {"L2, -vec.Dot32", L2, dot, false}} {
+	}{
+		{"inner product, -vec.Dot32", InnerProduct, dot, true},
+		{"L2, vec.L2Sq32", L2, l2, true}, {"L2, -vec.Dot32", L2, dot, false},
+		{"cosine", Cosine, cosine, true}, {"cosine, -vec.Dot32", Cosine, dot, false},
+	} {
 		ix, err := Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1, Metric: c.metric})
 		if err != nil {
 			t.Fatal(err)

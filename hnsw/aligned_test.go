@@ -209,8 +209,8 @@ func TestViewRejects(t *testing.T) {
 }
 
 // TestViewChecksRows saves a graph over 5,000 unit rows of 32 values, by
-// inner product as vecindex-hnsw-3 and by L2 as vecindex-hnsw-4, and views
-// it over the same rows, over them in reverse order and over them with one
+// inner product as vecindex-hnsw-3 and by L2 and cosine as vecindex-hnsw-4,
+// and views it over the same rows, over them in reverse order and over them with one
 // value changed. Each set has the count and dimension of the graph's rows;
 // only the first is the set it was built over, and the others are errors.
 // A file without the checksum, as written before v0.7.0, is viewed over the
@@ -236,7 +236,7 @@ func TestViewChecksRows(t *testing.T) {
 	}
 	changed := slices.Clone(data)
 	changed[1234*dim+5] = math.Nextafter32(changed[1234*dim+5], 1)
-	for _, metric := range []Metric{InnerProduct, L2} {
+	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
 		ix, err := Build(data, dim, Config{M: 16, EfConstruction: 100, Seed: 1, Workers: 1, Metric: metric})
 		if err != nil {
 			t.Fatal(err)

@@ -65,6 +65,8 @@ func sameState(a, b *Mutable) error {
 		return fmt.Errorf("metrics %d and %d", x.metric, y.metric)
 	case !slices.Equal(x.data, y.data):
 		return fmt.Errorf("rows differ")
+	case !slices.Equal(x.inv, y.inv):
+		return fmt.Errorf("inverse lengths differ")
 	case !slices.Equal(x.links0, y.links0) || !slices.Equal(x.upper, y.upper):
 		return fmt.Errorf("links differ")
 	case !slices.Equal(x.levels, y.levels) || !slices.Equal(x.upperOff, y.upperOff):

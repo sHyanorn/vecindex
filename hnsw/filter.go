@@ -41,10 +41,11 @@ func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hi
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return x.searchFiltered(s, q, k, ef, allowed, filterLimit(x.n, max(ef, k), x.m))
+	return x.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(x.n, max(ef, k), x.m))
 }
 
-// searchFiltered is SearchFiltered on s, scanning up to limit allowed nodes.
+// searchFiltered is SearchFiltered on s for a q that unit returned, scanning
+// up to limit allowed nodes.
 func (x *Index) searchFiltered(s *searcher, q []float32, k, ef int, allowed []int32, limit int) []vec.Hit {
 	if len(allowed) <= limit {
 		return x.scan(s, q, k, allowed)
@@ -125,10 +126,11 @@ func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.
 	checkIncreasing(allowed)
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return m.searchFiltered(s, q, k, ef, allowed, filterLimit(live+m.ndel, max(ef, k), x.m))
+	return m.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(live+m.ndel, max(ef, k), x.m))
 }
 
-// searchFiltered is SearchFiltered on s, scanning up to limit allowed labels.
+// searchFiltered is SearchFiltered on s for a q that unit returned, scanning
+// up to limit allowed labels.
 func (m *Mutable) searchFiltered(s *searcher, q []float32, k, ef int, allowed []int32, limit int) []vec.Hit {
 	var hits []vec.Hit
 	if len(allowed) <= limit {

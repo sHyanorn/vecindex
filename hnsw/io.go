@@ -28,10 +28,10 @@ const fileMagic = "recserve-hnsw-1\n"
 // int32 lies at an offset that is a multiple of 4.
 const alignedMagic = "vecindex-hnsw-3\n"
 
-// alignedMagic4 starts an L2 graph written by WriteAligned: alignedMagic's
-// layout with a tenth int64 after the CRC-32, the metric. The magic and the
-// header take 96 bytes. Versions before it refuse the magic, so they never
-// read an L2 graph as an inner-product one.
+// alignedMagic4 starts an L2 or Cosine graph written by WriteAligned:
+// alignedMagic's layout with a tenth int64 after the CRC-32, the metric. The
+// magic and the header take 96 bytes. Versions before it refuse the magic,
+// so they never read such a graph as an inner-product one.
 const alignedMagic4 = "vecindex-hnsw-4\n"
 
 // alignedMagic2 starts a graph written by WriteAligned before v0.7.0: the
@@ -47,8 +47,8 @@ const alignedMagic2 = "vecindex-hnsw-2\n"
 // deleted, 2 freed; then the CRC-32 (IEEE) of every byte before it.
 const mutableMagic = "vecindex-mutable-1\n"
 
-// mutableMagic2 starts an L2 Mutable: mutableMagic's layout with an int64
-// after the repair share, the metric.
+// mutableMagic2 starts an L2 or Cosine Mutable: mutableMagic's layout with an
+// int64 after the repair share, the metric.
 const mutableMagic2 = "vecindex-mutable-2\n"
 
 const headerLen = 8 * 8
@@ -69,11 +69,11 @@ func rowsCRC(data []float32) uint32 {
 }
 
 // WriteTo writes the graph, without the vectors. Its format, pinned since
-// v0.1.0, has no room for the metric: for an L2 index it writes nothing and
-// returns an error; WriteAligned saves one.
+// v0.1.0, has no room for the metric: for an L2 or Cosine index it writes
+// nothing and returns an error; WriteAligned saves one.
 func (x *Index) WriteTo(w io.Writer) (int64, error) {
 	if x.metric != InnerProduct {
-		return 0, errors.New("hnsw: WriteTo saves inner-product graphs only; save an L2 graph with WriteAligned")
+		return 0, errors.New("hnsw: WriteTo saves inner-product graphs only; save an L2 or Cosine graph with WriteAligned")
 	}
 	return x.write(w, fileMagic, nil, []any{x.levels, x.links0, x.upperOff, x.upper})
 }
@@ -81,7 +81,7 @@ func (x *Index) WriteTo(w io.Writer) (int64, error) {
 // WriteAligned writes the graph, without the vectors, in the layout that
 // View reads in place, with a checksum of the rows it was built over: as
 // vecindex-hnsw-3 for an inner-product graph, as vecindex-hnsw-4 with the
-// metric for an L2 graph.
+// metric for an L2 or Cosine graph.
 func (x *Index) WriteAligned(w io.Writer) (int64, error) {
 	body := []any{x.links0, x.upperOff, x.upper, x.levels}
 	if x.metric == InnerProduct {
@@ -208,11 +208,12 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 
 // View returns the graph in buf, as WriteAligned wrote it, attached to data,
 // the rows it was built over, dim values each, searched by the metric the
-// file records: inner product for vecindex-hnsw-2 and -3, L2 for
-// vecindex-hnsw-4, whose header must say L2. It returns an error if the
+// file records: inner product for vecindex-hnsw-2 and -3, L2 or Cosine for
+// vecindex-hnsw-4, whose header says which. It returns an error if the
 // CRC-32 of data differs from the one WriteAligned recorded; a graph written
 // before v0.7.0 has none and is viewed without this check. The index uses
-// buf in place, without copying: buf must start at an address that is a
+// buf and data in place, without copying, and for Cosine computes 4 bytes a
+// row beside them: buf must start at an address that is a
 // multiple of 4, as a mapped file does, and stay mapped and unchanged while
 // the index is in use. A mapped file that is truncated meanwhile can crash
 // the process with SIGBUS; replace a file by writing a new one and renaming
@@ -266,6 +267,9 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
 		}
 	}
+	if err := x.invert(x.n); err != nil {
+		return nil, err
+	}
 	x.links0, off = int32s(buf, off, int(n0))
 	x.upperOff, off = int32s(buf, off, int(n))
 	x.upper, off = int32s(buf, off, int(nUp))
@@ -274,13 +278,13 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 }
 
 // readMetric returns the metric of a vecindex-hnsw-4 or vecindex-mutable-2
-// header, which only an L2 index writes: an inner-product index writes the
-// versions before them, so any other value is an error.
+// header, which only an L2 or Cosine index writes: an inner-product index
+// writes the versions before them, so any other value is an error.
 func readMetric(v int64) (Metric, error) {
-	if v != int64(L2) {
-		return 0, fmt.Errorf("hnsw: metric %d in a file written for L2 (%d) only", v, L2)
+	if v != int64(L2) && v != int64(Cosine) {
+		return 0, fmt.Errorf("hnsw: metric %d in a file written for L2 (%d) and Cosine (%d) only", v, L2, Cosine)
 	}
-	return L2, nil
+	return Metric(v), nil
 }
 
 // int32s returns the n int32 at byte offset off of buf, in place, and the
@@ -306,12 +310,12 @@ func (c *countWriter) Write(p []byte) (int, error) {
 
 // WriteTo writes the index, its rows and the state of every slot, with a
 // CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index and
-// vecindex-mutable-2 with the metric for an L2 index; ReadMutable reads both
-// back. It holds the read lock, as Search does, while it copies the rows,
-// the links and the slots' state, and writes the copy after releasing it,
-// so searches and a repair's computation run meanwhile, and inserts,
-// deletes and the swaps of a repair or a Grow wait only for the copy. The
-// copy waits for an insert.
+// vecindex-mutable-2 with the metric for an L2 or Cosine index; ReadMutable
+// reads both back. It holds the read lock, as Search does, while it copies
+// the rows, the links and the slots' state, and writes the copy after
+// releasing it, so searches and a repair's computation run meanwhile, and
+// inserts, deletes and the swaps of a repair or a Grow wait only for the
+// copy. The copy waits for an insert.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.lmu.RLock()
 	m.mu.RLock()
@@ -344,8 +348,8 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 }
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
-// file records: inner product for vecindex-mutable-1, L2 for
-// vecindex-mutable-2, whose header must say L2. Its repairs run on
+// file records: inner product for vecindex-mutable-1, L2 or Cosine for
+// vecindex-mutable-2, whose header says which. Its repairs run on
 // workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
@@ -456,6 +460,9 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	x.pool.New = func() any { return x.newSearcher() }
 	x.vers = make([]atomic.Uint32, n)
 	if err := checkRows(x.data, x.dim); err != nil {
+		return nil, err
+	}
+	if err := x.invert(m.used); err != nil {
 		return nil, err
 	}
 	if err := m.Check(); err != nil {

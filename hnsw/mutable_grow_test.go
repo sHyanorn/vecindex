@@ -30,7 +30,7 @@ func TestMutableGrowEqualsLarger(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(n+nq, dim), InnerProduct}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2}} {
+	}{{"inner product", hashVectors(n+nq, dim), InnerProduct}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2}, {"cosine", spread(13, n+nq, dim, 0.01, 100), Cosine}} {
 		rows, queries := c.all[:n*dim], c.all[n*dim:]
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 7, Workers: 2, Metric: c.metric}
 		m, err := NewMutable(dim, small, cfg)
@@ -117,7 +117,7 @@ func TestMutableGrowWithMarks(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(n+nq, dim), InnerProduct}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2}} {
+	}{{"inner product", hashVectors(n+nq, dim), InnerProduct}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2}, {"cosine", spread(13, n+nq, dim, 0.01, 100), Cosine}} {
 		rows, queries := c.all[:n*dim], c.all[n*dim:]
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 2, Metric: c.metric}
 		m, err := NewMutable(dim, small, cfg)

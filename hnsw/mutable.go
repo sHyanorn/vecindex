@@ -91,6 +91,9 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 	if err := x.allocate(); err != nil {
 		return nil, err
 	}
+	if err := x.invert(0); err != nil {
+		return nil, err
+	}
 	x.pool.New = func() any { return x.newSearcher() }
 	x.vers = make([]atomic.Uint32, capacity)
 	s := x.newSearcher()
@@ -142,6 +145,7 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 	// allocate lays out the upper lists in slot order, so x's are a prefix.
 	y := m.x
 	copy(y.data, x.data)
+	copy(y.inv, x.inv)
 	copy(y.links0, x.links0)
 	copy(y.upper, x.upper)
 	y.entry, y.top = x.entry, x.top
@@ -194,6 +198,7 @@ func (m *Mutable) Grow(capacity int) error {
 	// allocate lays out the upper lists in slot order, so x's are a prefix.
 	y := g.x
 	copy(y.data, x.data)
+	copy(y.inv, x.inv)
 	copy(y.links0, x.links0)
 	copy(y.upper, x.upper)
 	y.entry, y.top, y.mut = x.entry, x.top, x.mut
@@ -221,8 +226,9 @@ func (m *Mutable) SetRepairShare(share float64) {
 // unused one, and links it into the graph by Build's algorithm and
 // parameters; the slot keeps the level drawn for it. A row in a freed slot
 // selects up to 2M neighbors on layer 0, where Build selects M (D021). It
-// refuses a row with a NaN or infinite value and a label that is live; a
-// deleted label can be inserted again, into another slot.
+// refuses a row with a NaN or infinite value or, under Cosine, of a length
+// the metric does not take, and a label that is live, and changes nothing
+// then; a deleted label can be inserted again, into another slot.
 // With no slot left it repairs the graph if any node is deleted, and
 // returns an error if none is.
 // Searches and the methods that read labels and rows run while Insert
@@ -241,6 +247,13 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	}
 	if j := nonFinite(v); j >= 0 {
 		return fmt.Errorf("hnsw: label %d, dimension %d is %v", label, j, v[j])
+	}
+	var inv float32
+	if x.metric == Cosine {
+		var err error
+		if inv, err = inverseLength(v); err != nil {
+			return fmt.Errorf("hnsw: label %d %w", label, err)
+		}
 	}
 	if _, ok := m.slot[label]; ok {
 		return fmt.Errorf("hnsw: label %d is already in the index", label)
@@ -270,6 +283,9 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	// No list links to slot i yet: a search reads its row and label after
 	// reading a link to it, or its slot under smu.
 	copy(x.vec(i), v)
+	if x.metric == Cosine {
+		x.inv[i] = inv
+	}
 	m.label[i] = label
 	if first := len(m.slot)+m.ndel == 0; first || int(x.levels[i]) > x.top {
 		// Searches read the entry point and the top level under mu.
@@ -374,10 +390,9 @@ func (m *Mutable) repair() {
 					}
 					slices.Sort(ids)
 					ids = slices.Compact(ids)
-					iv := x.vec(i)
 					cand = cand[:0]
 					for _, j := range ids {
-						cand = append(cand, item{x.between(iv, x.vec(j)), j})
+						cand = append(cand, item{x.between(i, j), j})
 					}
 					slices.SortFunc(cand, cmpItems)
 					sel = x.selectNeighbors(cand, x.capacity(layer), sel)
