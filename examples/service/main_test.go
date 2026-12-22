@@ -1,0 +1,322 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"math"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+const dim, customers = 8, 4
+
+// The test binary runs the service itself when this variable is set, so the
+// test kills a process that runs main.
+func TestMain(m *testing.M) {
+	if os.Getenv("RUN_SERVICE") != "" {
+		main()
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// document is what a client sent; the zero value stands for no document.
+type document struct {
+	Customer string    `json:"customer"`
+	Vector   []float32 `json:"vector"`
+}
+
+// Clients put, replace, move to another customer and delete documents while
+// others search, and the process is killed amid the writes, with saves
+// among them. After each restart every confirmed write is there, a write
+// that was not confirmed is there whole or not at all, and each customer's
+// search returns what scoring all of its documents returns.
+func TestKill(t *testing.T) {
+	const rounds, clients, idsPerClient = 4, 4, 60
+	dir := t.TempDir()
+	want := map[string]document{}
+	unconfirmed := map[string]document{}
+	for round := range rounds + 1 {
+		base, kill := start(t, dir)
+		q := randomVector(rand.New(rand.NewPCG(8, uint64(round))))
+		found := map[string]float64{}
+		for c := range customers {
+			hits, err := query(base, fmt.Sprint("customer ", c), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, h := range hits {
+				found[h.ID] = h.Score
+			}
+		}
+		for id, d := range unconfirmed {
+			if s, ok := found[id]; !ok && d.Vector == nil || ok && d.Vector != nil && s == score(q, d.Vector) {
+				want[id] = d
+			}
+		}
+		compare(t, base, want, q)
+		if round == rounds {
+			return
+		}
+
+		clear(unconfirmed)
+		target := 130 + 17*round // confirmed writes until the kill
+		confirmed := 0
+		var mu sync.Mutex
+		var writers, searcher sync.WaitGroup
+		for c := range clients {
+			r := rand.New(rand.NewPCG(uint64(round), uint64(c)))
+			writers.Go(func() {
+				for {
+					id := fmt.Sprintf("client %d/%d", c, r.IntN(idsPerClient)) // of this client alone
+					d := randomDocument(r)
+					err := put(base, id, d)
+					mu.Lock()
+					if err != nil {
+						unconfirmed[id] = d
+						mu.Unlock()
+						return
+					}
+					want[id] = d
+					confirmed++
+					last := confirmed == target
+					mu.Unlock()
+					if last {
+						kill()
+					}
+				}
+			})
+		}
+		searcher.Go(func() {
+			for r := rand.New(rand.NewPCG(9, 9)); ; {
+				hits, err := query(base, "customer 0", randomVector(r))
+				if err != nil {
+					return
+				}
+				slices.SortFunc(hits, func(a, b hit) int { return strings.Compare(a.ID, b.ID) })
+				for i := range len(hits) - 1 {
+					if hits[i].ID == hits[i+1].ID {
+						t.Errorf("a search returned %q twice", hits[i].ID)
+					}
+				}
+			}
+		})
+		writers.Wait()
+		kill() // already dead, unless it refused writes
+		searcher.Wait()
+		if confirmed < target {
+			t.Fatalf("round %d: the service confirmed %d writes, want %d", round, confirmed, target)
+		}
+		t.Logf("round %d: killed after %d confirmed writes, %d under way", round, confirmed, len(unconfirmed))
+	}
+}
+
+// A process that stops after a save's rename and before the log is emptied,
+// and one that stops amid a line of the log, leave the documents whole.
+func TestReplayOverSave(t *testing.T) {
+	dir := t.TempDir()
+	want := map[string]document{}
+	r := rand.New(rand.NewPCG(1, 1))
+	path := filepath.Join(dir, "log")
+	for range 3 {
+		s, err := open(dir, dim, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.next = math.MaxInt32 - 50 // the labels wrap around
+		srv := httptest.NewServer(s.handler())
+		compare(t, srv.URL, want, randomVector(r))
+		for range 200 {
+			id := fmt.Sprint(r.IntN(100))
+			d := randomDocument(r)
+			if err := put(srv.URL, id, d); err != nil {
+				t.Fatal(err)
+			}
+			want[id] = d
+		}
+		if s.index.Len() != len(s.docs) {
+			t.Fatalf("the index holds %d rows for %d documents", s.index.Len(), len(s.docs))
+		}
+		log, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.save(); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		s.log.Close()
+		if err := os.WriteFile(path, append(log, log[:20]...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Requests the index cannot take are refused and change nothing.
+func TestRefuses(t *testing.T) {
+	s, err := open(t.TempDir(), dim, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.log.Close()
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+	r := rand.New(rand.NewPCG(1, 1))
+	want := map[string]document{"a": {"customer 0", randomVector(r)}}
+	if err := put(srv.URL, "a", want["a"]); err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string][]float32{"short": {1}, "zero": make([]float32, dim), "two rows": make([]float32, 2*dim), "empty": {}} {
+		if err := put(srv.URL, "a", document{"customer 1", v}); err == nil {
+			t.Errorf("a put of a vector that is %s was taken", name)
+		}
+		if _, err := query(srv.URL, "customer 0", v); err == nil {
+			t.Errorf("a query with a vector that is %s was answered", name)
+		}
+	}
+	for _, id := range []string{"", "\xff"} {
+		if err := put(srv.URL, id, document{"customer 0", randomVector(r)}); err == nil {
+			t.Errorf("a put under the ID %q was taken", id)
+		}
+	}
+	compare(t, srv.URL, want, randomVector(r))
+}
+
+// start runs the service on dir in a process of its own and returns its
+// URL and a function that kills it, SIGKILL on Unix, and waits.
+func start(t *testing.T, dir string) (base string, kill func()) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-addr", "127.0.0.1:0", "-dir", dir, "-dim", fmt.Sprint(dim), "-save-every", "50")
+	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	lines := bufio.NewReader(stderr)
+	first, _ := lines.ReadString('\n')
+	_, addr, ok := strings.Cut(strings.TrimSpace(first), "listening on ")
+	kill = sync.OnceFunc(func() {
+		cmd.Process.Kill()
+		if rest, _ := io.ReadAll(lines); len(rest) > 0 {
+			t.Errorf("the service wrote %s", rest)
+		}
+		cmd.Wait()
+	})
+	t.Cleanup(kill)
+	if !ok {
+		t.Fatalf("the service did not start: %s", first)
+	}
+	return "http://" + addr, kill
+}
+
+// put puts d under id, or deletes id where d is the zero document.
+func put(base, id string, d document) error {
+	method := http.MethodPut
+	if d.Vector == nil {
+		method = http.MethodDelete
+	}
+	return call(method, base+"/docs/"+url.PathEscape(id), d, nil)
+}
+
+func query(base, customer string, q []float32) (hits []hit, err error) {
+	err = call(http.MethodPost, base+"/search", map[string]any{"customer": customer, "vector": q, "k": 100}, &hits)
+	return hits, err
+}
+
+func call(method, url string, in, out any) error {
+	b, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequest(method, url, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("%s", resp.Status)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// compare checks that each customer's search returns its documents in want,
+// scored and ordered as computing every cosine does.
+func compare(t *testing.T, base string, want map[string]document, q []float32) {
+	t.Helper()
+	for c := range customers {
+		customer := fmt.Sprint("customer ", c)
+		exact := []hit{}
+		for _, id := range slices.Sorted(maps.Keys(want)) {
+			if d := want[id]; d.Customer == customer {
+				exact = append(exact, hit{id, score(q, d.Vector)})
+			}
+		}
+		slices.SortStableFunc(exact, func(a, b hit) int {
+			if a.Score > b.Score {
+				return -1
+			}
+			return 1
+		})
+		if len(exact) > 100 {
+			t.Fatalf("%s has %d documents, more than a search returns", customer, len(exact))
+		}
+		got, err := query(base, customer, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, exact) {
+			t.Fatalf("%s: the search returned %d documents, %v; want %d, %v", customer, len(got), got, len(exact), exact)
+		}
+	}
+}
+
+// score returns the cosine of q and v as the service computes it.
+func score(q, v []float32) float64 {
+	q, v = slices.Clone(q), slices.Clone(v)
+	if vec.Normalize(q, dim) != nil || vec.Normalize(v, dim) != nil {
+		return 0
+	}
+	return float64(vec.Dot32(q, v))
+}
+
+// randomDocument returns no document in one call of four.
+func randomDocument(r *rand.Rand) document {
+	if r.IntN(4) == 0 {
+		return document{}
+	}
+	return document{fmt.Sprint("customer ", r.IntN(customers)), randomVector(r)}
+}
+
+// randomVector returns a vector that is not of unit length.
+func randomVector(r *rand.Rand) []float32 {
+	v := make([]float32, dim)
+	for i := range v {
+		v[i] = float32(r.NormFloat64()) * 3
+	}
+	return v
+}
