@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/vec"
@@ -81,13 +82,13 @@ func Example_l2() {
 // Insert four rows, scaled to unit length, under labels of the caller's,
 // delete one and search: the deleted label is not returned. One node in
 // four deleted passes the repair share, so the delete also repaired the
-// graph and freed the slot.
+// graph, on Workers goroutines, and freed the slot.
 func ExampleMutable() {
 	rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
 	if err := errors.Join(vec.Normalize(rows, 2), vec.Normalize(q, 2)); err != nil {
 		log.Fatal(err)
 	}
-	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1})
+	m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0)})
 	if err != nil {
 		log.Fatal(err)
 	}

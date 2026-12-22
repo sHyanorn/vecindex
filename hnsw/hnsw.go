@@ -26,7 +26,7 @@ type Config struct {
 	M              int    // links per node on layers 1 and up; 2M on layer 0
 	EfConstruction int    // result list size of the searches that insert a node
 	Seed           uint64 // seed of the level draw
-	Workers        int    // goroutines inserting nodes; 1 or less builds reproducibly
+	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's repair, whose result is the same for any number
 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
 }
 
