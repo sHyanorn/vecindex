@@ -2,12 +2,14 @@ package hnsw
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/crc32"
 	"io"
 	"math"
+	"os"
 	"slices"
 	"sync/atomic"
 	"unsafe"
@@ -347,9 +349,14 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 // workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
-// it. Memory is allocated as the file is read, so a header that claims more
-// slots than the file holds fails at the file's end.
+// it. From an *os.File of a regular file or a *bytes.Reader, whose length is
+// known, each array is allocated once; from any other reader, such as a
+// bufio.Reader around the file, the arrays grow as they are read, which
+// takes longer and more memory. Either way a header that claims more slots
+// than the file holds fails at the file's end, having allocated in
+// proportion to the file.
 func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
+	left := bytesLeft(r)
 	br := bufio.NewReader(r)
 	h := crc32.NewIEEE()
 	tr := io.TeeReader(br, h)
@@ -386,14 +393,15 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top), metric: metric}
 	var label []int32
 	var marks []uint8
-	err := readN(tr, n*(1+m0), &x.links0)
+	a := &arrayReader{r: tr, left: left, buf: make([]byte, 1<<16)}
+	err := readN(a, n*(1+m0), &x.links0)
 	for _, f := range []func() error{
-		func() error { return readN(tr, n, &x.upperOff) },
-		func() error { return readN(tr, nUpper, &x.upper) },
-		func() error { return readN(tr, n, &x.levels) },
-		func() error { return readN(tr, n*dim, &x.data) },
-		func() error { return readN(tr, n, &label) },
-		func() error { return readN(tr, n, &marks) },
+		func() error { return readN(a, n, &x.upperOff) },
+		func() error { return readN(a, nUpper, &x.upper) },
+		func() error { return readN(a, n, &x.levels) },
+		func() error { return readN(a, n*dim, &x.data) },
+		func() error { return readN(a, n, &label) },
+		func() error { return readN(a, n, &marks) },
 	} {
 		if err == nil {
 			err = f()
@@ -453,25 +461,62 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	return m, nil
 }
 
-// readN reads n little-endian values into *s. It allocates as the values
-// arrive, so that a count larger than the file holds costs memory in
-// proportion to the file, not to the count.
-func readN[T int32 | float32 | uint8](r io.Reader, n int64, s *[]T) error {
+// arrayReader reads the arrays of a file whose header states their lengths.
+type arrayReader struct {
+	r    io.Reader
+	left int64  // bytes known to be in the file from here on, 0 where not known
+	buf  []byte // readN decodes through it
+}
+
+// readN reads n little-endian values into *s. An array that fits in a.left is
+// allocated once; any other grows as the values arrive. So a count larger
+// than the file holds costs memory in proportion to the file, not to the
+// count.
+func readN[T int32 | float32 | uint8](a *arrayReader, n int64, s *[]T) error {
 	if n > math.MaxInt {
 		return fmt.Errorf("%d values exceed int", n)
 	}
-	const chunk = 1 << 16
+	size := int(unsafe.Sizeof(T(0)))
+	chunk := len(a.buf) / size
 	v := make([]T, 0, min(int(n), chunk))
+	if n <= a.left/int64(size) {
+		v = make([]T, 0, n)
+		a.left -= n * int64(size)
+	}
 	for len(v) < int(n) {
 		if len(v) == cap(v) {
 			v = append(make([]T, 0, min(int(n), 2*cap(v))), v...)
 		}
 		k := len(v)
 		v = v[:min(int(n), k+chunk, cap(v))]
-		if err := binary.Read(r, binary.LittleEndian, v[k:]); err != nil {
+		b := a.buf[:size*(len(v)-k)]
+		if _, err := io.ReadFull(a.r, b); err != nil {
+			return err
+		}
+		if _, err := binary.Decode(b, binary.LittleEndian, v[k:]); err != nil {
 			return err
 		}
 	}
 	*s = v
 	return nil
+}
+
+// bytesLeft returns the bytes r holds from its offset on, where r is a
+// regular file or a bytes.Reader, and 0 for any other reader.
+func bytesLeft(r io.Reader) int64 {
+	switch r := r.(type) {
+	case *os.File:
+		fi, err := r.Stat()
+		if err != nil || !fi.Mode().IsRegular() {
+			return 0
+		}
+		off, err := r.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return 0
+		}
+		return max(0, fi.Size()-off)
+	case *bytes.Reader:
+		return int64(r.Len())
+	}
+	return 0
 }

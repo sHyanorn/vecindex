@@ -154,7 +154,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `Unreachable()` returns the number of live nodes that a search cannot return, those not reached on layer 0 from the entry point.
 - `Check()` verifies the graph and the state of every slot, as `ReadMutable` does before it returns an index.
 - `WriteTo(w)` saves the index with its rows, the state of every slot and a CRC-32 of the file.
-- `ReadMutable(r, workers)` loads what `WriteTo` saved, so a restarted service does not insert its rows again: the loaded index gives the same results as the saved one for the same later inserts, deletes and searches, and a file that is cut, extended or changed is an error (D025).
+- `ReadMutable(r, workers)` loads what `WriteTo` saved, so a restarted service does not insert its rows again: the loaded index gives the same results as the saved one for the same later inserts, deletes and searches, and a file that is cut, extended or changed is an error (D025). Give it the `*os.File` itself, whose size lets it allocate each array once.
 
 To replace a saved file, write the new one beside it and rename it over the old one: a save written over the old file in place loses both if the process or the machine stops partway. `save`, from `ExampleMutable_WriteTo` in `hnsw/example_test.go`, writes a temporary file in the same directory, syncs it to the disk, closes it and renames it over the old one, so a crash leaves the old file or the new one whole. The same goes for an `Index` saved with `WriteTo` or `WriteAligned`.
 
