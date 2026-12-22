@@ -13,21 +13,25 @@ import (
 	"github.com/sHyanorn/vecindex/hnsw"
 )
 
-// readmeBlocks names, in order, the example in example_test.go whose body,
-// with its output as comments, each Go block of README.md shows.
-var readmeBlocks = []string{"Example", "Example_l2", "ExampleMutable"}
-
-// Each Go block of README.md has the code lines of its function in
-// example_test.go, which go test runs, and as its comment lines the
-// example's output, so a block that drifts from its example fails.
+// Each Go block of README.md and docs/REFERENCE.md has the code lines of
+// its function in example_test.go, which go test runs, and as its comment
+// lines the example's output, so a block that drifts from its example
+// fails.
 func TestREADMEBlocks(t *testing.T) {
-	readme, err := os.ReadFile("../README.md")
+	// The examples whose bodies, with their output as comments, each page
+	// shows, in order.
+	pageBlocks(t, "../README.md", "Example", "ExampleMutable")
+	pageBlocks(t, "../docs/REFERENCE.md", "Example_l2")
+}
+
+func pageBlocks(t *testing.T, page string, examples ...string) {
+	text, err := os.ReadFile(page)
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := regexp.MustCompile("(?ms)^```go\n(.*?)^```$").FindAllSubmatch(readme, -1)
-	if len(blocks) != len(readmeBlocks) {
-		t.Fatalf("README.md has %d Go blocks, readmeBlocks names %d", len(blocks), len(readmeBlocks))
+	blocks := regexp.MustCompile("(?ms)^```go\n(.*?)^```$").FindAllSubmatch(text, -1)
+	if len(blocks) != len(examples) {
+		t.Fatalf("%s has %d Go blocks, the test names %d", page, len(blocks), len(examples))
 	}
 	src, err := os.ReadFile("example_test.go")
 	if err != nil {
@@ -44,10 +48,10 @@ func TestREADMEBlocks(t *testing.T) {
 			funcs[fn.Name.Name] = fn
 		}
 	}
-	for i, name := range readmeBlocks {
+	for i, name := range examples {
 		fn := funcs[name]
 		if fn == nil {
-			t.Errorf("block %d: example_test.go has no func %s", i+1, name)
+			t.Errorf("%s, block %d: example_test.go has no func %s", page, i+1, name)
 			continue
 		}
 		body := string(src[fset.Position(fn.Body.Lbrace).Offset+2 : fset.Position(fn.Body.Rbrace).Offset])
@@ -59,27 +63,27 @@ func TestREADMEBlocks(t *testing.T) {
 			got, want []string
 		}{{"code", gotCode, wantCode}, {"comment", gotComments, wantComments}} {
 			if j := firstDiff(c.got, c.want); j >= 0 {
-				t.Errorf("block %d, %s line %d: README.md has %q, %s in example_test.go %q", i+1, c.what, j+1, at(c.got, j), name, at(c.want, j))
+				t.Errorf("%s, block %d, %s line %d has %q, %s in example_test.go %q", page, i+1, c.what, j+1, at(c.got, j), name, at(c.want, j))
 			}
 		}
 	}
 }
 
-// Each exported method of Mutable has a line of README.md's list that starts
-// with its name and arguments, so a method added without one fails.
-func TestREADMEMutableMethods(t *testing.T) {
-	readme, err := os.ReadFile("../README.md")
+// Each exported method of Index and of Mutable has a line in its type's
+// section of docs/REFERENCE.md that starts with its name and arguments, so a
+// method added without one fails.
+func TestReferenceMethods(t *testing.T) {
+	reference, err := os.ReadFile("../docs/REFERENCE.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := map[string]bool{}
-	for _, m := range regexp.MustCompile("(?m)^- `(\\w+)\\(").FindAllSubmatch(readme, -1) {
-		listed[string(m[1])] = true
-	}
-	typ := reflect.TypeFor[*hnsw.Mutable]()
-	for i := range typ.NumMethod() {
-		if name := typ.Method(i).Name; !listed[name] {
-			t.Errorf("README.md has no line starting with - `%s(", name)
+	for _, typ := range []reflect.Type{reflect.TypeFor[*hnsw.Index](), reflect.TypeFor[*hnsw.Mutable]()} {
+		_, section, _ := strings.Cut(string(reference), "\n## "+typ.Elem().Name()+"\n")
+		section, _, _ = strings.Cut(section, "\n## ")
+		for i := range typ.NumMethod() {
+			if name := typ.Method(i).Name; !strings.Contains(section, "\n- `"+name+"(") {
+				t.Errorf("docs/REFERENCE.md, %s: no line starts with - `%s(", typ, name)
+			}
 		}
 	}
 }

@@ -5,7 +5,7 @@ This repository is a Go module of two packages: `hnsw`, an HNSW graph searched b
 ## Read before starting
 
 1. `docs/DECISIONS.md`: decisions already made; do not overturn them on your own. To change one, explain why and get approval first
-2. `README.md`: what the module guarantees and what the tests pin
+2. `README.md` and `docs/REFERENCE.md`: what the module does and guarantees
 
 ## Working practices
 
