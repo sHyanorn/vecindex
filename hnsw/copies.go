@@ -174,21 +174,25 @@ func (x *Index) unchain(r int32) int32 {
 	return i
 }
 
-// addCopies adds to s.res, the up to ef nodes that a search of layer 0 kept,
-// the copies that belong among them. The search leaves in s.chains the first
-// copy of each node it expanded that has any, and never goes through copies
-// itself: however many there are, it finds the other nodes as without them.
-// Up to ef copies of a node count.
-func (x *Index) addCopies(s *searcher, dist func(int32) float32, ef int, skip func(int32) bool) {
+// addCopies leaves in s.res the k nearest of the nodes that a search of layer
+// 0 with ef results kept and of their copies. The search leaves in s.chains
+// the first copy of each node it expanded that has any, and never goes
+// through copies itself: however many there are, it finds the other nodes as
+// without them. Up to ef copies of a node count, so that ties go to the lower
+// ID among as many.
+func (x *Index) addCopies(s *searcher, dist func(int32) float32, k, ef int, skip func(int32) bool) {
+	for len(s.res) > k {
+		s.res = popFar(s.res)
+	}
 	slices.SortFunc(s.chains, cmpItems)
 	for _, c := range s.chains {
 		for i, n := c.id, 0; n < ef; {
 			if skip == nil || !skip(i) {
 				it := item{dist(i), i}
-				if len(s.res) == ef && it.d > s.res[0].d {
+				if len(s.res) == k && it.d > s.res[0].d {
 					break
 				}
-				if s.res = pushFar(s.res, it); len(s.res) > ef {
+				if s.res = pushFar(s.res, it); len(s.res) > k {
 					s.res = popFar(s.res)
 				}
 				n++
