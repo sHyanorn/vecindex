@@ -58,7 +58,8 @@ func (x *Index) newTable() {
 	x.rows = &table{make([]int32, 1<<bits.Len(uint(x.n))), make([]int32, x.n)}
 }
 
-// bucket returns the bucket of row i, the same for equal rows. For Cosine it
+// bucket returns the bucket of row i, the same for equal rows: the top bits of
+// a hash, which each value reaches by the multiplications. For Cosine it
 // takes the values scaled to unit length in steps of 1/4096: rows that differ
 // in length rarely lie on two sides of a step, and are then not found equal.
 func (x *Index) bucket(i int32) *int32 {
@@ -69,15 +70,13 @@ func (x *Index) bucket(i int32) *int32 {
 			b = uint32(int32(v * x.inv[i] * 4096))
 		}
 		h = (h ^ uint64(b)) * 0x9e3779b97f4a7c15
-		h ^= h >> 32
 	}
-	return &x.rows.first[h&uint64(len(x.rows.first)-1)]
+	return &x.rows.first[h>>(64-bits.TrailingZeros(uint(len(x.rows.first))))]
 }
 
-// add enters node i.
-func (x *Index) add(i int32) {
-	b := x.bucket(i)
-	x.rows.next[i], *b = *b, i+1
+// add enters node i in its bucket.
+func (x *Index) add(bucket *int32, i int32) {
+	x.rows.next[i], *bucket = *bucket, i+1
 }
 
 // remove takes node i out.
@@ -89,18 +88,18 @@ func (x *Index) remove(i int32) {
 	*p = x.rows.next[i]
 }
 
-// find looks for nodes with the row of i, which is not in the table. node is
+// find looks in the bucket of i for nodes with its row. i is not there. node is
 // one that i can be a copy of: it is not marked in deleted, lives on as many
 // layers as i or more, and on the most of these. gone is one of two or more
 // marked in deleted. Either is -1 if there is none. Equal numbers of layers
 // go to the lower node, so that the graph alone decides.
-func (x *Index) find(i int32, deleted []bool) (node, gone int32) {
+func (x *Index) find(bucket *int32, i int32, deleted []bool) (node, gone int32) {
 	node, gone = -1, -1
 	if x.mut.unchained {
 		return node, gone
 	}
 	n := 0
-	for j := *x.bucket(i) - 1; j >= 0; j = x.rows.next[j] - 1 {
+	for j := *bucket - 1; j >= 0; j = x.rows.next[j] - 1 {
 		if !x.equal(i, j) {
 			continue
 		}
