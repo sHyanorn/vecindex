@@ -38,7 +38,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
 	if len(s.chains) > 0 {
-		x.addCopies(s, dist, ef, skip)
+		x.addCopies(s, dist, ef, ef, skip)
 	}
 	s.w = sortedNear(s.w, s.res)
 	out := make([]vec.Hit, len(s.w))
