@@ -1,0 +1,115 @@
+run	library	step	result
+1	store	put	100000 documents, 1000 a put: 82.8 s, close 1.07 s, 3 files, 266 MB
+1	store	search	open: 1.08 s, 100000 documents, heap 319 MB, resident 367 MB
+1	store	search	where null, 100000 documents: recall@10 0.9955	p50 1.499 ms	p99 2.990 ms	longest 7.5 ms	2794 queries/s of 4 clients
+1	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 2.253 ms	p99 15.363 ms	longest 18.3 ms	1380 queries/s of 4 clients
+1	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 1.449 ms	p99 1.973 ms	longest 3.0 ms	2444 queries/s of 4 clients
+1	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 4.321 ms	p99 7.394 ms	longest 12.2 ms	1048 queries/s of 4 clients
+1	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.258 ms	p99 0.397 ms	longest 0.6 ms	14568 queries/s of 4 clients
+1	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.011 ms	p99 0.084 ms	longest 0.2 ms	117459 queries/s of 4 clients
+1	store	both	a writer false, 20 s: 37840 searches of 2 clients	p50 0.998 ms	p99 2.314 ms	longest 16.0 ms
+1	store	both	a writer true, 20 s: 21091 searches of 2 clients	p50 1.860 ms	p99 3.856 ms	longest 38.4 ms
+1	store	both	8524 documents replaced	p50 2.099 ms	p99 6.026 ms	longest 135.7 ms
+1	store	put one by one	100000 documents, 1 a put: 165.0 s, no Close
+1	store	open after a kill	open: 12.10 s, 100000 documents, heap 321 MB, resident 631 MB
+1	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 1.846 ms	p99 2.526 ms	longest 2.5 ms	743 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 2.448 ms	p99 12.499 ms	longest 12.5 ms	638 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 2.884 ms	p99 3.201 ms	longest 3.2 ms	1659 queries/s of 4 clients
+1	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 6.645 ms	p99 7.067 ms	longest 7.1 ms	599 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.262 ms	p99 0.770 ms	longest 0.8 ms	7168 queries/s of 4 clients
+1	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.026 ms	p99 0.126 ms	longest 0.1 ms	23387 queries/s of 4 clients
+1	chromem	put	100000 documents, 1000 a put: 4.7 s, close 0.00 s, 99998 files, 295 MB
+1	chromem	search	open: 7.63 s, 99997 documents, heap 255 MB, resident 474 MB
+1	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 82.949 ms	p99 115.934 ms	longest 127.9 ms	26 queries/s of 4 clients
+1	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 134.867 ms	p99 192.078 ms	longest 194.0 ms	22 queries/s of 4 clients
+1	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 122.145 ms	p99 144.991 ms	longest 145.4 ms	32 queries/s of 4 clients
+1	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 115.168 ms	p99 146.609 ms	longest 147.3 ms	29 queries/s of 4 clients
+1	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 112.464 ms	p99 145.401 ms	longest 148.0 ms	34 queries/s of 4 clients
+1	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 104.919 ms	p99 136.132 ms	longest 136.9 ms	42 queries/s of 4 clients
+1	chromem	both	a writer false, 20 s: 408 searches of 2 clients	p50 98.199 ms	p99 148.909 ms	longest 160.9 ms
+1	chromem	both	a writer true, 20 s: 326 searches of 2 clients	p50 121.403 ms	p99 174.279 ms	longest 180.0 ms
+1	chromem	both	163 documents replaced	p50 121.828 ms	p99 172.300 ms	longest 176.1 ms
+1	chromem	put one by one	100000 documents, 1 a put: 10.6 s, no Close
+1	chromem	open after a kill	open: 6.75 s, 99997 documents, heap 255 MB, resident 482 MB
+1	chromem	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 62.524 ms	p99 74.026 ms	longest 74.0 ms	28 queries/s of 4 clients
+1	chromem	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 164.348 ms	p99 191.503 ms	longest 191.5 ms	18 queries/s of 4 clients
+1	chromem	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 100.898 ms	p99 127.342 ms	longest 127.3 ms	30 queries/s of 4 clients
+1	chromem	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 132.318 ms	p99 142.983 ms	longest 143.0 ms	24 queries/s of 4 clients
+1	chromem	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 111.146 ms	p99 133.176 ms	longest 133.2 ms	28 queries/s of 4 clients
+1	chromem	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 125.163 ms	p99 134.003 ms	longest 134.0 ms	41 queries/s of 4 clients
+2	store	put	100000 documents, 1000 a put: 73.8 s, close 0.94 s, 3 files, 266 MB
+2	store	search	open: 1.09 s, 100000 documents, heap 319 MB, resident 380 MB
+2	store	search	where null, 100000 documents: recall@10 0.9955	p50 1.438 ms	p99 3.411 ms	longest 12.8 ms	3057 queries/s of 4 clients
+2	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 2.062 ms	p99 12.339 ms	longest 16.9 ms	1190 queries/s of 4 clients
+2	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 2.258 ms	p99 3.347 ms	longest 4.6 ms	5209 queries/s of 4 clients
+2	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.359 ms	p99 5.737 ms	longest 13.1 ms	890 queries/s of 4 clients
+2	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.202 ms	p99 0.445 ms	longest 1.7 ms	9541 queries/s of 4 clients
+2	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.017 ms	p99 0.070 ms	longest 0.2 ms	180280 queries/s of 4 clients
+2	store	both	a writer false, 20 s: 39504 searches of 2 clients	p50 0.988 ms	p99 2.007 ms	longest 15.4 ms
+2	store	both	a writer true, 20 s: 24206 searches of 2 clients	p50 1.596 ms	p99 3.564 ms	longest 23.1 ms
+2	store	both	10142 documents replaced	p50 1.789 ms	p99 5.098 ms	longest 143.3 ms
+2	store	put one by one	100000 documents, 1 a put: 155.9 s, no Close
+2	store	open after a kill	open: 10.68 s, 100000 documents, heap 320 MB, resident 631 MB
+2	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 1.506 ms	p99 4.178 ms	longest 4.2 ms	1079 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 2.392 ms	p99 11.784 ms	longest 11.8 ms	548 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 2.442 ms	p99 3.069 ms	longest 3.1 ms	2018 queries/s of 4 clients
+2	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 4.791 ms	p99 6.123 ms	longest 6.1 ms	900 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.386 ms	p99 0.585 ms	longest 0.6 ms	9518 queries/s of 4 clients
+2	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.019 ms	p99 0.127 ms	longest 0.1 ms	26849 queries/s of 4 clients
+2	chromem	put	100000 documents, 1000 a put: 4.5 s, close 0.00 s, 99998 files, 295 MB
+2	chromem	search	open: 6.58 s, 99997 documents, heap 255 MB, resident 466 MB
+2	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 81.686 ms	p99 106.583 ms	longest 109.0 ms	26 queries/s of 4 clients
+2	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 119.160 ms	p99 174.207 ms	longest 178.6 ms	26 queries/s of 4 clients
+2	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 113.203 ms	p99 143.695 ms	longest 148.0 ms	35 queries/s of 4 clients
+2	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 118.454 ms	p99 145.911 ms	longest 148.5 ms	37 queries/s of 4 clients
+2	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 88.265 ms	p99 129.353 ms	longest 129.9 ms	41 queries/s of 4 clients
+2	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 109.254 ms	p99 134.005 ms	longest 135.5 ms	35 queries/s of 4 clients
+2	chromem	both	a writer false, 20 s: 400 searches of 2 clients	p50 97.046 ms	p99 153.126 ms	longest 216.3 ms
+2	chromem	both	a writer true, 20 s: 328 searches of 2 clients	p50 121.699 ms	p99 177.353 ms	longest 188.1 ms
+2	chromem	both	164 documents replaced	p50 120.608 ms	p99 174.258 ms	longest 183.8 ms
+2	chromem	put one by one	100000 documents, 1 a put: 10.6 s, no Close
+2	chromem	open after a kill	open: 6.45 s, 99997 documents, heap 255 MB, resident 468 MB
+2	chromem	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 66.100 ms	p99 68.613 ms	longest 68.6 ms	27 queries/s of 4 clients
+2	chromem	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 99.446 ms	p99 107.820 ms	longest 107.8 ms	27 queries/s of 4 clients
+2	chromem	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 81.414 ms	p99 87.049 ms	longest 87.0 ms	44 queries/s of 4 clients
+2	chromem	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 83.180 ms	p99 85.921 ms	longest 85.9 ms	36 queries/s of 4 clients
+2	chromem	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 79.371 ms	p99 88.064 ms	longest 88.1 ms	45 queries/s of 4 clients
+2	chromem	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 77.046 ms	p99 89.004 ms	longest 89.0 ms	36 queries/s of 4 clients
+3	store	put	100000 documents, 1000 a put: 70.4 s, close 0.90 s, 3 files, 266 MB
+3	store	search	open: 0.84 s, 100000 documents, heap 319 MB, resident 369 MB
+3	store	search	where null, 100000 documents: recall@10 0.9955	p50 1.188 ms	p99 3.050 ms	longest 10.3 ms	2890 queries/s of 4 clients
+3	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.882 ms	p99 10.842 ms	longest 19.9 ms	1544 queries/s of 4 clients
+3	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 1.630 ms	p99 1.993 ms	longest 6.1 ms	2467 queries/s of 4 clients
+3	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.584 ms	p99 7.741 ms	longest 17.1 ms	1163 queries/s of 4 clients
+3	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.195 ms	p99 0.317 ms	longest 0.4 ms	14991 queries/s of 4 clients
+3	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.010 ms	p99 0.054 ms	longest 0.1 ms	195959 queries/s of 4 clients
+3	store	both	a writer false, 20 s: 47421 searches of 2 clients	p50 0.873 ms	p99 1.462 ms	longest 14.5 ms
+3	store	both	a writer true, 20 s: 31962 searches of 2 clients	p50 1.219 ms	p99 2.464 ms	longest 23.0 ms
+3	store	both	11826 documents replaced	p50 1.457 ms	p99 4.327 ms	longest 103.0 ms
+3	store	put one by one	100000 documents, 1 a put: 155.2 s, no Close
+3	store	open after a kill	open: 9.75 s, 100000 documents, heap 320 MB, resident 630 MB
+3	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 1.637 ms	p99 4.788 ms	longest 4.8 ms	1016 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 1.733 ms	p99 9.691 ms	longest 9.7 ms	833 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 1.645 ms	p99 2.406 ms	longest 2.4 ms	2385 queries/s of 4 clients
+3	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.576 ms	p99 5.266 ms	longest 5.3 ms	1015 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.324 ms	p99 0.437 ms	longest 0.4 ms	5663 queries/s of 4 clients
+3	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.017 ms	p99 0.094 ms	longest 0.1 ms	31104 queries/s of 4 clients
+3	chromem	put	100000 documents, 1000 a put: 2.7 s, close 0.00 s, 99998 files, 295 MB
+3	chromem	search	open: 5.20 s, 99997 documents, heap 255 MB, resident 482 MB
+3	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 55.096 ms	p99 70.255 ms	longest 73.2 ms	27 queries/s of 4 clients
+3	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 97.511 ms	p99 120.031 ms	longest 124.4 ms	22 queries/s of 4 clients
+3	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 78.709 ms	p99 91.179 ms	longest 93.2 ms	41 queries/s of 4 clients
+3	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 81.864 ms	p99 97.549 ms	longest 102.0 ms	44 queries/s of 4 clients
+3	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 74.733 ms	p99 89.911 ms	longest 93.6 ms	55 queries/s of 4 clients
+3	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 73.850 ms	p99 82.600 ms	longest 92.2 ms	53 queries/s of 4 clients
+3	chromem	both	a writer false, 20 s: 552 searches of 2 clients	p50 70.353 ms	p99 103.266 ms	longest 150.1 ms
+3	chromem	both	a writer true, 20 s: 466 searches of 2 clients	p50 85.020 ms	p99 117.542 ms	longest 135.8 ms
+3	chromem	both	233 documents replaced	p50 84.040 ms	p99 112.935 ms	longest 154.7 ms
+3	chromem	put one by one	100000 documents, 1 a put: 7.3 s, no Close
+3	chromem	open after a kill	open: 4.80 s, 99997 documents, heap 255 MB, resident 471 MB
+3	chromem	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 54.095 ms	p99 57.208 ms	longest 57.2 ms	29 queries/s of 4 clients
+3	chromem	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 94.304 ms	p99 95.544 ms	longest 95.5 ms	28 queries/s of 4 clients
+3	chromem	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 72.766 ms	p99 76.087 ms	longest 76.1 ms	45 queries/s of 4 clients
+3	chromem	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 74.636 ms	p99 78.595 ms	longest 78.6 ms	41 queries/s of 4 clients
+3	chromem	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 70.302 ms	p99 71.977 ms	longest 72.0 ms	49 queries/s of 4 clients
+3	chromem	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 69.295 ms	p99 71.583 ms	longest 71.6 ms	48 queries/s of 4 clients
