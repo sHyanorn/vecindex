@@ -49,6 +49,15 @@ By inner product the short rows are lost with copies or without.
 
 Before, 1,906 rows are lost, and none after.
 
+## nytimes
+
+Of the 289,761 rows of nytimes-256-angular 40,793 are copies of others. Recall@10 at M 16 and efConstruction 500, by the rule of [BENCHMARKS.md](../../../docs/BENCHMARKS.md#recall), of its graph there and of 995c3fd (`nytimes.jsonl`):
+
+| `ef` | before | after |
+|---|---|---|
+| 120 | 0.9099 | 0.9151 |
+| 200 | 0.9295 | 0.9340 |
+
 ## An index of before
 
 The complaints built before into a `Mutable`, saved and opened after: 1,916 rows lost, 9,604 / 21 at `ef` 100. `Repair`, which finds equal rows side by side, inserts all 50,000 rows into a new graph in 18.8 s: 0 lost, 9,918 / 0. The first insert after a load of that index, which makes the table that finds equal rows, takes 41 ms, and the second 1.7 ms (`mend.txt`).
@@ -140,4 +149,7 @@ On 2026-12-23. `complaints.py` names the files that DIR holds, and the versions 
 ```bash
 bench-results/ann/copies/prepare.sh 7ea610f fb99db6 # fbf7e08 for filter.txt and chain.txt
 bench-results/ann/copies/run.sh DIR
+# nytimes.jsonl, in a directory that py/convert.py wrote and annbench truth filled
+annbench build -dir DIR -graph g16 -m 16
+annbench search -dataset nytimes-256-angular -dir DIR -graph g16 -m 16 -ef 120,200 -out nytimes.jsonl -preheat 0s -min-pass 0s
 ```
