@@ -1,0 +1,24 @@
+rows around centers	without copies, no filter	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+rows around centers	without copies, no filter	ef 100	549 distances a query
+rows around centers	a filter that takes the first of each two	before	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+rows around centers	a filter that takes the first of each two	before	ef 100	845 distances a query
+rows around centers	a filter that takes the first of each two	after	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+rows around centers	a filter that takes the first of each two	after	ef 100	569 distances a query
+rows around centers	a filter that takes the first of each two	search at ef 100	time after / before: median of 12 rounds 0.608, middle half 0.603 to 0.612, all 0.600 to 0.620
+rows around centers	a filter that takes the second of each two	before	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+rows around centers	a filter that takes the second of each two	before	ef 100	845 distances a query
+rows around centers	a filter that takes the second of each two	after	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+rows around centers	a filter that takes the second of each two	after	ef 100	757 distances a query
+rows around centers	a filter that takes the second of each two	search at ef 100	time after / before: median of 12 rounds 0.803, middle half 0.803 to 0.809, all 0.793 to 0.825
+random rows	without copies, no filter	ef 100	4893 of 5000 right	0 none	0 under half	2 without the best
+random rows	without copies, no filter	ef 100	2061 distances a query
+random rows	a filter that takes the first of each two	before	ef 100	4917 of 5000 right	0 none	0 under half	3 without the best
+random rows	a filter that takes the first of each two	before	ef 100	2534 distances a query
+random rows	a filter that takes the first of each two	after	ef 100	4881 of 5000 right	0 none	0 under half	5 without the best
+random rows	a filter that takes the first of each two	after	ef 100	2050 distances a query
+random rows	a filter that takes the first of each two	search at ef 100	time after / before: median of 12 rounds 0.697, middle half 0.693 to 0.700, all 0.687 to 0.713
+random rows	a filter that takes the second of each two	before	ef 100	4917 of 5000 right	0 none	0 under half	3 without the best
+random rows	a filter that takes the second of each two	before	ef 100	2535 distances a query
+random rows	a filter that takes the second of each two	after	ef 100	4881 of 5000 right	0 none	0 under half	5 without the best
+random rows	a filter that takes the second of each two	after	ef 100	2353 distances a query
+random rows	a filter that takes the second of each two	search at ef 100	time after / before: median of 12 rounds 0.784, middle half 0.780 to 0.786, all 0.769 to 0.798
