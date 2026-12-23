@@ -4,18 +4,25 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [0.10.0] - 2026-12-23
 
-Changes since 0.9.0. The graph that `Build` makes on one goroutine over rows that all differ, its files and its hits are those of 0.9.0 to the bit. Both versions read each other's files. If 0.9.0 has changed a `Mutable` of this version, call `Repair` after you open it here again.
+Changes since 0.9.0. Over rows of which no two are equal, the graph that `Build` makes on one goroutine, its files and its hits are those of 0.9.0 to the bit. By `Cosine` rows count as equal too if their values at length one differ by no more than 5e-7 of their size, as some of 3,000 random rows of 2 values do. Both versions read each other's files.
 
-**Who must build again:** an index that 0.9.0 or earlier built keeps its graph. If one of its rows occurs more than `M` times (templates, empty texts, rows loaded twice), searches can miss other rows by far. Build an `Index` again with `Build`, and call `Repair` on a `Mutable`, which inserts all its rows again: 19 s for 50,000 rows of 384 values. If you do not know your rows, `Unreachable`, or `Reachable` for an `Index`, tells the worst cases, rows that occur more than `2M` times: it counts more than a few in 10,000
+**What to do with an index of 0.9.0 or earlier.** It keeps its graph. If one of its rows occurs more than `M` times (templates, empty texts, rows loaded twice), searches can miss other rows by far. If you do not know your rows, do this anyway: without equal rows `Repair` only removes deleted ones. For a `Mutable`:
+
+1. Back up its file.
+2. Load it with `ReadMutable`.
+3. Call `Repair`. If it finds equal rows side by side it inserts all rows again, which took 19 s for 50,000 rows of 384 values. Searches go on meanwhile and writes wait.
+4. Save it with `WriteTo`, to a new file that you rename over the old one. Otherwise the next load has the old graph. 0.9.0 reads the saved file.
+
+For an `Index`, call `Build` again over its rows and save it. Do steps 3 and 4 also for a `Mutable` of this version that 0.9.0 has changed.
 
 ### Changed
 
-- Equal rows no longer hide others. On 50,000 consumer complaints, of which 42,679 differ and one occurs 286 times, by `Cosine` at `ef` 100, 9,918 of 10,000 hits are right, where 9,605 were and 9,911 are without the copies, and no query of 1,000 finds nothing right, where 21 did at any `ef`. Searches with a filter return k hits where they returned fewer or none. Every copy of a row is found. This holds for `Build`, for a `Mutable` through inserts, deletes, repairs and `Grow`, and under each metric; by `Cosine` rows that differ in length only are equal. Rows that all differ are built and searched in the time of before, within 1%. Over rows with copies a search at the same `ef` goes through more different rows and takes longer, 1.16 times as long on the complaints (D036; dc91b36, c4bdc68, 441ffff, fb99db6)
+- Equal rows no longer hide others. On 50,000 consumer complaints, of which 42,679 differ and one occurs 286 times, by `Cosine` at `ef` 100, 9,918 of 10,000 hits are right, where 9,605 were and 9,911 are without the copies, and no query of 1,000 finds nothing right, where 21 did at any `ef`. Searches with a filter return k hits where they returned fewer or none. Every copy of a row is found. This holds for `Build`, for a `Mutable` through inserts, deletes, repairs and `Grow`, and under each metric; by `Cosine` rows that differ in length only are equal. Rows of which no two are equal are built and searched in the time of before, within 1%. Over rows with copies a search at the same `ef` goes through more different rows and takes longer, 1.16 times as long on the complaints (D036; dc91b36, c4bdc68, 441ffff, fb99db6, 3f64d31)
 - `Delete` of a row that has copies frees a slot at once, and `Deleted` does not count it (D036; dc91b36)
-- A row deleted and inserted again dozens of times without a repair between could make searches near it return fewer than k hits. From the second deleted node with its values on, the row takes the place of one (D036; dc91b36)
+- A row deleted and inserted again dozens of times without a repair between could make searches near it return fewer than k hits. From the second deleted node with its values on, the row takes the place of one (D036; dc91b36, 6fd8582)
 - `Repair` inserts every row into a new graph if the index comes from 0.9.0 or earlier and holds two equal rows side by side (D036; dc91b36)
 - `Reachable` marks, and `Unreachable` counts, by what some search can return. Both started from the entry point on layer 0 alone, and reported 49,967 of the 50,000 rows above as lost where about 1,900 were (D037; 6c4590e)
-- `examples/service` refuses a field it does not know, where `"delet": true` put a document, a search or a document without a customer, and a second process on its directory, where confirmed writes were lost (D038; f7ac5f7)
+- `examples/service` refuses a field it does not know, where `"delet": true` put a document, a search or a document without a customer, a body that goes on after its JSON document, of which the rest was dropped, and a second process on its directory, where confirmed writes were lost (D038; f7ac5f7, 700d615)
 
 ### Added
 
