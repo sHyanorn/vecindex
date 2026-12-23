@@ -1,23 +1,30 @@
 // Command service keeps documents in a hnsw.Mutable behind HTTP, with string
 // IDs and each document's customer beside the index: an example to copy.
 //
-//	go run ./examples/service -dir . -dim 3
-//	curl localhost:8080/write -d '{"id": "a", "customer": "acme", "vector": [1, 2, 3]}'
+//	go run github.com/sHyanorn/vecindex/examples/service@latest -dir . -dim 3
+//	curl localhost:8080/write -d '{"id": "a", "customer": "acme", "text": "red shoes", "vector": [1, 2, 3]}'
 //	curl localhost:8080/search -d '{"customer": "acme", "vector": [1, 2, 2], "k": 10}'
+//	curl localhost:8080/read -d '{"id": "a"}'
 //	curl localhost:8080/write -d '{"id": "a", "delete": true}'
+//
+// The vector of a text comes from an embedding model, the same one for the
+// documents and the queries. In Python,
+// SentenceTransformer("all-MiniLM-L6-v2").encode(text) returns 384 values, as
+// many as a new index takes without -dim.
 //
 // The file index is the last save: the documents on one line, then the
 // index. The file log has a line per write since then. Lines carry a CRC-32,
-// as the index does. One process may use a directory at a time. Back up both
+// as the index does. A process holds the log for itself, so a second one on the
+// same directory ends with an error. Back up both
 // files together with the service stopped: files of two moments start without
 // an error and give an older state.
 //
 // IDs are one space for all customers: a write of customer B under an ID of
 // customer A replaces A's document.
 //
-// A copy needs vecindex v0.9.0 or later, or the main branch:
+// A copy needs vecindex v0.9.0 or later:
 //
-//	go get github.com/sHyanorn/vecindex/hnsw@main
+//	go get github.com/sHyanorn/vecindex/hnsw@latest
 package main
 
 import (
@@ -48,19 +55,23 @@ var saveEvery = flag.Int("save-every", 10000, "save after this many writes")
 // entry is a write: a document put, or deleted by its ID alone.
 type entry struct {
 	ID, Customer string
+	Text         string `json:",omitempty"`
 	Vector       []float32
-	Delete       bool
+	Delete       bool `json:",omitempty"`
 }
 
 type doc struct {
 	Customer string
-	Label    int32 // in the index; a replaced document gets a new one
+	Text     string `json:",omitempty"`
+	Label    int32  // in the index; a replaced document gets a new one
 }
 
 type hit struct {
-	ID     string
-	Cosine float64
+	ID, Text string
+	Cosine   float64
 }
+
+var errMissing = errors.New("no document has this ID")
 
 type store struct {
 	dir    string
@@ -89,6 +100,9 @@ func open(dir string, dim int) *store {
 	s := &store{dir: dir, docs: map[string]doc{}, customers: map[string]map[int32]string{}}
 	// Workers shorten a repair, for which the Delete that starts it holds the writes.
 	cfg := hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Cosine}
+	var err error
+	s.log, err = openLog(filepath.Join(dir, "log")) // before the index, which another process could save meanwhile
+	must(err)
 	f, err := os.Open(filepath.Join(dir, "index"))
 	if errors.Is(err, os.ErrNotExist) {
 		s.index, err = hnsw.NewMutable(dim, 64, cfg) // apply gives it more slots
@@ -105,8 +119,6 @@ func open(dir string, dim int) *store {
 			s.link(id, d)
 		}
 	}
-	s.log, err = os.OpenFile(filepath.Join(dir, "log"), os.O_RDWR|os.O_CREATE, 0o600)
-	must(err)
 	r, end := bufio.NewReader(s.log), int64(0)
 	for {
 		var e entry
@@ -125,6 +137,9 @@ func open(dir string, dim int) *store {
 // write returns once e is in the log on the disk: only then may the client
 // be told that it is done.
 func (s *store) write(e entry) error {
+	if e.Customer == "" && !e.Delete {
+		return errors.New("a document needs a customer")
+	}
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	if err := s.apply(e); err != nil {
@@ -166,7 +181,7 @@ func (s *store) apply(e entry) error {
 		delete(s.customers[old.Customer], old.Label)
 	}
 	if !e.Delete {
-		s.link(e.ID, doc{e.Customer, s.next})
+		s.link(e.ID, doc{e.Customer, e.Text, s.next})
 	}
 	s.mu.Unlock()
 	if replaced {
@@ -245,9 +260,24 @@ func readLine(r *bufio.Reader, v any) (int64, error) {
 	return int64(len(line)), json.Unmarshal(b, v)
 }
 
+// read returns a document as it was written.
+func (s *store) read(id string) (entry, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	d, ok := s.docs[id]
+	if !ok {
+		return entry{}, errMissing
+	}
+	v, err := s.index.Vector(d.Label)
+	return entry{ID: id, Customer: d.Customer, Text: d.Text, Vector: v}, err
+}
+
 // search scores each of the customer's documents, so its result is exact, up
 // to sqrt(n*ef*M) of all n: 12,649 of 100,000 (hnsw.Mutable.SearchFiltered).
 func (s *store) search(customer string, q []float32, k int) ([]hit, error) {
+	if customer == "" {
+		return nil, errors.New("a search needs a customer")
+	}
 	if len(q) != s.index.Dim() {
 		return nil, fmt.Errorf("query of %d values, index of %d", len(q), s.index.Dim())
 	}
@@ -261,25 +291,44 @@ func (s *store) search(customer string, q []float32, k int) ([]hit, error) {
 	defer s.mu.RUnlock()
 	ids, hits := s.customers[customer], []hit{}
 	for _, h := range s.index.SearchFiltered(q, k, 100, slices.Sorted(maps.Keys(ids))) {
-		hits = append(hits, hit{ids[h.ID], h.Score})
+		id := ids[h.ID]
+		hits = append(hits, hit{id, s.docs[id].Text, h.Score})
 	}
 	return hits, nil
 }
 
 func (s *store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		entry
-		K int
-	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	d.DisallowUnknownFields() // or a delete with "delet" would be taken for a put
 	var reply any = "done"
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req)
-	if err == nil && r.URL.Path == "/search" {
-		reply, err = s.search(req.Customer, req.Vector, req.K)
-	} else if err == nil {
-		err = s.write(req.entry)
+	var err error
+	switch r.URL.Path {
+	case "/write":
+		var e entry
+		if err = d.Decode(&e); err == nil {
+			err = s.write(e)
+		}
+	case "/read":
+		var q struct{ ID string }
+		if err = d.Decode(&q); err == nil {
+			reply, err = s.read(q.ID)
+		}
+	case "/search":
+		var q struct {
+			Customer string
+			Vector   []float32
+			K        int
+		}
+		if err = d.Decode(&q); err == nil {
+			reply, err = s.search(q.Customer, q.Vector, q.K)
+		}
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		status := http.StatusBadRequest
+		if err == errMissing {
+			status = http.StatusNotFound
+		}
+		http.Error(w, err.Error(), status)
 		return
 	}
 	json.NewEncoder(w).Encode(reply)
@@ -291,10 +340,11 @@ func main() {
 	dim := flag.Int("dim", 384, "values per vector of a new index")
 	flag.Parse()
 	l, err := net.Listen("tcp", *addr)
-	must(err) // a second process on the address ends before open cuts the log
+	must(err)
 	s := open(*dir, *dim)
 	log.Printf("%d documents, listening on %s", len(s.docs), l.Addr())
 	http.Handle("POST /write", s)
+	http.Handle("POST /read", s)
 	http.Handle("POST /search", s)
 	must(http.Serve(l, nil))
 }
