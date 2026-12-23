@@ -569,6 +569,52 @@ func TestChainsChangedByV090(t *testing.T) {
 	}
 }
 
+// A repair of v0.9.0 can take a copy for the entry point and leave its chain
+// as it was: the copy in slot 1 of the row in slot 3, once the row in slot 0
+// is deleted. The file opens without chains. One whose entry point is a freed
+// slot is an error, with chains or without.
+func TestEntryPointChangedByV090(t *testing.T) {
+	m, err := NewMutable(1, 8, Config{M: 16, EfConstruction: 200, Seed: 1, Metric: L2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for l, v := range []float32{0, -1, 1, 2} {
+		err = errors.Join(err, m.Insert(int32(l), []float32{v}))
+	}
+	err = errors.Join(err, m.Delete(1))
+	m.Repair()
+	if err = errors.Join(err, m.Insert(4, []float32{2}), m.Delete(0)); err != nil {
+		t.Fatal(err)
+	}
+	if m.x.mark(1) != isCopy || m.x.mark(3) != hasCopies || !m.freed[0] || m.x.entry != 2 {
+		t.Fatalf("precondition: marks %d and %d, slot 0 freed %v, entry point %d", m.x.mark(1), m.x.mark(3), m.freed[0], m.x.entry)
+	}
+	m.x.entry = 1 // the lowest live slot, as v0.9.0 takes it
+	got, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []func(){func() {}, got.Repair} {
+		step()
+		if err := got.Check(); err != nil {
+			t.Fatal(err)
+		}
+		hits := got.Search([]float32{2}, 8, 8, nil)
+		if want := []vec.Hit{{ID: 4, Score: 0}, {ID: 3, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(hits, want) {
+			t.Fatalf("a search returns %v, want %v", hits, want)
+		}
+	}
+	m.x.entry = 0
+	for range 2 {
+		if _, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1); err == nil {
+			t.Fatal("a file whose entry point is a freed slot was opened")
+		}
+		for i := range int32(m.x.n) {
+			m.x.list(i, 0)[m.x.m0] = 0
+		}
+	}
+}
+
 // Check refuses each way in which marks and links can disagree, and returns:
 // a search would walk some of them without end.
 func TestCheckCatchesChains(t *testing.T) {
