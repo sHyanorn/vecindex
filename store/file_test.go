@@ -112,7 +112,7 @@ func TestKill(t *testing.T) {
 		want[c] = map[string]Doc{}
 	}
 	round := ""
-	for _, kill := range []string{"", "renames log", "has two logs", "", "renames save", "removes", "", "has two logs", "has two logs", ""} {
+	for _, kill := range []string{"", "renames log", "has two logs", "writes save", "", "renames save", "removes", "", "has two logs", "has two logs", ""} {
 		round += "+"
 		cmd := exec.Command(os.Args[0])
 		cmd.Env = append(os.Environ(), "STORE_DIR="+dir, "STORE_ROUND="+round, "STORE_KILL="+kill)

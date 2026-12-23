@@ -281,6 +281,7 @@ func (s *Store) save() {
 					if err := s.append(f, records[0]); err != nil {
 						return 0, err
 					}
+					step("writes save")
 				}
 				return f.Write(b)
 			}))
