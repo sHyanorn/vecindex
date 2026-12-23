@@ -88,7 +88,11 @@ func (x *Index) scan(s *searcher, q []float32, k int, ids []int32) []vec.Hit {
 // search is Search on s.
 func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
-	x.searchLayer(s, q, append(s.eps[:0], cur), max(ef, k), 0, skip)
+	ef = max(ef, k)
+	x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
+	if len(s.chains) > 0 {
+		x.addCopies(s, func(i int32) float32 { return x.dist(q, i) }, ef, skip)
+	}
 	return best(s, k)
 }
 

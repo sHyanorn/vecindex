@@ -175,7 +175,7 @@ func handGraph(t *testing.T) *Index {
 func TestStronglyConnected(t *testing.T) {
 	x := handGraph(t)
 	if n := reachable(x); n != x.n {
-		t.Fatalf("hand graph: %d of %d nodes reachable from the entry point", n, x.n)
+		t.Fatalf("hand graph: %d of %d nodes reachable", n, x.n)
 	}
 	if x.StronglyConnected() {
 		t.Fatal("hand graph: strongly connected, but node 1 does not reach node 0")
@@ -196,7 +196,7 @@ func TestStronglyConnected(t *testing.T) {
 	}
 	tight := tightIx(t)
 	if reachable(tight) == tight.n {
-		t.Fatal("precondition: every node of tight is reachable from the entry point")
+		t.Fatal("precondition: every node of tight is reachable")
 	}
 	if tight.StronglyConnected() {
 		t.Fatal("tight: some nodes unreachable, yet strongly connected")

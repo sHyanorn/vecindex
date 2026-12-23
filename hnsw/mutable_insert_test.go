@@ -473,7 +473,8 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 		go func() {
 			s := x.pool.Get().(*searcher)
 			defer x.pool.Put(s)
-			r.list <- slices.Clone(x.neighbors(s, e, layer))
+			nb, _ := x.neighbors(s, e, layer)
+			r.list <- slices.Clone(nb)
 		}()
 		return r
 	}
