@@ -300,17 +300,26 @@ func (s *store) search(customer string, q []float32, k int) ([]hit, error) {
 func (s *store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	d.DisallowUnknownFields() // or a delete with "delet" would be taken for a put
+	decode := func(v any) error {
+		if err := d.Decode(v); err != nil {
+			return err
+		}
+		if _, err := d.Token(); err != io.EOF { // or a second write would be dropped
+			return errors.New("the body goes on after the first JSON document")
+		}
+		return nil
+	}
 	var reply any = "done"
 	var err error
 	switch r.URL.Path {
 	case "/write":
 		var e entry
-		if err = d.Decode(&e); err == nil {
+		if err = decode(&e); err == nil {
 			err = s.write(e)
 		}
 	case "/read":
 		var q struct{ ID string }
-		if err = d.Decode(&q); err == nil {
+		if err = decode(&q); err == nil {
 			reply, err = s.read(q.ID)
 		}
 	case "/search":
@@ -319,7 +328,7 @@ func (s *store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Vector   []float32
 			K        int
 		}
-		if err = d.Decode(&q); err == nil {
+		if err = decode(&q); err == nil {
 			reply, err = s.search(q.Customer, q.Vector, q.K)
 		}
 	}

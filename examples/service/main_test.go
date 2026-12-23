@@ -366,6 +366,27 @@ func TestRefuses(t *testing.T) {
 			t.Errorf("%s of %s: %v, want an error with %s", c.path, c.body, err, c.want)
 		}
 	}
+	// A body is one JSON document, which spaces may follow.
+	for path, body := range map[string]string{
+		"/write":  `{"id": "a", "delete": true}`,
+		"/search": `{"customer": "customer 0", "vector": [1, 2, 3, 4, 5, 6, 7, 8], "k": 10}`,
+		"/read":   `{"id": "a"}`,
+	} {
+		for more, status := range map[string]int{body: 400, "x": 400, "}": 400, " \n": 200} {
+			if path == "/write" && status == 200 {
+				continue // deletes the document
+			}
+			resp, err := http.Post(srv.URL+path, "application/json", strings.NewReader(body+"\n"+more))
+			if err != nil {
+				t.Fatal(err)
+			}
+			msg, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != status || status == 400 && !strings.Contains(string(msg), "after the first JSON document") {
+				t.Errorf("%s of %s and then %q: %s: %s, want status %d", path, body, more, resp.Status, msg, status)
+			}
+		}
+	}
 	compare(t, srv.URL, want, randomVector(r))
 }
 
