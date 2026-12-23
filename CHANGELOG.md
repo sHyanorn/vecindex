@@ -19,7 +19,7 @@ done
 
 ### Added
 
-- Package `store` keeps documents on disk: string IDs, texts, several fields to filter by, and vectors, by each metric. A write that returned nil is there after a kill at any moment. `Put` takes many documents with one sync, replaces those with the same IDs, and a search meanwhile finds the old or the new one. Saves run in the background. Another dimension or metric, a second process on the directory, a file that is damaged, missing or of another moment than the rest, a vector of zeros by `Cosine` and a NaN are errors. On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms, where chromem-go v0.7.0 takes 55 to 83 ms, and putting them 70 to 83 s, where that takes 2.7 to 4.7 s (D039, D040, D041; c5120cf, 370a88c)
+- Package `store` keeps documents on disk: string IDs, texts, several fields to filter by, and vectors, by each metric. A write that returned nil is there after a kill at any moment. `Put` takes many documents with one sync, replaces those with the same IDs, and a search meanwhile finds the old or the new one. Saves run in the background. Another dimension or metric, a second process on the directory, a damaged file, files that do not fit together, a vector of zeros by `Cosine` and a NaN are errors. On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms, where chromem-go v0.7.0 takes 55 to 83 ms, and putting them 70 to 83 s, where that takes 2.7 to 4.7 s (D039, D040, D041; c5120cf, 370a88c)
 
 ### Changed
 
