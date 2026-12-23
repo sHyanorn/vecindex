@@ -524,6 +524,38 @@ func TestRepairChainsCopies(t *testing.T) {
 	}
 }
 
+// A row does not take the place of a deleted node on the top layer of a live
+// one with its values: Repair would take the two for those of v0.9.0 and build
+// the graph anew.
+func TestOneNodeOnATopLayer(t *testing.T) {
+	m, err := NewMutable(2, 200, Config{M: 4, EfConstruction: 16, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	// insert inserts the row into the next slot of this level, and others into
+	// the slots before that.
+	insert := func(level uint8) int32 {
+		l := int32(m.used)
+		for ; m.x.levels[l] != level; l++ {
+			err = errors.Join(err, m.Insert(l, []float32{float32(l), 1}))
+		}
+		err = errors.Join(err, m.Insert(l, []float32{1, 2}))
+		return l
+	}
+	low, high := insert(0), insert(1)
+	err = errors.Join(err, m.Delete(high))
+	insert(1)
+	err = errors.Join(err, m.Delete(low))
+	insert(2)
+	if err := errors.Join(err, m.Check()); err != nil {
+		t.Fatal(err)
+	}
+	if m.tangled() {
+		t.Error("two live nodes on the same top layer have one row")
+	}
+}
+
 // A repair that loses the entry point takes another node for it, not a copy,
 // also where a copy lies in a lower slot and on the same top layer.
 func TestRepairEntryPointIsNoCopy(t *testing.T) {

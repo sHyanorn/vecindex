@@ -91,8 +91,9 @@ func (x *Index) remove(i int32) {
 // find looks in the bucket of i for nodes with its row. i is not there. node is
 // one that i can be a copy of: it is not marked in deleted, lives on as many
 // layers as i or more, and on the most of these. gone is one of two or more
-// marked in deleted. Either is -1 if there is none. Equal numbers of layers
-// go to the lower node, so that the graph alone decides.
+// marked in deleted, and lives on more layers than each node that is not.
+// Either is -1 if there is none. Equal numbers of layers go to the lower
+// node, so that the graph alone decides.
 func (x *Index) find(bucket *int32, i int32, deleted []bool) (node, gone int32) {
 	node, gone = -1, -1
 	if x.mut.unchained {
@@ -112,11 +113,11 @@ func (x *Index) find(bucket *int32, i int32, deleted []bool) (node, gone int32) 
 			*best = j
 		}
 	}
+	if n < 2 || node >= 0 && x.levels[gone] <= x.levels[node] {
+		gone = -1
+	}
 	if node >= 0 && x.levels[node] < x.levels[i] {
 		node = -1
-	}
-	if n < 2 {
-		gone = -1
 	}
 	return node, gone
 }
