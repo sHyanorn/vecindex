@@ -467,9 +467,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, err
 	}
 	err = m.Check()
-	if err == errCopies {
-		// v0.9.0 has changed a graph with chains of copies: without the marks
-		// the links are those of its own graphs (D036).
+	if err != nil {
+		// v0.9.0 may have changed a graph with chains of copies, or made a copy
+		// its entry point: without the marks the graph is one of its own (D036).
+		// What is wrong with it then is an error.
 		for i := range int32(x.n) {
 			x.list(i, 0)[x.m0] = max(0, x.mark(i))
 		}
