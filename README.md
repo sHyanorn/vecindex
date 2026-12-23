@@ -132,13 +132,16 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 
 ## A service to copy
 
-[examples/service](examples/service/main.go) puts a `Mutable` behind HTTP, in one file. It adds string IDs and a filter by customer. It logs each write before it confirms it, so a killed process comes back with every confirmed write. It needs v0.9.0 or later too.
+[examples/service](examples/service/main.go) puts a `Mutable` behind HTTP. It adds string IDs, a text for each document and a filter by customer. It logs each write before it confirms it, so a killed process comes back with every confirmed write. You can run it without cloning this repository:
 
 ```bash
-go run ./examples/service -dir . -dim 3
-curl localhost:8080/write -d '{"id": "a", "customer": "acme", "vector": [1, 2, 3]}'
+go run github.com/sHyanorn/vecindex/examples/service@latest -dir . -dim 3
+curl localhost:8080/write -d '{"id": "a", "customer": "acme", "text": "red shoes", "vector": [1, 2, 3]}'
 curl localhost:8080/search -d '{"customer": "acme", "vector": [1, 2, 2], "k": 10}'
+curl localhost:8080/read -d '{"id": "a"}'
 ```
+
+`text` and `/read` need v0.10.0 or later. The vector of a text comes from an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values, as many as a new index takes without `-dim`.
 
 ## Speed and recall
 
