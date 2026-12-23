@@ -107,7 +107,7 @@ func (d dataset) recall(ix *Index, k, ef int, filtered bool) float64 {
 	return sum / float64(d.nq())
 }
 
-// reachable returns the number of nodes reachable on layer 0 from the entry point.
+// reachable returns the number of nodes that Reachable marks.
 func reachable(ix *Index) int {
 	n := 0
 	for _, v := range ix.Reachable() {
@@ -185,7 +185,7 @@ func checks(tightIx, looseIx *Index) []error {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
 		if n := reachable(ix); float64(n) < minReachable*float64(ix.n) {
-			errs = append(errs, fmt.Errorf("%s: %d of %d nodes reachable on layer 0", name, n, ix.n))
+			errs = append(errs, fmt.Errorf("%s: %d of %d nodes reachable", name, n, ix.n))
 		}
 	}
 	if got := maxDegree0(looseIx); got <= looseCfg.M || got > 2*looseCfg.M {
@@ -371,9 +371,8 @@ func TestSmallAndDegenerate(t *testing.T) {
 	if got := one.Search([]float32{1, 0}, 5, 10, nil); len(got) != 1 || got[0].ID != 0 {
 		t.Fatalf("one node: %v", got)
 	}
-	// 3 distinct vectors, 100 copies each. Ties go to the lower ID, so most
-	// copies get no links from the others and cannot be found; the index
-	// stays valid and returns distinct nodes of the best vector.
+	// 3 distinct vectors, 100 copies each: a search returns copies of the best
+	// alone while there are any (D036).
 	data := make([]float32, 0, 600)
 	for i := range 300 {
 		data = append(data, float32(i%3), 1)
@@ -393,8 +392,8 @@ func TestSmallAndDegenerate(t *testing.T) {
 			t.Fatalf("duplicates: %v", got)
 		}
 	}
-	if len(got) == 0 || len(ids) != len(got) {
-		t.Fatalf("duplicates: got %d results, %d distinct", len(got), len(ids))
+	if len(got) != 20 || len(ids) != len(got) {
+		t.Fatalf("duplicates: got %d results, %d distinct, want 20", len(got), len(ids))
 	}
 	for _, bad := range []struct {
 		data []float32

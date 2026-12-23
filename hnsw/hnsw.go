@@ -83,6 +83,7 @@ type Index struct {
 
 	locks  []sync.Mutex // per node, during a parallel build only
 	global sync.Mutex   // during a parallel build: guards entry and top
+	rows   *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
 	// vers holds, per node of a Mutable's index, a version that connect
 	// increments before and after it changes the node's list, so a search
 	// that reads the same even version before and after copying a list has
@@ -103,6 +104,7 @@ type mutation struct {
 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
 	layer0M      bool // cap layer 0 at M links instead of 2M
 	frozenEntry  bool // never move the entry point
+	unchained    bool // link equal rows to each other, as up to v0.9.0
 	innerProduct bool // link an L2 or Cosine graph by inner product: connect, selectNeighbors and repair
 }
 
@@ -161,23 +163,36 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 		return x, nil
 	}
 	x.entry, x.top = 0, int(x.levels[0])
+	x.newTable()
+	x.add(0)
 	workers := max(1, cfg.Workers)
 	if workers > 1 {
 		x.locks = make([]sync.Mutex, n)
 	}
 	var next atomic.Int64
 	next.Store(1)
+	var rows sync.Mutex // guards x.rows, so that of equal rows inserted at the same time one finds the other
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
 			s := x.newSearcher()
 			for i := next.Add(1) - 1; i < int64(n); i = next.Add(1) - 1 {
-				x.insert(s, int32(i), x.m)
+				rows.Lock()
+				node, _ := x.find(int32(i), nil)
+				if node < 0 {
+					x.add(int32(i))
+				}
+				rows.Unlock()
+				if node >= 0 {
+					x.chain(s, node, int32(i))
+				} else {
+					x.insert(s, int32(i), x.m)
+				}
 			}
 		})
 	}
 	wg.Wait()
-	x.locks = nil
+	x.locks, x.rows = nil, nil
 	return x, nil
 }
 
@@ -355,12 +370,13 @@ func (x *Index) list(i int32, layer int) []int32 {
 	return x.upper[s : s+1+x.m]
 }
 
-// neighbors returns node i's links on layer. During a parallel build it
+// neighbors returns node i's links on layer, but for one to its first copy,
+// which it returns apart, -1 if there is none. During a parallel build it
 // copies them under the node's lock into s.nb. A search of a Mutable's
 // index copies them into s.nb until it reads the node's version even and
 // unchanged around the copy; the Mutable's insert, their only writer, reads
 // them in place.
-func (x *Index) neighbors(s *searcher, i int32, layer int) []int32 {
+func (x *Index) neighbors(s *searcher, i int32, layer int) (nb []int32, first int32) {
 	if x.vers != nil && !s.writer {
 		for {
 			v := x.vers[i].Load()
@@ -368,26 +384,36 @@ func (x *Index) neighbors(s *searcher, i int32, layer int) []int32 {
 				x.midRead(i, layer)
 			}
 			l := x.list(i, layer)
-			nb := s.nb[:0]
+			nb = s.nb[:0]
 			for k := range min(int(atomic.LoadInt32(&l[0])), len(l)-1) {
 				nb = append(nb, atomic.LoadInt32(&l[1+k]))
 			}
 			s.nb = nb
+			mark := atomic.LoadInt32(&l[len(l)-1])
 			if v&1 == 0 && x.vers[i].Load() == v {
-				return nb
+				return apart(nb, mark)
 			}
 			runtime.Gosched()
 		}
 	}
 	if x.locks == nil {
 		l := x.list(i, layer)
-		return l[1 : 1+l[0]]
+		return apart(l[1:1+l[0]], l[len(l)-1])
 	}
 	x.locks[i].Lock()
 	l := x.list(i, layer)
 	s.nb = append(s.nb[:0], l[1:1+l[0]]...)
+	mark := l[len(l)-1]
 	x.locks[i].Unlock()
-	return s.nb
+	return apart(s.nb, mark)
+}
+
+// apart returns the links nb of a list without the one to a copy, and that.
+func apart(nb []int32, mark int32) ([]int32, int32) {
+	if mark == hasCopies {
+		return nb[1:], nb[0]
+	}
+	return nb, -1
 }
 
 // searcher holds one goroutine's scratch space.
@@ -397,6 +423,7 @@ type searcher struct {
 	cand    []item // min-heap: nearest unexpanded candidate on top
 	res     []item // max-heap: farthest result on top
 	nb      []int32
+	chains  []item // the first copies of the nodes expanded, each at the distance of its node
 	eps     []item // entry points of the next layer search
 	w       []item // results of a layer search, nearest first
 	sel     []item
@@ -427,10 +454,11 @@ func (s *searcher) nextEpoch() {
 // unexpanded candidate is farther than the farthest result and the results
 // are full (hnswlib's rule; without skip the results cannot be short then).
 // An expanded node's unvisited neighbors get their distances in one call
-// and are then admitted in list order, as one at a time would be.
+// and are then admitted in list order, as one at a time would be. Copies of
+// a node are left in s.chains, for addCopies.
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res = s.cand[:0], s.res[:0]
+	s.cand, s.res, s.chains = s.cand[:0], s.res[:0], s.chains[:0]
 	keep := func(it item) {
 		if skip == nil || !skip(it.id) {
 			s.res = pushFar(s.res, it)
@@ -459,7 +487,10 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		// Every neighbor is marked and written to s.next, and n counts only
 		// the unvisited ones: no branch per neighbor to mispredict, so the
 		// loads of a list's marks can all be in flight at once (D017).
-		nb := x.neighbors(s, c.id, layer)
+		nb, first := x.neighbors(s, c.id, layer)
+		if first >= 0 {
+			s.chains = append(s.chains, item{c.d, first})
+		}
 		next := slices.Grow(s.next[:0], len(nb))[:len(nb)]
 		visited, epoch, n := s.visited, s.epoch, 0
 		for _, j := range nb {
@@ -498,7 +529,7 @@ func (x *Index) greedy(s *searcher, q []float32, cur item, from, above int) item
 	for layer := from; layer > above; layer-- {
 		for changed := true; changed; {
 			changed = false
-			nb := x.neighbors(s, cur.id, layer)
+			nb, _ := x.neighbors(s, cur.id, layer)
 			for k, dot := range x.dots(s, q, nb) {
 				if d := -dot; d < cur.d {
 					cur, changed = item{d, nb[k]}, true
@@ -615,7 +646,10 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 		}
 	}
 	l := x.list(e, layer)
-	limit := x.capacity(layer)
+	limit, copies := x.capacity(layer), 0
+	if l[limit] == hasCopies {
+		limit, copies = limit-1, 1
+	}
 	s.ids2 = s.ids2[:0]
 	for _, j := range add {
 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
@@ -627,18 +661,30 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 			}
 		}
 	}
-	if len(s.ids2) == 0 {
-		return
+	if len(s.ids2) > 0 {
+		x.relink(s, e, l, s.ids2, limit-copies)
 	}
+}
+
+// relink makes l, a list of e, hold up to limit nodes that Algorithm 4
+// selects from its links and those in more. A link to a copy stays before
+// them and does not count.
+func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
+	nb, first := apart(l[1:1+l[0]], l[len(l)-1])
 	s.ov = s.ov[:0]
-	for _, j := range append(s.ids2, l[1:1+l[0]]...) {
+	for _, j := range append(more, nb...) {
 		s.ov = append(s.ov, item{x.between(e, j), j})
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
-	x.set(l, 0, int32(len(s.ovSel)))
-	for k, it := range s.ovSel {
-		x.set(l, 1+k, it.id)
+	k := 1
+	if first >= 0 {
+		k = 2
+	}
+	x.set(l, 0, int32(k-1+len(s.ovSel)))
+	for _, it := range s.ovSel {
+		x.set(l, k, it.id)
+		k++
 	}
 }
 
@@ -675,20 +721,13 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit 
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	q = x.unit(s, q)
-	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
-	x.searchLayer(s, q, append(s.eps[:0], cur), max(ef, k), 0, skip)
-	s.w = sortedNear(s.w, s.res)
-	out := make([]vec.Hit, min(k, len(s.w)))
-	for j := range out {
-		out[j] = vec.Hit{ID: s.w[j].id, Score: float64(-s.w[j].d)}
-	}
-	return out
+	return x.search(s, x.unit(s, q), k, ef, skip)
 }
 
 // Check verifies the graph's invariants: list sizes and offsets, links to
-// existing nodes on layers they live on, no self or repeated links, and the
-// entry point on the top layer.
+// existing nodes on layers they live on, no self or repeated links, the
+// entry point on the top layer, and that a node marked as a copy of an equal
+// row is in that row's chain and linked to from nowhere else (D036).
 func (x *Index) Check() error {
 	if len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the node count")
@@ -735,7 +774,7 @@ func (x *Index) Check() error {
 			}
 		}
 	}
-	return nil
+	return x.checkCopies()
 }
 
 // Reachable marks the nodes that some search can return: those reached by

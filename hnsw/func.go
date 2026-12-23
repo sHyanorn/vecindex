@@ -11,8 +11,10 @@ import (
 // computed by the caller, for example from codes of the rows. It returns
 // the up to ef nodes of the layer-0 result list, nearest first, ties to
 // the lower ID, each with Score -dist. Nodes for which skip returns true
-// are traversed but not returned; skip may be nil. dist must not return
-// NaN, which would break the order of the search's heaps.
+// are traversed but not returned; skip may be nil. Copies of a row (D036) are
+// reached where the node that stands for them is, and each is returned by its
+// own dist. dist must not return NaN, which would break the order of the
+// search's heaps.
 //
 // With ef at least the node count the result list never fills before the
 // search ends, so every node reachable on layer 0 from where the layer-0
@@ -35,6 +37,9 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	defer x.pool.Put(s)
 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
+	if len(s.chains) > 0 {
+		x.addCopies(s, dist, ef, skip)
+	}
 	s.w = sortedNear(s.w, s.res)
 	out := make([]vec.Hit, len(s.w))
 	for j, it := range s.w {
@@ -48,7 +53,8 @@ func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from
 	for layer := from; layer > above; layer-- {
 		for changed := true; changed; {
 			changed = false
-			for _, j := range x.neighbors(s, cur.id, layer) {
+			nb, _ := x.neighbors(s, cur.id, layer)
+			for _, j := range nb {
 				if d := dist(j); d < cur.d {
 					cur, changed = item{d, j}, true
 				}
@@ -61,7 +67,7 @@ func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from
 // searchLayerFunc is searchLayer with dist for x.dist(q, ·).
 func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res = s.cand[:0], s.res[:0]
+	s.cand, s.res, s.chains = s.cand[:0], s.res[:0], s.chains[:0]
 	keep := func(it item) {
 		if skip == nil || !skip(it.id) {
 			s.res = pushFar(s.res, it)
@@ -87,7 +93,11 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 			break
 		}
 		s.cand = popNear(s.cand)
-		for _, j := range x.neighbors(s, c.id, layer) {
+		nb, first := x.neighbors(s, c.id, layer)
+		if first >= 0 {
+			s.chains = append(s.chains, item{c.d, first})
+		}
+		for _, j := range nb {
 			if s.visited[j] == s.epoch {
 				continue
 			}

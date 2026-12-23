@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,7 +50,8 @@ type document struct {
 // others search, and the process is killed amid the writes, with saves
 // among them. After each restart every confirmed write is there, a write
 // that was not confirmed is there whole or not at all, and each customer's
-// search returns what scoring all of its documents returns.
+// search returns what scoring all of its documents returns. Many documents
+// have the same vector, so writes move rows between the index's slots.
 func TestKill(t *testing.T) {
 	const rounds, clients, idsPerClient = 4, 4, 60
 	dir := t.TempDir()
@@ -58,18 +60,23 @@ func TestKill(t *testing.T) {
 	for round := range rounds + 1 {
 		base, kill := start(t, dir)
 		q := randomVector(rand.New(rand.NewPCG(8, uint64(round))))
-		found := map[string]float64{}
+		type place struct {
+			customer string
+			score    float64
+		}
+		found := map[string]place{}
 		for c := range customers {
-			hits, err := query(base, fmt.Sprint("customer ", c), q)
+			customer := fmt.Sprint("customer ", c)
+			hits, err := query(base, customer, q)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, h := range hits {
-				found[h.ID] = h.Cosine
+				found[h.ID] = place{customer, h.Cosine}
 			}
 		}
 		for id, d := range unconfirmed {
-			if s, ok := found[id]; !ok && d.Vector == nil || ok && d.Vector != nil && s == score(q, d.Vector) {
+			if f, ok := found[id]; !ok && d.Vector == nil || ok && d.Vector != nil && f == (place{d.Customer, score(q, d.Vector)}) {
 				want[id] = d
 			}
 		}
@@ -478,12 +485,8 @@ func compare(t *testing.T, base string, want map[string]document, q []float32) {
 				exact = append(exact, hit{ID: id, Cosine: score(q, d.Vector)})
 			}
 		}
-		slices.SortStableFunc(exact, func(a, b hit) int {
-			if a.Cosine > b.Cosine {
-				return -1
-			}
-			return 1
-		})
+		order := func(a, b hit) int { return cmp.Or(cmp.Compare(b.Cosine, a.Cosine), strings.Compare(a.ID, b.ID)) }
+		slices.SortFunc(exact, order)
 		if len(exact) > 100 {
 			t.Fatalf("%s has %d documents, more than a search returns", customer, len(exact))
 		}
@@ -491,6 +494,10 @@ func compare(t *testing.T, base string, want map[string]document, q []float32) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if !slices.IsSortedFunc(got, func(a, b hit) int { return cmp.Compare(b.Cosine, a.Cosine) }) {
+			t.Fatalf("%s: the hits are not in order: %v", customer, got)
+		}
+		slices.SortFunc(got, order) // hits with one score come in any order
 		if !slices.Equal(got, exact) {
 			t.Fatalf("%s: the search returned %d documents, %v; want %d, %v", customer, len(got), got, len(exact), exact)
 		}
@@ -506,12 +513,17 @@ func score(q, v []float32) float64 {
 	return float64(vec.Dot32(q, v) * vec.Matrix{Dim: dim, Data: v}.InvNorms()[0])
 }
 
-// randomDocument returns no document in one call of four.
+// randomDocument returns no document in one call of four, and in half of the
+// others one with a vector of five.
 func randomDocument(r *rand.Rand) document {
 	if r.IntN(4) == 0 {
 		return document{}
 	}
-	return document{fmt.Sprint("customer ", r.IntN(customers)), randomVector(r)}
+	v := randomVector(r)
+	if r.IntN(2) == 0 {
+		v = randomVector(rand.New(rand.NewPCG(7, r.Uint64N(5))))
+	}
+	return document{fmt.Sprint("customer ", r.IntN(customers)), v}
 }
 
 // randomVector returns a vector that is not of unit length.
