@@ -372,8 +372,8 @@ func (x *Index) list(i int32, layer int) []int32 {
 	return x.upper[s : s+1+x.m]
 }
 
-// neighbors returns node i's links on layer, but for one to its first copy,
-// which it returns apart, -1 if there is none. During a parallel build it
+// neighbors returns node i's links on layer, but for those of a chain, and
+// the next copy in that, -1 if there is none. During a parallel build it
 // copies them under the node's lock into s.nb. A search of a Mutable's
 // index copies them into s.nb until it reads the node's version even and
 // unchanged around the copy; the Mutable's insert, their only writer, reads
@@ -416,10 +416,16 @@ func (x *Index) neighbors(s *searcher, i int32, layer int) (nb []int32, first in
 	return apart(s.nb, mark)
 }
 
-// apart returns the links nb of a list without the one to a copy, and that.
+// apart returns the links nb of a list without those of a chain, and the next
+// copy in that, -1 if there is none.
 func apart(nb []int32, mark int32) ([]int32, int32) {
-	if mark == hasCopies {
+	switch {
+	case mark == hasCopies:
 		return nb[1:], nb[0]
+	case mark == isCopy && len(nb) == 2:
+		return nil, nb[1]
+	case mark == isCopy:
+		return nil, -1
 	}
 	return nb, -1
 }
@@ -431,7 +437,6 @@ type searcher struct {
 	cand    []item // min-heap: nearest unexpanded candidate on top
 	res     []item // max-heap: farthest result on top
 	nb      []int32
-	chains  []item // the first copies of the nodes expanded, each at the distance of its node
 	eps     []item // entry points of the next layer search
 	w       []item // results of a layer search, nearest first
 	sel     []item
@@ -462,17 +467,24 @@ func (s *searcher) nextEpoch() {
 // unexpanded candidate is farther than the farthest result and the results
 // are full (hnswlib's rule; without skip the results cannot be short then).
 // An expanded node's unvisited neighbors get their distances in one call
-// and are then admitted in list order, as one at a time would be. Copies of
-// a node are left in s.chains, for addCopies.
+// and are then admitted in list order, as one at a time would be. For a node
+// that skip leaves out stands the first of its copies that it does not (D036).
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res, s.chains = s.cand[:0], s.res[:0], s.chains[:0]
+	s.cand, s.res = s.cand[:0], s.res[:0]
 	keep := func(it item) {
-		if skip == nil || !skip(it.id) {
-			s.res = pushFar(s.res, it)
-			if len(s.res) > ef {
-				s.res = popFar(s.res)
+		if skip != nil && skip(it.id) {
+			if !x.chained.Load() {
+				return
 			}
+			if it.id = x.after(s, it.id, skip); it.id < 0 {
+				return
+			}
+			it.d = x.dist(q, it.id)
+		}
+		s.res = pushFar(s.res, it)
+		if len(s.res) > ef {
+			s.res = popFar(s.res)
 		}
 	}
 	for _, e := range eps {
@@ -495,10 +507,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		// Every neighbor is marked and written to s.next, and n counts only
 		// the unvisited ones: no branch per neighbor to mispredict, so the
 		// loads of a list's marks can all be in flight at once (D017).
-		nb, first := x.neighbors(s, c.id, layer)
-		if first >= 0 {
-			s.chains = append(s.chains, item{c.d, first})
-		}
+		nb, _ := x.neighbors(s, c.id, layer)
 		next := slices.Grow(s.next[:0], len(nb))[:len(nb)]
 		visited, epoch, n := s.visited, s.epoch, 0
 		for _, j := range nb {

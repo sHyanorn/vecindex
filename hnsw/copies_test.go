@@ -420,6 +420,41 @@ func TestCopiesOfAShortRow(t *testing.T) {
 	}
 }
 
+// A filter that takes one of each two equal rows makes a search compute
+// little more than one without a filter: a node that it leaves out holds a
+// place among the ef for the copy that it takes. The rest is for the rows
+// that have two nodes, of which it takes one.
+func TestCopiesFiltered(t *testing.T) {
+	const n, queries, dim = 4000, 100, 16
+	rows := hashVectors(n+queries, dim)
+	data := append(slices.Clone(rows[:n*dim]), rows[:n*dim]...) // row i also as row n+i
+	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+		x, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, skip := range map[string]func(int32) bool{
+			"first":  func(i int32) bool { return i >= n },
+			"second": func(i int32) bool { return i < n },
+		} {
+			s := x.newSearcher()
+			all, filtered := 0, 0
+			for i := range queries {
+				q := x.unit(s, rows[(n+i)*dim:][:dim])
+				x.search(s, q, 10, 40, nil)
+				all += marked(s)
+				if hits := x.search(s, q, 10, 40, skip); len(hits) != 10 {
+					t.Fatalf("metric %d, query %d: a filter that takes the %s of each two returns %v, want 10 hits", metric, i, name, hits)
+				}
+				filtered += marked(s)
+			}
+			if float64(filtered) > 1.25*float64(all) {
+				t.Errorf("metric %d: a filter that takes the %s of each two equal rows computes %d distances over %d queries, without a filter %d", metric, name, filtered, queries, all)
+			}
+		}
+	}
+}
+
 // A row deleted and inserted again and again without a repair between leaves
 // no more than two nodes, and the search finds it and the rows around it.
 func TestCopiesReplaced(t *testing.T) {

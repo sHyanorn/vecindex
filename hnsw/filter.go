@@ -90,7 +90,7 @@ func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) boo
 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
 	ef = max(ef, k)
 	x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
-	if len(s.chains) > 0 {
+	if x.chained.Load() {
 		x.addCopies(s, func(i int32) float32 { return x.dist(q, i) }, k, ef, skip)
 	}
 	return best(s, k)
