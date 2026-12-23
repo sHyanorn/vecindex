@@ -1,0 +1,6 @@
+saved after, opened before	7 lost	ef 100	4940 of 5000 right	5 none	6 under half	6 without the best
+4,990 rows inserted before, opened after	140 lost	ef 100	4741 of 5000 right	25 none	26 under half	28 without the best
+then 4,990 deleted before, opened after	140 lost	ef 100	4736 of 5000 right	25 none	26 under half	29 without the best
+then repaired before, opened there	10814 lost	ef 100	4716 of 5000 right	27 none	28 under half	31 without the best
+then repaired before, opened after	10814 lost	ef 100	4716 of 5000 right	27 none	28 under half	31 without the best
+then repaired after, in 2.8 s	7 lost	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best

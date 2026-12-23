@@ -1,0 +1,9 @@
+a build on one goroutine of 20,000 rows and 100000 copies of one takes 2.47 s
+without the copies, k 10, ef 100	10 hits, the first 0 at 0.00	28.744µs
+k 10, ef 100	10 hits, the first 0 at 0.00	49.209µs
+without the copies, k 1000, ef 100	1000 hits, the first 0 at 0.00	519.861µs
+k 1000, ef 100	1000 hits, the first 0 at 0.00	987.769µs
+k 10, a filter that takes the other rows only, ef 100	10 hits, the first 10849 at 21.18	1.251115ms
+k 10, a filter that takes the last copy and the other rows, ef 100	10 hits, the first 20000 at 0.00	1.202022ms
+k 1000, a filter that takes the last copy and the other rows, ef 100	1000 hits, the first 20000 at 0.00	1.817863ms
+k 10, a filter that takes the last copy and nothing else, ef 100	1 hits, the first 20000 at 0.00	7.813006ms

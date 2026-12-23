@@ -1,0 +1,66 @@
+L2, 1 of each	before	20000 rows, 4 lost	ef 40	4973 of 5000 right	0 none	0 under half	0 without the best
+L2, 1 of each	before	20000 rows, 4 lost	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+L2, 1 of each	before	20000 rows, 4 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 1 of each	after	20000 rows, 4 lost	ef 40	4973 of 5000 right	0 none	0 under half	0 without the best
+L2, 1 of each	after	20000 rows, 4 lost	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+L2, 1 of each	after	20000 rows, 4 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	before	21600 rows, 2 lost	ef 40	4969 of 5000 right	0 none	0 under half	1 without the best
+L2, 17 of each	before	21600 rows, 2 lost	ef 100	4999 of 5000 right	0 none	0 under half	1 without the best
+L2, 17 of each	before	21600 rows, 2 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	after	21600 rows, 2 lost	ef 40	4970 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	after	21600 rows, 2 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	after	21600 rows, 2 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	without copies	20000 rows, 2 lost	ef 40	4970 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	without copies	20000 rows, 2 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 17 of each	without copies	20000 rows, 2 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 25 of each	before	22400 rows, 5 lost	ef 40	4950 of 5000 right	2 none	2 under half	6 without the best
+L2, 25 of each	before	22400 rows, 5 lost	ef 100	4981 of 5000 right	1 none	2 under half	2 without the best
+L2, 25 of each	before	22400 rows, 5 lost	ef 1000	5000 of 5000 right	0 none	0 under half	1 without the best
+L2, 25 of each	after	22400 rows, 5 lost	ef 40	4970 of 5000 right	0 none	0 under half	3 without the best
+L2, 25 of each	after	22400 rows, 5 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 25 of each	after	22400 rows, 5 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 25 of each	without copies	20000 rows, 4 lost	ef 40	4973 of 5000 right	0 none	0 under half	3 without the best
+L2, 25 of each	without copies	20000 rows, 4 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 25 of each	without copies	20000 rows, 4 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 33 of each	before	23200 rows, 60 lost	ef 40	4898 of 5000 right	7 none	7 under half	14 without the best
+L2, 33 of each	before	23200 rows, 60 lost	ef 100	4940 of 5000 right	6 none	6 under half	10 without the best
+L2, 33 of each	before	23200 rows, 60 lost	ef 1000	4940 of 5000 right	6 none	6 under half	10 without the best
+L2, 33 of each	after	23200 rows, 8 lost	ef 40	4965 of 5000 right	0 none	0 under half	4 without the best
+L2, 33 of each	after	23200 rows, 8 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 33 of each	after	23200 rows, 8 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 33 of each	without copies	20000 rows, 10 lost	ef 40	4968 of 5000 right	0 none	0 under half	4 without the best
+L2, 33 of each	without copies	20000 rows, 10 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 33 of each	without copies	20000 rows, 10 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 34 of each	before	23300 rows, 175 lost	ef 40	4697 of 5000 right	28 none	28 under half	33 without the best
+L2, 34 of each	before	23300 rows, 175 lost	ef 100	4718 of 5000 right	28 none	28 under half	31 without the best
+L2, 34 of each	before	23300 rows, 175 lost	ef 1000	4727 of 5000 right	27 none	27 under half	31 without the best
+L2, 34 of each	after	23300 rows, 5 lost	ef 40	4978 of 5000 right	0 none	0 under half	2 without the best
+L2, 34 of each	after	23300 rows, 5 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 34 of each	after	23300 rows, 5 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 34 of each	without copies	20000 rows, 6 lost	ef 40	4978 of 5000 right	0 none	0 under half	2 without the best
+L2, 34 of each	without copies	20000 rows, 6 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 34 of each	without copies	20000 rows, 6 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 100 of each	before	29900 rows, 7271 lost	ef 40	4240 of 5000 right	61 none	62 under half	79 without the best
+L2, 100 of each	before	29900 rows, 7271 lost	ef 100	4262 of 5000 right	61 none	62 under half	76 without the best
+L2, 100 of each	before	29900 rows, 7271 lost	ef 1000	4337 of 5000 right	54 none	54 under half	69 without the best
+L2, 100 of each	after	29900 rows, 5 lost	ef 40	4973 of 5000 right	0 none	0 under half	3 without the best
+L2, 100 of each	after	29900 rows, 5 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 100 of each	after	29900 rows, 5 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 100 of each	without copies	20000 rows, 5 lost	ef 40	4974 of 5000 right	0 none	0 under half	3 without the best
+L2, 100 of each	without copies	20000 rows, 5 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 100 of each	without copies	20000 rows, 5 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	before	49900 rows, 28874 lost	ef 40	3644 of 5000 right	90 none	107 under half	134 without the best
+L2, 300 of each	before	49900 rows, 28874 lost	ef 100	3657 of 5000 right	90 none	107 under half	134 without the best
+L2, 300 of each	before	49900 rows, 28874 lost	ef 1000	3659 of 5000 right	90 none	107 under half	134 without the best
+L2, 300 of each	after	49900 rows, 7 lost	ef 40	4968 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	after	49900 rows, 7 lost	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	after	49900 rows, 7 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	without copies	20000 rows, 6 lost	ef 40	4968 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	without copies	20000 rows, 6 lost	ef 100	4999 of 5000 right	0 none	0 under half	0 without the best
+L2, 300 of each	without copies	20000 rows, 6 lost	ef 1000	5000 of 5000 right	0 none	0 under half	0 without the best
+inner product, rows of any length, 300 of each	before	49900 rows, 38166 lost	ef 100	3282 of 5000 right	132 none	146 under half	182 without the best
+inner product, rows of any length, 300 of each	after	49900 rows, 11584 lost	ef 100	4998 of 5000 right	0 none	0 under half	0 without the best
+inner product, rows of any length, 300 of each	without copies	20000 rows, 7011 lost	ef 100	4998 of 5000 right	0 none	0 under half	0 without the best
+Cosine, each copy of its own length, 300 of each	before	49900 rows, 496 lost	ef 100	4724 of 5000 right	21 none	23 under half	28 without the best
+Cosine, each copy of its own length, 300 of each	after	49900 rows, 4 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best
+Cosine, each copy of its own length, 300 of each	without copies	49898 rows, 4 lost	ef 100	5000 of 5000 right	0 none	0 under half	0 without the best

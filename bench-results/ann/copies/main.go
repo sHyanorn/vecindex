@@ -371,7 +371,7 @@ func speed() {
 	}{{"L2, 20,000 rows of 64 values", synthetic(1, 0, ""), hnsw.L2}, {"Cosine, 20,000 rows of 384 values", wide, hnsw.Cosine}} {
 		ratios := map[string][]float64{}
 		few := c.s
-		few.rows = few.rows[:8000*few.dim]
+		few.rows = few.rows[:4000*few.dim]
 		// build builds s before and after, in this order in even rounds.
 		build := func(s set, round int) (x *before.Index, y *hnsw.Index, a, b time.Duration) {
 			for turn := range 2 {
@@ -393,10 +393,11 @@ func speed() {
 			}
 			return x, y, a, b
 		}
-		for round := range 20 {
+		for round := range 40 {
 			_, _, a, b := build(few, round)
-			ratios["build of 8,000 rows"] = append(ratios["build of 8,000 rows"], b.Seconds()/a.Seconds())
-			ratios["seconds"] = append(ratios["seconds"], a.Seconds())
+			ratios["build of 4,000 rows"] = append(ratios["build of 4,000 rows"], b.Seconds()/a.Seconds())
+			ratios["before"] = append(ratios["before"], a.Seconds())
+			ratios["after"] = append(ratios["after"], b.Seconds())
 		}
 		x, _, _, _ := build(c.s, 0)
 		var file bytes.Buffer
@@ -415,9 +416,9 @@ func speed() {
 				ratios[name] = append(ratios[name], c.s.turns(of(y), ofOld(x), ef, 4+60/ef))
 			}
 		}
-		slices.Sort(ratios["seconds"])
-		fmt.Printf("%s\ta build of 8,000 rows took %.2f s before, the median of 20\n", c.name, ratios["seconds"][10])
-		for _, name := range []string{"build of 8,000 rows", "search at ef 10", "search at ef 100"} {
+		a, b := slices.Min(ratios["before"]), slices.Min(ratios["after"])
+		fmt.Printf("%s\tthe fastest build of 4,000 rows took %.3f s before and %.3f s after, %.3f\n", c.name, a, b, b/a)
+		for _, name := range []string{"build of 4,000 rows", "search at ef 10", "search at ef 100"} {
 			summary(c.name+"\t"+name, ratios[name])
 		}
 	}

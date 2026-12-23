@@ -1,0 +1,1 @@
+one bit changed, 1,500 times each: View opened 978, ReadMutable 0
