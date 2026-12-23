@@ -32,3 +32,18 @@ for r in 1 2 3; do
 		echo "$r $lib done" >>"$out"
 	done
 done
+# Filters that take long, a kill after a Put of 20,000 documents, and the
+# memory of a store in use, opened after that kill and after a Close.
+for r in 1 2 3; do
+	grep -q "^$r more done" "$out" && continue
+	sed -i "/^$r more /d" "$out"
+	rm -rf "$work/db" "$work/killed"
+	run "$r more filters" -step filters -dir "$work/db"
+	rm -rf "$work/db"
+	run "$r more put 20,000 at a time" -step put -dir "$work/killed" -batch 20000 -kill
+	run "$r more open after a kill" -step search -dir "$work/killed" -queries 10
+	run "$r more in use after a kill" -step memory -dir "$work/killed"
+	run "$r more in use after a Close" -step memory -dir "$work/killed"
+	rm -rf "$work/killed"
+	echo "$r more done" >>"$out"
+done

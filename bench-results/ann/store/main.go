@@ -148,7 +148,7 @@ func times(d []time.Duration) string {
 
 func main() {
 	lib := flag.String("lib", "store", "store or chromem")
-	step := flag.String("step", "", "put, search or both, of reads beside writes")
+	step := flag.String("step", "", "put, search, both, of reads beside writes, filters or memory")
 	data := flag.String("data", "", "directory of docs.py")
 	dir := flag.String("dir", "", "directory of the documents")
 	batch := flag.Int("batch", 1000, "documents per put")
@@ -282,6 +282,74 @@ func main() {
 				say("%d documents replaced\t%s", len(puts), times(puts))
 			}
 		}
+		check(d.close())
+	case "memory":
+		// Nothing but the store and the queries is in memory.
+		d, q := open(*dir), matrix(filepath.Join(*data, "q.f32"))
+		heap, rss := memory()
+		say("open: heap %.0f MB, resident %.0f MB", heap, rss)
+		for i := range 12_000 { // with a save among them
+			v := q[i%1000*dim:][:dim]
+			check(d.put([]doc{{fmt.Sprintf("complaint-%06d", i), strings.Repeat("a", 500), nil, v}}))
+			for range 3 {
+				_, err := d.search(v, 10, nil)
+				check(err)
+			}
+		}
+		heap, rss = memory()
+		say("12000 documents replaced, 36000 searches: heap %.0f MB, resident %.0f MB", heap, rss)
+		check(d.close())
+	case "filters":
+		docs, q := load(*data), matrix(filepath.Join(*data, "q.f32"))
+		r := rand.New(rand.NewPCG(1, 1))
+		for _, d := range docs {
+			a, b := r.IntN(10) < 6, r.IntN(10) < 7
+			for name, has := range map[string]bool{"six": a, "seven": b, "both": a && b} {
+				if has {
+					d.Fields[name] = ""
+				}
+			}
+		}
+		// For each of ten queries a field of the 30,000 documents farthest from it.
+		for i := range 10 {
+			scores := make([]float32, len(docs))
+			for j, d := range docs {
+				scores[j] = vec.Dot32(q[i*dim:][:dim], d.Vector)
+			}
+			limit := slices.Sorted(slices.Values(scores))[30_000]
+			for j, d := range docs {
+				if scores[j] < limit {
+					d.Fields[fmt.Sprint("far from ", i)] = ""
+				}
+			}
+		}
+		d := open(*dir)
+		for part := range slices.Chunk(docs, *batch) {
+			check(d.put(part))
+		}
+		measure := func(name string, which func(i int) (query int, where map[string]string)) {
+			took := make([]time.Duration, *queries)
+			for i := range took {
+				n, where := which(i)
+				t := time.Now()
+				hits, err := d.search(q[n*dim:][:dim], 10, where)
+				took[i] = time.Since(t)
+				check(err)
+				if len(hits) != 10 {
+					panic(len(hits))
+				}
+			}
+			say("%s\t%s", name, times(took))
+		}
+		measure("the 30,000 documents farthest from the query", func(i int) (int, map[string]string) {
+			return i % 10, map[string]string{fmt.Sprint("far from ", i%10): ""}
+		})
+		measure("two fields, of 60,000 and 70,000 documents", func(i int) (int, map[string]string) {
+			return i, map[string]string{"six": "", "seven": ""}
+		})
+		measure("one field, of the documents with both", func(i int) (int, map[string]string) {
+			return i, map[string]string{"both": ""}
+		})
 		check(d.close())
 	}
 }
