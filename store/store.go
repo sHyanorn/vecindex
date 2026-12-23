@@ -1,0 +1,447 @@
+// Package store keeps documents on disk and finds those whose vectors are
+// nearest to a query, all of them or those with given fields:
+//
+//	s, err := store.Open("data", 384, hnsw.Cosine)
+//	...
+//	defer s.Close()
+//	err = s.Put(store.Doc{ID: "faq-12", Text: text, Fields: map[string]string{"customer": "a"}, Vector: v})
+//	hits, err := s.Search(q, 10, map[string]string{"customer": "a"})
+//
+// The caller makes the vectors, those of the documents and of the queries
+// with the same model.
+//
+// A write that returned nil is there after the process is killed at any
+// moment, and one that did not is there whole or not at all. The store saves
+// itself in the background.
+//
+// Texts and vectors are held in memory. A directory belongs to one process at
+// a time. To back it up, close the store and copy the directory: Open may
+// refuse a copy made while the store is open.
+package store
+
+import (
+	"errors"
+	"fmt"
+	"iter"
+	"maps"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
+
+	"github.com/sHyanorn/vecindex/hnsw"
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+// Doc is a document. The store copies its fields and its vector.
+type Doc struct {
+	ID     string            // not empty
+	Text   string            // may be empty
+	Fields map[string]string // what Search and All filter by
+	Vector []float32         // finite values, and by hnsw.Cosine not all zero
+}
+
+// Hit is a document that a search found. By hnsw.Cosine its Score is the
+// cosine with the query, by hnsw.InnerProduct the inner product, and by
+// hnsw.L2 minus the squared distance: a higher one is always better.
+type Hit struct {
+	ID     string
+	Text   string
+	Fields map[string]string
+	Score  float64
+}
+
+// Store holds the documents of a directory. Its methods may be called from any
+// number of goroutines at once.
+type Store struct {
+	dir    string
+	dim    int
+	metric hnsw.Metric
+	index  *hnsw.Mutable
+	ef     atomic.Int64
+	hidden atomic.Int32 // a label that is in the index and not yet in the maps, or -1
+	lock   *os.File
+
+	wmu     sync.Mutex // held by a write, and guards these
+	log     *os.File   // log.N, where writes go
+	n       int        // N
+	logged  int        // writes since the last save began
+	next    int32      // the next label to try
+	err     error      // why no more writes are taken
+	saving  bool
+	saved   *sync.Cond // on wmu, when saving ends
+	saveErr error      // of the last save
+
+	// gate is read-held by a whole search, and held while a document that a
+	// search may have found is taken out. It is taken before mu.
+	gate sync.RWMutex
+	// mu guards the maps. They are nil once the store is closed.
+	mu     sync.RWMutex
+	ids    map[string]*entry
+	labels map[int32]*entry
+	lists  map[field][]int32 // increasing labels
+}
+
+// entry is a document without its vector, which the index has under label. It
+// never changes.
+type entry struct {
+	Doc
+	label int32
+}
+
+// field is what the documents of a list have in common. The zero field is that
+// of the list of all documents.
+type field struct {
+	name, value string
+	set         bool
+}
+
+func fields(m map[string]string) []field {
+	var fs []field
+	for name, value := range m {
+		fs = append(fs, field{name, value, true})
+	}
+	return fs
+}
+
+const links = 16 // hnsw.Config.M
+
+var saveEvery = 1000 // writes at least, fewer in tests
+
+var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
+
+// Open opens the store in dir and makes it if there is none. It takes vectors
+// of dim values and ranks them by metric: hnsw.Cosine for the embeddings of
+// most text models. It is an error if the store has another dim or metric, if
+// it is open already, in this process or another, and if a file is damaged.
+// After a kill Open replays the writes since the last save.
+func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
+	if dim < 1 || metric > hnsw.Cosine {
+		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	lock, err := openLock(filepath.Join(dir, "lock"))
+	if err != nil {
+		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
+	}
+	s := &Store{dir: dir, dim: dim, metric: metric, lock: lock,
+		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
+	s.saved = sync.NewCond(&s.wmu)
+	s.ef.Store(200)
+	s.hidden.Store(-1)
+	if err := s.load(); err != nil {
+		s.log.Close()
+		lock.Close()
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	return s, nil
+}
+
+// Close waits for a save under way, makes one if more than a hundredth of the
+// documents were written since the last, and closes the files. It returns the
+// error of the last save, if that failed: the log has the writes all the same.
+// A closed store takes no writes or searches and holds no documents. Closing
+// it again does nothing.
+func (s *Store) Close() error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	if s.err == errClosed {
+		return nil
+	}
+	ok := s.err == nil
+	s.err = errClosed
+	for s.saving {
+		s.saved.Wait()
+	}
+	if ok && s.logged > len(s.ids)/100 {
+		s.save()
+	}
+	for s.saving {
+		s.saved.Wait()
+	}
+	s.gate.Lock()
+	defer s.gate.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ids, s.labels, s.lists = nil, nil, nil
+	return errors.Join(s.saveErr, s.log.Close(), s.lock.Close())
+}
+
+// Put writes documents, each in place of the one with its ID, if there is one.
+// They are on the disk when it returns, after one sync for all of them. An
+// error that names a document means that none was written: an empty ID or one
+// given twice, or a vector that the store does not take. Searches find the
+// documents one after the other, and of a document either the old one or the
+// new one. A Put holds a copy of all its documents in memory and other writes
+// wait for it, so put a few thousand at a time.
+func (s *Store) Put(docs ...Doc) error {
+	seen := make(map[string]bool, len(docs))
+	for i, d := range docs {
+		if d.ID == "" {
+			return fmt.Errorf("store: document %d of the Put has no ID", i)
+		}
+		if seen[d.ID] {
+			return fmt.Errorf("store: document %q is twice in one Put", d.ID)
+		}
+		seen[d.ID] = true
+		if err := s.check(d.Vector); err != nil {
+			return fmt.Errorf("store: document %q: %w", d.ID, err)
+		}
+	}
+	return s.write(record{Docs: docs})
+}
+
+// Delete removes the documents with these IDs, with one sync. An ID that the
+// store does not have is no error.
+func (s *Store) Delete(ids ...string) error {
+	return s.write(record{Deleted: ids})
+}
+
+// Get returns a copy of a document, and false if the store does not have it.
+func (s *Store) Get(id string) (Doc, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	e := s.ids[id]
+	if e == nil {
+		return Doc{}, false
+	}
+	d := e.Doc
+	d.Fields = maps.Clone(d.Fields)
+	d.Vector, _ = s.index.Vector(e.label) // a label in the maps is in the index
+	return d, true
+}
+
+// Search returns the k documents whose vectors are nearest to q, best first,
+// of those that have every field of where with the same value. A document
+// without the field does not match "". If where is nil or empty, all documents
+// count: a service that keeps several customers' documents must not forget it.
+//
+// The result is exact while few documents match, up to about 18,000 of 100,000
+// at the default ef, and in a store of up to 3,200 documents. Above that a
+// search can miss some of the nearest (SetEf). It returns fewer than k hits if
+// fewer documents match, and an error for k below 1 or a query that is no
+// vector of the store.
+func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, error) {
+	if err := s.check(q); err != nil {
+		return nil, fmt.Errorf("store: query: %w", err)
+	}
+	if k < 1 {
+		return nil, fmt.Errorf("store: a search for %d documents", k)
+	}
+	s.gate.RLock()
+	defer s.gate.RUnlock()
+	s.mu.RLock()
+	open, allowed := s.ids != nil, s.matching(where)
+	s.mu.RUnlock()
+	if !open {
+		return nil, errClosed
+	}
+	ef := max(int(s.ef.Load()), k)
+	var found []vec.Hit
+	if len(where) == 0 && len(allowed)/links > ef { // or SearchFiltered would score all
+		found = s.index.Search(q, k, ef, func(label int32) bool { return label == s.hidden.Load() })
+	} else {
+		found = s.index.SearchFiltered(q, k, ef, allowed)
+	}
+	hits := make([]Hit, len(found))
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for i, h := range found {
+		d := s.labels[h.ID].Doc
+		hits[i] = Hit{d.ID, d.Text, maps.Clone(d.Fields), h.Score}
+	}
+	return hits, nil
+}
+
+// All yields a copy of each document that matches where, as Search takes it,
+// in no particular order. It takes the IDs when the loop begins and reads each
+// document when it comes to it, so the loop may write to the store. A document
+// that is gone by then, or no longer matches, is left out.
+func (s *Store) All(where map[string]string) iter.Seq[Doc] {
+	return func(yield func(Doc) bool) {
+		s.mu.RLock()
+		var ids []string
+		for _, label := range s.matching(where) {
+			ids = append(ids, s.labels[label].ID)
+		}
+		s.mu.RUnlock()
+		for _, id := range ids {
+			d, ok := s.Get(id)
+			for name, value := range where {
+				v, has := d.Fields[name]
+				ok = ok && has && v == value
+			}
+			if ok && !yield(d) {
+				return
+			}
+		}
+	}
+}
+
+// Len returns the number of documents.
+func (s *Store) Len() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.ids)
+}
+
+// SetEf sets how many candidates a search keeps, 200 unless set. A larger ef
+// finds more of the nearest documents and takes longer. The store does not
+// save it.
+func (s *Store) SetEf(ef int) {
+	s.ef.Store(int64(ef))
+}
+
+// matching returns the labels of the documents that match where, in increasing
+// order. The caller holds mu, and does not change them.
+func (s *Store) matching(where map[string]string) []int32 {
+	if len(where) == 0 {
+		return s.lists[field{}]
+	}
+	var lists [][]int32
+	for _, f := range fields(where) {
+		lists = append(lists, s.lists[f])
+	}
+	slices.SortFunc(lists, func(a, b []int32) int { return len(a) - len(b) })
+	both := lists[0]
+	for _, list := range lists[1:] {
+		a, i := both, 0
+		both = nil
+		for _, label := range a {
+			for i < len(list) && list[i] < label {
+				i++
+			}
+			if i < len(list) && list[i] == label {
+				both = append(both, label)
+			}
+		}
+	}
+	return both
+}
+
+// check returns an error for a vector whose scores could be wrong or NaN.
+func (s *Store) check(v []float32) error {
+	if len(v) != s.dim {
+		return fmt.Errorf("a vector of %d values, the store takes %d", len(v), s.dim)
+	}
+	n := math.Sqrt(vec.Dot(v, v))
+	if !(n <= 1e18) {
+		return errors.New("a vector with a NaN, an infinite value or a length above 1e18")
+	}
+	if s.metric == hnsw.Cosine && n < 1e-18 {
+		return errors.New("a vector of zeros, which has no cosine")
+	}
+	return nil
+}
+
+// write logs a write, and then changes the index and the maps.
+func (s *Store) write(r record) error {
+	if len(r.Docs)+len(r.Deleted) == 0 {
+		return nil
+	}
+	b, err := encode(r)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	if s.err != nil {
+		return s.err
+	}
+	_, err = s.log.Write(b)
+	if err := errors.Join(err, s.log.Sync()); err != nil {
+		// What the log holds now is not known.
+		s.err = fmt.Errorf("store: the log failed, so no write is taken until the directory is opened again: %w", err)
+		return s.err
+	}
+	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
+		return s.err
+	}
+	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) {
+		s.save()
+	}
+	return nil
+}
+
+// apply changes the index and the maps. The caller holds wmu.
+func (s *Store) apply(docs []Doc, deleted []string) error {
+	s.logged += len(docs) + len(deleted)
+	for _, d := range docs {
+		for s.labels[s.next] != nil {
+			s.next = (s.next + 1) & math.MaxInt32
+		}
+		e := &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}
+		if n := s.index.Cap(); s.index.Len()+s.index.Deleted() == n {
+			if err := s.index.Grow(n + n/4); err != nil {
+				return err
+			}
+		}
+		s.hidden.Store(e.label)
+		if err := s.index.Insert(e.label, d.Vector); err != nil {
+			return err
+		}
+		if err := s.swap(s.ids[d.ID], e); err != nil {
+			return err
+		}
+	}
+	for _, id := range deleted {
+		if err := s.swap(s.ids[id], nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// swap takes old out and puts e in for all searches at once. Either may be nil.
+func (s *Store) swap(old, e *entry) error {
+	if old != nil {
+		// A search under way may have the label of old: wait for it. A search
+		// that begins now waits too.
+		s.gate.Lock()
+	}
+	s.mu.Lock()
+	if old != nil {
+		delete(s.ids, old.ID)
+		delete(s.labels, old.label)
+		for _, f := range append(fields(old.Fields), field{}) {
+			i, _ := slices.BinarySearch(s.lists[f], old.label)
+			if s.lists[f] = slices.Delete(s.lists[f], i, i+1); len(s.lists[f]) == 0 {
+				delete(s.lists, f)
+			}
+		}
+	}
+	if e != nil {
+		s.link(e)
+	}
+	s.mu.Unlock()
+	s.hidden.Store(-1)
+	if old == nil {
+		return nil
+	}
+	err := s.index.Delete(old.label)
+	s.gate.Unlock()
+	// Searches go on during a repair, so it is not left to Delete.
+	if n := s.index.Deleted(); n > 0 && n >= s.index.Len()/9 {
+		s.index.Repair()
+	}
+	return err
+}
+
+// link puts e into the maps. The caller holds mu.
+func (s *Store) link(e *entry) {
+	s.ids[e.ID], s.labels[e.label] = e, e
+	for _, f := range append(fields(e.Fields), field{}) {
+		list := s.lists[f]
+		if n := len(list); n > 0 && list[n-1] > e.label { // once the labels have wrapped around
+			i, _ := slices.BinarySearch(list, e.label)
+			list = slices.Clone(list) // a search may read it
+			s.lists[f] = slices.Insert(list, i, e.label)
+		} else {
+			s.lists[f] = append(list, e.label)
+		}
+	}
+}
