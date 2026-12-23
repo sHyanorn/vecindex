@@ -464,6 +464,56 @@ func chain() {
 	}
 }
 
+// filter searches rows of which each is there twice, with a filter that takes
+// one of the two, and the rows alone without one, and counts the distances.
+func filter(name string, s set) {
+	n := int32(s.n())
+	kth, best := s.truth(hnsw.L2)
+	alone := must(hnsw.Build(s.rows, s.dim, config(hnsw.L2, 4)))
+	s.rows = append(slices.Clone(s.rows), s.rows...) // row i also as row n+i
+	x := must(before.Build(s.rows, s.dim, old(config(hnsw.L2, 4))))
+	y := must(hnsw.Build(s.rows, s.dim, config(hnsw.L2, 4)))
+	calls := 0
+	// SearchFunc by the index's metric goes through the graph as Search does.
+	counted := func(q []float32) func(int32) float32 {
+		return func(i int32) float32 { calls++; return vec.L2Sq32(q, s.row(int(i))) }
+	}
+	after := func(x *hnsw.Index, skip func(int32) bool) search {
+		return func(q []float32, k, ef int) (ids []int32) {
+			for _, h := range x.SearchFunc(counted(q), ef, skip)[:k] {
+				ids = append(ids, h.ID)
+			}
+			return ids
+		}
+	}
+	report := func(name string, find search) {
+		calls = 0
+		s.count(name, hnsw.L2, kth, best, find, 100)
+		fmt.Printf("%s\tef 100\t%d distances a query\n", name, calls/s.nq())
+	}
+	report(name+"\twithout copies, no filter", after(alone, nil))
+	for _, f := range []struct {
+		name string
+		skip func(int32) bool
+	}{{"the first", func(i int32) bool { return i >= n }}, {"the second", func(i int32) bool { return i < n }}} {
+		name := fmt.Sprintf("%s\ta filter that takes %s of each two", name, f.name)
+		report(name+"\tbefore", func(q []float32, k, ef int) (ids []int32) {
+			for _, h := range x.SearchFunc(counted(q), ef, f.skip)[:k] {
+				ids = append(ids, h.ID)
+			}
+			return ids
+		})
+		report(name+"\tafter", after(y, f.skip))
+		var ratios []float64
+		for range 12 {
+			ratios = append(ratios, s.turns(
+				func(q []float32, k, ef int) []int32 { y.Search(q, k, ef, f.skip); return nil },
+				func(q []float32, k, ef int) []int32 { x.Search(q, k, ef, f.skip); return nil }, 100, 4))
+		}
+		summary(name+"\tsearch at ef 100", ratios)
+	}
+}
+
 // back hands an index from the code after to the one before, which inserts,
 // deletes and repairs, and back again after each step.
 func back() {
@@ -619,6 +669,16 @@ func main() {
 		speed()
 	case "chain":
 		chain()
+	case "filter":
+		filter("rows around centers", synthetic(1, 0, ""))
+		r, s := rand.New(rand.NewSource(1)), set{dim: 32, near: 1e-6}
+		for range 20000 * s.dim {
+			s.rows = append(s.rows, float32(r.NormFloat64()))
+		}
+		for range 500 * s.dim {
+			s.queries = append(s.queries, float32(r.NormFloat64()))
+		}
+		filter("random rows", s)
 	case "back":
 		back()
 	case "fixture":

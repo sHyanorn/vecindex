@@ -1,6 +1,6 @@
 # Equal rows (D036)
 
-What rows held many times do to an index, with v0.9.0 (7ea610f, "before") and with chains of copies (fb99db6, "after"), beside the same rows without their copies and hnswlib 0.8.0. All at M 16 and efConstruction 200, built on 4 goroutines or threads, k 10. A hit is right if it scores as well as the tenth best row, less 1e-6, so any copy counts. "None" is the number of queries without a right hit, and "lost" the rows that no search returns, as `Reachable` counts them.
+What rows held many times do to an index, with v0.9.0 (7ea610f, "before") and with chains of copies (fb99db6, "after"), beside the same rows without their copies and hnswlib 0.8.0. `filter.txt` and `chain.txt` are of fbf7e08, whose searches with a filter are faster. Without one they return the same hits, by `Cosine` but for roundings. All at M 16 and efConstruction 200, built on 4 goroutines or threads, k 10. A hit is right if it scores as well as the tenth best row, less 1e-6, so any copy counts. "None" is the number of queries without a right hit, and "lost" the rows that no search returns, as `Reachable` counts them.
 
 Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 15 GB, Linux 6.18.44-fc-v5705, go1.27.5. Counts from builds on 4 goroutines differ by a few hits from run to run. hnswlib's differ by much more, with the order in which its 4 threads insert: for 300 copies at `ef` 100, three runs gave 45, 139 and 166 queries without a right hit, and for the complaints four runs gave 9,718 to 9,918 right.
 
@@ -51,7 +51,7 @@ Before, 1,906 rows are lost, and none after.
 
 ## An index of before
 
-The complaints built before into a `Mutable`, saved and opened after: 1,916 rows lost, 9,604 / 21 at `ef` 100. `Repair`, which finds equal rows side by side, inserts all 50,000 rows into a new graph in 18.8 s: 0 lost, 9,918 / 0. The first insert after a load of that index, which makes the table that finds equal rows, takes 41 ms, and the second 0.0 ms (`mend.txt`).
+The complaints built before into a `Mutable`, saved and opened after: 1,916 rows lost, 9,604 / 21 at `ef` 100. `Repair`, which finds equal rows side by side, inserts all 50,000 rows into a new graph in 18.8 s: 0 lost, 9,918 / 0. The first insert after a load of that index, which makes the table that finds equal rows, takes 41 ms, and the second 1.7 ms (`mend.txt`).
 
 ## Rows nearly equal
 
@@ -107,16 +107,27 @@ A row held 100,000 times among 20,000, searched for itself at `ef` 100, the best
 
 | Search | Time |
 |---|---|
-| without the copies, k 10 | 29 µs |
-| k 10 | 49 µs |
-| without the copies, k 1000 | 520 µs |
-| k 1000 | 988 µs |
-| k 10, a filter that takes the other rows only | 1.3 ms |
-| k 10, a filter that takes the last copy and the other rows | 1.2 ms |
-| k 1000, a filter that takes the last copy and the other rows | 1.8 ms |
-| k 10, a filter that takes the last copy and nothing else | 7.8 ms |
+| without the copies, k 10 | 17 µs |
+| k 10 | 28 µs |
+| without the copies, k 1000 | 0.35 ms |
+| k 1000 | 0.76 ms |
+| k 10, a filter that takes the other rows only | 0.91 ms |
+| k 10, a filter that takes the last copy and the other rows | 0.94 ms |
+| k 1000, a filter that takes the last copy and the other rows | 1.4 ms |
+| k 10, a filter that takes the last copy and nothing else | 5.2 ms |
 
-The build of these 120,000 rows on one goroutine took 2.47 s.
+The last one goes through every row, since a search goes on until it has `ef` results. The build of these 120,000 rows on one goroutine took 1.74 s.
+
+## A filter that takes copies
+
+20,000 rows of which each is there twice, and a filter that takes one of the two, as where two customers store the same documents: 500 queries at `ef` 100 by L2. A node whose own row the filter leaves out counts toward `ef` if the filter takes one of its copies. Up to d44a563 it did not, and the search went on far past the best rows (`filter.txt`, and `filter-d44a563.txt` with d44a563 as "before"). Distances computed for a query / right of 5,000:
+
+| Rows | The filter takes | before | at d44a563 | after | without copies | Time after / before |
+|---|---|---|---|---|---|---|
+| around centers, 64 values | the first | 845 / 5,000 | 569 / 4,999 | 569 / 4,999 | 549 / 4,999 | 0.61 |
+| around centers, 64 values | the second | 845 / 5,000 | 7,770 / 5,000 | 757 / 4,999 | 549 / 4,999 | 0.80 |
+| random, 32 values | the first | 2,534 / 4,917 | 2,050 / 4,882 | 2,050 / 4,881 | 2,061 / 4,893 | 0.70 |
+| random, 32 values | the second | 2,535 / 4,917 | 14,819 / 5,000 | 2,353 / 4,881 | 2,061 / 4,893 | 0.78 |
 
 ## One bit changed
 
@@ -127,6 +138,6 @@ Of 1,500 copies of a file of 2,000 rows with one bit changed at random, `View` o
 On 2026-12-23. `complaints.py` names the files that DIR holds, and the versions it ran with. `before` and `after`, which `prepare.sh` checks out, are not committed.
 
 ```bash
-bench-results/ann/copies/prepare.sh 7ea610f fb99db6
+bench-results/ann/copies/prepare.sh 7ea610f fb99db6 # fbf7e08 for filter.txt and chain.txt
 bench-results/ann/copies/run.sh DIR
 ```
