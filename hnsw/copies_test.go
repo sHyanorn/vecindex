@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -556,6 +557,25 @@ func TestOneNodeOnATopLayer(t *testing.T) {
 	}
 }
 
+// Two equal rows deleted, of which the second took the place of the first:
+// the table still holds their node, so Repair takes it out and a row inserted
+// afterwards starts anew.
+func TestDeleteAllCopies(t *testing.T) {
+	m, err := NewMutable(2, 4, copiesCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := []float32{1, 2}
+	err = errors.Join(m.Insert(0, []float32{3, 4}), m.Insert(1, row), m.Insert(2, row), m.Delete(1), m.Delete(2))
+	m.Repair()
+	if err := errors.Join(err, m.Check(), m.Insert(3, row), m.Check()); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Search(row, 4, 4, nil); len(got) != 2 || got[0].ID != 0 || got[1].ID != 3 {
+		t.Fatalf("a search returns %v, want the labels 0 and 3", got)
+	}
+}
+
 // A repair that loses the entry point takes another node for it, not a copy,
 // also where a copy lies in a lower slot and on the same top layer.
 func TestRepairEntryPointIsNoCopy(t *testing.T) {
@@ -736,6 +756,60 @@ func TestCheckCatchesChains(t *testing.T) {
 		if err := m.Check(); err != errCopies {
 			t.Errorf("%s: Check returns %v", name, err)
 		}
+	}
+}
+
+// The insert of a row's first copy, parked while it changes the list of the
+// row's node: a search returns only once the insert has gone on, and then no
+// label twice.
+func TestSearchWaitsForAChain(t *testing.T) {
+	data := hashVectors(20, copyDim)
+	m, err := NewMutable(copyDim, 21, copiesCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for l := range int32(20) {
+		if err := m.Insert(l, data[l*copyDim:][:copyDim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	m.x.midWrite = func(int32, int) {
+		close(parked)
+		<-release
+	}
+	node := int32(slices.IndexFunc(m.x.levels, func(l uint8) bool { return l >= m.x.levels[20] }))
+	row := data[node*copyDim:][:copyDim]
+	go func() { inserted <- m.Insert(20, row) }()
+	select {
+	case <-parked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the insert has not begun to change the list after 5 s")
+	}
+	found := make(chan []vec.Hit, 1)
+	go func() { found <- m.Search(row, 21, 21, nil) }()
+	var hits []vec.Hit
+	select {
+	case hits = <-found:
+		t.Error("a search returned while the insert was changing the list")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	if err := <-inserted; err != nil {
+		t.Fatal(err)
+	}
+	if hits == nil {
+		hits = <-found
+	}
+	seen := map[int32]bool{}
+	for _, h := range hits {
+		if seen[h.ID] {
+			t.Errorf("label %d returned twice", h.ID)
+		}
+		seen[h.ID] = true
+	}
+	if len(hits) != 21 {
+		t.Errorf("a search returns %d of the 21 labels", len(hits))
 	}
 }
 

@@ -95,7 +95,7 @@ type Index struct {
 	pool sync.Pool // *searcher
 	mut  mutation
 
-	midWrite func(e int32, layer int) // called by connect between its first increment of e's version and its writes, for the tests that park an insert there
+	midWrite func(e int32, layer int) // called by connect between its first increment of e's version and its writes and by chain amid its writes, for the tests that park an insert there
 	midRead  func(i int32, layer int) // called by a search between reading i's version and copying its list, for the test that parks one there
 	linked   func(e int32, layer int) // called by insert after it links node e to the new node on layer, for the test that parks an insert there
 }
