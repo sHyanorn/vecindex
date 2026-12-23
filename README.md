@@ -5,25 +5,60 @@
 
 vecindex finds the vectors nearest to a query inside a Go program, without a server. It builds an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 vectors and searches it by cosine, inner product, Euclidean distance or a distance you compute. It uses no cgo, and its one dependency is `golang.org/x/sys`.
 
+Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, over rows under int32 labels.
+
 - **Speed.** One thread answers 0.76 to 1.11 times as many queries per second as hnswlib at the same recall ([numbers](#speed-and-recall)).
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
-- **Files.** You save an index and load it without building it again, or search it in a mapped file.
+- **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
 - **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
 
-Take it if your program is in Go and its vectors fit on one machine. If comparing the query with every row is fast enough, do that: it is exact, and `vec.Dot32Rows` does it. If you need a server, replicas or queries over other fields, take a vector database.
+Take it if your program is in Go and its vectors fit on one machine. If comparing the query with every row is fast enough, do that: it is exact, and `vec.Dot32Rows` does it. If you need a server, replicas or filters by range, take a vector database.
 
 ## Install
 
 v0.9.0 and later need Go 1.26 or later, earlier versions Go 1.27.3.
 
 ```bash
-go get github.com/sHyanorn/vecindex/hnsw@latest
+go get github.com/sHyanorn/vecindex@latest
 ```
 
-The examples on this page need v0.9.0 or later, or the main branch: `go get github.com/sHyanorn/vecindex/hnsw@main`.
+`store` needs v0.11.0 or later, the other examples on this page v0.9.0, or the main branch: `go get github.com/sHyanorn/vecindex@main`.
 
-## Build and search
+## Search documents
+
+```go
+s, err := store.Open("data", 2, hnsw.Cosine) // a directory, for vectors of 2 values
+if err != nil {
+	log.Fatal(err)
+}
+defer s.Close()
+err = s.Put(
+	store.Doc{ID: "faq-1", Text: "How to pay", Fields: map[string]string{"customer": "a"}, Vector: []float32{2, 0}},
+	store.Doc{ID: "faq-2", Text: "Where to pay", Fields: map[string]string{"customer": "a"}, Vector: []float32{0.8, 0.6}},
+	store.Doc{ID: "faq-3", Text: "Who pays", Fields: map[string]string{"customer": "b"}, Vector: []float32{2, 1}},
+)
+if err != nil {
+	log.Fatal(err)
+}
+hits, err := s.Search([]float32{2, 1}, 10, map[string]string{"customer": "a"}) // nil searches all documents
+if err != nil {
+	log.Fatal(err)
+}
+for _, h := range hits {
+	fmt.Printf("%s, cosine %.2f: %s\n", h.ID, h.Score, h.Text)
+}
+// faq-2, cosine 0.98: Where to pay
+// faq-1, cosine 0.89: How to pay
+```
+
+- You make the vectors with an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
+- `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
+- A write that returned nil is there after a kill. The store saves itself in the background.
+- On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 5 s, `store` in 70 to 83 s ([record](bench-results/ann/store)).
+- [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
+
+## Build and search an index
 
 ```go
 data := []float32{ // node i is row i
@@ -85,36 +120,13 @@ A higher score is better under each metric.
 
 ## Inserts and deletes
 
-An `Index` never changes. A `Mutable` takes inserts and deletes under labels you choose.
-
-```go
-rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
-m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Cosine})
-if err != nil {
-	log.Fatal(err)
-}
-for i := range 4 {
-	if err := m.Insert(int32(10+i), rows[2*i:2*i+2]); err != nil {
-		log.Fatal(err)
-	}
-}
-if err := m.Delete(11); err != nil {
-	log.Fatal(err)
-}
-for _, h := range m.Search(q, 2, 100, nil) {
-	fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
-}
-fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
-// label 10, cosine 0.89
-// label 12, cosine 0.45
-// 3 live, 0 deleted, 8 slots
-```
+An `Index` never changes. A `Mutable` takes inserts and deletes under labels you choose ([example](docs/REFERENCE.md#mutable)).
 
 - A `Mutable` copies each row. Labels are int32.
 - `NewMutable` allocates all its slots at once. An insert into a full index is an error, and `Grow` adds slots.
-- `NewMutableFrom` turns a built index into a `Mutable`. For 100,000 rows of 100 values that took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s.
+- `NewMutableFrom` turns a built index into a `Mutable`, in about 0.1 s for 100,000 rows of 100 values, where an `Insert` per row took 53 to 70 s.
 - Searches run during inserts. Writes run one at a time.
-- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and all writes wait for it: 1.0 to 1.2 s with `Workers: 4` and 3.4 to 3.8 s with one, on 100,000 rows of 384 values ([record](bench-results/ann/mutable-load)). Searches go on meanwhile.
+- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes wait for it: 1.0 to 1.2 s with `Workers: 4` on 100,000 rows of 384 values ([record](bench-results/ann/mutable-load)). Searches go on.
 
 [The reference](docs/REFERENCE.md#mutable) lists every method and says who waits for whom.
 
@@ -125,23 +137,10 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 | `Index` | `WriteAligned` | `View` | the graph; you keep the rows |
 | `Mutable` | `WriteTo` | `ReadMutable` | the graph and the rows |
 
-- `View` searches the file's bytes in place, so a mapped file is not read into the heap. It returns an error if the rows are not the ones the graph was built over. It has no checksum of the graph itself, and [most changed bits](docs/REFERENCE.md#files) go unseen. Keep a checksum of the file yourself if it is copied or stored where it can be damaged.
+- `View` searches the file's bytes in place, so a mapped file is not read into the heap. It returns an error if the rows are not the ones the graph was built over. [Most changed bits](docs/REFERENCE.md#files) of the graph go unseen, so keep a checksum of a file that can be damaged.
 - `ReadMutable` returns an error if the file was cut, extended or changed in any byte.
 - Never save over the old file: a crash partway loses both. Write a temporary file, sync it, and rename it over the old one, as `save` in [example_test.go](hnsw/example_test.go) does.
-- A crash loses the writes after the last save, unless you log them.
-
-## A service to copy
-
-[examples/service](examples/service/main.go) puts a `Mutable` behind HTTP. It adds string IDs, a text for each document and a filter by customer. It logs each write before it confirms it, so a killed process comes back with every confirmed write. You can run it without cloning this repository:
-
-```bash
-go run github.com/sHyanorn/vecindex/examples/service@latest -dir . -dim 3
-curl localhost:8080/write -d '{"id": "a", "customer": "acme", "text": "red shoes", "vector": [1, 2, 3]}'
-curl localhost:8080/search -d '{"customer": "acme", "vector": [1, 2, 2], "k": 10}'
-curl localhost:8080/read -d '{"id": "a"}'
-```
-
-`text` and `/read` need v0.10.0 or later. The vector of a text comes from an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values, as many as a new index takes without `-dim`.
+- A crash loses the writes after the last save, unless you log them, as `store` does.
 
 ## Speed and recall
 
@@ -155,9 +154,9 @@ Queries per second on one thread, vecindex / hnswlib v0.9.0, and their ratio:
 
 The machine is a laptop with an Intel Core Ultra 7 256V, under WSL 2. hnswlib is called from Python and its times include the calls, one per query, or one for all queries where that was faster: 4137. vecindex is v0.4.0. In nytimes 40,793 rows are copies of others, so its row does not describe v0.10.0, which [finds more](bench-results/ann/copies/README.md#nytimes) at the same `ef`. [BENCHMARKS.md](docs/BENCHMARKS.md) has the protocol, every point, the curves, and faiss and coder/hnsw.
 
-Recall@10 on FiQA's 57,638 documents (BGE-base-en-v1.5) is 0.9265 at `ef` 40 and 0.9921 at `ef` 200, measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0.
-
 ## Limits
+
+Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 
 - `Search` and `SearchFiltered` panic if the query's length is not the index's `Dim()`. Check vectors from your clients first.
 - `SearchFiltered` panics if the allowed IDs are not increasing.
@@ -167,12 +166,10 @@ Recall@10 on FiQA's 57,638 documents (BGE-base-en-v1.5) is 0.9265 at `ef` 40 and
 - Some rows are never found, because pruning can remove every link to a node: a few in 10,000 in most sets, many of a large group of [nearly equal rows](docs/REFERENCE.md#equal-rows), and by `InnerProduct` many rows much shorter than the others. `Reachable` and `Unreachable` [count them](docs/REFERENCE.md#rows-never-found).
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
-- `Index.WriteTo` and `Read` are an older format for inner product only. `Read` does not check that the rows are the right ones.
-- v0.8.0 and earlier refuse the files of `Cosine` and `L2` indexes.
 
 ## Links
 
 - [Reference](docs/REFERENCE.md): every method, file formats, concurrency, memory and measured costs
-- Go documentation of the last release: [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex/vec)
+- Go documentation of the last release: [store](https://pkg.go.dev/github.com/sHyanorn/vecindex/store), [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex/vec)
 - [Changelog](CHANGELOG.md), [benchmarks](docs/BENCHMARKS.md), [design decisions](docs/DECISIONS.md)
 - [License](LICENSE)

@@ -2,6 +2,7 @@
 
 What each type and method of vecindex does beyond the signature: rules, waits, costs, file formats and measured limits. The doc comments hold each function's contract: [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/vec). [DECISIONS.md](DECISIONS.md) holds the reasons, under the D numbers given here.
 
+- [Store](#store)
 - [Metrics](#metrics)
 - [Equal rows](#equal-rows)
 - [Rows never found](#rows-never-found)
@@ -13,9 +14,70 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
+**New in v0.11.0:** package [store](#store). `WriteTo` of `Mutable` no longer copies the rows.
+
 **New in v0.10.0:** [equal rows](#equal-rows) cost nothing in recall and are all found; `Reachable` and `Unreachable` count the rows that no search returns.
 
 **New in v0.9.0:** `Config.Metric` with `L2` and `Cosine`; `NewMutableFrom` and `ReadMutable`; `WriteTo`, `Grow`, `Vector`, `Labels`, `Dim` and `Metric` of `Mutable`; `Dim` and `Metric` of `Index`; `Normalize`, `L2Sq32` and `L2Sq32Rows` of `vec`. v0.8.0 and earlier need Go 1.27.3.
+
+## Store
+
+Package `store` keeps documents in a directory: a string ID, a text, fields and a vector each (D039). It holds a `Mutable` with `M` 16 and efConstruction 200. The README has [an example](../README.md#search-documents).
+
+- `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged and if a later version of vecindex wrote it.
+- `Put(docs...)` writes documents, each in place of the one with its ID. All of one call are on the disk after one sync, or none. An empty ID, an ID given twice and a vector that the store does not take are errors that name the document, and nothing is written. The store copies the fields and the vector.
+- `Delete(ids...)` removes documents, with one sync. An ID that the store does not have is no error.
+- `Get(id)` returns a copy of a document, and false if there is none.
+- `Search(q, k, where)` returns the k best of the documents that have every field of `where` with the same value. A document without the field does not match `""`. If `where` is nil or empty, all documents count. **A service that keeps several customers' documents must pass the customer in each search.** A misspelt field name matches nothing and is no error.
+- `All(where)` yields a copy of each document that matches, in no particular order. It takes the IDs when the loop begins and reads each document when it comes to it. So the loop may write, and it leaves out what is gone or no longer matches. That is the way to delete by a field and to put all documents again with the vectors of another model.
+- `SetEf(ef)` sets `ef` for the searches after it, 200 unless set. The store does not save it.
+- `Len()` returns the number of documents.
+- `Close()` waits for a save under way, makes one if more than a hundredth of the documents were written since the last, and closes the files. Later writes and searches return an error that `errors.Is` finds to be `os.ErrClosed`, `Get` and `All` return nothing, and another `Close` does nothing.
+
+By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product and by `L2` minus the squared distance. Vectors, also of queries, with a NaN, an infinite value or a length above 1e18 are errors, and by `Cosine` so are those of zeros.
+
+### What a search finds
+
+- **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200.
+- **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them ([store](../bench-results/ann/store)).
+- **The slowest searches** have a filter that takes more than the limit, all far from the query: 60 to 75 ms where the filter took the 30,000 documents of 100,000 that were the farthest. A `Put` that replaces a document waits for them, and searches behind it.
+- Each value of each field has a list of its documents, in memory. A `Put` appends to one list per field. A search with several fields intersects their lists: 0.3 ms for lists of 60,000 and 70,000.
+
+### Writes, saves and files
+
+| File | Holds |
+|---|---|
+| `log.N` | the writes since `save`, a record for each `Put` or `Delete`, synced before it returns |
+| `save` | the documents and the index as they were when `log.N` began |
+| `lock` | nothing; the process that has the store open locks it |
+
+- **A save** starts after 1,000 writes since the last, or after a tenth as many as there are documents if that is more. It starts `log.N+1`, writes a new `save` in the background, renames it over the old one and removes `log.N`. A document put or an ID deleted is a write.
+- **After a kill** at any moment `Open` reads `save` and replays the logs after it, which took 10 to 12 s for 10,000 writes to 100,000 documents, against 1 s after a `Close`. So call `Close` when the process is asked to end, as [the service](../examples/service/main.go) does. A last record that ends early is a write that was never confirmed, and `Open` removes it. Any other damage is an error that names the file and the byte.
+- **A save that fails** loses nothing: the logs keep the writes. It is reported through `log/slog`, tried again after as many writes as between two saves, and `Close` returns the error if the last one failed.
+- **A log that fails**, as on a full disk, makes the `Put` return an error, and every write after it, until the directory is opened again. Searches go on. The failed write is there whole or not at all after that.
+- **Size.** `save` has 266 MB for 100,000 documents with 384 values, a text of up to 500 characters and three fields, and a log about 3 KB for each write of such a document. While a save is made, the directory holds two of them and two logs.
+- **Backup.** Close the store and copy the directory. `Open` may refuse a copy made while the store is open, as the files are of different moments.
+- **A power cut** can leave a last record of the right length with wrong bytes, which `Open` reports as damage. If that is what happened, cutting the log at the byte it names drops this one write. Tests kill the process, which leaves the operating system's cache intact, so none shows what a power cut does. On Windows the directory is not synced.
+- `flock`, which locks the directory on Unix, does not hold on every network file system. The package builds on Windows and on the Unix systems that have it.
+- Files are gobs with a CRC-32 each, and the index in the format of [`WriteTo`](#files). They have a format version, and `Open` refuses a later one.
+
+### Who waits in a store
+
+Writes run one at a time.
+
+| Beside searches | What a search waits for | What a write waits for |
+|---|---|---|
+| a `Put` of a new document | nothing | |
+| a `Put` that replaces, a `Delete` | the searches that run when the document is taken out | the same searches |
+| a [repair](#repairs), once a tenth of the graph is deleted | as above | the whole repair, 1.0 to 1.2 s for 100,000 documents of 384 values on 4 cores |
+| more slots for the index, a quarter more each time | as above | the copy of the index, 0.1 s there |
+| a save | nothing | a new log, a list of the documents and the copy of the links |
+
+Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
+
+### Memory of a store
+
+Texts, fields and vectors are held in memory. The 100,000 documents above take 319 MB, 3.2 KB each, of which the vector is 1.5 KB. While the index gets more slots it is there twice, and a save takes a copy of the links and a list of the documents, 25 MB by their sizes. There is a process per directory, and no way to read it from a second one.
 
 ## Metrics
 
@@ -124,6 +186,29 @@ Each call passes over `allowed` once to check its order. Above the limit it find
 
 A `Mutable` is a graph over slots. Each row takes a slot, under a label the caller chooses. A deleted node stays in the graph until a repair removes it (D019, D021).
 
+```go
+rows, q := []float32{2, 0, 0.8, 0.6, 0, 5, -1, 0}, []float32{2, 1}
+m, err := hnsw.NewMutable(2, 8, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Cosine})
+if err != nil {
+	log.Fatal(err)
+}
+for i := range 4 {
+	if err := m.Insert(int32(10+i), rows[2*i:2*i+2]); err != nil {
+		log.Fatal(err)
+	}
+}
+if err := m.Delete(11); err != nil {
+	log.Fatal(err)
+}
+for _, h := range m.Search(q, 2, 100, nil) {
+	fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
+}
+fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
+// label 10, cosine 0.89
+// label 12, cosine 0.45
+// 3 live, 0 deleted, 8 slots
+```
+
 - `NewMutable(dim, capacity, cfg)` makes an empty index and allocates all its slots.
 - `NewMutableFrom(idx, capacity, cfg)` copies a built index's graph link for link and its rows, row i under label i. `cfg` is the `Config` it was built with. The index stays valid, also over a mapped file. On 100,000 rows of 100 values this took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031; [mutable-from](../bench-results/ann/mutable-from)).
 - `Grow(capacity)` adds slots and keeps every slot as it was. The grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran (D032).
@@ -218,7 +303,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 **Replace a file by a rename.** A save written over the old file loses both if the process or the machine stops partway. `save` in [example_test.go](../hnsw/example_test.go) writes a temporary file beside the old one, syncs it to the disk, closes it and renames it over the old one, so a crash leaves one of the two whole.
 
-**Log the writes between saves**, or a crash loses them. [examples/service](../examples/service/main.go) does (D034).
+**Log the writes between saves**, or a crash loses them. Package [store](#store) does.
 
 ## vec
 

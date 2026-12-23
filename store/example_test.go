@@ -9,14 +9,25 @@ import (
 	"github.com/sHyanorn/vecindex/store"
 )
 
-func Example() {
+// inTemp makes an example run in a directory of its own, and returns what ends
+// that.
+func inTemp() func() {
 	dir, err := os.MkdirTemp("", "store")
+	if err == nil {
+		err = os.Chdir(dir)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer os.RemoveAll(dir)
+	return func() {
+		os.Chdir(os.TempDir())
+		os.RemoveAll(dir)
+	}
+}
 
-	s, err := store.Open(dir, 2, hnsw.Cosine) // vectors of 2 values
+func Example() {
+	defer inTemp()()
+	s, err := store.Open("data", 2, hnsw.Cosine) // a directory, for vectors of 2 values
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -29,33 +40,23 @@ func Example() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	hits, err := s.Search([]float32{2, 1}, 10, map[string]string{"customer": "a"}) // nil for all documents
+	hits, err := s.Search([]float32{2, 1}, 10, map[string]string{"customer": "a"}) // nil searches all documents
 	if err != nil {
 		log.Fatal(err)
 	}
 	for _, h := range hits {
 		fmt.Printf("%s, cosine %.2f: %s\n", h.ID, h.Score, h.Text)
 	}
-	if err := s.Delete("faq-2"); err != nil {
-		log.Fatal(err)
-	}
-	doc, ok := s.Get("faq-1")
-	fmt.Println(doc.Text, ok, s.Len())
 	// Output:
 	// faq-2, cosine 0.98: Where to pay
 	// faq-1, cosine 0.89: How to pay
-	// How to pay true 2
 }
 
 // To delete by a field, or to put every document again with the vectors of
 // another model, loop over All.
 func ExampleStore_All() {
-	dir, err := os.MkdirTemp("", "store")
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
-	s, err := store.Open(dir, 2, hnsw.Cosine)
+	defer inTemp()()
+	s, err := store.Open("data", 2, hnsw.Cosine)
 	if err != nil {
 		log.Fatal(err)
 	}

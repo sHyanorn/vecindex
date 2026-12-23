@@ -408,7 +408,7 @@ func TestRecall(t *testing.T) {
 	docs := make([]Doc, 4000)
 	fill := func(docs []Doc) {
 		for i := range docs {
-			docs[i] = Doc{ID: fmt.Sprint(r.IntN(1 << 40)), Fields: map[string]string{"most": fmt.Sprint(r.IntN(10) > 0)}, Vector: randomVector(r)}
+			docs[i] = Doc{ID: fmt.Sprint(r.Uint64()), Fields: map[string]string{"most": fmt.Sprint(r.IntN(10) > 0)}, Vector: randomVector(r)}
 		}
 		must(t, s.Put(docs...))
 	}

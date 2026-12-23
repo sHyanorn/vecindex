@@ -2,6 +2,30 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
+## [0.11.0] - 2026-12-23
+
+Changes since 0.10.0. The graphs, files and hits of `hnsw` are those of 0.10.0 to the bit.
+
+**What to do with the files of `examples/service`.** The new service does not open those of 0.10.0 or earlier, and says so. To move the documents, run both services at once, the old one on a copy of its directory. With `jq`, for vectors of 384 values:
+
+```bash
+go run github.com/sHyanorn/vecindex/examples/service@v0.10.0 -dir old -addr localhost:8080 -save-every 1
+go run github.com/sHyanorn/vecindex/examples/service@v0.11.0 -dir data -addr localhost:8081
+curl localhost:8080/write -d '{"id": "no such document", "delete": true}'   # makes the old one save
+head -n 1 old/index | cut -c 9- | jq -c 'keys[] | {id: .}' | while read -r id; do
+	curl -s localhost:8080/read -d "$id" | curl -s localhost:8081/write --data-binary @-
+done
+```
+
+### Added
+
+- Package `store` keeps documents on disk: string IDs, texts, several fields to filter by, and vectors, by each metric. A write that returned nil is there after a kill at any moment. `Put` takes many documents with one sync, replaces those with the same IDs, and a search meanwhile finds the old or the new one. Saves run in the background. Another dimension or metric, a second process on the directory, a damaged file, a vector of zeros by `Cosine` and a NaN are errors. On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms, where chromem-go v0.7.0 takes 55 to 83 ms, and putting them 70 to 83 s, where that takes 3 to 5 s (D039, D040, D041; c5120cf)
+
+### Changed
+
+- `Mutable.WriteTo` copies the links of the index and no longer the rows. For 125,000 slots of 384 values a save allocates 18 MB where it allocated 210 MB, and inserts and deletes wait 3 to 20 ms for it where they waited 25 to 227 ms. The longest search beside a save took 8.5 ms where it took 214 ms. The files are the same to the byte (D025; 39a3245)
+- `examples/service` is HTTP around a `store`, in 149 lines where it had 403. It takes and returns the same JSON, and closes the store when it is interrupted or terminated. Its default directory is `data`, `-save-every` is gone, and a write no longer waits for a save (D039; c5120cf)
+
 ## [0.10.0] - 2026-12-23
 
 Changes since 0.9.0. Over rows of which no two are equal, the graph that `Build` makes on one goroutine, its files and its hits are those of 0.9.0 to the bit. By `Cosine` rows count as equal too if their values at length one differ by no more than 5e-7 of their size, as some of 3,000 random rows of 2 values do. Both versions read each other's files.
