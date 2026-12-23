@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 )
@@ -44,7 +45,7 @@ func child(dir, round, kill string) error {
 		if kill != "" && strings.HasPrefix(at, kill) {
 			p, _ := os.FindProcess(os.Getpid())
 			p.Kill()
-			select {}
+			time.Sleep(time.Minute) // select {} would be a deadlock to the runtime if it is first
 		}
 	}
 	s, err := Open(dir, dim, hnsw.Cosine)
