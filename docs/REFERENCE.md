@@ -50,45 +50,34 @@ By inner product node 3 would come first.
 
 ## Equal rows
 
-Rows are equal if the metric sees no difference: every value is the same, 0 and -0 alike, or by `Cosine` they differ in length only. One of them stands in the graph for all, and the others, its copies, are strung to it in a chain (D036). This holds for every way to build or change an index.
+Rows are equal if the metric sees no difference. By `InnerProduct` and `L2` they have the same values, 0 and -0 alike. By `Cosine` rows that differ in length only are equal. Scaling to length one rounds, so there each value may differ by 5e-7 of its size, and rows that are almost that close count as equal too.
 
-- **The other rows are found as if there were no copies.** With 100 of 20,000 rows held 300 times each, 4,999 of 5,000 hits at `ef` 100 are right, as without the copies. v0.9.0 had 3,657, and nothing right for 90 of the 500 queries.
+One of the equal rows stands in the graph for all, and the others, its copies, are strung to it in a chain (D036). This holds for every way to build or change an index. The measurements are in [copies](../bench-results/ann/copies).
+
+- **The other rows are found as if there were no copies.** In v0.9.0 and earlier copies could hide them at any `ef`.
 - **Every copy is found** that belongs among the best k. If more copies tie than `max(ef, k)`, a search returns some of them.
-- **At the same `ef` a search goes through more different rows** than in v0.9.0, where copies took places of `ef`. On the complaints below that takes 1.16 times as long at `ef` 100.
-- **A search pays for the copies it returns.** It adds them after it has searched the others. For a row held 100,000 times that took 49 µs at k 10 and `ef` 100, against 29 µs without the copies, and 1.0 ms at k 1000, against 0.5 ms. A `skip` function is asked about one copy after the other until enough are taken, so the cost grows with the group: 1.2 ms if it takes only the last of the 100,000.
-- **An insert finds an equal row by its values**, in a table that the index keeps, and not by a search. So it finds one by `InnerProduct` too, where longer rows are nearer to a row than its copies are. Inserting a copy costs no search.
+- **At the same `ef` a search goes through more different rows** than in v0.9.0, where copies took places of `ef`. So it takes longer over rows with copies.
+- **A search pays for the copies it returns.** It adds them after it has searched the others. For a row held 100,000 times that took 28 µs at k 10 and `ef` 100, against 17 µs without the copies.
+- **A search pays for the copies that `skip` leaves out**, since it asks about one after the other until enough are taken. With a `skip` that takes only the last of those 100,000 and the other rows, a search took 0.9 ms. With one that takes the last copy and nothing else it took 5.2 ms, since it then goes through the whole graph.
+- **An insert finds an equal row by its values**, in a table that the index keeps, without a search. So it finds one by `InnerProduct` too, where longer rows are nearer to a row than its copies are.
 - A row gets a second node in the graph if its slot lives on more layers than the first. For `Cosine`, copies whose lengths are rounded may get a few more. Searches return the copies of each.
 - **Deleting a row that has copies** frees a slot at once, and `Deleted` does not count it. The slot freed can be another than the row's own.
 - **A row deleted and inserted again** gets a new node beside its deleted one. From the second deleted node on it takes the place of one of them.
 
-**An index built by v0.9.0 or earlier keeps its graph.** Build it again if one row occurs more than M times. From more than 2M copies on, 32 at M 16, such a graph also loses rows, which `Reachable` and `Unreachable` show: about 1,900 of 50,000 in the example below. For an `Index` call `Build`, for a `Mutable` call `Repair`: it inserts every row into a new graph if it finds two equal ones side by side, which took 19 s for those 50,000 rows of 384 values. Searches go on meanwhile and writes wait.
+**An index built by v0.9.0 or earlier keeps its graph**, in which searches can miss other rows if one row occurs more than M times. From more than 2M copies on, 32 at M 16, it also loses rows, which `Reachable` and `Unreachable` show.
 
-**v0.9.0 reads the files of this version**, and searches of it find 4,940 of the 5,000 above. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place, and `Repair` makes the chains again.
+- For a `Mutable` call `Repair` and then save it, or the next load has the old graph. You need not know whether rows are equal: `Repair` looks for equal ones side by side, inserts every row into a new graph if it finds any, and is an ordinary [repair](#repairs) if not. Searches go on meanwhile and writes wait. The [changelog](../CHANGELOG.md) lists the steps under 0.10.0.
+- For an `Index` call `Build` and save it.
 
-On 50,000 consumer complaints as vectors of 384 values, 42,679 of them different and one held 286 times, by `Cosine` at M 16 ([record](../bench-results/ann/copies)):
+**v0.9.0 reads the files of this version**, with nearly the recall of this one. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place. `Repair` makes the chains again, and a save keeps them.
 
-| `ef` | v0.9.0: right of 10,000, queries with none right | this version | without the copies |
-|---|---|---|---|
-| 40 | 9,289, 26 | 9,689, 1 | 9,641, 3 |
-| 100 | 9,605, 21 | 9,918, 0 | 9,911, 0 |
-| 1000 | 9,703, 21 | 9,994, 0 | 9,995, 0 |
-
-**Nearly equal rows are not copies**, such as one text with two dates. A large group of them fills the places of `ef` with its rows, and hides rows of its own from every search. With 100 of 20,000 rows held several times, each moved by 0.001 of the distance to the next row:
-
-| In each group | Queries of 500 with nothing right at `ef` 100, at 1000 | Rows that no search finds |
-|---|---|---|
-| 10 | 0, 0 | 4 of 20,900 |
-| 34 | 1, 0 | 9 of 23,300 |
-| 100 | 1, 0 | 952 of 29,900 |
-| 300 | 7, 0 | 9,182 of 49,900 |
-
-hnswlib 0.8.0 does the same. To find the other rows, let `ef` be larger than the largest group. To find each row of a group, index one row for it and keep the others beside, or score all rows with `vec`.
+**Nearly equal rows are not copies**, such as one text with two dates. A large group of them fills the places of `ef` with its rows, and hides rows of its own from every search, a quarter to a third of the rows in groups of 300. hnswlib 0.8.0 does the same. To find the other rows, let `ef` be larger than the largest group. To find each row of a group, index one row for it and keep the others beside, or score all rows with `vec`.
 
 ## Rows never found
 
 Pruning can remove every link to a node, and then no search through the graph returns it, whatever `ef`. `Reachable` marks the nodes that some search can return, and `Unreachable` counts the live labels that none can. Use them as a check after a build:
 
-- **A few in 10,000** are common: 4 of 20,000 in the example above.
+- **A few in 10,000** are common.
 - **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 7,011 were lost by inner product.
 - **None** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
 
@@ -245,7 +234,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
-- Since v0.10.0 a graph over rows of which some are equal differs from that of earlier versions (D036). Over rows that all differ it is the same.
+- Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 
 CI runs these tests on amd64, with and without AVX2, and on arm64.
 
