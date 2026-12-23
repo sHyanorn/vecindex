@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/store"
@@ -140,9 +141,9 @@ func main() {
 	log.Printf("%d documents, listening on %s", s.Len(), l.Addr())
 	go http.Serve(l, nil)
 	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
-	if err := s.Close(); err != nil { // without it the next start takes longer
+	if err := s.Close(); err != nil { // after a kill the next start takes longer
 		log.Fatal(err)
 	}
 }
