@@ -24,7 +24,7 @@ done
 ### Changed
 
 - `Mutable.WriteTo` copies the links of the index and no longer the rows. For 125,000 slots of 384 values a save allocates 18 MB where it allocated 210 MB, and inserts and deletes wait 3 to 20 ms for it where they waited 25 to 227 ms. The longest search beside a save took 8.5 ms where it took 214 ms. The files are the same to the byte (D025; 39a3245)
-- `examples/service` is HTTP around a `store`, in 149 lines where it had 403. It takes and returns the same JSON, and closes the store when it is interrupted or terminated. Its default directory is `data`, `-save-every` is gone, and a write no longer waits for a save (D039; c5120cf)
+- `examples/service` is HTTP around a `store`, in 149 lines where it had 403. It takes and returns the same JSON, and closes the store when it is interrupted or terminated. Its default directory is `data`, `-save-every` is gone, and a write no longer waits for a save (D039; c5120cf, 5221cec)
 
 ## [0.10.0] - 2026-12-23
 
