@@ -197,6 +197,17 @@ func TestCopies(t *testing.T) {
 			m, err := inserted(data, group, cfg, mut, len(group)/2)
 			return m, upTo(len(group)), err
 		},
+		"NewMutableFrom alone": func(data []float32, group []int, cfg Config, mut mutation) (searchable, []int32, error) {
+			m, err := fromBuild(data, cfg, mut)
+			return m, upTo(len(group)), err
+		},
+		"Grow alone": func(data []float32, group []int, cfg Config, mut mutation) (searchable, []int32, error) {
+			m, err := fromBuild(data, cfg, mut)
+			if err == nil {
+				err = m.Grow(m.Cap() + 1)
+			}
+			return m, upTo(len(group)), err
+		},
 		// The copies that the search reached first go, one after the other.
 		"deletes": func(data []float32, group []int, cfg Config, mut mutation) (searchable, []int32, error) {
 			m, err := inserted(data, group, cfg, mut, 0)
@@ -243,6 +254,13 @@ func TestCopies(t *testing.T) {
 				if err := copiesFound(ix, metric, data, group, live); err != nil {
 					t.Error(err)
 				}
+				x, _ := ix.(*Index)
+				if m, ok := ix.(*Mutable); ok {
+					x = m.x
+				}
+				if !x.chained.Load() {
+					t.Error("searches do not know that there are copies, and count them toward ef")
+				}
 				if metric != L2 {
 					return
 				}
@@ -268,6 +286,15 @@ func upTo(n int) []int32 {
 		ids[i] = int32(i)
 	}
 	return ids
+}
+
+// fromBuild returns NewMutableFrom of the index that Build makes of data.
+func fromBuild(data []float32, cfg Config, mut mutation) (*Mutable, error) {
+	x, err := build(data, copyDim, cfg, mut)
+	if err != nil {
+		return nil, err
+	}
+	return NewMutableFrom(x, x.n, cfg)
 }
 
 // inserted returns a Mutable of data's rows, row i under label i: the first

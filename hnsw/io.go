@@ -164,6 +164,7 @@ func (x *Index) ready() (*Index, error) {
 	if err := x.Check(); err != nil {
 		return nil, err
 	}
+	x.seeCopies()
 	x.pool.New = func() any { return x.newSearcher() }
 	return x, nil
 }
@@ -477,6 +478,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err != nil {
 		return nil, err
 	}
+	x.seeCopies()
 	return m, nil
 }
 

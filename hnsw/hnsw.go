@@ -81,9 +81,10 @@ type Index struct {
 	metric Metric
 	inv    []float32 // for Cosine, per row the inverse of its length
 
-	locks  []sync.Mutex // per node, during a parallel build only
-	global sync.Mutex   // during a parallel build: guards entry and top
-	rows   *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
+	locks   []sync.Mutex // per node, during a parallel build only
+	global  sync.Mutex   // during a parallel build: guards entry and top
+	rows    *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
+	chained atomic.Bool  // whether a node can have copies: until one has, searches do not read the marks
 	// vers holds, per node of a Mutable's index, a version that connect
 	// increments before and after it changes the node's list, so a search
 	// that reads the same even version before and after copying a list has
@@ -389,7 +390,10 @@ func (x *Index) neighbors(s *searcher, i int32, layer int) (nb []int32, first in
 				nb = append(nb, atomic.LoadInt32(&l[1+k]))
 			}
 			s.nb = nb
-			mark := atomic.LoadInt32(&l[len(l)-1])
+			var mark int32
+			if x.chained.Load() {
+				mark = atomic.LoadInt32(&l[len(l)-1])
+			}
 			if v&1 == 0 && x.vers[i].Load() == v {
 				return apart(nb, mark)
 			}
@@ -398,6 +402,9 @@ func (x *Index) neighbors(s *searcher, i int32, layer int) (nb []int32, first in
 	}
 	if x.locks == nil {
 		l := x.list(i, layer)
+		if !x.chained.Load() {
+			return l[1 : 1+l[0]], -1
+		}
 		return apart(l[1:1+l[0]], l[len(l)-1])
 	}
 	x.locks[i].Lock()

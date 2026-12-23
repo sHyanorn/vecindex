@@ -22,6 +22,16 @@ const (
 // mark returns the last slot of node i's list on layer 0.
 func (x *Index) mark(i int32) int32 { return x.list(i, 0)[x.m0] }
 
+// seeCopies sets x.chained for the graph of a file.
+func (x *Index) seeCopies() {
+	for i := range int32(x.n) {
+		if x.mark(i) == hasCopies {
+			x.chained.Store(true)
+			return
+		}
+	}
+}
+
 // equal reports whether rows i and j are equal to the metric: in every value,
 // 0 and -0 alike, or for Cosine in the values scaled to unit length, but for
 // their rounding.
@@ -124,6 +134,7 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.vers[r].Add(1)
 		defer x.vers[r].Add(1)
 	}
+	x.chained.Store(true) // before a search can read the mark
 	l, c := x.list(r, 0), x.list(i, 0)
 	x.set(c, 0, 1)
 	x.set(c, 1, r)
