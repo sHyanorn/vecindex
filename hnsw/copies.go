@@ -152,6 +152,9 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.set(l, 0, l[0]+1)
 		x.set(l, x.m0, hasCopies)
 	}
+	if x.midWrite != nil {
+		x.midWrite(r, 0)
+	}
 	x.set(l, 1, i)
 }
 
