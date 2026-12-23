@@ -12,6 +12,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -325,33 +326,49 @@ func speed() {
 		m    hnsw.Metric
 	}{{"L2, 20,000 rows of 64 values", synthetic(1, 0, ""), hnsw.L2}, {"Cosine, 20,000 rows of 384 values", wide, hnsw.Cosine}} {
 		ratios := map[string][]float64{}
-		for round := range 5 {
-			var x *before.Index
-			var y *hnsw.Index
-			var a, b time.Duration
+		few := c.s
+		few.rows = few.rows[:8000*few.dim]
+		// build builds s before and after, in this order in even rounds.
+		build := func(s set, round int) (x *before.Index, y *hnsw.Index, a, b time.Duration) {
 			for turn := range 2 {
+				runtime.GC()
 				t := time.Now()
 				if (turn+round)%2 == 0 {
-					x = must(before.Build(c.s.rows, c.s.dim, old(config(c.m, 1))))
+					x = must(before.Build(s.rows, s.dim, old(config(c.m, 1))))
 					a = time.Since(t)
 				} else {
-					y = must(hnsw.Build(c.s.rows, c.s.dim, config(c.m, 1)))
+					y = must(hnsw.Build(s.rows, s.dim, config(c.m, 1)))
 					b = time.Since(t)
 				}
 			}
-			if round == 0 {
-				fmt.Printf("%s\ta build took %.2f s before and %.2f s after\n", c.name, a.Seconds(), b.Seconds())
-			}
-			ratios["build"] = append(ratios["build"], b.Seconds()/a.Seconds())
 			var p, q bytes.Buffer
 			must(x.WriteAligned(&p))
 			must(y.WriteAligned(&q))
 			if !bytes.Equal(p.Bytes(), q.Bytes()) {
 				log.Fatal("the graphs differ")
 			}
+			return x, y, a, b
+		}
+		for round := range 20 {
+			_, _, a, b := build(few, round)
+			ratios["build of 8,000 rows"] = append(ratios["build of 8,000 rows"], b.Seconds()/a.Seconds())
+			ratios["seconds"] = append(ratios["seconds"], a.Seconds())
+		}
+		x, _, _, _ := build(c.s, 0)
+		var file bytes.Buffer
+		must(x.WriteAligned(&file))
+		for round := range 12 { // each with the graphs at other addresses
+			var y *hnsw.Index
+			for turn := range 2 {
+				if (turn+round)%2 == 0 {
+					x = must(before.View(slices.Clone(file.Bytes()), c.s.rows, c.s.dim))
+				} else {
+					y = must(hnsw.View(slices.Clone(file.Bytes()), c.s.rows, c.s.dim))
+				}
+			}
 			for _, ef := range []int{10, 100} {
-				a, b = 0, 0
-				for pass := range 20 {
+				var a, b time.Duration
+				for pass := range 4 + 60/ef {
 					for i := 0; i < c.s.nq(); i += 50 {
 						for turn := range 2 {
 							t := time.Now()
@@ -373,10 +390,13 @@ func speed() {
 				ratios[name] = append(ratios[name], b.Seconds()/a.Seconds())
 			}
 		}
-		for _, name := range []string{"build", "search at ef 10", "search at ef 100"} {
+		slices.Sort(ratios["seconds"])
+		fmt.Printf("%s\ta build of 8,000 rows took %.2f s before, the median of 20\n", c.name, ratios["seconds"][10])
+		for _, name := range []string{"build of 8,000 rows", "search at ef 10", "search at ef 100"} {
 			v := ratios[name]
 			slices.Sort(v)
-			fmt.Printf("%s\t%s\ttime after / before: median of 5 rounds %.3f, lowest %.3f, highest %.3f\n", c.name, name, v[2], v[0], v[4])
+			n := len(v)
+			fmt.Printf("%s\t%s\ttime after / before: median of %d rounds %.3f, middle half %.3f to %.3f, all %.3f to %.3f\n", c.name, name, n, (v[(n-1)/2]+v[n/2])/2, v[n/4], v[n-1-n/4], v[0], v[n-1])
 		}
 	}
 }
