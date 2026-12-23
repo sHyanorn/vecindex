@@ -153,7 +153,7 @@ Queries per second on one thread, vecindex / hnswlib v0.9.0, and their ratio:
 | nytimes-256-angular | 289,761 | 3934 / 3751, 1.05 | 1435 / 1288, 1.11 |
 | yandex-200-cosine | 1,000,000 | 6059 / 5864, 1.03 | 3148 / 4137, 0.76 |
 
-The machine is a laptop with an Intel Core Ultra 7 256V, under WSL 2. hnswlib is called from Python and its times include the calls, one per query, or one for all queries where that was faster: 4137. vecindex is v0.4.0. In nytimes 40,793 rows are copies of others, so its row does not describe v0.10.0, which finds more at the same `ef`. [BENCHMARKS.md](docs/BENCHMARKS.md) has the protocol, every point, the curves, and faiss and coder/hnsw.
+The machine is a laptop with an Intel Core Ultra 7 256V, under WSL 2. hnswlib is called from Python and its times include the calls, one per query, or one for all queries where that was faster: 4137. vecindex is v0.4.0. In nytimes 40,793 rows are copies of others, so its row does not describe v0.10.0, which [finds more](bench-results/ann/copies/README.md#nytimes) at the same `ef`. [BENCHMARKS.md](docs/BENCHMARKS.md) has the protocol, every point, the curves, and faiss and coder/hnsw.
 
 Recall@10 on FiQA's 57,638 documents (BGE-base-en-v1.5) is 0.9265 at `ef` 40 and 0.9921 at `ef` 200, measured by [retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0.
 
