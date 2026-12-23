@@ -149,6 +149,7 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 	copy(y.links0, x.links0)
 	copy(y.upper, x.upper)
 	y.entry, y.top = x.entry, x.top
+	y.chained.Store(x.chained.Load())
 	m.used = x.n
 	m.slot = make(map[int32]int32, x.n)
 	for i := range int32(x.n) {
@@ -202,6 +203,7 @@ func (m *Mutable) Grow(capacity int) error {
 	copy(y.links0, x.links0)
 	copy(y.upper, x.upper)
 	y.entry, y.top, y.mut = x.entry, x.top, x.mut
+	y.chained.Store(x.chained.Load())
 	copy(g.label, m.label)
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
