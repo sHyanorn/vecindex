@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +42,7 @@ func TestMain(m *testing.M) {
 // step kill of a save.
 func child(dir, round, kill string) error {
 	saveEvery = 50
+	slog.SetLogLoggerLevel(slog.LevelError) // a write that the last kill cut short is no error
 	step = func(at string) {
 		if kill != "" && strings.HasPrefix(at, kill) {
 			p, _ := os.FindProcess(os.Getpid())
@@ -103,8 +105,8 @@ func (w *writer) next() (put []Doc, deleted []string) {
 }
 
 // Four clients put, replace and delete documents, several in one Put, in a
-// process that is killed amid the writes and at each step of a save. After
-// each kill a client's documents are those after its last confirmed write or
+// process that is killed amid the writes and at each step of a save, first of
+// the one that makes the store. After each kill a client's documents are those after its last confirmed write or
 // after the one that was under way, and the next process goes on from there.
 func TestKill(t *testing.T) {
 	dir := t.TempDir()
@@ -113,7 +115,7 @@ func TestKill(t *testing.T) {
 		want[c] = map[string]Doc{}
 	}
 	round := ""
-	for _, kill := range []string{"", "renames log", "has two logs", "writes save", "", "renames save", "removes", "", "has two logs", "has two logs", ""} {
+	for _, kill := range []string{"renames log", "has two logs", "writes save", "renames save", "removes", "", "renames log", "has two logs", "writes save", "", "renames save", "removes", "", "has two logs", "has two logs", ""} {
 		round += "+"
 		cmd := exec.Command(os.Args[0])
 		cmd.Env = append(os.Environ(), "STORE_DIR="+dir, "STORE_ROUND="+round, "STORE_KILL="+kill)
@@ -220,22 +222,22 @@ func abandon(s *Store) error {
 
 // A changed byte anywhere in save or a log, and a file that is cut, missing or
 // of a later version, is an error that names the file and says what to do. Only
-// a last record that ends early is a write that a kill cut short.
+// a last record that ends early or in zeros is a write that was cut short.
 func TestDamage(t *testing.T) {
 	dir, want, last := files(t)
-	refused := func(name, what string, says ...string) {
+	refused := func(name, what string, says ...string) error {
 		t.Helper()
 		s, err := Open(dir, dim, hnsw.Cosine)
 		if err == nil {
 			s.Close()
-			t.Errorf("%s with %s was opened", name, what)
-			return
+			t.Fatalf("%s with %s was opened", name, what)
 		}
 		for _, say := range append(says, name) {
 			if !strings.Contains(err.Error(), say) {
 				t.Errorf("%s with %s: %v, want an error with %q", name, what, err, say)
 			}
 		}
+		return err
 	}
 	for _, name := range []string{"save", "log.2"} {
 		path := filepath.Join(dir, name)
@@ -255,13 +257,13 @@ func TestDamage(t *testing.T) {
 		if name == "save" {
 			refused(name, "one byte less", "restore the directory from a backup")
 		}
-		later, err := encode(head{version + 1, dim, hnsw.Cosine, 2})
+		later, err := encode(head{Version: version + 1, Dim: dim, Metric: hnsw.Cosine, Log: 2})
 		must(t, err)
 		must(t, os.WriteFile(path, append(later, whole...), 0o600))
 		refused(name, "a later version", "update vecindex")
+		must(t, os.Remove(path))
+		refused(name, "no file", "is missing: restore the directory from a backup")
 		if name == "log.2" {
-			must(t, os.Remove(path))
-			refused(name, "no file", "missing")
 			must(t, os.WriteFile(filepath.Join(dir, "log.3"), whole, 0o600))
 			refused(name, "log.3 alone", "missing")
 			must(t, os.WriteFile(path, whole[:len(whole)-1], 0o600))
@@ -273,22 +275,191 @@ func TestDamage(t *testing.T) {
 	path := filepath.Join(dir, "log.2")
 	whole, err := os.ReadFile(path)
 	must(t, err)
-	b, err := encode(record{Docs: []Doc{last}})
-	must(t, err)
-	before := maps.Clone(want)
-	delete(before, last.ID)
-	for n := 0; n < len(b); n += 1 + n/16 {
-		must(t, os.WriteFile(path, whole[:len(whole)-len(b)+n], 0o600))
-		s := open(t, dir, hnsw.Cosine)
-		if s.Len() != len(before) {
-			t.Fatalf("with %d of %d bytes of the last record: %d documents, want %d", n, len(b), s.Len(), len(before))
+	starts := []int{0} // of the head, the records and the end
+	for at := 0; at < len(whole); {
+		at += size(whole[at:])
+		starts = append(starts, at)
+	}
+	// A bit changed in any record, also in the last one, is an error, and
+	// cutting the log where it says keeps the writes before that byte.
+	before := starts[len(starts)-2]
+	for bit := starts[1] * 8; bit < len(whole)*8; bit++ {
+		if i := bit / 8; i < before && bit%97 > 0 || i >= before+16 && i < len(whole)-1 && bit%8 != i%8 {
+			continue
 		}
-		// The log goes on where the write was cut off. This is a kill, too.
-		must(t, s.Put(last))
+		b := bytes.Clone(whole)
+		b[bit/8] ^= 1 << (bit % 8)
+		must(t, os.WriteFile(path, b, 0o600))
+		err := refused("log.2", fmt.Sprint("bit ", bit, " changed"), "restore the directory from a backup, or cut the file at this byte")
+		_, says, _ := strings.Cut(err.Error(), ", byte ")
+		var at int
+		fmt.Sscan(strings.TrimSuffix(strings.Fields(says)[0], ":"), &at)
+		n := slices.Index(starts, at)
+		if n < 1 || at > bit/8 || starts[n+1] <= bit/8 {
+			t.Fatalf("%v, where bit %d of byte %d was changed", err, bit%8, bit/8)
+		}
+		if bit%8 == 0 {
+			must(t, os.Truncate(path, int64(at)))
+			s := open(t, dir, hnsw.Cosine)
+			if s.Len() != 20+n-1 {
+				t.Fatalf("cut at byte %d: %d documents, want %d", at, s.Len(), 20+n-1)
+			}
+			must(t, abandon(s))
+		}
+	}
+	// A last record that ends early, or in zeros up to the end of the file, was
+	// never confirmed.
+	var out bytes.Buffer
+	old := slog.Default()
+	defer slog.SetDefault(old)
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	length := len(whole) - before
+	for n := range length {
+		if n > 20 && n < length-20 && n%17 > 0 {
+			continue
+		}
+		for _, zeros := range []int{0, (length - n) / 2, length - n} {
+			out.Reset()
+			must(t, os.WriteFile(path, append(bytes.Clone(whole[:before+n]), make([]byte, zeros)...), 0o600))
+			s := open(t, dir, hnsw.Cosine)
+			if _, ok := s.Get(last.ID); ok || s.Len() != len(want)-1 {
+				t.Fatalf("with %d of %d bytes of the last record and %d zeros: %d documents, want %d", n, length, zeros, s.Len(), len(want)-1)
+			}
+			if said := strings.Contains(out.String(), "never confirmed"); said != (n+zeros > 0) {
+				t.Errorf("with %d bytes and %d zeros the log says %q", n, zeros, out.Bytes())
+			}
+			// The log goes on where the write was cut off. This is a kill, too.
+			must(t, s.Put(last))
+			must(t, abandon(s))
+			s = open(t, dir, hnsw.Cosine)
+			compare(t, s, want, last.Vector, 5, nil)
+			must(t, abandon(s))
+		}
+	}
+}
+
+// A store that was never saved has a save all the same, so a lost log or save
+// is an error in it too. A directory with nothing but lock is a new store.
+func TestLostFile(t *testing.T) {
+	for _, name := range []string{"log.1", "save"} {
+		s := open(t, t.TempDir(), hnsw.Cosine)
+		must(t, s.Put(randomDoc(rand.New(rand.NewPCG(14, 14)), 1)))
 		must(t, abandon(s))
-		s = open(t, dir, hnsw.Cosine)
-		compare(t, s, want, last.Vector, 5, nil)
+		must(t, os.Remove(s.path(name)))
+		if _, err := Open(s.dir, dim, hnsw.Cosine); err == nil || !strings.Contains(err.Error(), s.path(name)+" is missing") {
+			t.Errorf("without %s: %v", name, err)
+		}
+		os.Remove(s.path("log.1"))
+		os.Remove(s.path("save"))
+		if s := open(t, s.dir, hnsw.Cosine); s.Len() != 0 {
+			t.Errorf("a new store has %d documents", s.Len())
+		}
+	}
+}
+
+// Files of two moments of a store, or of stores that began as copies of one,
+// are refused with an error that names two files and removes none, or
+// they give the documents of one moment.
+func TestMixedFiles(t *testing.T) {
+	fewer(t, 4)
+	type files map[string][]byte
+	read := func(dir string) files {
+		m := files{}
+		entries, err := os.ReadDir(dir)
+		must(t, err)
+		for _, e := range entries {
+			if name := e.Name(); name != "lock" {
+				if m[name], err = os.ReadFile(filepath.Join(dir, name)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return m
+	}
+	write := func(m files) string {
+		dir := t.TempDir()
+		for name, b := range m {
+			must(t, os.WriteFile(filepath.Join(dir, name), b, 0o600))
+		}
+		return dir
+	}
+	// Every write puts a document with the next number, up to 9, and saves run
+	// after 4 and 8. The second story goes on from the files that the first had
+	// after 4 writes, in logs of the same lengths, and the third from those
+	// that it had amid the save.
+	var moments []files
+	story := func(name, dir string, from int) (amid, after files) {
+		defer func(old func(string)) { step = old }(step)
+		s := open(t, dir, hnsw.Cosine)
+		step = func(at string) {
+			if at == "has two logs" || at == "removes the old log" {
+				moments = append(moments, read(dir))
+			}
+			if at == "has two logs" && s.Len() == 4 {
+				amid = read(dir)
+			}
+		}
+		for i := from; i <= 9; i++ {
+			must(t, s.Put(Doc{ID: fmt.Sprint(i), Text: name, Vector: randomVector(rand.New(rand.NewPCG(15, uint64(i))))}))
+			s.wmu.Lock()
+			for s.saving {
+				s.saved.Wait()
+			}
+			s.wmu.Unlock()
+			moments = append(moments, read(dir))
+			if i == 4 {
+				after = read(dir)
+			}
+		}
 		must(t, abandon(s))
+		return amid, after
+	}
+	amid, after := story("one", t.TempDir(), 1)
+	story("two", write(after), 5)
+	story("three", write(amid), 5)
+	opened, refused := 0, 0
+	mix := func(a, b files) {
+		m := maps.Clone(b)
+		maps.Copy(m, a)
+		dir := write(m)
+		s, err := Open(dir, dim, hnsw.Cosine)
+		if err != nil {
+			refused++
+			if says := err.Error(); !strings.Contains(says, " is missing") && !(strings.Contains(says, " does not follow ") && strings.Count(says, dir) == 2) {
+				t.Errorf("%v names no two files and none that is missing", err)
+			}
+			if left := read(dir); len(left) != len(m) {
+				t.Errorf("%v, and of %d files %d are left", err, len(m), len(left))
+			}
+			return
+		}
+		opened++
+		for i := 1; i <= s.Len(); i++ {
+			d, ok := s.Get(fmt.Sprint(i))
+			last, _ := s.Get(fmt.Sprint(s.Len()))
+			if !ok || i > 4 && d.Text != last.Text {
+				t.Fatalf("%v over %v: opened with %d documents, and number %d is %+v", slices.Sorted(maps.Keys(a)), slices.Sorted(maps.Keys(b)), s.Len(), i, d)
+			}
+		}
+		must(t, abandon(s))
+	}
+	single := map[string]files{}
+	for _, m := range moments {
+		for name, b := range m {
+			single[name+string(b)] = files{name: b}
+		}
+	}
+	for _, b := range moments {
+		for _, a := range moments {
+			mix(a, b)
+		}
+		for _, a := range single {
+			mix(a, b)
+		}
+	}
+	t.Logf("%d moments: %d mixtures opened, %d refused", len(moments), opened, refused)
+	if opened == 0 || refused == 0 {
+		t.Error("precondition: both outcomes")
 	}
 }
 
@@ -319,6 +490,11 @@ func TestFailedSave(t *testing.T) {
 				s.wmu.Unlock()
 			}
 			out.Reset()
+			os.Rename(s.path(name), s.path("aside")) // save, there is no log.2.tmp
+			mend := func() {
+				must(t, os.RemoveAll(s.path(name)))
+				os.Rename(s.path("aside"), s.path(name))
+			}
 			must(t, os.Mkdir(s.path(name), 0o700)) // no file can take its place
 			must(t, os.WriteFile(s.path(name+"/x"), nil, 0o600))
 			put(39)
@@ -326,7 +502,7 @@ func TestFailedSave(t *testing.T) {
 				t.Errorf("%s: %d failed saves in the log after 39 writes, want 1: %s", name, n, out.Bytes())
 			}
 			if mended {
-				must(t, os.RemoveAll(s.path(name)))
+				mend()
 			}
 			put(1)
 			if n := strings.Count(out.String(), "a save failed"); mended != (n == 1) {
@@ -336,11 +512,32 @@ func TestFailedSave(t *testing.T) {
 				t.Errorf("%s, mended %v: Close returns %v", name, mended, err)
 			}
 			if !mended {
-				must(t, os.RemoveAll(s.path(name)))
+				mend()
 			}
 			compare(t, open(t, dir, hnsw.Cosine), want, randomVector(r), 5, nil)
 		}
 	}
+}
+
+// A new log that can be neither used nor removed ends the writes: Open would
+// refuse it if they went on in the log before it.
+func TestLogThatStays(t *testing.T) {
+	fewer(t, 3)
+	s := open(t, t.TempDir(), hnsw.Cosine)
+	must(t, os.MkdirAll(s.path("log.2/x"), 0o700))
+	r, want := rand.New(rand.NewPCG(16, 16)), map[string]Doc{}
+	for i := range 3 {
+		d := randomDoc(r, 1)
+		d.ID = fmt.Sprint(i)
+		must(t, s.Put(d))
+		want[d.ID] = d
+	}
+	if err := s.Put(Doc{ID: "3", Vector: randomVector(r)}); err == nil || !strings.Contains(err.Error(), "opened again") {
+		t.Errorf("Put returns %v", err)
+	}
+	s.Close()
+	must(t, os.RemoveAll(s.path("log.2")))
+	compare(t, open(t, s.dir, hnsw.Cosine), want, randomVector(r), 5, nil)
 }
 
 // A Put that the log does not take, as on a full disk, is an error and so is

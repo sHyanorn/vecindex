@@ -52,8 +52,8 @@ func Example() {
 	// faq-1, cosine 0.89: How to pay
 }
 
-// To delete by a field, or to put every document again with the vectors of
-// another model, loop over All.
+// How many documents a customer has, and how to delete them. A loop over All is
+// also the way to put every document again with the vectors of another model.
 func ExampleStore_All() {
 	defer inTemp()()
 	s, err := store.Open("data", 2, hnsw.Cosine)
@@ -66,11 +66,13 @@ func ExampleStore_All() {
 			log.Fatal(err)
 		}
 	}
+	var ids []string
 	for d := range s.All(map[string]string{"customer": "a"}) {
-		if err := s.Delete(d.ID); err != nil {
-			log.Fatal(err)
-		}
+		ids = append(ids, d.ID)
 	}
-	fmt.Println(s.Len())
-	// Output: 1
+	if err := s.Delete(ids...); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(len(ids), "deleted,", s.Len(), "left")
+	// Output: 2 deleted, 1 left
 }
