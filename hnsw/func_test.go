@@ -206,3 +206,21 @@ func TestStronglyConnected(t *testing.T) {
 		t.Fatalf("empty graph: %v", err)
 	}
 }
+
+// Reachable marks the nodes that searches return and no others, also where
+// the entry point has no link on layer 0 and a descent leaves it above: the
+// searches for each node of such a graph return, together, what it marks.
+func TestReachableIsWhatSearchesReturn(t *testing.T) {
+	x := handGraph(t)
+	x.list(0, 0)[0] = 0 // nothing links to node 2 now, and node 0 only to node 1 on layer 1
+	found := make([]bool, x.n)
+	for to := range int32(x.n) {
+		dist := func(i int32) float32 { return float32((i - to) * (i - to)) }
+		for _, h := range x.SearchFunc(dist, x.n, nil) {
+			found[h.ID] = true
+		}
+	}
+	if got, want := x.Reachable(), []bool{true, true, false, true}; !slices.Equal(got, want) || !slices.Equal(found, want) {
+		t.Fatalf("Reachable marks %v and searches return %v, want %v", got, found, want)
+	}
+}
