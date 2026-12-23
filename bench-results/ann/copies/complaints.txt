@@ -1,0 +1,15 @@
+complaints	before	50000 rows, 1906 lost	ef 40	9289 of 10000 right	26 none	39 under half	68 without the best
+complaints	before	50000 rows, 1906 lost	ef 100	9605 of 10000 right	21 none	23 under half	42 without the best
+complaints	before	50000 rows, 1906 lost	ef 200	9671 of 10000 right	21 none	22 under half	38 without the best
+complaints	before	50000 rows, 1906 lost	ef 400	9695 of 10000 right	21 none	22 under half	36 without the best
+complaints	before	50000 rows, 1906 lost	ef 1000	9703 of 10000 right	21 none	22 under half	34 without the best
+complaints	after	50000 rows, 0 lost	ef 40	9689 of 10000 right	1 none	7 under half	22 without the best
+complaints	after	50000 rows, 0 lost	ef 100	9918 of 10000 right	0 none	0 under half	6 without the best
+complaints	after	50000 rows, 0 lost	ef 200	9971 of 10000 right	0 none	0 under half	3 without the best
+complaints	after	50000 rows, 0 lost	ef 400	9984 of 10000 right	0 none	0 under half	2 without the best
+complaints	after	50000 rows, 0 lost	ef 1000	9994 of 10000 right	0 none	0 under half	0 without the best
+complaints	without copies	42679 rows, 0 lost	ef 40	9641 of 10000 right	3 none	11 under half	27 without the best
+complaints	without copies	42679 rows, 0 lost	ef 100	9911 of 10000 right	0 none	0 under half	6 without the best
+complaints	without copies	42679 rows, 0 lost	ef 200	9970 of 10000 right	0 none	0 under half	2 without the best
+complaints	without copies	42679 rows, 0 lost	ef 400	9983 of 10000 right	0 none	0 under half	1 without the best
+complaints	without copies	42679 rows, 0 lost	ef 1000	9995 of 10000 right	0 none	0 under half	0 without the best

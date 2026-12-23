@@ -52,15 +52,16 @@ By inner product node 3 would come first.
 
 Rows are equal if the metric sees no difference: every value is the same, 0 and -0 alike, or by `Cosine` they differ in length only. One of them stands in the graph for all, and the others, its copies, are strung to it in a chain (D036). This holds for every way to build or change an index.
 
-- **The other rows are found as if there were no copies.** With 100 of 20,000 rows held 300 times each, 4,999 of 5,000 hits at `ef` 100 are right, as without the copies. v0.9.0 had 3,655, and nothing right for 90 of the 500 queries.
+- **The other rows are found as if there were no copies.** With 100 of 20,000 rows held 300 times each, 4,999 of 5,000 hits at `ef` 100 are right, as without the copies. v0.9.0 had 3,657, and nothing right for 90 of the 500 queries.
 - **Every copy is found** that belongs among the best k. If more copies tie than `max(ef, k)`, a search returns some of them.
-- **A search pays for the copies it returns.** It adds up to `max(ef, k)` copies of a row after it has searched the others. For a row held 100,000 times it took 58 µs at k 10 and `ef` 100, where 27 µs without the copies. A `skip` function is asked about one copy after the other until enough are taken: 1.4 ms if it takes only the last of the 100,000.
+- **At the same `ef` a search goes through more different rows** than in v0.9.0, where copies took places of `ef`. On the complaints below that takes 1.16 times as long at `ef` 100.
+- **A search pays for the copies it returns.** It adds them after it has searched the others. For a row held 100,000 times that took 49 µs at k 10 and `ef` 100, against 29 µs without the copies, and 1.0 ms at k 1000, against 0.5 ms. A `skip` function is asked about one copy after the other until enough are taken, so the cost grows with the group: 1.2 ms if it takes only the last of the 100,000.
 - **An insert finds an equal row by its values**, in a table that the index keeps, and not by a search. So it finds one by `InnerProduct` too, where longer rows are nearer to a row than its copies are. Inserting a copy costs no search.
 - A row gets a second node in the graph if its slot lives on more layers than the first. For `Cosine`, copies whose lengths are rounded may get a few more. Searches return the copies of each.
 - **Deleting a row that has copies** frees a slot at once, and `Deleted` does not count it. The slot freed can be another than the row's own.
 - **A row deleted and inserted again** gets a new node beside its deleted one. From the second deleted node on it takes the place of one of them.
 
-**An index built by v0.9.0 or earlier keeps its graph.** Build it again if one row occurs more than M times. From more than 2M copies on, 32 at M 16, such a graph also loses rows, which `Reachable` and `Unreachable` show: 1,918 of 50,000 in the example below. For an `Index` call `Build`, for a `Mutable` call `Repair`: it inserts every row into a new graph if it finds two equal ones side by side, which takes as long as inserting them all. Searches go on meanwhile and writes wait.
+**An index built by v0.9.0 or earlier keeps its graph.** Build it again if one row occurs more than M times. From more than 2M copies on, 32 at M 16, such a graph also loses rows, which `Reachable` and `Unreachable` show: about 1,900 of 50,000 in the example below. For an `Index` call `Build`, for a `Mutable` call `Repair`: it inserts every row into a new graph if it finds two equal ones side by side, which took 19 s for those 50,000 rows of 384 values. Searches go on meanwhile and writes wait.
 
 **v0.9.0 reads the files of this version**, and searches of it find 4,940 of the 5,000 above. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place, and `Repair` makes the chains again.
 
@@ -68,18 +69,27 @@ On 50,000 consumer complaints as vectors of 384 values, 42,679 of them different
 
 | `ef` | v0.9.0: right of 10,000, queries with none right | this version | without the copies |
 |---|---|---|---|
-| 40 | 9,296, 26 | 9,688, 1 | 9,644, 3 |
-| 100 | 9,604, 21 | 9,919, 0 | 9,912, 0 |
-| 1000 | 9,701, 21 | 9,994, 0 | 9,995, 0 |
+| 40 | 9,289, 26 | 9,689, 1 | 9,641, 3 |
+| 100 | 9,605, 21 | 9,918, 0 | 9,911, 0 |
+| 1000 | 9,703, 21 | 9,994, 0 | 9,995, 0 |
 
-**Nearly equal rows are not copies**, such as one text with two dates. In groups of 300, each moved by 1e-6 to 1e-1 of the distance to the next row, 1 to 8 of 500 queries found nothing right at `ef` 100, and none at `ef` 1000: let `ef` be larger than the largest group. A quarter to a third of the rows in these groups were never found at any `ef`. hnswlib 0.8.0 does the same on these rows: 5 to 7 of 500 queries in two of the sets, and 9,409 of 49,900 rows that a search for the row itself does not find first, where 9,167 are lost here. Leave out nearly equal rows if you must find each.
+**Nearly equal rows are not copies**, such as one text with two dates. A large group of them fills the places of `ef` with its rows, and hides rows of its own from every search. With 100 of 20,000 rows held several times, each moved by 0.001 of the distance to the next row:
+
+| In each group | Queries of 500 with nothing right at `ef` 100, at 1000 | Rows that no search finds |
+|---|---|---|
+| 10 | 0, 0 | 4 of 20,900 |
+| 34 | 1, 0 | 9 of 23,300 |
+| 100 | 1, 0 | 952 of 29,900 |
+| 300 | 7, 0 | 9,182 of 49,900 |
+
+hnswlib 0.8.0 does the same. To find the other rows, let `ef` be larger than the largest group. To find each row of a group, index one row for it and keep the others beside, or score all rows with `vec`.
 
 ## Rows never found
 
 Pruning can remove every link to a node, and then no search through the graph returns it, whatever `ef`. `Reachable` marks the nodes that some search can return, and `Unreachable` counts the live labels that none can. Use them as a check after a build:
 
 - **A few in 10,000** are common: 4 of 20,000 in the example above.
-- **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 6,995 were lost by inner product.
+- **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 7,011 were lost by inner product.
 - **None** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
 
 `SearchFiltered` finds lost rows too while it [scores the allowed rows one by one](#searchfiltered).
@@ -177,7 +187,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 
 ### Memory
 
-- A `Mutable` takes the memory of all its slots when it is made, but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`.
+- A `Mutable` takes the memory of all its slots when it is made, but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`: 41 ms for 50,000 rows of 384 values.
 - While `Grow` copies, the process holds the old arrays and the larger ones.
 - `WriteTo` copies the index, so a save takes the index's memory a second time (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).

@@ -1,0 +1,4 @@
+complaints	built before, opened after	1916 lost	ef 100	9604 of 10000 right	21 none	23 under half	41 without the best
+complaints	then repaired, in 18.8 s	0 lost	ef 100	9918 of 10000 right	0 none	0 under half	6 without the best
+complaints	insert 1 after a load takes 41.224288ms
+complaints	insert 2 after a load takes 1.711278ms

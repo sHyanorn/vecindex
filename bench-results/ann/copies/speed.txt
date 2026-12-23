@@ -1,0 +1,8 @@
+L2, 20,000 rows of 64 values	the fastest build of 4,000 rows took 0.373 s before and 0.354 s after, 0.947
+L2, 20,000 rows of 64 values	build of 4,000 rows	time after / before: median of 40 rounds 1.005, middle half 0.986 to 1.023, all 0.795 to 1.158
+L2, 20,000 rows of 64 values	search at ef 10	time after / before: median of 12 rounds 0.993, middle half 0.981 to 0.996, all 0.970 to 1.020
+L2, 20,000 rows of 64 values	search at ef 100	time after / before: median of 12 rounds 1.000, middle half 0.993 to 1.013, all 0.983 to 1.087
+Cosine, 20,000 rows of 384 values	the fastest build of 4,000 rows took 0.897 s before and 0.911 s after, 1.016
+Cosine, 20,000 rows of 384 values	build of 4,000 rows	time after / before: median of 40 rounds 1.004, middle half 0.982 to 1.019, all 0.809 to 1.143
+Cosine, 20,000 rows of 384 values	search at ef 10	time after / before: median of 12 rounds 1.004, middle half 0.994 to 1.013, all 0.980 to 1.027
+Cosine, 20,000 rows of 384 values	search at ef 100	time after / before: median of 12 rounds 1.010, middle half 1.000 to 1.013, all 0.993 to 1.029

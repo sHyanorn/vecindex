@@ -1,0 +1,2 @@
+complaints	search at ef 40	time after / before: median of 8 rounds 1.159, middle half 1.147 to 1.161, all 1.125 to 1.189
+complaints	search at ef 100	time after / before: median of 8 rounds 1.156, middle half 1.150 to 1.169, all 1.119 to 1.175
