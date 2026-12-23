@@ -187,7 +187,7 @@ func model(t *testing.T, metric hnsw.Metric) {
 			s = open(t, dir, metric)
 		}
 		wrapped = wrapped || s.next < math.MaxInt32/2
-		if _, err := os.Stat(s.path("save")); err == nil {
+		if s.head.Log > 1 {
 			saves++
 		}
 		where := maps.Clone(randomDoc(r, 1).Fields)

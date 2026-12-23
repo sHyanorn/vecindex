@@ -14,10 +14,12 @@
 // moment, and one that did not is there whole or not at all. The store saves
 // itself in the background.
 //
-// Texts and vectors are held in memory: 3.2 KB for a document of 384 values and
-// up to 500 characters. A directory belongs to one process at a time. To back
-// it up, close the store and copy the directory: Open may refuse a copy made
-// while the store is open.
+// Texts and vectors are held in memory: with 100,000 documents of 384 values
+// and up to 500 characters a process in use has 700 to 780 MB, 320 MB of them
+// for the documents and the index. A directory belongs to one process at a
+// time. To back it up, close the store and copy the directory. Restore the copy
+// into an empty directory. Open may refuse a copy made while the store is open
+// or laid over other files.
 package store
 
 import (
@@ -66,8 +68,9 @@ type Store struct {
 	lock   *os.File
 
 	wmu     sync.Mutex // held by a write, and guards these
-	log     *os.File   // log.N, where writes go
-	n       int        // N
+	log     *os.File   // where writes go
+	head    head       // of log
+	end     span       // of log, up to the last write
 	logged  int        // writes since the last save began
 	next    int32      // the next label to try
 	err     error      // why no more writes are taken
@@ -116,9 +119,12 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 // Open opens the store in dir and makes it if there is none. It takes vectors
 // of dim values and ranks them by metric: hnsw.Cosine for the embeddings of
 // most text models. It is an error if the store has another dim or metric, if
-// it is open already, in this process or another, and if a file is damaged.
-// After a kill Open replays the writes since the last save: up to 12 s for
-// 100,000 documents, against 1 s after a Close.
+// it is open already, in this process or another, and if a file is damaged,
+// missing or of another moment than the others.
+//
+// After a Close Open takes 1 s for 100,000 documents of 384 values. After a
+// kill it also inserts the documents written since the last save again, each in
+// 0.4 to 1.2 ms there: up to a tenth of the store, or more after a larger Put.
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
@@ -178,7 +184,8 @@ func (s *Store) Close() error {
 // error that names a document means that none was written: an empty ID or one
 // given twice, or a vector that the store does not take. Searches find the
 // documents one after the other, and of a document either the old one or the
-// new one. A Put holds a copy of all its documents in memory and other writes
+// new one. A document is replaced as a whole: with a new text goes the vector of
+// that text. A Put holds a copy of all its documents in memory and other writes
 // wait for it, so put a few thousand at a time.
 func (s *Store) Put(docs ...Doc) error {
 	seen := make(map[string]bool, len(docs))
@@ -263,6 +270,15 @@ func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, erro
 // in no particular order. It takes the IDs when the loop begins and reads each
 // document when it comes to it, so the loop may write to the store. A document
 // that is gone by then, or no longer matches, is left out.
+//
+// To count the documents of a customer and to delete them with one sync:
+//
+//	var ids []string
+//	for d := range s.All(map[string]string{"customer": "a"}) {
+//		ids = append(ids, d.ID)
+//	}
+//	fmt.Println(len(ids))
+//	err := s.Delete(ids...)
 func (s *Store) All(where map[string]string) iter.Seq[Doc] {
 	return func(yield func(Doc) bool) {
 		s.mu.RLock()
@@ -356,10 +372,10 @@ func (s *Store) write(r record) error {
 	}
 	_, err = s.log.Write(b)
 	if err := errors.Join(err, s.log.Sync()); err != nil {
-		// What the log holds now is not known.
-		s.err = fmt.Errorf("store: the log failed, so no write is taken until the directory is opened again: %w", err)
+		s.fail(err) // what the log holds now is not known
 		return s.err
 	}
+	s.end = s.end.add(b)
 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
 		return s.err
 	}
@@ -367,6 +383,10 @@ func (s *Store) write(r record) error {
 		s.save()
 	}
 	return nil
+}
+
+func (s *Store) fail(err error) {
+	s.err = fmt.Errorf("store: the log failed, so no write is taken until the directory is opened again: %w", err)
 }
 
 // apply changes the index and the maps. The caller holds wmu.
