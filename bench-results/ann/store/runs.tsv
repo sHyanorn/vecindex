@@ -113,3 +113,51 @@ run	library	step	result
 3	chromem	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 74.636 ms	p99 78.595 ms	longest 78.6 ms	41 queries/s of 4 clients
 3	chromem	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 70.302 ms	p99 71.977 ms	longest 72.0 ms	49 queries/s of 4 clients
 3	chromem	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 69.295 ms	p99 71.583 ms	longest 71.6 ms	48 queries/s of 4 clients
+1	store	filters	the 30,000 documents farthest from the query	p50 47.858 ms	p99 52.487 ms	longest 55.4 ms
+1	store	filters	two fields, of 60,000 and 70,000 documents	p50 1.953 ms	p99 2.853 ms	longest 4.6 ms
+1	store	filters	one field, of the documents with both	p50 1.076 ms	p99 1.687 ms	longest 5.5 ms
+1	store	put 20,000 at a time	100000 documents, 20000 a put: 32.7 s, no Close
+1	store	open after a kill	open: 8.51 s, 100000 documents, heap 320 MB, resident 706 MB
+1	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 0.673 ms	p99 0.878 ms	longest 0.9 ms	4252 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 1.111 ms	p99 5.301 ms	longest 5.3 ms	1305 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.605 ms	p99 1.156 ms	longest 1.2 ms	4694 queries/s of 4 clients
+1	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 1.474 ms	p99 2.343 ms	longest 2.3 ms	2257 queries/s of 4 clients
+1	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.165 ms	p99 0.329 ms	longest 0.3 ms	14462 queries/s of 4 clients
+1	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.011 ms	p99 0.040 ms	longest 0.0 ms	57026 queries/s of 4 clients
+1	store	in use after a kill	open: heap 322 MB, resident 708 MB
+1	store	in use after a kill	12000 documents replaced, 36000 searches: heap 317 MB, resident 752 MB
+1	store	in use after a Close	open: heap 316 MB, resident 376 MB
+1	store	in use after a Close	12000 documents replaced, 36000 searches: heap 316 MB, resident 782 MB
+2	store	filters	the 30,000 documents farthest from the query	p50 49.443 ms	p99 61.978 ms	longest 77.5 ms
+2	store	filters	two fields, of 60,000 and 70,000 documents	p50 1.998 ms	p99 3.866 ms	longest 16.1 ms
+2	store	filters	one field, of the documents with both	p50 1.014 ms	p99 1.647 ms	longest 2.1 ms
+2	store	put 20,000 at a time	100000 documents, 20000 a put: 38.0 s, no Close
+2	store	open after a kill	open: 9.59 s, 100000 documents, heap 320 MB, resident 716 MB
+2	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 0.740 ms	p99 0.996 ms	longest 1.0 ms	3474 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 1.136 ms	p99 5.219 ms	longest 5.2 ms	1171 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.570 ms	p99 1.105 ms	longest 1.1 ms	3721 queries/s of 4 clients
+2	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 1.311 ms	p99 2.480 ms	longest 2.5 ms	1944 queries/s of 4 clients
+2	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.172 ms	p99 0.191 ms	longest 0.2 ms	10644 queries/s of 4 clients
+2	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.012 ms	p99 0.068 ms	longest 0.1 ms	45775 queries/s of 4 clients
+2	store	in use after a kill	open: heap 322 MB, resident 706 MB
+2	store	in use after a kill	12000 documents replaced, 36000 searches: heap 317 MB, resident 762 MB
+2	store	in use after a Close	open: heap 316 MB, resident 361 MB
+2	store	in use after a Close	12000 documents replaced, 36000 searches: heap 316 MB, resident 767 MB
+3	store	filters	the 30,000 documents farthest from the query	p50 48.078 ms	p99 54.892 ms	longest 61.2 ms
+3	store	filters	two fields, of 60,000 and 70,000 documents	p50 1.965 ms	p99 2.912 ms	longest 3.3 ms
+3	store	filters	one field, of the documents with both	p50 1.090 ms	p99 1.820 ms	longest 12.2 ms
+3	store	put 20,000 at a time	100000 documents, 20000 a put: 32.5 s, no Close
+3	store	open after a kill	open: 8.27 s, 100000 documents, heap 320 MB, resident 701 MB
+3	store	open after a kill	where null, 100000 documents: recall@10 1.0000	p50 0.712 ms	p99 0.881 ms	longest 0.9 ms	3583 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 1.028 ms	p99 5.256 ms	longest 5.3 ms	1239 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.555 ms	p99 1.081 ms	longest 1.1 ms	4976 queries/s of 4 clients
+3	store	open after a kill	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 1.309 ms	p99 2.287 ms	longest 2.3 ms	2290 queries/s of 4 clients
+3	store	open after a kill	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.174 ms	p99 0.222 ms	longest 0.2 ms	12605 queries/s of 4 clients
+3	store	open after a kill	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.011 ms	p99 0.042 ms	longest 0.0 ms	58096 queries/s of 4 clients
+3	store	in use after a kill	open: heap 322 MB, resident 707 MB
+3	store	in use after a kill	12000 documents replaced, 36000 searches: heap 317 MB, resident 746 MB
+3	store	in use after a Close	open: heap 316 MB, resident 375 MB
+3	store	in use after a Close	12000 documents replaced, 36000 searches: heap 316 MB, resident 700 MB
+4	store	put	100000 documents, 1000 a put: 37.9 s, close 0.63 s, 3 files, 266 MB
+4	store	put one by one	100000 documents, 1 a put: 85.5 s, no Close
+4	store	open after a kill	open: 5.72 s, 100000 documents, heap 321 MB, resident 631 MB

@@ -13,6 +13,7 @@ The documents are consumer complaints: texts cut at 500 characters, three fields
 | Put 100,000 documents, 1,000 at a time | 70 to 83 s | 2.7 to 4.7 s |
 | Put them one by one | 155 to 165 s | 7.3 to 10.6 s, without syncs |
 | Live heap after opening them | 319 MB | 255 MB |
+| Resident memory after a kill and an `Open` | 630 to 631 MB | 468 to 482 MB |
 | Open after a kill amid the puts, about 10,000 writes to replay | 9.8 to 12.1 s | 4.8 to 6.8 s |
 | Recall@10 without a filter | 0.9955 | 1 |
 
@@ -21,6 +22,7 @@ The documents are consumer complaints: texts cut at 500 characters, three fields
 | | store | chromem-go |
 |---|---|---|
 | Open after a `Close` | 0.8 to 1.1 s | 5.2 to 7.6 s |
+| Resident memory after that | 367 to 380 MB | 466 to 482 MB |
 | Files | 3, 266 MB | 99,998, 295 MB and what the file system rounds up |
 | Documents there after opening | 100,000 | 99,997 |
 | Searches of 2 clients in 20 s | 37,840 to 47,421 | 400 to 552 |
@@ -54,9 +56,28 @@ In the 20 s beside a client that replaces one document after the other, with its
 | a search beside the writer | 1.2 to 1.9 | 2.5 to 3.9 | 23 to 38 |
 | a `Put` that replaces a document | 1.5 to 2.1 | 4.3 to 6.0 | 103 to 143 |
 
-`runs.tsv` has every line that the runs printed. Commands, on 2026-12-23 from 06:34 to 07:10 UTC, with DIR as `docs.py` describes it:
+## Slow filters, a large Put and memory in use
+
+Three more rounds of `store` alone, on another machine of the same description and with the same documents. It was about twice as fast: putting 100,000 documents, 1,000 at a time, took 37.9 s there, one by one 85.5 s, and opening them after a kill 5.7 s (run 4 in `runs.tsv`, once each). So these times do not compare with those above.
+
+| A search with | Median, ms | Longest, ms |
+|---|---|---|
+| a filter that takes the 30,000 documents farthest from the query | 47.9 to 49.4 | 55 to 78 |
+| two fields, one of about 60,000 documents and one of 70,000 | 1.95 to 2.00 | 3.3 to 16.1 |
+| one field, of the documents that have both | 1.01 to 1.09 | 2.1 to 12.2 |
+
+Opening the store after a `Put` of 20,000 documents and a kill took 8.3 to 9.6 s.
+
+| Resident memory, MB | After `Open` | After 12,000 documents replaced, one after the other, a save and 36,000 searches |
+|---|---|---|
+| after a `Close` | 361 to 376 | 700 to 782 |
+| after a kill, with 20,000 documents to replay | 706 to 708 | 746 to 762 |
+
+The live heap was 316 to 322 MB each time. By default Go collects garbage once the heap has twice the size of what was live.
+
+`runs.tsv` has every line that the runs printed. Commands, on 2026-12-23 from 06:34 to 07:10 UTC and, for the last section, from 08:24 UTC, with DIR as `docs.py` describes it:
 
 ```bash
 python docs.py DIR          # 28 minutes on the 4 cores
-./run.sh DIR runs.txt       # 13 minutes a round
+./run.sh DIR runs.txt       # 13 minutes a round, and 4 for each of the last section
 ```
