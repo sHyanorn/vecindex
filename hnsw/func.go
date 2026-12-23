@@ -107,14 +107,13 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 // StronglyConnected reports whether every node reaches every other node on
 // layer 0: the entry point reaches every node, and every node reaches the
 // entry point. Then a layer-0 search from any start can reach every node.
-// Reachable alone does not say this: the links are directed, and the
-// layer-0 search starts where the greedy descent ends, which may not reach
-// the entry point back.
+// Reachable does not say this: a node it marks may be found from some of the
+// nodes where a descent can end and not from the others.
 func (x *Index) StronglyConnected() bool {
 	if x.n == 0 {
 		return true
 	}
-	for _, ok := range x.Reachable() {
+	for _, ok := range x.reach(0) {
 		if !ok {
 			return false
 		}

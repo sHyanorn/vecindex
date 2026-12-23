@@ -550,9 +550,10 @@ func (m *Mutable) Metric() Metric {
 	return m.x.metric
 }
 
-// Unreachable returns the number of live nodes that a search cannot
-// return: those not reached on layer 0 from the entry point, through
-// deleted nodes too, which searches go through. It waits for an insert.
+// Unreachable returns the number of live labels that no search through the
+// graph can return, whatever the query and ef: those Index.Reachable would
+// not mark. SearchFiltered finds them while it scores its labels one by one.
+// It waits for an insert.
 func (m *Mutable) Unreachable() int {
 	m.lmu.RLock()
 	defer m.lmu.RUnlock()

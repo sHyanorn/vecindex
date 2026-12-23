@@ -53,7 +53,7 @@ By inner product node 3 would come first.
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
 - `StronglyConnected()` tells whether every node reaches every other on layer 0. Then such a `SearchFunc` returns every node (D011).
-- `Reachable()` marks the nodes that a search can return.
+- `Reachable()` marks the nodes that some search can return. No query and no `ef` finds the others, so they are lost to searches. See [Rows never found](#measured) for how many to expect.
 - `WriteAligned(w)` saves the graph for `View(buf, data, dim)`: see [Files](#files).
 - `WriteTo(w)` saves an inner-product graph for `Read(r, data, dim)`: see [Files](#files).
 - `Check()` verifies the graph. `Read` and `View` run it before they return.
@@ -101,7 +101,7 @@ A `Mutable` is a graph over slots. Each row takes a slot, under a label the call
 - `Cap()` returns the number of slots.
 - `Dim()` returns the number of values in a row, which a query must have.
 - `Metric()` returns what the index ranks by.
-- `Unreachable()` returns the number of live nodes that a search cannot return.
+- `Unreachable()` returns the number of live labels that no search through the graph can return, as `Reachable` of `Index` tells it.
 - `Check()` verifies the graph and the state of every slot. `ReadMutable` runs it before it returns.
 - `WriteTo(w)` saves the index, and `ReadMutable(r, workers)` loads it: see [Files](#files).
 

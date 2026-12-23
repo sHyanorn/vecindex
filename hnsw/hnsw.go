@@ -738,22 +738,31 @@ func (x *Index) Check() error {
 	return nil
 }
 
-// Reachable marks the nodes reachable on layer 0 from the entry point: the
-// nodes a search can return. Pruning can remove every link to a node, so a
-// few may be unreachable, as in hnswlib and faiss.
-func (x *Index) Reachable() []bool {
+// Reachable marks the nodes that some search can return: those reached by
+// links from the entry point down through the layers, as a descent goes. No
+// query and no ef finds a node that is not marked, so the unmarked nodes are
+// the rows the index has lost. A few in 10,000 are common, since pruning can
+// remove every link to a node, as in hnswlib and faiss. It does not say how
+// well a search finds the others: that is the recall on your own queries.
+func (x *Index) Reachable() []bool { return x.reach(x.top) }
+
+// reach marks the nodes reached by links from the entry point, going down
+// layer by layer from top to layer 0.
+func (x *Index) reach(top int) []bool {
 	seen := make([]bool, x.n)
 	if x.n == 0 {
 		return seen
 	}
 	queue := []int32{x.entry}
 	seen[x.entry] = true
-	for h := 0; h < len(queue); h++ {
-		l := x.list(queue[h], 0)
-		for _, j := range l[1 : 1+l[0]] {
-			if !seen[j] {
-				seen[j] = true
-				queue = append(queue, j)
+	for layer := top; layer >= 0; layer-- {
+		for h := 0; h < len(queue); h++ {
+			l := x.list(queue[h], layer)
+			for _, j := range l[1 : 1+l[0]] {
+				if !seen[j] {
+					seen[j] = true
+					queue = append(queue, j)
+				}
 			}
 		}
 	}
