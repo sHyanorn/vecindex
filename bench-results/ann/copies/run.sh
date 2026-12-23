@@ -13,4 +13,5 @@ for m in groups near back flip; do ./copies.bin $m > $m.txt; done
 	python3 peers.py "$1" complaints ip 40 100 400 1000
 } > hnswlib.txt
 for m in speed chain; do ./copies.bin $m > $m.txt; done # with nothing else running
+./copies.bin -dir "$1/complaints" cost > cost.txt
 ./copies.bin -dir "$1/complaints" mend > mend.txt

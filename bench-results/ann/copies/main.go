@@ -297,6 +297,50 @@ func write(dir string) {
 	}
 }
 
+// turns returns the time that the queries take with after over that with
+// before, which take turns every 50 queries.
+func (s set) turns(after, before search, ef, passes int) float64 {
+	var took [2]time.Duration
+	for pass := range passes {
+		for i := 0; i < s.nq(); i += 50 {
+			for turn := range 2 {
+				which := (turn + pass) % 2
+				t := time.Now()
+				for j := i; j < i+50; j++ {
+					[]search{before, after}[which](s.q(j), k, ef)
+				}
+				took[which] += time.Since(t)
+			}
+		}
+	}
+	return took[1].Seconds() / took[0].Seconds()
+}
+
+// summary prints the median of v and how far it spreads.
+func summary(name string, v []float64) {
+	slices.Sort(v)
+	n := len(v)
+	fmt.Printf("%s\ttime after / before: median of %d rounds %.3f, middle half %.3f to %.3f, all %.3f to %.3f\n", name, n, (v[(n-1)/2]+v[n/2])/2, v[n/4], v[n-1-n/4], v[0], v[n-1])
+}
+
+// cost times searches of s, which has copies, on the graphs of both versions.
+func cost(name string, s set, m hnsw.Metric) {
+	var p, q bytes.Buffer
+	must(must(before.Build(s.rows, s.dim, old(config(m, 4)))).WriteAligned(&p))
+	must(must(hnsw.Build(s.rows, s.dim, config(m, 4))).WriteAligned(&q))
+	ratios := map[int][]float64{}
+	for range 8 {
+		x := must(before.View(slices.Clone(p.Bytes()), s.rows, s.dim))
+		y := must(hnsw.View(slices.Clone(q.Bytes()), s.rows, s.dim))
+		for _, ef := range []int{40, 100} {
+			ratios[ef] = append(ratios[ef], s.turns(of(y), ofOld(x), ef, 4))
+		}
+	}
+	for _, ef := range []int{40, 100} {
+		summary(fmt.Sprintf("%s\tsearch at ef %d", name, ef), ratios[ef])
+	}
+}
+
 // speed builds and searches rows without copies with both versions in turns,
 // on one goroutine, and requires the same graphs.
 func speed() {
@@ -367,36 +411,14 @@ func speed() {
 				}
 			}
 			for _, ef := range []int{10, 100} {
-				var a, b time.Duration
-				for pass := range 4 + 60/ef {
-					for i := 0; i < c.s.nq(); i += 50 {
-						for turn := range 2 {
-							t := time.Now()
-							if (turn+pass)%2 == 0 {
-								for j := i; j < i+50; j++ {
-									x.Search(c.s.q(j), k, ef, nil)
-								}
-								a += time.Since(t)
-							} else {
-								for j := i; j < i+50; j++ {
-									y.Search(c.s.q(j), k, ef, nil)
-								}
-								b += time.Since(t)
-							}
-						}
-					}
-				}
 				name := fmt.Sprintf("search at ef %d", ef)
-				ratios[name] = append(ratios[name], b.Seconds()/a.Seconds())
+				ratios[name] = append(ratios[name], c.s.turns(of(y), ofOld(x), ef, 4+60/ef))
 			}
 		}
 		slices.Sort(ratios["seconds"])
 		fmt.Printf("%s\ta build of 8,000 rows took %.2f s before, the median of 20\n", c.name, ratios["seconds"][10])
 		for _, name := range []string{"build of 8,000 rows", "search at ef 10", "search at ef 100"} {
-			v := ratios[name]
-			slices.Sort(v)
-			n := len(v)
-			fmt.Printf("%s\t%s\ttime after / before: median of %d rounds %.3f, middle half %.3f to %.3f, all %.3f to %.3f\n", c.name, name, n, (v[(n-1)/2]+v[n/2])/2, v[n/4], v[n-1-n/4], v[0], v[n-1])
+			summary(c.name+"\t"+name, ratios[name])
 		}
 	}
 }
@@ -604,6 +626,8 @@ func main() {
 		flip()
 	case "complaints":
 		compare("complaints", data(), hnsw.Cosine, 40, 100, 200, 400, 1000)
+	case "cost":
+		cost("complaints", data(), hnsw.Cosine)
 	case "mend":
 		mend("complaints", data(), hnsw.Cosine, 100)
 	default:
