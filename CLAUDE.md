@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repository is a Go module of two packages: `hnsw`, an HNSW graph searched by float32 inner product, and `vec`, the vector kernels it runs on. Other projects import it at pinned versions, so its results matter to the bit.
+This repository is a Go module of three packages: `store`, documents kept on disk, `hnsw`, an HNSW graph over float32 vectors, which it searches, and `vec`, the vector kernels both run on. Other projects import it at pinned versions, so its results matter to the bit.
 
 ## Read before starting
 
