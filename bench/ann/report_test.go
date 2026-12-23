@@ -69,6 +69,17 @@ func TestCheckResults(t *testing.T) {
 	if errs := CheckResults([]Record{coderUntimed, coder}); len(errs) != 1 {
 		t.Errorf("another graph: %v", errs)
 	}
+	// Two builds, each with its graph and its untimed pass.
+	untimed2, same2 := untimed, same
+	untimed2.Graph, untimed2.Results = "h", "b"
+	same2.Graph, same2.Results = "h", "b"
+	if errs := CheckResults([]Record{untimed, untimed2, same, same2}); len(errs) != 0 {
+		t.Errorf("a graph for each build: %v", errs)
+	}
+	same2.Results = "a"
+	if errs := CheckResults([]Record{untimed, untimed2, same, same2}); len(errs) != 1 {
+		t.Errorf("the IDs of the other build's graph: %v", errs)
+	}
 }
 
 // fixture: two implementations on one dataset, three passes per point.

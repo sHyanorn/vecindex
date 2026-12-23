@@ -123,14 +123,17 @@ type pointKey struct {
 }
 
 // CheckResults returns an error for each timed record that searched
-// another graph than the untimed pass with the same dataset,
+// another graph than an untimed pass with the same dataset,
 // implementation, M and ef, or, for a deterministic implementation,
-// returned other IDs: a bug, which stops the slot.
+// returned other IDs than the untimed pass over its graph: a bug, which
+// stops the slot. Two builds of vecindex can search a graph each, and then
+// have an untimed pass each (D042).
 func CheckResults(recs []Record) []error {
-	untimed := map[pointKey]Record{}
+	untimed := map[pointKey][]Record{}
 	for _, r := range recs {
 		if !r.Timed {
-			untimed[pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}] = r
+			k := pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}
+			untimed[k] = append(untimed[k], r)
 		}
 	}
 	var errs []error
@@ -138,14 +141,15 @@ func CheckResults(recs []Record) []error {
 		if !r.Timed {
 			continue
 		}
-		u, ok := untimed[pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}]
+		us := untimed[pointKey{Dataset: r.Dataset, Impl: r.Impl, M: r.M, Ef: r.Ef}]
+		i := slices.IndexFunc(us, func(u Record) bool { return u.Graph == r.Graph })
 		name := fmt.Sprintf("%s %s M %d ef %d %s rep %d", r.Dataset, r.Impl, r.M, r.Ef, r.Mode, r.Rep)
 		switch {
-		case !ok:
+		case len(us) == 0:
 			errs = append(errs, fmt.Errorf("%s: no untimed pass", name))
-		case r.Graph != u.Graph:
-			errs = append(errs, fmt.Errorf("%s: graph %s, the untimed pass searched %s", name, r.Graph, u.Graph))
-		case r.Deterministic && r.Results != u.Results:
+		case i < 0:
+			errs = append(errs, fmt.Errorf("%s: graph %s, the untimed pass searched %s", name, r.Graph, us[0].Graph))
+		case r.Deterministic && r.Results != us[i].Results:
 			errs = append(errs, fmt.Errorf("%s: results differ from the untimed pass", name))
 		}
 	}
