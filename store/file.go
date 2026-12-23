@@ -28,8 +28,10 @@ import (
 //	save   the documents and the index as they were when log.N began
 //	log.N  the writes since then, a record each
 //
-// While a save is made there are two logs. A new store has log.1 and a save of
-// no documents, so a store without one of them has lost it.
+// While a save is made there are two logs, and after one that failed both stay.
+// A new store has log.1 and a save of no documents, so a store without
+// save or the log after it has lost it. The newest of several logs is named
+// nowhere: Open does not notice if that is lost.
 //
 // save and log.N begin with the same head and go on with records. The head has
 // the length and the CRC-32 of the whole log.N-1, and that began with those of
@@ -71,7 +73,7 @@ type record struct {
 var errDamaged = errors.New("the file is damaged or cut short: restore the directory from a backup")
 
 func errMissing(path string) error {
-	return fmt.Errorf("%s is missing: restore the directory from a backup", path)
+	return fmt.Errorf("%s is missing: restore the backup into an empty directory", path)
 }
 
 func encode(v any) ([]byte, error) {
@@ -255,9 +257,10 @@ func (s *Store) replay(before string, last bool) error {
 	}
 }
 
-// cut removes what follows the last whole record of the last log if it is a
-// write that a kill or a power cut stopped, and returns an error if a write
-// that was confirmed may be in it.
+// cut removes what follows the last whole record of the last log if it ends
+// early or in zeros, as a write does that a kill or a power cut stopped. For
+// anything else it returns an error. Zeros that something else wrote over
+// confirmed records up to the end of the file look the same.
 func (s *Store) cut(f *os.File) error {
 	at := s.end.Len
 	b, err := io.ReadAll(io.NewSectionReader(f, at, math.MaxInt64-at))
@@ -270,8 +273,11 @@ func (s *Store) cut(f *os.File) error {
 	default:
 		return fmt.Errorf("%s, byte %d: %w, or cut the file at this byte, which keeps the writes before it and drops those after it", f.Name(), at, errDamaged)
 	}
-	slog.Warn("store: the last write was cut short and never confirmed, and is removed", "log", f.Name(), "byte", at)
-	return os.Truncate(f.Name(), at)
+	if err := os.Truncate(f.Name(), at); err != nil {
+		return err
+	}
+	slog.Warn("store: the log ended in an incomplete record or in zeros, and what followed this byte is removed", "log", f.Name(), "byte", at, "removed_bytes", len(b))
+	return nil
 }
 
 // logs calls do with the number of each log.

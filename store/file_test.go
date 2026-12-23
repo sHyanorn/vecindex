@@ -222,7 +222,8 @@ func abandon(s *Store) error {
 
 // A changed byte anywhere in save or a log, and a file that is cut, missing or
 // of a later version, is an error that names the file and says what to do. Only
-// a last record that ends early or in zeros is a write that was cut short.
+// a last record that ends early or in zeros is taken for a write that was cut
+// short.
 func TestDamage(t *testing.T) {
 	dir, want, last := files(t)
 	refused := func(name, what string, says ...string) error {
@@ -262,7 +263,7 @@ func TestDamage(t *testing.T) {
 		must(t, os.WriteFile(path, append(later, whole...), 0o600))
 		refused(name, "a later version", "update vecindex")
 		must(t, os.Remove(path))
-		refused(name, "no file", "is missing: restore the directory from a backup")
+		refused(name, "no file", "is missing: restore the backup into an empty directory")
 		if name == "log.2" {
 			must(t, os.WriteFile(filepath.Join(dir, "log.3"), whole, 0o600))
 			refused(name, "log.3 alone", "missing")
@@ -307,8 +308,8 @@ func TestDamage(t *testing.T) {
 			must(t, abandon(s))
 		}
 	}
-	// A last record that ends early, or in zeros up to the end of the file, was
-	// never confirmed.
+	// A last record that ends early, or in zeros up to the end of the file, is
+	// removed, and the log says from where on and how much.
 	var out bytes.Buffer
 	old := slog.Default()
 	defer slog.SetDefault(old)
@@ -325,7 +326,8 @@ func TestDamage(t *testing.T) {
 			if _, ok := s.Get(last.ID); ok || s.Len() != len(want)-1 {
 				t.Fatalf("with %d of %d bytes of the last record and %d zeros: %d documents, want %d", n, length, zeros, s.Len(), len(want)-1)
 			}
-			if said := strings.Contains(out.String(), "never confirmed"); said != (n+zeros > 0) {
+			says := fmt.Sprintf("byte=%d removed_bytes=%d\n", before, n+zeros)
+			if said := strings.Contains(out.String(), says); said != (n+zeros > 0) {
 				t.Errorf("with %d bytes and %d zeros the log says %q", n, zeros, out.Bytes())
 			}
 			// The log goes on where the write was cut off. This is a kill, too.
