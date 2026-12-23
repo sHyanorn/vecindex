@@ -388,6 +388,29 @@ func TestCopiesExhaustive(t *testing.T) {
 	}
 }
 
+// Copies of two rows at one distance come in the order of their IDs, whichever
+// rows the filter takes and however few hits are asked for.
+func TestCopiesInATie(t *testing.T) {
+	const n = 12
+	data := make([]float32, n)
+	for i := range data {
+		data[i] = float32(1 - i%2*2)
+	}
+	x, err := Build(data, 1, copiesCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for taken := range 1 << n {
+		skip := func(i int32) bool { return taken>>i&1 == 0 }
+		ids := slices.DeleteFunc(upTo(n), skip)
+		for k := 1; k <= len(ids); k++ {
+			if got, want := x.Search([]float32{0}, k, 100, skip), exactAmong(x, []float32{0}, ids, k); !slices.Equal(got, want) {
+				t.Fatalf("rows %v, k %d: got %v, want %v", ids, k, got, want)
+			}
+		}
+	}
+}
+
 // A short row held 300 times among longer ones, which by inner product are
 // nearer to it than its copies are, is one node or a few, and each of its
 // copies is found.

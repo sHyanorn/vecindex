@@ -192,10 +192,13 @@ func (x *Index) after(s *searcher, i int32, skip func(int32) bool) int32 {
 // nearest of them and of the rows after each in its chain. Up to ef of these
 // count, so that ties go to the lower ID among as many.
 func (x *Index) addCopies(s *searcher, dist func(int32) float32, k, ef int, skip func(int32) bool) {
+	s.w = append(s.w[:0], s.res...)
 	for len(s.res) > k {
 		s.res = popFar(s.res)
 	}
-	s.w = sortedNear(s.w, s.res)
+	// Beside the k, the nodes as near as the last of them: a copy can have a lower ID than it
+	s.w = slices.DeleteFunc(s.w, func(it item) bool { return it.d > s.res[0].d })
+	slices.SortFunc(s.w, cmpItems)
 	for _, it := range s.w {
 		for n := 0; n < ef && (len(s.res) < k || it.d <= s.res[0].d); n++ {
 			if it.id = x.after(s, it.id, skip); it.id < 0 {

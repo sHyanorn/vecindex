@@ -322,6 +322,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests:
   - Every way to make or change an index, by the three metrics, on 2,000 rows of which 20 occur 61 times: at least 980 of 1,000 hits are right, every query finds something right, and each group gives exactly its copies, those of them that a filter takes, and k other hits where it takes none. By L2 each way fails with rows linked as before
   - At ef no lower than the node count the hits are the exact order of all rows, and `SearchFunc` returns what `Search` does
+  - Copies of two rows at one distance come in the order of their IDs, for every filter over 12 rows and every k
   - A filter that takes one of each two equal rows makes a search compute at most 1.25 times the distances of one without a filter
   - Under the race detector, searches beside deletes, inserts, repairs and a `Grow` of copies return every label that stays, none twice and none deleted before. A search that meets the insert of a first copy waits for it
   - `Check` finds twelve ways in which marks and links can disagree
