@@ -392,3 +392,42 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Rationale: in a trial on 100,000 rows with two goroutines searching, a lock that each new document took cost the searches 36% to 40% of their number. The inserts of a `Mutable` let them run
 - Tests: under the race detector, searches of all three kinds beside replacements, some with the vector the document has, and documents that come and go, while the labels wrap around
 - Limits: writes wait for a repair, 1.0 to 1.2 s at 100,000 documents once in 11,000 deletes. A slow search holds up a replacement, and that the searches behind it
+
+## D042 S4 runs on a rented machine and times the README's sets again
+- Date: 2026-12-23, before any pass on the rented machine. It amends D018 and D030; what it does not name stays as they have it
+- Decision:
+  1. Machine: Runpod Secure Cloud, `cpu3c`, 8 vCPU and 16 GB, for all sets. `bench/s4-slot.sh` does everything on it, from the tools to the reports, and records the CPU, its instructions, the limits of the container, the page size setting and the compiler (`machine.txt`)
+  2. Programs: the library of the commit that holds the script (BL), whose `hnsw` and `vec` are those of fb9911d, version 0.11.0; v0.4.0 (B2, 8c689cc, S3's build); hnswlib as D014 builds it. BL and B2 have the `bench/` tree of S3, 9abae61, so that they differ in the library only
+  3. Sets, in this order: sift-128-euclidean with hnswlib and BL, since L2 has no speed yet; glove-100-angular, which rule b reads; yandex-200-cosine, where the README's ratio is lowest; nytimes-256-angular last, since a seventh of its rows are copies of others. v0.4.0 has no L2, so it does not run on sift. The run stops 16 hours after its start, and the sets it has finished count
+  4. Graphs: all built on the machine, at M 16 and 32 and efConstruction 500, on one thread each. Those of B2 must have the SHA-256 of S1's. On glove, where no two rows are equal, BL searches the same files. yandex has 3 rows equal to others and nytimes 40,793, of which BL makes chains (D036), so there each version searches its own graph, and the two compare at equal recall only
+  5. Points: S1's `ef` values, up to the first at which the program's untimed pass reaches recall 0.99
+  6. Order: a round is one point, a set, M and `ef`, at which each program runs one process with one pass, directly after one another, on one CPU. S3 ran all `ef` values of a program in one process. A repetition takes every round once. Within a point each program takes each place once over the three repetitions, and neighboring points run their programs in opposite directions. A process searches for 10 s before its pass, where S3's took 30 s for nine passes
+  7. The CPU: before each round, the fastest by the Python runner's sentinel among the last round's CPU and one of each of the three cores that work least by `/proc/stat`
+  8. Rows: each program holds them in its own memory. S1 and S3 let vecindex map their file. The script changes one line of `annbench` for this, in every build, and the builds' table marks it with `+heap`
+  9. hnswlib gets the better of its two forms as in D018: its batch pass counts where it is more than 3% faster. The batch passes now run in each of the three repetitions, in the round of the same point, and repeat their call until it adds up to 10 s. They run at the points where hnswlib first reaches recall 0.90 and 0.95 at each M, since only those can be the README's
+  10. The pilot takes the place of the wait for a low load: six passes at `ef` 40 and 200 on 200,000 synthetic rows. At least five of six must be valid at each, their QPS within 10%. A machine that fails it is given back. After three such machines nothing is timed until this entry is amended
+- What is void:
+  - A pass whose mean sentinel is more than 5% off its slot's median, as in D018. Then the whole round runs again after the third repetition, at most four times, while a program has fewer than three valid passes there
+  - A figure of a set at a recall, if either program has fewer than three valid passes at its point, or if the range of the ratio over the passes is wider than a quarter, its upper end over its lower
+  - A set, if the median Go or Python sentinel of its slot is more than 10% above that of the run's lowest slot: another program then worked beside most of its passes
+  - The run, if a pass searched another graph or returned other IDs than its untimed pass. That is a bug, and nothing is published until its cause is found
+  - A void set may run once more, within 5 USD for everything. Its second outcome stands
+- Rules: those of D030, word for word, on this machine. Rule a reads the row of sift and rule b the line of glove in the report over these two sets, `s4/report/tables.md` and `s4/report.txt`. A rule whose figures are void, or for rule b with under half the points counted, is open and counts as not met
+- What the README will say:
+  - Its first number is the lowest and the highest ratio to hnswlib over the four sets at both recalls, whatever they are, and its table has the four sets. The figures of the laptop stay in BENCHMARKS.md
+  - Under the table: the machine, its CPU, and which vector instructions each program used
+  - If rule a is not met: by how much L2 is slower than hnswlib
+  - If rule b is not met, or if v0.11.0 has less than 0.97 of v0.4.0's QPS at a recall on yandex or nytimes: on which set v0.11.0 is slower than v0.4.0, and by how much
+  - A void figure is named as void, without the laptop's in its place. If all are void, the README keeps the figures of v0.4.0 and says that no later version has been timed
+- Rationale:
+  - A rented container shares its cores, their second threads, the last cache and the memory with programs it cannot see. The load it reads can be the host's, its list of CPUs can be longer than its share, and CPU 2 can be out of its reach. So S3's pin and its wait for a load below 0.5 mean nothing there
+  - A trial on a virtual machine with 4 CPUs showed it: a program on one CPU slowed the sentinel on another by 45%, though the machine reports one thread per core. Only a measurement on the CPU itself finds that
+  - The sentinel stays in the first cache. A neighbor that takes memory bandwidth slows searches and leaves it alone. Rounds put the programs a minute apart where S3 had them three minutes apart, so such a time meets all of them, and the range of the ratio shows what is left
+  - On nytimes at M 16, searches of v0.11.0 ran at 2,210 QPS with the rows on the Go heap and at 2,420 with their file mapped (`ef` 120, medians of six passes on that virtual machine). hnswlib has no such choice, and a program that follows the README has its rows in a slice
+  - hnswlib compiles for the CPU it is built on, and with AVX-512 it was 1.10 to 1.19 times as fast as with AVX2 on the same graph, in three pairs of passes. `vec` has assembly for AVX2 only. The laptop has no AVX-512, `cpu3c` should have none by its generation, and `cpu5c` should. `machine.txt` shows which was the case
+  - 10 s of search before a pass are enough: ten passes in a row, the first directly after loading, lay within 4% of each other without a trend, for both programs
+- Alternatives:
+  - `cpu5c`: it would answer how vecindex stands against hnswlib with AVX-512, a question of its own
+  - `cpu3g`: twice the memory, of which the builds need less than 10 GB by an estimate from S1's records
+  - A tolerance above 5% for the sentinel: a figure from a disturbed machine, which the next reader cannot tell from a quiet one
+- Limits: one machine, one thread. Its figures hold for its CPU and do not compare with the laptop's, whose rows were mapped. A neighbor that is there through a whole slot is seen only by comparison with the other slots
