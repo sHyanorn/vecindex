@@ -26,7 +26,7 @@ import matrix
 from recall_ref import get_recall_values, knn_threshold
 
 WARMUP = 1000  # queries run before a pass, untimed (bench/ann/pass.go)
-MIN_PASS = 10.0  # seconds a single pass's timed calls add up to at least: the query set runs again, whole, until they do
+MIN_PASS = 10.0  # seconds a pass's timed calls add up to at least: the query set runs again, whole, until they do
 MIN_PREHEAT = 30.0  # seconds of untimed search with the first ef after loading, before the first pass
 SENTINEL_EVERY = 500
 SENTINEL_CALLS = 2000  # numpy calls of the sentinel; the pilot records its time
@@ -195,21 +195,29 @@ def preheat(ix, test, k, seconds):
 
 def run_pass(ix, test, k, batch, min_pass=0.0):
     """Warm up, then search every query: one timed call per query, run after
-    run of the query set until the calls add up to min_pass seconds, or one
-    call for all of them in batch mode. Returns the IDs of the first run (-1
-    for none), the per-call times, the runs and the sentinels. A later run
-    that returns other IDs raises: both comparators are deterministic."""
+    run of the query set until the calls add up to min_pass seconds, or in
+    batch mode one call per run, with a sentinel between two. Returns the IDs
+    of the first run (-1 for none), the per-call times, the runs and the
+    sentinels. A later run that returns other IDs raises: both comparators are
+    deterministic."""
     for i in range(WARMUP):
         j = i % test.shape[0]
         ix.search(test[j : j + 1], k)
     sentinels = [sentinel()]
     ids = np.full((test.shape[0], k), -1, dtype=np.int32)
     if batch:
-        t0 = time.perf_counter_ns()
-        got = ix.search(test, k)
-        times = [time.perf_counter_ns() - t0]
-        ids[:, : got.shape[1]] = got
-        runs = 1
+        times, runs = [], 0
+        while runs == 0 or sum(times) < min_pass * 1e9:
+            if runs > 0:
+                sentinels.append(sentinel())
+            t0 = time.perf_counter_ns()
+            got = ix.search(test, k)
+            times.append(time.perf_counter_ns() - t0)
+            if runs == 0:
+                ids[:, : got.shape[1]] = got
+            elif not np.array_equal(got, ids[:, : got.shape[1]]):
+                raise ValueError(f"batch run {runs + 1} returned other IDs than the first run")
+            runs += 1
     else:
         times, total, runs, row = [], 0, 0, np.empty(k, dtype=np.int32)
         while runs == 0 or total < min_pass * 1e9:
@@ -236,7 +244,7 @@ def run_pass(ix, test, k, batch, min_pass=0.0):
 
 def timing(times, searched, batch):
     """Total nanoseconds, QPS (queries searched over the total) and p50 and
-    p99 by nearest rank, 0 for a batch pass's one call."""
+    p99 by nearest rank, 0 for a batch pass, whose calls hold every query."""
     total = int(times.sum())
     st = np.sort(times)
     return total, searched / (total / 1e9), 0 if batch else nearest_rank(st, 50), 0 if batch else nearest_rank(st, 99)
@@ -320,7 +328,7 @@ def main(argv):
     s.add_argument("--rep", type=int, default=0)
     s.add_argument("--slot", default="", help="name of the timed slot; sentinels are compared within a slot")
     s.add_argument("--batch", action="store_true")
-    s.add_argument("--min-pass", type=float, default=MIN_PASS, help="least seconds of a single pass's timed calls")
+    s.add_argument("--min-pass", type=float, default=MIN_PASS, help="least seconds of a pass's timed calls")
     s.add_argument("--preheat", type=float, default=MIN_PREHEAT, help="least seconds of untimed search with the first ef after loading")
     s.add_argument("--out", required=True)
     a = ap.parse_args(argv)

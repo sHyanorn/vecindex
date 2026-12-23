@@ -73,20 +73,24 @@ def test_search_records(synth, tmp_path, impl):
 @needs_go
 @pytest.mark.parametrize("impl", sorted(annbench.IMPLS))
 def test_search_repeats(synth, tmp_path, impl):
-    """A single pass runs the query set, whole, until its calls add up to
-    --min-pass, with the first run's IDs and recall, QPS over every call and
-    sentinels counted across runs; --preheat runs before the first pass."""
+    """A pass runs the query set, whole, until its calls add up to --min-pass,
+    with the first run's IDs and recall, QPS over every call and sentinels
+    counted across runs, in batch mode one between two calls; --preheat runs
+    before the first pass."""
     graph, out = str(tmp_path / "g"), str(tmp_path / "r.jsonl")
     annbench.main(["build", "--impl", impl, "--dir", synth, "--m", "8", "--efc", "50", "--graph", graph])
-    for extra in (["--min-pass", "0", "--preheat", "0"], ["--rep", "1", "--min-pass", "0.05", "--preheat", "0.05"]):
+    timed = ["--rep", "1", "--min-pass", "0.05", "--preheat", "0.05"]
+    for extra in (["--min-pass", "0", "--preheat", "0"], timed, [*timed, "--batch"]):
         annbench.main(["search", "--impl", impl, "--dataset", "s", "--dir", synth, "--graph", graph,
                        "--m", "8", "--efc", "50", "--ef", "10", "--out", out, *extra])
-    untimed, r = [json.loads(line) for line in open(out)]
-    assert r["repeats"] >= 2 and r["total_ns"] >= 0.05e9
-    assert r["qps"] == pytest.approx(r["queries"] * r["repeats"] / (r["total_ns"] / 1e9))
-    assert r["results_sha256"] == untimed["results_sha256"] and r["recall"] == untimed["recall"]
-    assert len(r["sentinel_ns"]) == 2 + (r["queries"] * r["repeats"] - 1) // annbench.SENTINEL_EVERY
-    assert r["preheat_repeats"] >= 1 and r["preheat_ns"] >= 0.05e9
+    untimed, *passes = [json.loads(line) for line in open(out)]
+    for r in passes:
+        assert r["repeats"] >= 2 and r["total_ns"] >= 0.05e9
+        assert r["qps"] == pytest.approx(r["queries"] * r["repeats"] / (r["total_ns"] / 1e9))
+        assert r["results_sha256"] == untimed["results_sha256"] and r["recall"] == untimed["recall"]
+        batch = r["mode"] == "batch"
+        assert len(r["sentinel_ns"]) == (1 + r["repeats"] if batch else 2 + (r["queries"] * r["repeats"] - 1) // annbench.SENTINEL_EVERY)
+        assert r["preheat_repeats"] >= 1 and r["preheat_ns"] >= 0.05e9
 
 
 class Counter:
@@ -104,6 +108,8 @@ def test_run_pass_refuses_other_ids():
     test = np.zeros((10, 4), dtype=np.float32)
     with pytest.raises(ValueError, match="run 2"):
         annbench.run_pass(Counter(), test, 3, False, 1.0)
+    with pytest.raises(ValueError, match="run 2"):
+        annbench.run_pass(Counter(), test, 3, True, 1.0)
     ids, times, runs, _ = annbench.run_pass(Counter(), test, 3, False, 0)
     assert runs == 1 and len(times) == 10 and ids[0].tolist() == [annbench.WARMUP + 1, -1, -1]
 
