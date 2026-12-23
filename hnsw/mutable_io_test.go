@@ -167,9 +167,8 @@ func manySlots(t *testing.T) *Mutable {
 	return m
 }
 
-// WriteTo allocates the copy it takes under the read lock and little else:
-// at most 1.1 times the file for 100,000 slots, where encoding each array
-// whole took about twice the file.
+// WriteTo allocates its copy of the links and the slots' state and little
+// else: at most the file less nine tenths of its rows for 100,000 slots.
 func TestMutableWriteToMemory(t *testing.T) {
 	m := manySlots(t)
 	var before, after runtime.MemStats
@@ -179,8 +178,105 @@ func TestMutableWriteToMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if alloc := after.TotalAlloc - before.TotalAlloc; float64(alloc) > 1.1*float64(n) {
-		t.Fatalf("WriteTo allocated %d bytes for a file of %d, %.2f times", alloc, n, float64(alloc)/float64(n))
+	if alloc, rows := after.TotalAlloc-before.TotalAlloc, 4*len(m.x.data); float64(alloc) > float64(n)-0.9*float64(rows) {
+		t.Fatalf("WriteTo allocated %d bytes for a file of %d, of which %d are rows", alloc, n, rows)
+	}
+}
+
+// writeFunc is a writer that is a function.
+type writeFunc func([]byte) (int, error)
+
+func (f writeFunc) Write(p []byte) (int, error) { return f(p) }
+
+// Between the writes of a save the index takes inserts into new and freed
+// slots, deletes, of copies too, which move rows, repairs, a Grow and a second
+// save that is written amid more of them. Each file is that of a save made
+// where its own began, to the byte.
+func TestWriteToAmidWrites(t *testing.T) {
+	for _, metric := range []Metric{InnerProduct, Cosine} {
+		const dim, most = 128, 500
+		r := rand.New(rand.NewPCG(3, uint64(metric)))
+		rows := hashVectors(1000, dim)
+		m, err := NewMutable(dim, most, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, live := int32(0), []int32{}
+		write := func(n int) {
+			for range n {
+				if r.IntN(most) < len(live) {
+					k := r.IntN(len(live))
+					if err := m.Delete(live[k]); err != nil {
+						t.Fatal(err)
+					}
+					live[k] = live[len(live)-1]
+					live = live[:len(live)-1]
+					continue
+				}
+				row := slices.Clone(rows[r.IntN(1000)*dim:][:dim])
+				if r.IntN(2) == 0 { // one of five rows, of any length by Cosine
+					copy(row, rows[r.IntN(5)*dim:][:dim])
+					if metric == Cosine {
+						for i := range row {
+							row[i] *= float32(1 + next%7)
+						}
+					}
+				}
+				if m.Len()+m.Deleted() == m.Cap() {
+					if err := m.Grow(m.Cap() + 100); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := m.Insert(next, row); err != nil {
+					t.Fatal(err)
+				}
+				live = append(live, next)
+				next++
+			}
+		}
+		write(3 * most)
+		kept := 0
+		var save func(inner bool)
+		save = func(inner bool) {
+			want := saveMutable(t, m)
+			var file bytes.Buffer
+			parts := 0
+			if _, err := m.WriteTo(writeFunc(func(p []byte) (int, error) {
+				parts++
+				write(30)
+				for _, s := range m.saves {
+					kept = max(kept, len(s.old))
+				}
+				switch {
+				case parts == 6 && !inner:
+					save(true)
+				case parts == 10:
+					m.Repair()
+				case parts == 14:
+					if err := m.Grow(m.Cap() + 100); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return file.Write(p)
+			})); err != nil {
+				t.Fatal(err)
+			}
+			if parts < 18 {
+				t.Fatalf("the save made %d writes, too few for the steps between them", parts)
+			}
+			if !bytes.Equal(file.Bytes(), want) {
+				t.Errorf("metric %d, inner %v: the file differs from the one saved where the save began", metric, inner)
+			}
+		}
+		for range 3 {
+			save(false)
+		}
+		if kept < 20 || len(m.saves) != 0 {
+			t.Errorf("a save had at most %d rows kept for it, and %d saves are left", kept, len(m.saves))
+		}
+		if err := m.Check(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

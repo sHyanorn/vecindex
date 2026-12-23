@@ -548,6 +548,52 @@ func TestRepairChainsCopies(t *testing.T) {
 	}
 }
 
+// A save that such a Repair overtakes writes the rows of the graph it began
+// with, also where the new graph takes other rows into the same slots.
+func TestWriteToAmidRebuild(t *testing.T) {
+	data, _ := rowsWithCopies(L2)
+	cfg := copiesCfg
+	cfg.Metric = L2
+	x, err := build(data, copyDim, cfg, mutation{unchained: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewMutableFrom(x, x.n, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Delete(0); err != nil { // the other rows get other slots
+		t.Fatal(err)
+	}
+	want, old := saveMutable(t, m), m.x
+	var file bytes.Buffer
+	if _, err := m.WriteTo(writeFunc(func(p []byte) (int, error) {
+		if file.Len() == 0 {
+			m.Repair()
+			for l := range int32(200) {
+				if err := m.Delete(l + 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+			m.Repair()
+			for l := range int32(200) {
+				if err := m.Insert(l, data[len(data)-copyDim:]); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		return file.Write(p)
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if m.x == old {
+		t.Fatal("precondition: Repair made no new graph")
+	}
+	if !bytes.Equal(file.Bytes(), want) {
+		t.Error("the file differs from the one saved where the save began")
+	}
+}
+
 // A row does not take the place of a deleted node on the top layer of a live
 // one with its values: Repair would take the two for those of v0.9.0 and build
 // the graph anew.

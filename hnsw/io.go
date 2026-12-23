@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"iter"
 	"math"
 	"os"
 	"slices"
@@ -109,6 +110,12 @@ func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int6
 			err = writeLE(cw, buf, v)
 		case []uint8:
 			_, err = cw.Write(v)
+		case iter.Seq[[]float32]:
+			for part := range v {
+				if err = writeLE(cw, buf, part); err != nil {
+					break
+				}
+			}
 		}
 		if err != nil {
 			return cw.n, err
@@ -312,17 +319,19 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // WriteTo writes the index, its rows and the state of every slot, with a
 // CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index and
 // vecindex-mutable-2 with the metric for an L2 or Cosine index; ReadMutable
-// reads both back. It holds the read lock, as Search does, while it copies
-// the rows, the links and the slots' state, and writes the copy after
-// releasing it, so searches and a repair's computation run meanwhile, and
-// inserts, deletes and the swaps of a repair or a Grow wait only for the
-// copy. The copy waits for an insert.
+// reads both back. It writes the index as it is when WriteTo is called, or
+// after an insert it waits for. It holds the read lock, as Search does, while
+// it copies the links and the slots' state, and writes them after releasing
+// it, and the rows from the index itself, so searches and a repair's
+// computation run meanwhile, and inserts, deletes and the swaps of a repair
+// or a Grow wait only for that copy. A row overwritten before it is written
+// is kept for the save.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.lmu.RLock()
 	m.mu.RLock()
 	x := m.x
 	// The levels and upper offsets never change in place: Grow replaces them.
-	c := &Index{dim: x.dim, n: x.n, data: slices.Clone(x.data), m: x.m, m0: x.m0, efc: x.efc,
+	c := &Index{dim: x.dim, n: x.n, m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
 	magic, more := mutableMagic, []int64{int64(m.used), int64(math.Float64bits(m.share))}
 	if x.metric != InnerProduct {
@@ -337,15 +346,70 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 			marks[i] = 2
 		}
 	}
+	s := &rowSave{x: x, old: map[int32][]float32{}}
+	m.rmu.Lock()
+	m.saves = append(m.saves, s)
+	m.rmu.Unlock()
 	m.mu.RUnlock()
 	m.lmu.RUnlock()
+	defer func() {
+		m.rmu.Lock()
+		m.saves = slices.DeleteFunc(m.saves, func(t *rowSave) bool { return t == s })
+		m.rmu.Unlock()
+	}()
 	h := crc32.NewIEEE()
-	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, c.data, label, marks})
+	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, m.savedRows(s), label, marks})
 	if err != nil {
 		return n, err
 	}
 	k, err := w.Write(binary.LittleEndian.AppendUint32(nil, h.Sum32()))
 	return n + int64(k), err
+}
+
+// rowSave is a WriteTo that has released the locks and not yet written all
+// rows.
+type rowSave struct {
+	x    *Index              // whose rows it writes
+	next int32               // the first row not yet written
+	old  map[int32][]float32 // rows from next on as they were, where overwritten since
+}
+
+// savedRows yields the rows as they were when s began, a few at a time.
+func (m *Mutable) savedRows(s *rowSave) iter.Seq[[]float32] {
+	return func(yield func([]float32) bool) {
+		x := s.x
+		step := 1 + chunk/x.dim
+		part := make([]float32, 0, step*x.dim)
+		for int(s.next) < x.n {
+			end := int32(min(int(s.next)+step, x.n))
+			m.rmu.Lock()
+			part = append(part[:0], x.data[int(s.next)*x.dim:int(end)*x.dim]...)
+			for i := s.next; i < end; i++ {
+				if v, ok := s.old[i]; ok {
+					copy(part[int(i-s.next)*x.dim:], v)
+					delete(s.old, i)
+				}
+			}
+			s.next = end
+			m.rmu.Unlock()
+			if !yield(part) {
+				return
+			}
+		}
+	}
+}
+
+// setRow writes v into slot i, and first keeps the slot's old row for the
+// saves that have yet to write it. The caller holds wmu.
+func (m *Mutable) setRow(i int32, v []float32) {
+	m.rmu.Lock()
+	defer m.rmu.Unlock()
+	for _, s := range m.saves {
+		if _, kept := s.old[i]; !kept && s.x == m.x && i >= s.next {
+			s.old[i] = slices.Clone(m.x.vec(i))
+		}
+	}
+	copy(m.x.vec(i), v)
 }
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the

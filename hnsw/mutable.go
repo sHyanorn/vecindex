@@ -49,6 +49,10 @@ type Mutable struct {
 	// smu is held by Insert and Delete to change slot, and read-held by
 	// the methods that read slot without lmu. It is taken after mu.
 	smu sync.RWMutex
+	// rmu is held to change a row, and by WriteTo to read rows once it has
+	// released the locks above, and guards saves. It is taken last.
+	rmu   sync.Mutex
+	saves []*rowSave
 
 	x       *Index          // n is the capacity; data is the mutable's own copy
 	used    int             // slots 0 to used-1 hold rows
@@ -276,7 +280,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	}
 	// No list links to slot i yet: a search reads its row and label after
 	// reading a link to it, or its slot under smu.
-	copy(x.vec(i), v)
+	m.setRow(i, v)
 	if x.metric == Cosine {
 		x.inv[i] = inv
 	}
@@ -360,7 +364,7 @@ func (m *Mutable) move(i, j int32) {
 	if node {
 		x.remove(j)
 	}
-	copy(x.vec(j), x.vec(i))
+	m.setRow(j, x.vec(i))
 	if x.metric == Cosine {
 		x.inv[j] = x.inv[i]
 	}

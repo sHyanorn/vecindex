@@ -159,7 +159,7 @@ Inserts, deletes, repairs and `Grow` run one at a time. Searches run at the same
 
 `Check` and `Unreachable` wait as saves do. The other methods that read the index wait as searches do.
 
-`WriteTo` copies the index first and writes the copy afterwards. Inserts, deletes and swaps wait for the copy, and so does a search that is queued behind a delete or a swap: 11 to 60 ms for 100,000 rows of 100 values at M 16, on a 4-core 2.3 GHz Xeon.
+`WriteTo` copies the links and the slots' state first, then writes them and the rows. Inserts, deletes and swaps wait for the copy, and so does a search that is queued behind a delete or a swap: 3 to 20 ms for 125,000 slots at M 16, on a 4-core 2.1 GHz Xeon ([save-wait](../bench-results/ann/save-wait)). The longest search beside 144 saves there took 8.5 ms, with two goroutines searching 100,000 rows of 384 values at `ef` 100. An insert that overwrites a row not yet written keeps the old row for the save.
 
 A goroutine that inserted without pause left three searching goroutines 0.67 to 1.07 of the searches per second they had with no writer. Beside one that inserted into another index they had 0.61 to 0.78. That is from six runs on an index that started with 100,000 rows of 128 values at M 16, on a 4-core 2.3 GHz Xeon under a load of 13.5 to 24.2 ([insert-wait](../bench-results/ann/insert-wait)).
 
@@ -178,7 +178,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 
 - A `Mutable` takes the memory of all its slots when it is made, but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`: 41 ms for 50,000 rows of 384 values.
 - While `Grow` copies, the process holds the old arrays and the larger ones.
-- `WriteTo` copies the index, so a save takes the index's memory a second time (D025).
+- `WriteTo` copies the links and the slots' state and not the rows: 18 MB for 125,000 slots of 384 values, whose file has 210 MB (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).
 
 ## Files
