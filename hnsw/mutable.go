@@ -282,7 +282,8 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	}
 	m.label[i] = label
 	m.makeTable()
-	node, gone := x.find(i, m.deleted)
+	bucket := x.bucket(i)
+	node, gone := x.find(bucket, i, m.deleted)
 	// Deleted nodes with one row, as inserting and deleting it again and again
 	// leaves behind, would link only to each other: the row takes the node of
 	// one of them instead of a slot. It does so from the second on. The
@@ -308,7 +309,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		m.used++
 	}
 	if node < 0 {
-		x.add(i)
+		x.add(bucket, i)
 	}
 	if first := len(m.slot)+m.ndel == 0; first || int(x.levels[i]) > x.top {
 		// Searches read the entry point and the top level under mu.
@@ -345,7 +346,7 @@ func (m *Mutable) makeTable() {
 		x.newTable()
 		for i := range int32(m.used) {
 			if !m.freed[i] && x.mark(i) != isCopy {
-				x.add(i)
+				x.add(x.bucket(i), i)
 			}
 		}
 	}
@@ -364,7 +365,7 @@ func (m *Mutable) move(i, j int32) {
 		x.inv[j] = x.inv[i]
 	}
 	if node {
-		x.add(j)
+		x.add(x.bucket(j), j)
 	}
 	m.label[j] = m.label[i]
 	m.smu.Lock()

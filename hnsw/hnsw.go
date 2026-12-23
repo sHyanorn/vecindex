@@ -84,7 +84,7 @@ type Index struct {
 	locks   []sync.Mutex // per node, during a parallel build only
 	global  sync.Mutex   // during a parallel build: guards entry and top
 	rows    *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
-	chained atomic.Bool  // whether a node can have copies: until one has, searches do not read the marks
+	chained atomic.Bool  // whether a node can have copies: until one has, nobody reads the marks, a cache line per list
 	// vers holds, per node of a Mutable's index, a version that connect
 	// increments before and after it changes the node's list, so a search
 	// that reads the same even version before and after copying a list has
@@ -165,7 +165,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	}
 	x.entry, x.top = 0, int(x.levels[0])
 	x.newTable()
-	x.add(0)
+	x.add(x.bucket(0), 0)
 	workers := max(1, cfg.Workers)
 	if workers > 1 {
 		x.locks = make([]sync.Mutex, n)
@@ -178,10 +178,11 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 		wg.Go(func() {
 			s := x.newSearcher()
 			for i := next.Add(1) - 1; i < int64(n); i = next.Add(1) - 1 {
+				bucket := x.bucket(int32(i))
 				rows.Lock()
-				node, _ := x.find(int32(i), nil)
+				node, _ := x.find(bucket, int32(i), nil)
 				if node < 0 {
-					x.add(int32(i))
+					x.add(bucket, int32(i))
 				}
 				rows.Unlock()
 				if node >= 0 {
@@ -654,7 +655,7 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	}
 	l := x.list(e, layer)
 	limit, copies := x.capacity(layer), 0
-	if l[limit] == hasCopies {
+	if x.chained.Load() && l[limit] == hasCopies {
 		limit, copies = limit-1, 1
 	}
 	s.ids2 = s.ids2[:0]
