@@ -702,6 +702,26 @@ func TestEntryPointChangedByV090(t *testing.T) {
 	}
 }
 
+// The last slot of a full list holds a link, no mark: a file in which that is
+// negative is an error, and does not open with a link to node 0 there.
+func TestReadMutableRefusesALinkBelowZero(t *testing.T) {
+	m, err := NewMutable(1, 200, Config{M: 2, EfConstruction: 200, Seed: 1, Metric: L2})
+	for l := range int32(200) {
+		err = errors.Join(err, m.Insert(l, []float32{float32(l * 17 % 211)}))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := m.x.list(12, 0)
+	if int(l[0]) != m.x.m0 {
+		t.Fatalf("precondition: node 12 has %d links, want %d", l[0], m.x.m0)
+	}
+	l[m.x.m0] = -1
+	if _, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1); err == nil {
+		t.Fatal("a file with a link to -1 was opened")
+	}
+}
+
 // Check refuses each way in which marks and links can disagree, and returns:
 // a search would walk some of them without end.
 func TestCheckCatchesChains(t *testing.T) {
