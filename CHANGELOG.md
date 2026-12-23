@@ -17,16 +17,16 @@ For an `Index`, call `Build` again over its rows and save it. Do steps 3 and 4 a
 
 ### Changed
 
-- Equal rows no longer hide others. On 50,000 consumer complaints, of which 42,679 differ and one occurs 286 times, by `Cosine` at `ef` 100, 9,918 of 10,000 hits are right, where 9,605 were and 9,911 are without the copies, and no query of 1,000 finds nothing right, where 21 did at any `ef`. Searches with a filter return k hits where they returned fewer or none. Every copy of a row is found. This holds for `Build`, for a `Mutable` through inserts, deletes, repairs and `Grow`, and under each metric; by `Cosine` rows that differ in length only are equal. Rows of which no two are equal are built and searched in the time of before, within 1%. Over rows with copies a search at the same `ef` goes through more different rows and takes longer, 1.16 times as long on the complaints (D036; dc91b36, c4bdc68, 441ffff, fb99db6, 3f64d31)
-- `Delete` of a row that has copies frees a slot at once, and `Deleted` does not count it (D036; dc91b36)
-- A row deleted and inserted again dozens of times without a repair between could make searches near it return fewer than k hits. From the second deleted node with its values on, the row takes the place of one (D036; dc91b36, 6fd8582)
-- `Repair` inserts every row into a new graph if the index comes from 0.9.0 or earlier and holds two equal rows side by side (D036; dc91b36)
-- `Reachable` marks, and `Unreachable` counts, by what some search can return. Both started from the entry point on layer 0 alone, and reported 49,967 of the 50,000 rows above as lost where about 1,900 were (D037; 6c4590e)
-- `examples/service` refuses a field it does not know, where `"delet": true` put a document, a search or a document without a customer, a body that goes on after its JSON document, of which the rest was dropped, and a second process on its directory, where confirmed writes were lost (D038; f7ac5f7, 700d615)
+- Equal rows no longer hide others. On 50,000 consumer complaints, of which 42,679 differ and one occurs 286 times, by `Cosine` at `ef` 100, 9,918 of 10,000 hits are right, where 9,605 were and 9,911 are without the copies, and no query of 1,000 finds nothing right, where 21 did at any `ef`. Searches with a filter return k hits where they returned fewer or none. Every copy of a row is found. This holds for `Build`, for a `Mutable` through inserts, deletes, repairs and `Grow`, and under each metric; by `Cosine` rows that differ in length only are equal. Rows of which no two are equal are built and searched in the time of before, within 1%. Over rows with copies a search at the same `ef` goes through more different rows and takes longer, 1.16 times as long on the complaints (D036; d29e557, ed2b697, a58018e, d68082e, 1865b1a)
+- `Delete` of a row that has copies frees a slot at once, and `Deleted` does not count it (D036; d29e557)
+- A row deleted and inserted again dozens of times without a repair between could make searches near it return fewer than k hits. From the second deleted node with its values on, the row takes the place of one (D036; d29e557, 206a830)
+- `Repair` inserts every row into a new graph if the index comes from 0.9.0 or earlier and holds two equal rows side by side (D036; d29e557)
+- `Reachable` marks, and `Unreachable` counts, by what some search can return. Both started from the entry point on layer 0 alone, and reported 49,967 of the 50,000 rows above as lost where about 1,900 were (D037; 3e860d9)
+- `examples/service` refuses a field it does not know, where `"delet": true` put a document, a search or a document without a customer, a body that goes on after its JSON document, of which the rest was dropped, and a second process on its directory, where confirmed writes were lost (D038; a58c882, ba212f0)
 
 ### Added
 
-- `examples/service` keeps a `text` with each document, which hits return, and returns a document by its ID from `/read` (D038; f7ac5f7)
+- `examples/service` keeps a `text` with each document, which hits return, and returns a document by its ID from `/read` (D038; a58c882)
 
 ## [0.9.0] - 2026-12-23
 

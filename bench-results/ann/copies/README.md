@@ -1,6 +1,6 @@
 # Equal rows (D036)
 
-What rows held many times do to an index, with v0.9.0 (7ea610f, "before") and with chains of copies (fb99db6, "after"), beside the same rows without their copies and hnswlib 0.8.0. `filter.txt` and `chain.txt` are of fbf7e08, whose searches with a filter are faster. Without one they return the same hits, by `Cosine` but for roundings. All at M 16 and efConstruction 200, built on 4 goroutines or threads, k 10. A hit is right if it scores as well as the tenth best row, less 1e-6, so any copy counts. "None" is the number of queries without a right hit, and "lost" the rows that no search returns, as `Reachable` counts them.
+What rows held many times do to an index, with v0.9.0 (7ea610f, "before") and with chains of copies (d68082e, "after"), beside the same rows without their copies and hnswlib 0.8.0. `filter.txt` and `chain.txt` are of 3232d1b, whose searches with a filter are faster. Without one they return the same hits, by `Cosine` but for roundings. All at M 16 and efConstruction 200, built on 4 goroutines or threads, k 10. A hit is right if it scores as well as the tenth best row, less 1e-6, so any copy counts. "None" is the number of queries without a right hit, and "lost" the rows that no search returns, as `Reachable` counts them.
 
 Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 15 GB, Linux 6.18.44-fc-v5705, go1.27.5. Counts from builds on 4 goroutines differ by a few hits from run to run. hnswlib's differ by much more, with the order in which its 4 threads insert: for 300 copies at `ef` 100, three runs gave 45, 139 and 166 queries without a right hit, and for the complaints four runs gave 9,718 to 9,918 right.
 
@@ -51,7 +51,7 @@ Before, 1,906 rows are lost, and none after.
 
 ## nytimes
 
-Of the 289,761 rows of nytimes-256-angular 40,793 are copies of others. Recall@10 at M 16 and efConstruction 500, by the rule of [BENCHMARKS.md](../../../docs/BENCHMARKS.md#recall), of its graph there and of 995c3fd (`nytimes.jsonl`):
+Of the 289,761 rows of nytimes-256-angular 40,793 are copies of others. Recall@10 at M 16 and efConstruction 500, by the rule of [BENCHMARKS.md](../../../docs/BENCHMARKS.md#recall), of its graph there and of 0e2343a (`nytimes.jsonl`):
 
 | `ef` | before | after |
 |---|---|---|
@@ -129,9 +129,9 @@ The last one goes through every row, since a search goes on until it has `ef` re
 
 ## A filter that takes copies
 
-20,000 rows of which each is there twice, and a filter that takes one of the two, as where two customers store the same documents: 500 queries at `ef` 100 by L2. A node whose own row the filter leaves out counts toward `ef` if the filter takes one of its copies. Up to d44a563 it did not, and the search went on far past the best rows (`filter.txt`, and `filter-d44a563.txt` with d44a563 as "before"). Distances computed for a query / right of 5,000:
+20,000 rows of which each is there twice, and a filter that takes one of the two, as where two customers store the same documents: 500 queries at `ef` 100 by L2. A node whose own row the filter leaves out counts toward `ef` if the filter takes one of its copies. Up to 5b3a547 it did not, and the search went on far past the best rows (`filter.txt`, and `filter-5b3a547.txt` with 5b3a547 as "before"). Distances computed for a query / right of 5,000:
 
-| Rows | The filter takes | before | at d44a563 | after | without copies | Time after / before |
+| Rows | The filter takes | before | at 5b3a547 | after | without copies | Time after / before |
 |---|---|---|---|---|---|---|
 | around centers, 64 values | the first | 845 / 5,000 | 569 / 4,999 | 569 / 4,999 | 549 / 4,999 | 0.61 |
 | around centers, 64 values | the second | 845 / 5,000 | 7,770 / 5,000 | 757 / 4,999 | 549 / 4,999 | 0.80 |
@@ -147,7 +147,7 @@ Of 1,500 copies of a file of 2,000 rows with one bit changed at random, `View` o
 On 2026-12-23. `complaints.py` names the files that DIR holds, and the versions it ran with. `before` and `after`, which `prepare.sh` checks out, are not committed.
 
 ```bash
-bench-results/ann/copies/prepare.sh 7ea610f fb99db6 # fbf7e08 for filter.txt and chain.txt
+bench-results/ann/copies/prepare.sh 7ea610f d68082e # 3232d1b for filter.txt and chain.txt
 bench-results/ann/copies/run.sh DIR
 # nytimes.jsonl, in a directory that py/convert.py wrote and annbench truth filled
 annbench build -dir DIR -graph g16 -m 16
