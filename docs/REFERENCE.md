@@ -3,6 +3,8 @@
 What each type and method of vecindex does beyond the signature: rules, waits, costs, file formats and measured limits. The doc comments hold each function's contract: [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/vec). [DECISIONS.md](DECISIONS.md) holds the reasons, under the D numbers given here.
 
 - [Metrics](#metrics)
+- [Equal rows](#equal-rows)
+- [Rows never found](#rows-never-found)
 - [Index](#index)
 - [Mutable](#mutable)
 - [Files](#files)
@@ -10,6 +12,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [What stays the same to the bit](#what-stays-the-same-to-the-bit)
 - [Measured](#measured)
 - [Tests](#tests)
+
+**New in v0.10.0:** [equal rows](#equal-rows) cost nothing in recall and are all found; `Reachable` and `Unreachable` count the rows that no search returns.
 
 **New in v0.9.0:** `Config.Metric` with `L2` and `Cosine`; `NewMutableFrom` and `ReadMutable`; `WriteTo`, `Grow`, `Vector`, `Labels`, `Dim` and `Metric` of `Mutable`; `Dim` and `Metric` of `Index`; `Normalize`, `L2Sq32` and `L2Sq32Rows` of `vec`. v0.8.0 and earlier need Go 1.27.3.
 
@@ -44,6 +48,42 @@ for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
 
 By inner product node 3 would come first.
 
+## Equal rows
+
+Rows are equal if the metric sees no difference: every value is the same, 0 and -0 alike, or by `Cosine` they differ in length only. One of them stands in the graph for all, and the others, its copies, are strung to it in a chain (D036). This holds for every way to build or change an index.
+
+- **The other rows are found as if there were no copies.** With 100 of 20,000 rows held 300 times each, 4,999 of 5,000 hits at `ef` 100 are right, as without the copies. v0.9.0 had 3,655, and nothing right for 90 of the 500 queries.
+- **Every copy is found** that belongs among the best k. If more copies tie than `max(ef, k)`, a search returns some of them.
+- **A search pays for the copies it returns.** It adds up to `max(ef, k)` copies of a row after it has searched the others. For a row held 100,000 times it took 58 µs at k 10 and `ef` 100, where 27 µs without the copies. A `skip` function is asked about one copy after the other until enough are taken: 1.4 ms if it takes only the last of the 100,000.
+- **An insert finds an equal row by its values**, in a table that the index keeps, and not by a search. So it finds one by `InnerProduct` too, where longer rows are nearer to a row than its copies are. Inserting a copy costs no search.
+- A row gets a second node in the graph if its slot lives on more layers than the first. For `Cosine`, copies whose lengths are rounded may get a few more. Searches return the copies of each.
+- **Deleting a row that has copies** frees a slot at once, and `Deleted` does not count it. The slot freed can be another than the row's own.
+- **A row deleted and inserted again** gets a new node beside its deleted one. From the second deleted node on it takes the place of one of them.
+
+**An index built by v0.9.0 or earlier keeps its graph.** Build it again if one row occurs more than M times. From more than 2M copies on, 32 at M 16, such a graph also loses rows, which `Reachable` and `Unreachable` show: 1,918 of 50,000 in the example below. For an `Index` call `Build`, for a `Mutable` call `Repair`: it inserts every row into a new graph if it finds two equal ones side by side, which takes as long as inserting them all. Searches go on meanwhile and writes wait.
+
+**v0.9.0 reads the files of this version**, and searches of it find 4,940 of the 5,000 above. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place, and `Repair` makes the chains again.
+
+On 50,000 consumer complaints as vectors of 384 values, 42,679 of them different and one held 286 times, by `Cosine` at M 16 ([record](../bench-results/ann/copies)):
+
+| `ef` | v0.9.0: right of 10,000, queries with none right | this version | without the copies |
+|---|---|---|---|
+| 40 | 9,296, 26 | 9,688, 1 | 9,644, 3 |
+| 100 | 9,604, 21 | 9,919, 0 | 9,912, 0 |
+| 1000 | 9,701, 21 | 9,994, 0 | 9,995, 0 |
+
+**Nearly equal rows are not copies**, such as one text with two dates. In groups of 300, each moved by 1e-6 to 1e-1 of the distance to the next row, 1 to 8 of 500 queries found nothing right at `ef` 100, and none at `ef` 1000: let `ef` be larger than the largest group. A quarter to a third of the rows in these groups were never found at any `ef`. hnswlib 0.8.0 does the same on these rows: 5 to 7 of 500 queries in two of the sets, and 9,409 of 49,900 rows that a search for the row itself does not find first, where 9,167 are lost here. Leave out nearly equal rows if you must find each.
+
+## Rows never found
+
+Pruning can remove every link to a node, and then no search through the graph returns it, whatever `ef`. `Reachable` marks the nodes that some search can return, and `Unreachable` counts the live labels that none can. Use them as a check after a build:
+
+- **A few in 10,000** are common: 4 of 20,000 in the example above.
+- **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 6,995 were lost by inner product.
+- **None** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
+
+`SearchFiltered` finds lost rows too while it [scores the allowed rows one by one](#searchfiltered).
+
 ## Index
 
 `Build` makes an `Index`, and `Read` and `View` load one. It takes no inserts or deletes: `NewMutableFrom` makes a [Mutable](#mutable) of it. Any number of goroutines may search it at once.
@@ -53,7 +93,7 @@ By inner product node 3 would come first.
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
 - `StronglyConnected()` tells whether every node reaches every other on layer 0. Then such a `SearchFunc` returns every node (D011).
-- `Reachable()` marks the nodes that some search can return. No query and no `ef` finds the others, so they are lost to searches. See [Rows never found](#measured) for how many to expect.
+- `Reachable()` marks the nodes that some search can return. No query and no `ef` finds the others, so they are lost to searches. See [Rows never found](#rows-never-found).
 - `WriteAligned(w)` saves the graph for `View(buf, data, dim)`: see [Files](#files).
 - `WriteTo(w)` saves an inner-product graph for `Read(r, data, dim)`: see [Files](#files).
 - `Check()` verifies the graph. `Read` and `View` run it before they return.
@@ -91,13 +131,13 @@ A `Mutable` is a graph over slots. Each row takes a slot, under a label the call
 - `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot it selects up to 2M neighbors on layer 0, where `Build` selects M (D021). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
 - `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` runs a [repair](#repairs).
 - `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair.
-- `Repair()` runs a repair at once.
+- `Repair()` runs a repair at once. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
 - `Search(q, k, ef, skip)` returns labels, and `skip` is given labels. Hits that tie go to the lower slot, which can hold the later insert once a repair has freed slots.
 - `SearchFiltered(q, k, ef, allowed)` takes labels and leaves out those not live. Its [limit](#searchfiltered) counts the nodes in the graph, live and deleted, and labels that are not live count toward it.
 - `Vector(label)` returns a copy of a live label's row as it was inserted. A deleted or unknown label is an error, as in `Delete`.
 - `Labels()` returns the live labels in increasing order, as `SearchFiltered` takes them.
 - `Len()` returns the number of live labels.
-- `Deleted()` returns the number of deleted nodes that no repair has removed yet.
+- `Deleted()` returns the number of deleted nodes that no repair has removed yet. A deleted row that has [copies](#equal-rows) leaves none.
 - `Cap()` returns the number of slots.
 - `Dim()` returns the number of values in a row, which a query must have.
 - `Metric()` returns what the index ranks by.
@@ -137,7 +177,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 
 ### Memory
 
-- A `Mutable` takes the memory of all its slots when it is made.
+- A `Mutable` takes the memory of all its slots when it is made, but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`.
 - While `Grow` copies, the process holds the old arrays and the larger ones.
 - `WriteTo` copies the index, so a save takes the index's memory a second time (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).
@@ -167,6 +207,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - Truncating a mapped file that is in use can crash the process. Replace a file by writing a new one and renaming it.
 - `View` reads the levels, the offsets and every list before it returns, to check them.
 - `View` needs a little-endian CPU.
+- `View` checks that the graph is well formed, and has no checksum of it. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
 - A viewed graph gives the same hits as the graph it was written from, and writes the same `WriteTo` file. A test does this from a file mapped read-only on Linux.
 
 **A `Mutable`'s file holds everything**, so a restarted service does not insert its rows again.
@@ -194,6 +235,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
+- Since v0.10.0 a graph over rows of which some are equal differs from that of earlier versions (D036). Over rows that all differ it is the same.
 
 CI runs these tests on amd64, with and without AVX2, and on arm64.
 
@@ -204,8 +246,6 @@ CI runs these tests on amd64, with and without AVX2, and on arm64.
 **Recall with int8 codes.** On FiQA's 57,638 documents, with int8 codes steering the search and every candidate rescored exactly, recall@10 is 0.9259 at `ef` 40 and 0.9921 at `ef` 200, against 0.9265 and 0.9921 by float32 ([retrieval-lab](https://github.com/sHyanorn/retrieval-lab) with v0.3.0, Pyserini's BGE-base-en-v1.5 vectors, one graph).
 
 **The wrong metric.** On 5,000 rows whose lengths run from 0.1 to 10, an `L2` graph finds 0.999 of the 10 nearest rows by Euclidean distance at `ef` 100, and an inner-product graph 0.017 (D029).
-
-**Rows never found.** Pruning can remove every link to a node, so a few nodes may be unreachable on layer 0 and never returned: 3 of 3,000 in one of the tests' data sets, built with M 4. Many identical vectors make this much worse: most copies of a vector may never be found.
 
 **Rows deleted and inserted again** ([reinsert](../bench-results/ann/reinsert), D021). A row in a freed slot selects more neighbors, so the graph gains links. After 20 rounds that delete 5% of 20,000 synthetic rows and insert them again, a search at `ef` 40 computes 19% more distances than over the rows inserted once. Its recall@10 is 0.9196 against their 0.8799, and within 0.006 of theirs at the same count of distances. On glove it is 0.7918 against 0.7716, with 11.8% more distances.
 

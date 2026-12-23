@@ -125,8 +125,8 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 | `Index` | `WriteAligned` | `View` | the graph; you keep the rows |
 | `Mutable` | `WriteTo` | `ReadMutable` | the graph and the rows |
 
-- `View` searches the file's bytes in place, so a mapped file is not read into the heap. It returns an error if the rows are not the ones the graph was built over.
-- `ReadMutable` returns an error if the file was cut, extended or changed.
+- `View` searches the file's bytes in place, so a mapped file is not read into the heap. It returns an error if the rows are not the ones the graph was built over. It does not check the graph itself against a checksum: with one bit of the file changed it opened 978 of 1,500 files ([record](bench-results/ann/copies)). Keep a checksum of the file yourself if it is copied or stored where it can be damaged.
+- `ReadMutable` returns an error if the file was cut, extended or changed in any byte.
 - Never save over the old file: a crash partway loses both. Write a temporary file, sync it, and rename it over the old one, as `save` in [example_test.go](hnsw/example_test.go) does.
 - A crash loses the writes after the last save, unless you log them.
 
@@ -163,7 +163,8 @@ Recall@10 on FiQA's 57,638 documents (BGE-base-en-v1.5) is 0.9265 at `ef` 40 and
 - `SearchFiltered` panics if the allowed IDs are not increasing.
 - A query with a NaN or infinite value is not refused: its hits score NaN or infinite. Under `Cosine` the hits of a query of zeros score NaN too.
 - `Build` and `Insert` refuse a row with a NaN or infinite value.
-- Some rows may never be found, because pruning can remove every link to a node: 3 of 3,000 in one test at `M` 4. With many identical vectors, most copies may never be found.
+- Equal rows, such as templates, empty texts or rows loaded twice, are all found and hide no others, however many there are. An index that v0.9.0 or earlier built over rows of which one occurs more than `M` times must be [built again](docs/REFERENCE.md#equal-rows).
+- Some rows are never found, because pruning can remove every link to a node: a few in 10,000 in most sets, a quarter to a third of the rows in groups of 300 that are nearly equal, and by `InnerProduct` many rows much shorter than the others. `Reachable` and `Unreachable` [count them](docs/REFERENCE.md#rows-never-found).
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
 - `Index.WriteTo` and `Read` are an older format for inner product only. `Read` does not check that the rows are the right ones.
