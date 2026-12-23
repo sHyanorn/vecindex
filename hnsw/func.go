@@ -37,7 +37,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	defer x.pool.Put(s)
 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
-	if len(s.chains) > 0 {
+	if x.chained.Load() {
 		x.addCopies(s, dist, ef, ef, skip)
 	}
 	s.w = sortedNear(s.w, s.res)
@@ -67,13 +67,20 @@ func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from
 // searchLayerFunc is searchLayer with dist for x.dist(q, ·).
 func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res, s.chains = s.cand[:0], s.res[:0], s.chains[:0]
+	s.cand, s.res = s.cand[:0], s.res[:0]
 	keep := func(it item) {
-		if skip == nil || !skip(it.id) {
-			s.res = pushFar(s.res, it)
-			if len(s.res) > ef {
-				s.res = popFar(s.res)
+		if skip != nil && skip(it.id) {
+			if !x.chained.Load() {
+				return
 			}
+			if it.id = x.after(s, it.id, skip); it.id < 0 {
+				return
+			}
+			it.d = dist(it.id)
+		}
+		s.res = pushFar(s.res, it)
+		if len(s.res) > ef {
+			s.res = popFar(s.res)
 		}
 	}
 	for _, e := range eps {
@@ -93,10 +100,7 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 			break
 		}
 		s.cand = popNear(s.cand)
-		nb, first := x.neighbors(s, c.id, layer)
-		if first >= 0 {
-			s.chains = append(s.chains, item{c.d, first})
-		}
+		nb, _ := x.neighbors(s, c.id, layer)
 		for _, j := range nb {
 			if s.visited[j] == s.epoch {
 				continue

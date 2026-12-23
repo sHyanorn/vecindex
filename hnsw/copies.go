@@ -173,34 +173,34 @@ func (x *Index) unchain(r int32) int32 {
 	return i
 }
 
-// addCopies leaves in s.res the k nearest of the nodes that a search of layer
-// 0 with ef results kept and of their copies. The search leaves in s.chains
-// the first copy of each node it expanded that has any, and never goes
-// through copies itself: however many there are, it finds the other nodes as
-// without them. Up to ef copies of a node count, so that ties go to the lower
-// ID among as many.
+// after returns the first row after node i in its chain that skip does not
+// leave out, or -1. A search never goes through copies itself: however many
+// there are, it finds the other nodes as without them.
+func (x *Index) after(s *searcher, i int32, skip func(int32) bool) int32 {
+	for {
+		if _, i = x.neighbors(s, i, 0); i < 0 || skip == nil || !skip(i) {
+			return i
+		}
+	}
+}
+
+// addCopies leaves in s.res, the results of a search of layer 0, the k
+// nearest of them and of the rows after each in its chain. Up to ef of these
+// count, so that ties go to the lower ID among as many.
 func (x *Index) addCopies(s *searcher, dist func(int32) float32, k, ef int, skip func(int32) bool) {
 	for len(s.res) > k {
 		s.res = popFar(s.res)
 	}
-	slices.SortFunc(s.chains, cmpItems)
-	for _, c := range s.chains {
-		for i, n := c.id, 0; n < ef; {
-			if skip == nil || !skip(i) {
-				it := item{dist(i), i}
-				if len(s.res) == k && it.d > s.res[0].d {
-					break
-				}
-				if s.res = pushFar(s.res, it); len(s.res) > k {
-					s.res = popFar(s.res)
-				}
-				n++
-			}
-			nb, _ := x.neighbors(s, i, 0)
-			if len(nb) < 2 {
+	s.w = sortedNear(s.w, s.res)
+	for _, it := range s.w {
+		for n := 0; n < ef && (len(s.res) < k || it.d <= s.res[0].d); n++ {
+			if it.id = x.after(s, it.id, skip); it.id < 0 {
 				break
 			}
-			i = nb[1]
+			it.d = dist(it.id)
+			if s.res = pushFar(s.res, it); len(s.res) > k {
+				s.res = popFar(s.res)
+			}
 		}
 	}
 }
