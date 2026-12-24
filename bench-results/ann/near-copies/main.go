@@ -1,0 +1,455 @@
+// Command near counts the rows that an index loses in groups of nearly equal
+// rows, the rows that a search for themselves misses, and the recall of other
+// queries. See README.md and run.sh.
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"flag"
+	"fmt"
+	"log"
+	"math"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"x/lib/hnsw"
+	"x/lib/vec"
+)
+
+const k = 10
+
+var (
+	name    = flag.String("name", "", "the version, printed on each line")
+	dir     = flag.String("dir", "", "directory of train.f32 and test.f32 for real")
+	rows    = flag.Int("rows", 0, "real: only the first rows, 0 for all")
+	nq      = flag.Int("queries", 1000, "real: how many queries")
+	metric  = flag.String("metric", "l2", "real: l2, ip or cosine")
+	m       = flag.Int("m", 16, "links of a node")
+	efc     = flag.Int("efc", 200, "efConstruction")
+	seed    = flag.Uint64("seed", 1, "seed of the build")
+	workers = flag.Int("workers", 1, "goroutines of the build")
+	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
+	only    = flag.String("only", "", "groups: only the set of this name")
+)
+
+func must[T any](v T, err error) T {
+	check(err)
+	return v
+}
+
+func check(err error) {
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+// set is rows and queries of dim values. group holds for each row the group of
+// near copies it is in, or -1.
+type set struct {
+	name          string
+	dim           int
+	rows, queries []float32
+	metric        hnsw.Metric
+	group         []int
+}
+
+func (s *set) n() int              { return len(s.rows) / s.dim }
+func (s *set) nq() int             { return len(s.queries) / s.dim }
+func (s *set) row(i int) []float32 { return s.rows[i*s.dim : (i+1)*s.dim] }
+func (s *set) q(i int) []float32   { return s.queries[i*s.dim : (i+1)*s.dim] }
+
+// score is the library's float32 score, so that a hit is right only if it is
+// one of the k best or ties with the last of them to the bit: a near copy of a
+// right row is not right.
+func (s *set) score(q, r []float32) float32 {
+	if s.metric == hnsw.L2 {
+		return -vec.L2Sq32(q, r)
+	}
+	return vec.Dot32(q, r)
+}
+
+// synthetic is the set of ../copies/near.txt: 20,000 rows of 64 values around
+// 50 centers, of which every 200th is there size times, each further time moved
+// by noise, a share of 4.2, about the distance from a row to the next.
+func synthetic(size int, noise float64) *set {
+	const dim, n = 64, 20000
+	r, other := rand.New(rand.NewSource(7)), rand.New(rand.NewSource(8))
+	vector := func(c []float32, s float64) []float32 {
+		v := make([]float32, dim)
+		for i := range v {
+			v[i] = float32(r.NormFloat64() * s)
+			if c != nil {
+				v[i] += c[i]
+			}
+		}
+		return v
+	}
+	centers := make([][]float32, 50)
+	for i := range centers {
+		centers[i] = vector(nil, 1)
+	}
+	type one struct {
+		v     []float32
+		group int
+	}
+	var all []one
+	for i := range n {
+		v, times, g := vector(centers[i%50], .5), 1, -1
+		if i%200 == 0 && size > 1 {
+			times, g = size, i/200
+		}
+		for t := range times {
+			w := v
+			if t > 0 {
+				w = slices.Clone(v)
+				for j := range w {
+					w[j] += float32(other.NormFloat64() * noise * 4.2 / math.Sqrt(dim))
+				}
+			}
+			all = append(all, one{w, g})
+		}
+	}
+	r.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+	s := &set{name: fmt.Sprintf("%d of each, moved by %g", size, noise), dim: dim, metric: hnsw.L2}
+	if size == 1 {
+		s.name = "no groups"
+	}
+	for _, o := range all {
+		s.rows = append(s.rows, o.v...)
+		s.group = append(s.group, o.group)
+	}
+	for i := range 500 {
+		s.queries = append(s.queries, vector(centers[i%50], .5)...)
+	}
+	return s
+}
+
+// readMatrix reads up to n rows, 0 for all, of a file that bench/py/matrix.py
+// writes: a magic, the rows and columns as uint64 and the values.
+func readMatrix(file string, n int) ([]float32, int) {
+	f := must(os.Open(file))
+	defer f.Close()
+	head := make([]byte, 24)
+	must(f.ReadAt(head, 0))
+	if string(head[:8]) != "annf32\n\x00" {
+		log.Fatalf("%s is no float32 matrix", file)
+	}
+	r, d := int(binary.LittleEndian.Uint64(head[8:])), int(binary.LittleEndian.Uint64(head[16:]))
+	if n > 0 && n < r {
+		r = n
+	}
+	b := make([]byte, r*d*4)
+	must(f.ReadAt(b, 24))
+	v := make([]float32, r*d)
+	must(binary.Decode(b, binary.LittleEndian, v))
+	return v, d
+}
+
+// parallel runs f for 0 to n-1 on 4 goroutines.
+func parallel(n int, f func(i int)) {
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
+				f(i)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// truth returns the k-th best score of each query.
+func (s *set) truth() []float32 {
+	kth := make([]float32, s.nq())
+	parallel(s.nq(), func(i int) {
+		best := make([]float32, 0, k+1)
+		for j := range s.n() {
+			v := s.score(s.q(i), s.row(j))
+			if len(best) < k || v > best[k-1] {
+				at, _ := slices.BinarySearchFunc(best, v, func(a, b float32) int {
+					if a > b {
+						return -1
+					}
+					return 1
+				})
+				best = slices.Insert(best, at, v)
+				best = best[:min(k, len(best))]
+			}
+		}
+		kth[i] = best[len(best)-1]
+	})
+	return kth
+}
+
+// index is an Index or a Mutable whose label i is row i.
+type index interface {
+	Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit
+	SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit
+}
+
+// lost counts the rows that no search through the graph returns, without the
+// library's own count: a search with ef at the number of rows returns each row
+// that it can reach from where it starts. It returns how many are in none of
+// 20 such searches, and the most that one of them lacks.
+func (s *set) lost(x index) (never, most int) {
+	found := make([]atomic.Bool, s.n())
+	var worst atomic.Int64
+	parallel(20, func(i int) {
+		hits := x.Search(s.q(i), s.n(), s.n(), nil)
+		for _, h := range hits {
+			found[h.ID].Store(true)
+		}
+		for v := int64(s.n() - len(hits)); ; {
+			old := worst.Load()
+			if v <= old || worst.CompareAndSwap(old, v) {
+				break
+			}
+		}
+	})
+	for i := range found {
+		if !found[i].Load() {
+			never++
+		}
+	}
+	return never, int(worst.Load())
+}
+
+// missed counts the rows that a search for the row itself does not return
+// among its k hits, of every step-th row.
+func (s *set) missed(x index, ef, step int) (miss, of int) {
+	of = (s.n() + step - 1) / step
+	var c atomic.Int64
+	parallel(of, func(j int) {
+		i := j * step
+		if !slices.ContainsFunc(x.Search(s.row(i), k, ef, nil), func(h vec.Hit) bool { return int(h.ID) == i }) {
+			c.Add(1)
+		}
+	})
+	return int(c.Load()), of
+}
+
+// filtered counts the rows of groups that a search for the row itself does not
+// return with a filter that takes one row of each group and half of the rows in
+// none, or all of them if that is not more than SearchFiltered scores one by
+// one. In each of 10 rounds the filter takes another row of each group.
+func (s *set) filtered(x index, ef int) (miss, of, allow int) {
+	limit := int(math.Sqrt(float64(s.n()) * float64(ef) * float64(*m)))
+	groups := map[int][]int32{}
+	var single []int32
+	for i, g := range s.group {
+		if g >= 0 {
+			groups[g] = append(groups[g], int32(i))
+		} else if limit >= 10000 || len(single) == 0 || i%2 == 0 {
+			single = append(single, int32(i))
+		}
+	}
+	var c atomic.Int64
+	r := rand.New(rand.NewSource(3))
+	for range 10 {
+		allowed, picked := slices.Clone(single), []int32{}
+		for g := range len(groups) {
+			picked = append(picked, groups[g][r.Intn(len(groups[g]))])
+		}
+		allowed = append(allowed, picked...)
+		slices.Sort(allowed)
+		if len(allowed) <= limit {
+			log.Fatalf("%d allowed rows are scored one by one", len(allowed))
+		}
+		allow = len(allowed)
+		parallel(len(picked), func(j int) {
+			i := picked[j]
+			if !slices.ContainsFunc(x.SearchFiltered(s.row(int(i)), k, ef, allowed), func(h vec.Hit) bool { return h.ID == i }) {
+				c.Add(1)
+			}
+		})
+		of += len(picked)
+	}
+	return int(c.Load()), of, allow
+}
+
+// shared counts the rows that a search for the row itself does not return with
+// a filter that takes a fifth of all rows, drawn at random, as where five
+// customers store one catalog. It asks for every step-th row.
+func (s *set) shared(x index, ef, step int) (miss, of, allow int) {
+	r := rand.New(rand.NewSource(4))
+	owner, lists := make([]int, s.n()), make([][]int32, 5)
+	for i := range owner {
+		owner[i] = r.Intn(5)
+		lists[owner[i]] = append(lists[owner[i]], int32(i))
+	}
+	if limit := math.Sqrt(float64(s.n()) * float64(ef) * float64(*m)); float64(len(lists[0])) <= limit {
+		log.Fatalf("%d allowed rows are scored one by one", len(lists[0]))
+	}
+	of = (s.n() + step - 1) / step
+	var c atomic.Int64
+	parallel(of, func(j int) {
+		i := j * step
+		if !slices.ContainsFunc(x.SearchFiltered(s.row(i), k, ef, lists[owner[i]]), func(h vec.Hit) bool { return int(h.ID) == i }) {
+			c.Add(1)
+		}
+	})
+	return int(c.Load()), of, len(lists[0])
+}
+
+// recall prints recall@k of the queries and the distances computed for one, at
+// each ef. SearchFunc returns what Search does and calls dist for each.
+func (s *set) recall(x *hnsw.Index, kth []float32) {
+	for _, f := range strings.Split(*efs, ",") {
+		ef := must(strconv.Atoi(f))
+		var right, dists, none atomic.Int64
+		parallel(s.nq(), func(i int) {
+			q, n, r := s.q(i), 0, 0
+			hits := x.SearchFunc(func(j int32) float32 { n++; return -s.score(q, s.row(int(j))) }, ef, nil)
+			for _, h := range hits[:min(k, len(hits))] {
+				if s.score(q, s.row(int(h.ID))) >= kth[i] {
+					r++
+				}
+			}
+			right.Add(int64(r))
+			dists.Add(int64(n))
+			if r == 0 {
+				none.Add(1)
+			}
+		})
+		s.print("ef %d\trecall %.4f\t%.1f distances\t%d without a right hit", ef, float64(right.Load())/float64(k*s.nq()), float64(dists.Load())/float64(s.nq()), none.Load())
+	}
+}
+
+func (s *set) print(format string, a ...any) {
+	fmt.Printf("%s\t%s\t%s\n", s.name, *name, fmt.Sprintf(format, a...))
+}
+
+func (s *set) build() *hnsw.Index {
+	t := time.Now()
+	x := must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: *workers, Metric: s.metric}))
+	log.Printf("%s, %s: built in %.1f s", s.name, *name, time.Since(t).Seconds())
+	check(x.Check())
+	return x
+}
+
+// file returns the start of the SHA-256 of the graph's file.
+func file(x *hnsw.Index) string {
+	h := sha256.New()
+	must(x.WriteAligned(h))
+	return fmt.Sprintf("%x", h.Sum(nil)[:6])
+}
+
+func (s *set) count(x *hnsw.Index) {
+	never, most := s.lost(x)
+	own := 0
+	for _, ok := range x.Reachable() {
+		if !ok {
+			own++
+		}
+	}
+	s.print("%d rows\t%d lost, by Reachable %d, the most by one search %d\tstrongly connected: %v\tgraph %s", s.n(), never, own, most, x.StronglyConnected(), file(x))
+}
+
+func groups() {
+	type c struct {
+		size  int
+		noise float64
+	}
+	var sets []c
+	for _, noise := range []float64{1e-6, 1e-4, 1e-3, 1e-2, 1e-1} {
+		sets = append(sets, c{300, noise})
+	}
+	sets = append(sets, c{1, 0}, c{10, 1e-3}, c{34, 1e-3}, c{100, 1e-3}, c{1000, 1e-3})
+	for _, c := range sets {
+		if *only != "" && *only != fmt.Sprintf("%d-%g", c.size, c.noise) {
+			continue
+		}
+		s := synthetic(c.size, c.noise)
+		x := s.build()
+		s.count(x)
+		for _, ef := range []int{100, 1000} {
+			miss, of := s.missed(x, ef, 1+s.n()/100000)
+			s.print("ef %d\t%d of %d rows not found by a search for themselves", ef, miss, of)
+		}
+		if c.size > 1 {
+			miss, of, allow := s.filtered(x, 100)
+			s.print("ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
+		}
+		s.recall(x, s.truth())
+	}
+}
+
+func real() {
+	s := &set{name: filepath.Base(*dir), metric: map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}[*metric]}
+	s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
+	s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	x := s.build()
+	s.count(x)
+	step := max(1, s.n()/50000)
+	miss, of := s.missed(x, 100, step)
+	s.print("ef 100\t%d of %d rows not found by a search for themselves", miss, of)
+	miss, of, allow := s.shared(x, 100, step)
+	s.print("ef 100, a filter of %d rows, a fifth\t%d of %d not found", allow, miss, of)
+	s.recall(x, s.truth())
+}
+
+// churn puts a set with groups into a Mutable, and in each of 10 rounds deletes
+// a tenth of its rows, which repairs the graph, and inserts them again.
+func churn() {
+	s := synthetic(300, 1e-3)
+	x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: *workers, Metric: s.metric}))
+	order := rand.New(rand.NewSource(5)).Perm(s.n())
+	for i := range s.n() {
+		check(x.Insert(int32(i), s.row(i)))
+	}
+	report := func(round int) {
+		check(x.Check())
+		never, most := s.lost(x)
+		s.print("Mutable, %d rounds\t%d lost, by Unreachable %d, the most by one search %d", round, never, x.Unreachable(), most)
+	}
+	report(0)
+	for round := range 10 {
+		some := order[round*s.n()/10 : (round+1)*s.n()/10]
+		for _, i := range some {
+			check(x.Delete(int32(i)))
+		}
+		x.Repair()
+		for _, i := range some {
+			check(x.Insert(int32(i), s.row(i)))
+		}
+		if round%3 == 0 {
+			report(round + 1)
+		}
+	}
+	miss, of, allow := s.filtered(x, 100)
+	s.print("Mutable, 10 rounds, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
+}
+
+// timed prints the seconds that a build of the set takes on one goroutine; run.sh
+// lets the versions take turns.
+func timed() {
+	s := synthetic(1, 0)
+	if *dir != "" {
+		s = &set{name: filepath.Base(*dir), metric: map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}[*metric]}
+		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
+	} else if *only != "" {
+		s = synthetic(300, 1e-3)
+	}
+	t := time.Now()
+	must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: 1, Metric: s.metric}))
+	s.print("build\t%.3f", time.Since(t).Seconds())
+}
+
+func main() {
+	log.SetFlags(log.Ltime)
+	flag.Parse()
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "timed": timed}[flag.Arg(0)]
+	if !ok {
+		log.Fatal("no such measurement")
+	}
+	f()
+}
