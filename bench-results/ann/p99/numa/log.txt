@@ -1,0 +1,55 @@
+2026-12-24T08:36:15Z 0.00 h: p99-numa on /root/s4, 1380 s
+NUMA nodes 1, kernel.numa_balancing 0
+/sys/devices/system/node/node0/cpulist:0-191
+CapEff:	00000000a80405fb
+Seccomp:	2
+Cpus_allowed_list:	9,27,68,82,105,123,164,178
+Mems_allowed_list:	0
+6.8.0-155-generic
+model name	: AMD EPYC 9655P 96-Core Processor
+load 26.30 31.99 32.02 24/10371 13883
+commit of the run: 8fc27829760bacdaaf9d371bf3a8c683752b792a, of this script: ad925008d5e85a13c0050a43bfd926560ba18df1
+/proc/vmstat, the whole server's, before:
+numa_hit 92085370416
+numa_miss 0
+numa_foreign 0
+numa_interleave 1035
+numa_local 92080363933
+numa_other 0
+numa_pte_updates 0
+numa_huge_pte_updates 0
+numa_hint_faults 0
+numa_hint_faults_local 0
+numa_pages_migrated 0
+set_mempolicy: Operation not permitted
+2026-12-24T08:36:15Z 0.00 h: set_mempolicy is not allowed: vecindex runs with its rows in a mapped file instead
+2026-12-24T08:36:23Z 0.00 h: repetition 1, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 806 us
+2026-12-24T08:37:55Z 0.03 h: repetition 1, glove-100-angular M 16 ef 200 on CPU 164, sentinel 806 us
+2026-12-24T08:39:39Z 0.06 h: repetition 2, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 781 us
+2026-12-24T08:41:10Z 0.08 h: repetition 2, glove-100-angular M 16 ef 200 on CPU 164, sentinel 818 us
+2026-12-24T08:42:56Z 0.11 h: repetition 3, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 807 us
+2026-12-24T08:44:27Z 0.14 h: repetition 3, glove-100-angular M 16 ef 200 on CPU 164, sentinel 824 us
+2026-12-24T08:46:16Z 0.17 h: repetition 4, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 776 us
+2026-12-24T08:47:48Z 0.19 h: repetition 4, glove-100-angular M 16 ef 200 on CPU 164, sentinel 770 us
+2026-12-24T08:49:33Z 0.22 h: repetition 5, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 787 us
+2026-12-24T08:51:04Z 0.25 h: repetition 5, glove-100-angular M 16 ef 200 on CPU 164, sentinel 817 us
+2026-12-24T08:52:49Z 0.28 h: repetition 6, sift-128-euclidean M 16 ef 40 on CPU 164, sentinel 780 us
+2026-12-24T08:54:21Z 0.30 h: repetition 6, glove-100-angular M 16 ef 200 on CPU 164, sentinel 780 us
+NUMA nodes 1, kernel.numa_balancing 0: the balancing is off
+
+| Point | Program | Passes | Threads | QPS | p50, µs | p99, µs | p99/p50 (range) | Minor faults per second |
+|---|---|---|---|---|---|---|---|---|
+| sift-128-euclidean M 16 ef 40 | vecindex | 6 | 4 | 14802 | 68 | 96 | 1.40 (1.40 to 1.50) | 2 |
+| sift-128-euclidean M 16 ef 40 | hnswlib | 6 | 1 | 13235 | 76 | 103 | 1.34 (1.33 to 1.45) | 99 |
+| sift-128-euclidean M 16 ef 40 | hnswlib+thread | 6 | 2 | 13270 | 76 | 107 | 1.41 (1.34 to 1.53) | 99 |
+| sift-128-euclidean M 16 ef 40 | vecindex+mapped | 6 | 4 | 14659 | 69 | 97 | 1.40 (1.39 to 1.42) | 1 |
+| glove-100-angular M 16 ef 200 | vecindex | 6 | 4 | 3327 | 303 | 432 | 1.43 (1.42 to 1.47) | 6 |
+| glove-100-angular M 16 ef 200 | hnswlib | 6 | 1 | 3168 | 318 | 432 | 1.35 (1.33 to 1.41) | 25 |
+| glove-100-angular M 16 ef 200 | hnswlib+thread | 6 | 2 | 3188 | 316 | 433 | 1.35 (1.33 to 1.45) | 25 |
+| glove-100-angular M 16 ef 200 | vecindex+mapped | 6 | 4 | 3310 | 305 | 434 | 1.42 (1.41 to 1.54) | 6 |
+
+sift-128-euclidean M 16 ef 40: level. vecindex's p99/p50 is 1.05 of hnswlib's, below 1.2.
+glove-100-angular M 16 ef 200: level. vecindex's p99/p50 is 1.06 of hnswlib's, below 1.2.
+
+Outcome: p99 is level here, so this run says nothing on the cause. The balancing is off, which a level p99 fits without showing the cause
+2026-12-24T08:56:09Z 0.33 h: ended with status 0 after 1194 s

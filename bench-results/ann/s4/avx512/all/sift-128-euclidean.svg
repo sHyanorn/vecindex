@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" font-family="sans-serif" font-size="12">
+<rect width="640" height="420" fill="#fff"/>
+<line x1="70.0" y1="20" x2="70.0" y2="370" stroke="#ddd"/><text x="70.0" y="386" text-anchor="middle">0.7</text>
+<line x1="210.0" y1="20" x2="210.0" y2="370" stroke="#ddd"/><text x="210.0" y="386" text-anchor="middle">0.8</text>
+<line x1="350.0" y1="20" x2="350.0" y2="370" stroke="#ddd"/><text x="350.0" y="386" text-anchor="middle">0.9</text>
+<line x1="490.0" y1="20" x2="490.0" y2="370" stroke="#ddd"/><text x="490.0" y="386" text-anchor="middle">1.0</text>
+<line x1="70" y1="370.0" x2="490" y2="370.0" stroke="#ddd"/><text x="64" y="374.0" text-anchor="end">1000</text>
+<line x1="70" y1="195.0" x2="490" y2="195.0" stroke="#ddd"/><text x="64" y="199.0" text-anchor="end">10000</text>
+<line x1="70" y1="20.0" x2="490" y2="20.0" stroke="#ddd"/><text x="64" y="24.0" text-anchor="end">100000</text>
+<text x="280" y="408" text-anchor="middle">Recall@10</text>
+<text x="16" y="195" text-anchor="middle" transform="rotate(-90 16 195)">Queries per second, one thread</text>
+<polyline fill="none" stroke="#d62728" stroke-width="2" points="88.7,102.9 202.4,130.3 271.2,136.8 356.4,161.9 393.1,175.8 445.0,200.7 458.3,218.9 475.7,244.3 479.3,246.3 485.7,278.2"/>
+<circle cx="88.7" cy="102.9" r="3" fill="#d62728"/>
+<circle cx="202.4" cy="130.3" r="3" fill="#d62728"/>
+<circle cx="271.2" cy="136.8" r="3" fill="#d62728"/>
+<circle cx="356.4" cy="161.9" r="3" fill="#d62728"/>
+<circle cx="393.1" cy="175.8" r="3" fill="#d62728"/>
+<circle cx="445.0" cy="200.7" r="3" fill="#d62728"/>
+<circle cx="458.3" cy="218.9" r="3" fill="#d62728"/>
+<circle cx="475.7" cy="244.3" r="3" fill="#d62728"/>
+<circle cx="479.3" cy="246.3" r="3" fill="#d62728"/>
+<circle cx="485.7" cy="278.2" r="3" fill="#d62728"/>
+<line x1="500" y1="30" x2="520" y2="30" stroke="#d62728" stroke-width="2"/><text x="526" y="34">hnswlib</text>
+<polyline fill="none" stroke="#ff7f0e" stroke-width="2" points="91.5,95.3 204.8,119.6 272.0,125.8 360.1,150.0 395.2,165.7 446.8,190.4 459.4,210.7 476.1,233.5 479.6,235.0"/>
+<circle cx="91.5" cy="95.3" r="3" fill="#ff7f0e"/>
+<circle cx="204.8" cy="119.6" r="3" fill="#ff7f0e"/>
+<circle cx="272.0" cy="125.8" r="3" fill="#ff7f0e"/>
+<circle cx="360.1" cy="150.0" r="3" fill="#ff7f0e"/>
+<circle cx="395.2" cy="165.7" r="3" fill="#ff7f0e"/>
+<circle cx="446.8" cy="190.4" r="3" fill="#ff7f0e"/>
+<circle cx="459.4" cy="210.7" r="3" fill="#ff7f0e"/>
+<circle cx="476.1" cy="233.5" r="3" fill="#ff7f0e"/>
+<circle cx="479.6" cy="235.0" r="3" fill="#ff7f0e"/>
+<line x1="500" y1="50" x2="520" y2="50" stroke="#ff7f0e" stroke-width="2"/><text x="526" y="54">vecindex-BL</text>
+</svg>

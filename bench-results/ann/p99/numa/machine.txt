@@ -1,0 +1,35 @@
+NUMA nodes 1, kernel.numa_balancing 0
+/sys/devices/system/node/node0/cpulist:0-191
+CapEff:	00000000a80405fb
+Seccomp:	2
+Cpus_allowed_list:	9,27,68,82,105,123,164,178
+Mems_allowed_list:	0
+6.8.0-155-generic
+model name	: AMD EPYC 9655P 96-Core Processor
+load 26.30 31.99 32.02 24/10371 13883
+commit of the run: 8fc27829760bacdaaf9d371bf3a8c683752b792a, of this script: ad925008d5e85a13c0050a43bfd926560ba18df1
+/proc/vmstat, the whole server's, before:
+numa_hit 92085370416
+numa_miss 0
+numa_foreign 0
+numa_interleave 1035
+numa_local 92080363933
+numa_other 0
+numa_pte_updates 0
+numa_huge_pte_updates 0
+numa_hint_faults 0
+numa_hint_faults_local 0
+numa_pages_migrated 0
+third program: vecindex+mapped
+/proc/vmstat, the whole server's, after:
+numa_hit 93299901029
+numa_miss 0
+numa_foreign 0
+numa_interleave 1035
+numa_local 93294894546
+numa_other 0
+numa_pte_updates 0
+numa_huge_pte_updates 0
+numa_hint_faults 0
+numa_hint_faults_local 0
+numa_pages_migrated 0

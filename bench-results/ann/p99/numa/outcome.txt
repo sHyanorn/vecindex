@@ -1,0 +1,17 @@
+NUMA nodes 1, kernel.numa_balancing 0: the balancing is off
+
+| Point | Program | Passes | Threads | QPS | p50, µs | p99, µs | p99/p50 (range) | Minor faults per second |
+|---|---|---|---|---|---|---|---|---|
+| sift-128-euclidean M 16 ef 40 | vecindex | 6 | 4 | 14802 | 68 | 96 | 1.40 (1.40 to 1.50) | 2 |
+| sift-128-euclidean M 16 ef 40 | hnswlib | 6 | 1 | 13235 | 76 | 103 | 1.34 (1.33 to 1.45) | 99 |
+| sift-128-euclidean M 16 ef 40 | hnswlib+thread | 6 | 2 | 13270 | 76 | 107 | 1.41 (1.34 to 1.53) | 99 |
+| sift-128-euclidean M 16 ef 40 | vecindex+mapped | 6 | 4 | 14659 | 69 | 97 | 1.40 (1.39 to 1.42) | 1 |
+| glove-100-angular M 16 ef 200 | vecindex | 6 | 4 | 3327 | 303 | 432 | 1.43 (1.42 to 1.47) | 6 |
+| glove-100-angular M 16 ef 200 | hnswlib | 6 | 1 | 3168 | 318 | 432 | 1.35 (1.33 to 1.41) | 25 |
+| glove-100-angular M 16 ef 200 | hnswlib+thread | 6 | 2 | 3188 | 316 | 433 | 1.35 (1.33 to 1.45) | 25 |
+| glove-100-angular M 16 ef 200 | vecindex+mapped | 6 | 4 | 3310 | 305 | 434 | 1.42 (1.41 to 1.54) | 6 |
+
+sift-128-euclidean M 16 ef 40: level. vecindex's p99/p50 is 1.05 of hnswlib's, below 1.2.
+glove-100-angular M 16 ef 200: level. vecindex's p99/p50 is 1.06 of hnswlib's, below 1.2.
+
+Outcome: p99 is level here, so this run says nothing on the cause. The balancing is off, which a level p99 fits without showing the cause

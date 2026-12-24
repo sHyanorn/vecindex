@@ -1,0 +1,1 @@
+{"impl": "hnswlib", "version": "0.9.0", "m": 16, "ef_construction": 500, "rows": 1000000, "graph": "/root/s4/graphs/sift-128-euclidean/hnswlib-m16", "graph_sha256": "43fd6bd255f66aad30c151dfa6fcb0cadf4f60537e94168d48f7b98fbd844e20", "seconds": 1083.5878569009947, "end": "2026-12-24T06:03:06Z"}
