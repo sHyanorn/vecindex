@@ -33,6 +33,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/vec"
@@ -191,6 +192,11 @@ func (s *Store) Close() error {
 // new one. A document is replaced as a whole: with a new text goes the vector of
 // that text. A Put holds a copy of all its documents in memory and other writes
 // wait for it, so put a few thousand at a time.
+//
+// If the disk or a quota is full, errors.Is finds syscall.ENOSPC in the error,
+// on Windows too. Nothing was written then, and the store takes writes again
+// once there is space. After another error of the disk it takes none until the
+// directory is opened again.
 func (s *Store) Put(docs ...Doc) error {
 	seen := make(map[string]bool, len(docs))
 	for i, d := range docs {
@@ -374,10 +380,8 @@ func (s *Store) write(r record) error {
 	if s.err != nil {
 		return s.err
 	}
-	_, err = s.log.Write(b)
-	if err := errors.Join(err, s.log.Sync()); err != nil {
-		s.fail(err) // what the log holds now is not known
-		return s.err
+	if err := writeLog(s.log, b); err != nil {
+		return s.cutBack(err)
 	}
 	s.end = s.end.add(b)
 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
@@ -387,6 +391,23 @@ func (s *Store) write(r record) error {
 		s.save()
 	}
 	return nil
+}
+
+// cutBack takes a write that failed with err out of the log. After an error
+// other than a full disk what the log holds is not known, and the store takes
+// no more writes. A full disk leaves what was synced before, up to end.
+func (s *Store) cutBack(err error) error {
+	if !full(err) {
+		s.fail(err)
+		return s.err
+	}
+	step("cuts the log")
+	if cut := errors.Join(os.Truncate(s.log.Name(), s.end.Len), s.log.Sync()); cut != nil {
+		// Without ENOSPC, by which callers know that the store goes on.
+		s.fail(&os.PathError{Op: "cut", Path: s.log.Name(), Err: fmt.Errorf("%v, after %v", cut, err)})
+		return s.err
+	}
+	return fmt.Errorf("store: nothing was written: %w: %w", syscall.ENOSPC, err)
 }
 
 func (s *Store) fail(err error) {

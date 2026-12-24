@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 )
@@ -338,6 +339,23 @@ func (s *Store) openLog(n int) error {
 	return err
 }
 
+// writeLog writes b to a log and syncs it. Tests make it fail.
+var writeLog = func(f *os.File, b []byte) error {
+	if _, err := f.Write(b); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
+// full tells whether err says that the disk or a quota is full.
+func full(err error) bool {
+	codes := []syscall.Errno{syscall.ENOSPC, syscall.EDQUOT}
+	if runtime.GOOS == "windows" { // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED
+		codes = []syscall.Errno{39, 112, 1295}
+	}
+	return slices.ContainsFunc(codes, func(code syscall.Errno) bool { return errors.Is(err, code) })
+}
+
 func (s *Store) append(f *os.File, v any) error {
 	b, err := encode(v)
 	if err == nil {
@@ -361,7 +379,8 @@ func (s *Store) create(path string, write func(*os.File) error) error {
 	return errors.Join(os.Rename(f.Name(), path), syncDir(s.dir))
 }
 
-// step is called at each step of a save, for the test that kills the process there.
+// step is called at each step of a save and before a failed write is cut from
+// the log, for the test that kills the process there.
 var step = func(string) {}
 
 // save starts a new log and, in the background, writes the documents and the
