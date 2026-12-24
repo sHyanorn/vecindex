@@ -1,0 +1,480 @@
+diff --git a/hnsw/copies.go b/hnsw/copies.go
+index c5e7094..23a8031 100644
+--- a/hnsw/copies.go
++++ b/hnsw/copies.go
+@@ -130,12 +130,15 @@ func (x *Index) chain(s *searcher, r, i int32) {
+ 		x.locks[r].Lock()
+ 		defer x.locks[r].Unlock()
+ 	}
++	l, c := x.list(r, 0), x.list(i, 0)
++	if l[x.m0] != hasCopies && int(l[0]) > x.m0-2 {
++		x.relink(s, r, 0, nil, x.m0-2)
++	}
++	x.chained.Store(true) // before a search can read the mark
+ 	if x.vers != nil {
+ 		x.vers[r].Add(1)
+ 		defer x.vers[r].Add(1)
+ 	}
+-	x.chained.Store(true) // before a search can read the mark
+-	l, c := x.list(r, 0), x.list(i, 0)
+ 	x.set(c, 0, 1)
+ 	x.set(c, 1, r)
+ 	x.set(c, x.m0, isCopy)
+@@ -143,9 +146,6 @@ func (x *Index) chain(s *searcher, r, i int32) {
+ 		x.set(c, 0, 2)
+ 		x.set(c, 2, l[1])
+ 	} else {
+-		if int(l[0]) > x.m0-2 {
+-			x.relink(s, r, l, nil, x.m0-2)
+-		}
+ 		for k := int(l[0]); k > 0; k-- {
+ 			x.set(l, 1+k, l[k])
+ 		}
+diff --git a/hnsw/func.go b/hnsw/func.go
+index a242965..7a63922 100644
+--- a/hnsw/func.go
++++ b/hnsw/func.go
+@@ -2,6 +2,7 @@ package hnsw
+ 
+ import (
+ 	"math"
++	"slices"
+ 
+ 	"github.com/sHyanorn/vecindex/vec"
+ )
+@@ -127,42 +128,8 @@ func (x *Index) StronglyConnected() bool {
+ 	if x.n == 0 {
+ 		return true
+ 	}
+-	for _, ok := range x.reach(0) {
+-		if !ok {
+-			return false
+-		}
+-	}
+-	// The links reversed, as offsets into one array of sources.
+-	start := make([]int, x.n+1)
+-	for i := range int32(x.n) {
+-		l := x.list(i, 0)
+-		for _, j := range l[1 : 1+l[0]] {
+-			start[j+1]++
+-		}
+-	}
+-	for i := range x.n {
+-		start[i+1] += start[i]
+-	}
+-	from := make([]int32, start[x.n])
+-	fill := append([]int(nil), start[:x.n]...)
+-	for i := range int32(x.n) {
+-		l := x.list(i, 0)
+-		for _, j := range l[1 : 1+l[0]] {
+-			from[fill[j]] = i
+-			fill[j]++
+-		}
+-	}
+-	seen := make([]bool, x.n)
+-	seen[x.entry] = true
+-	queue := []int32{x.entry}
+-	for h := 0; h < len(queue); h++ {
+-		j := queue[h]
+-		for _, i := range from[start[j]:start[j+1]] {
+-			if !seen[i] {
+-				seen[i] = true
+-				queue = append(queue, i)
+-			}
+-		}
+-	}
+-	return len(queue) == x.n
++	from, to := make([]bool, x.n), make([]bool, x.n)
++	walk(from, x.entry, x.links)
++	walk(to, x.entry, x.sources())
++	return !slices.Contains(from, false) && !slices.Contains(to, false)
+ }
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 8725253..b51a677 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -106,6 +106,7 @@ type Index struct {
+ 
+ // mutation breaks the algorithm on purpose, for tests that must catch it.
+ type mutation struct {
++	lossy        bool // let a list give up the last link to a node, as up to v0.12.0
+ 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
+ 	layer0M      bool // cap layer 0 at M links instead of 2M
+ 	frozenEntry  bool // never move the entry point
+@@ -199,6 +200,9 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
+ 	}
+ 	wg.Wait()
+ 	x.locks, x.rows = nil, nil
++	if workers > 1 && !mut.lossy {
++		x.join(x.newSearcher(), func(int32) bool { return true })
++	}
+ 	return x, nil
+ }
+ 
+@@ -466,6 +470,8 @@ type searcher struct {
+ 	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+ 	q       []float32 // for Cosine, the query scaled by unit
+ 	writer  bool      // a Mutable's insert, which reads the lists in place
++	gone    []int32   // the nodes that detour finds no link to
++	from    []int32   // the nodes that hold starts from
+ }
+ 
+ func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+@@ -644,8 +650,9 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
+ 	// Mutable, goes on from it on the layers below. A layer's search reads
+ 	// only that layer's lists, so the graph is the one that linking them
+ 	// layer by layer gives.
++	var sel []int32
+ 	for layer, k := min(level, top), 0; layer >= 0; layer-- {
+-		sel := s.back[k+1 : k+1+int(s.back[k])]
++		sel = s.back[k+1 : k+1+int(s.back[k])]
+ 		k += 1 + len(sel)
+ 		for _, e := range sel {
+ 			x.connect(s, e, layer, []int32{i})
+@@ -654,6 +661,15 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
+ 			}
+ 		}
+ 	}
++	if x.locks == nil && !x.mut.lossy {
++		// sel are the nodes that i links to on layer 0.
++		if !slices.ContainsFunc(sel, func(e int32) bool { return slices.Contains(x.links(e), i) }) {
++			x.hold(s, i, sel, -1)
++		}
++		if level > top {
++			x.hold(s, entry, sel, -1)
++		}
++	}
+ 	if level > top && !x.mut.frozenEntry {
+ 		x.entry, x.top = i, level
+ 	}
+@@ -672,13 +688,6 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 		x.locks[e].Lock()
+ 		defer x.locks[e].Unlock()
+ 	}
+-	if x.vers != nil {
+-		x.vers[e].Add(1)
+-		defer x.vers[e].Add(1)
+-		if x.midWrite != nil {
+-			x.midWrite(e, layer)
+-		}
+-	}
+ 	l := x.list(e, layer)
+ 	limit, copies := x.capacity(layer), 0
+ 	if x.chained.Load() && l[limit] == hasCopies {
+@@ -687,23 +696,26 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 	s.ids2 = s.ids2[:0]
+ 	for _, j := range add {
+ 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
+-			if int(l[0]) < limit {
+-				x.set(l, 1+int(l[0]), j)
+-				x.set(l, 0, l[0]+1)
+-			} else {
+-				s.ids2 = append(s.ids2, j)
+-			}
++			s.ids2 = append(s.ids2, j)
+ 		}
+ 	}
+-	if len(s.ids2) > 0 {
+-		x.relink(s, e, l, s.ids2, limit-copies)
++	if int(l[0])+len(s.ids2) > limit {
++		x.relink(s, e, layer, s.ids2, limit-copies)
++		return
+ 	}
++	x.open(e, layer)
++	for _, j := range s.ids2 {
++		x.set(l, 1+int(l[0]), j)
++		x.set(l, 0, l[0]+1)
++	}
++	x.shut(e)
+ }
+ 
+-// relink makes l, a list of e, hold up to limit nodes that Algorithm 4
++// relink makes e's list on layer hold up to limit nodes that Algorithm 4
+ // selects from its links and those in more. A link to a copy stays before
+ // them and does not count.
+-func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
++func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) {
++	l := x.list(e, layer)
+ 	nb, first := apart(l[1:1+l[0]], l[len(l)-1])
+ 	s.ov = s.ov[:0]
+ 	for _, j := range append(more, nb...) {
+@@ -711,15 +723,37 @@ func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
+ 	}
+ 	slices.SortFunc(s.ov, cmpItems)
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
++	if layer == 0 && x.locks == nil && !x.mut.lossy {
++		x.detour(s, e, nb)
++	}
+ 	k := 1
+ 	if first >= 0 {
+ 		k = 2
+ 	}
++	x.open(e, layer)
+ 	x.set(l, 0, int32(k-1+len(s.ovSel)))
+ 	for _, it := range s.ovSel {
+ 		x.set(l, k, it.id)
+ 		k++
+ 	}
++	x.shut(e)
++}
++
++// open makes the version of a Mutable's node e odd before a change of its
++// list on layer, and shut even after it.
++func (x *Index) open(e int32, layer int) {
++	if x.vers != nil {
++		x.vers[e].Add(1)
++		if x.midWrite != nil {
++			x.midWrite(e, layer)
++		}
++	}
++}
++
++func (x *Index) shut(e int32) {
++	if x.vers != nil {
++		x.vers[e].Add(1)
++	}
+ }
+ 
+ // set writes v at l[k], atomically in a Mutable's index, whose searches
+@@ -817,18 +851,14 @@ func (x *Index) Check() error {
+ // the rows the index has lost. A few in 10,000 are common, since pruning can
+ // remove every link to a node, as in hnswlib and faiss. It does not say how
+ // well a search finds the others: that is the recall on your own queries.
+-func (x *Index) Reachable() []bool { return x.reach(x.top) }
+-
+-// reach marks the nodes reached by links from the entry point, going down
+-// layer by layer from top to layer 0.
+-func (x *Index) reach(top int) []bool {
++func (x *Index) Reachable() []bool {
+ 	seen := make([]bool, x.n)
+ 	if x.n == 0 {
+ 		return seen
+ 	}
+ 	queue := []int32{x.entry}
+ 	seen[x.entry] = true
+-	for layer := top; layer >= 0; layer-- {
++	for layer := x.top; layer >= 0; layer-- {
+ 		for h := 0; h < len(queue); h++ {
+ 			l := x.list(queue[h], layer)
+ 			for _, j := range l[1 : 1+l[0]] {
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index bca8395..e5bf126 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -476,11 +476,10 @@ func (m *Mutable) tangled() bool {
+ // on it; repair takes mu only to swap the copies in, so a search or a save
+ // sees the graph before the repair or after it, never a mix of the two.
+ func (m *Mutable) repair() {
+-	if m.ndel == 0 {
+-		return
+-	}
+ 	x := m.x
+-	g := &Index{m: x.m, m0: x.m0, upperOff: x.upperOff, links0: slices.Clone(x.links0), upper: slices.Clone(x.upper)}
++	g := &Index{dim: x.dim, n: x.n, data: x.data, m: x.m, m0: x.m0, efc: x.efc, levels: x.levels, upperOff: x.upperOff,
++		links0: slices.Clone(x.links0), upper: slices.Clone(x.upper), metric: x.metric, inv: x.inv, mut: x.mut}
++	g.chained.Store(x.chained.Load())
+ 	var wg sync.WaitGroup
+ 	for w := range m.workers {
+ 		wg.Go(func() {
+@@ -572,6 +571,9 @@ func (m *Mutable) repair() {
+ 		}
+ 		g.top = max(g.top, 0)
+ 	}
++	if len(m.slot) > 0 && !x.mut.lossy {
++		g.join(m.s, func(i int32) bool { return int(i) < m.used() && !freed[i] })
++	}
+ 	deleted := make([]bool, x.n)
+ 	if m.beforeWrite != nil {
+ 		m.beforeWrite()
+diff --git a/hnsw/reach.go b/hnsw/reach.go
+new file mode 100644
+index 0000000..186f748
+--- /dev/null
++++ b/hnsw/reach.go
+@@ -0,0 +1,186 @@
++package hnsw
++
++import "slices"
++
++// A row that no link leads to is lost to every search. Pruning drops a link
++// from e to j since e keeps a node closer to j, or 2M nodes closer to e, and
++// asks for no other link to j. So a list on layer 0 gives up a link only if
++// the node can still be reached from there, and otherwise a node nearby links
++// to it (D054). Each insert keeps layer 0 strongly connected this way: no node
++// leaves the reach of another. A build on several goroutines and a repair do
++// not look out for it, and join mends what they leave.
++
++// links returns node i's links on layer 0.
++func (x *Index) links(i int32) []int32 {
++	l := x.list(i, 0)
++	return l[1 : 1+l[0]]
++}
++
++// detour is called before e's list on layer 0 changes from nb to s.ovSel. It
++// makes sure that e still reaches each node that this drops. Most often a node
++// at most two links from e links to it: a kept neighbor of e, or one of such a
++// neighbor's that the dropped node links to as well. hold sees to the others.
++func (x *Index) detour(s *searcher, e int32, nb []int32) {
++	s.nextEpoch()
++	s.from = s.from[:0]
++	for _, r := range s.ovSel {
++		s.visited[r.id] = s.epoch
++		s.from = append(s.from, r.id)
++	}
++	for _, r := range s.from {
++		for _, j := range x.links(r) {
++			s.visited[j] = s.epoch
++		}
++	}
++	s.gone = s.gone[:0]
++	for _, j := range nb {
++		if s.visited[j] != s.epoch && !slices.ContainsFunc(x.links(j), func(r int32) bool {
++			return r != e && s.visited[r] == s.epoch && slices.Contains(x.links(r), j)
++		}) {
++			s.gone = append(s.gone, j)
++		}
++	}
++	for _, j := range s.gone {
++		x.hold(s, j, s.from, e)
++	}
++}
++
++// hold makes sure that the nodes from reach node j on layer 0 by links other
++// than those of node without, if that is not -1. Unless seek comes past j, the
++// nearest node that it finds whose list has room links to j. If all of them are
++// full, as among more nearly equal rows than it finds, the first with room that
++// their links lead to does. hold returns the node that links to j now, or -1.
++func (x *Index) hold(s *searcher, j int32, from []int32, without int32) int32 {
++	if x.seek(s, j, from, without) {
++		return -1
++	}
++	s.w = sortedNear(s.w, s.res)
++	s.nextEpoch()
++	if without >= 0 {
++		s.visited[without] = s.epoch
++	}
++	s.next = s.next[:0]
++	for _, it := range s.w {
++		s.visited[it.id] = s.epoch
++		s.next = append(s.next, it.id)
++	}
++	for h := 0; h < len(s.next); h++ {
++		r := s.next[h]
++		if l := x.list(r, 0); int(l[0]) < x.m0-1 || int(l[0]) < x.m0 && l[x.m0] != hasCopies {
++			x.connect(s, r, 0, []int32{j})
++			return r
++		}
++		nb, _ := x.neighbors(s, r, 0)
++		for _, i := range nb {
++			if i == j {
++				return -1
++			}
++			if s.visited[i] != s.epoch {
++				s.visited[i] = s.epoch
++				s.next = append(s.next, i)
++			}
++		}
++	}
++	return -1
++}
++
++// seek searches layer 0 for j's row from the nodes from, as searchLayer does,
++// but never through node without, and ends as soon as a node links to j: then
++// it returns true. Otherwise it leaves in s.res the nearest nodes.
++func (x *Index) seek(s *searcher, j int32, from []int32, without int32) bool {
++	q := x.unit(s, x.vec(j))
++	s.nextEpoch()
++	if without >= 0 {
++		s.visited[without] = s.epoch
++	}
++	s.cand, s.res = s.cand[:0], s.res[:0]
++	for nb := from; ; {
++		s.next = s.next[:0]
++		for _, i := range nb {
++			if i == j {
++				return true
++			}
++			if s.visited[i] != s.epoch {
++				s.visited[i] = s.epoch
++				s.next = append(s.next, i)
++			}
++		}
++		for k, dot := range x.dots(s, q, s.next) {
++			if it := (item{-dot, s.next[k]}); len(s.res) < x.efc || it.d < s.res[0].d {
++				s.cand = pushNear(s.cand, it)
++				if s.res = pushFar(s.res, it); len(s.res) > x.efc {
++					s.res = popFar(s.res)
++				}
++			}
++		}
++		if len(s.cand) == 0 || s.cand[0].d > s.res[0].d {
++			return false
++		}
++		nb, _ = x.neighbors(s, s.cand[0].id, 0)
++		s.cand = popNear(s.cand)
++	}
++}
++
++// join makes layer 0 strongly connected over the nodes that in names: it links
++// each that the entry point does not reach, and then gives each that does not
++// reach the entry point a way there.
++func (x *Index) join(s *searcher, in func(int32) bool) {
++	seen := make([]bool, x.n)
++	walk(seen, x.entry, x.links)
++	for i := range int32(x.n) {
++		if !seen[i] && in(i) && x.mark(i) != isCopy && x.hold(s, i, []int32{x.entry}, -1) >= 0 {
++			walk(seen, i, x.links)
++		}
++	}
++	clear(seen)
++	sources := x.sources()
++	walk(seen, x.entry, sources)
++	for i := range int32(x.n) {
++		if !seen[i] && in(i) && x.mark(i) != isCopy {
++			if r := x.hold(s, x.entry, []int32{i}, -1); r >= 0 {
++				walk(seen, r, sources)
++			}
++		}
++	}
++}
++
++// walk marks in seen node i and the nodes that next leads to from it, but for
++// those marked already and what only they lead to.
++func walk(seen []bool, i int32, next func(int32) []int32) {
++	if seen[i] {
++		return
++	}
++	seen[i] = true
++	for queue := []int32{i}; len(queue) > 0; {
++		n := len(queue) - 1
++		i, queue = queue[n], queue[:n]
++		for _, j := range next(i) {
++			if !seen[j] {
++				seen[j] = true
++				queue = append(queue, j)
++			}
++		}
++	}
++}
++
++// sources returns a function that returns the nodes that link to a node on
++// layer 0 now.
++func (x *Index) sources() func(int32) []int32 {
++	start := make([]int, x.n+1)
++	for i := range int32(x.n) {
++		for _, j := range x.links(i) {
++			start[j+1]++
++		}
++	}
++	for i := range x.n {
++		start[i+1] += start[i]
++	}
++	from, fill := make([]int32, start[x.n]), slices.Clone(start[:x.n])
++	for i := range int32(x.n) {
++		for _, j := range x.links(i) {
++			from[fill[j]] = i
++			fill[j]++
++		}
++	}
++	return func(j int32) []int32 { return from[start[j]:start[j+1]] }
++}

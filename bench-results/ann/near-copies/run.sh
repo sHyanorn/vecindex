@@ -20,6 +20,7 @@ for v in "$@"; do
 	echo "lengths-$v $v lengths"
 	for g in 100-0.001 300-0.001 1000-0.001; do echo "parallel-$v-$g $v -only $g -workers 4 groups"; done
 	echo "writers-$v $v writers"
+	echo "center-$v $v center"
 done > parts/list
 for v in "$@"; do
 	for s in sift:l2 glove:ip nytimes:ip yandex:cosine titles:cosine; do
@@ -27,6 +28,6 @@ for v in "$@"; do
 	done
 done >> parts/list
 xargs -P 4 -L 1 bash -c 'one "$@"' _ < parts/list
-for m in groups churn lengths parallel writers real; do
+for m in groups churn lengths parallel writers center real; do
 	for v in "$@"; do ls parts/$m-$v[-.]*txt parts/$m-$v.txt 2> /dev/null; done | awk '!seen[$0]++' | xargs cat > "$m.txt"
 done
