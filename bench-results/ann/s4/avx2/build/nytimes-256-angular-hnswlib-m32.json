@@ -1,0 +1,1 @@
+{"impl": "hnswlib", "version": "0.9.0", "m": 32, "ef_construction": 500, "rows": 289761, "graph": "/root/s4/graphs/nytimes-256-angular/hnswlib-m32", "graph_sha256": "4b172a2b5ea1d284e86bc529b4dd65f63462c7e928070b4314c4ea10e7f2f24d", "seconds": 1153.3022808702663, "end": "2026-12-23T15:45:46Z"}

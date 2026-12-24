@@ -85,7 +85,8 @@ jobs:
       # The timed slots' reports, tables and curves from their records, and the
       # tables in docs/BENCHMARKS.md. S3's (D018): each slot's report and the
       # report over all its slots, vecindex's passes split by build, with the
-      # outcome of D018's rule in the latter only.
+      # outcome of D018's rule in the latter only. S4's (D042), per machine: each
+      # set's, the one over sift and glove that D030's rules read, and all sets'.
       - name: Result tables
         run: |
           for d in ../bench-results/ann/slot-*/; do
@@ -100,6 +101,14 @@ jobs:
             go run ./cmd/annbench report -builds "$s3/builds.tsv" -outcome -in "$(ls -d "$s3"/slot-*/rec | paste -sd, -)" -out "$s3/report" > "$s3/report.txt"
             tables+=("$s3/report/tables.md")
           fi
+          for m in ../bench-results/ann/s4/*/; do
+            for d in "$m"slot-*/; do
+              go run ./cmd/annbench report -builds "$m/builds.tsv" -in "$d/rec" -out "$d/report" > "$d/report.txt"
+            done
+            go run ./cmd/annbench report -builds "$m/builds.tsv" -outcome -in "$m/slot-sift-128-euclidean/rec,$m/slot-glove-100-angular/rec" -out "$m/report" > "$m/report.txt"
+            go run ./cmd/annbench report -builds "$m/builds.tsv" -in "$(ls -d "$m"slot-*/rec | paste -sd, -)" -out "$m/all" > "$m/all.txt"
+            tables+=("$m/all/tables.md")
+          done
           git diff --exit-code ../bench-results/ann
           test -z "$(git ls-files --others ../bench-results/ann)"
           python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' "${tables[@]}"

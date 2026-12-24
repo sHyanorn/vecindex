@@ -7,7 +7,7 @@ vecindex finds the vectors nearest to a query inside a Go program, without a ser
 
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, over rows under int32 labels.
 
-- **Speed.** One thread answers 0.76 to 1.11 times as many queries per second as hnswlib at the same recall ([numbers](#speed-and-recall)).
+- **Speed.** One thread answers 0.80 to 1.61 times as many queries per second as hnswlib at the same recall ([numbers](#speed-and-recall)).
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
@@ -144,15 +144,16 @@ An `Index` never changes. A `Mutable` takes inserts and deletes under labels you
 
 ## Speed and recall
 
-Queries per second on one thread, vecindex / hnswlib v0.9.0, and their ratio:
+Queries per second on one thread, vecindex v0.11.0 / hnswlib v0.9.0, and their ratio:
 
 | Dataset | Rows | At recall@10 0.90 | At recall@10 0.95 |
 |---|---|---|---|
-| glove-100-angular | 1,183,514 | 3016 / 3032, 0.99 | 1164 / 1168, 1.00 |
-| nytimes-256-angular | 289,761 | 3934 / 3751, 1.05 | 1435 / 1288, 1.11 |
-| yandex-200-cosine | 1,000,000 | 6059 / 5864, 1.03 | 3148 / 4137, 0.76 |
+| sift-128-euclidean, by `L2` | 1,000,000 | 11377 / 11272, 1.01 | 6917 / 6509, 1.06 |
+| glove-100-angular | 1,183,514 | void | 870 / 852, 1.02 |
+| yandex-200-cosine | 1,000,000 | 4795 / 4696, 1.02 | 2669 / 3316, 0.80 |
+| nytimes-256-angular | 289,761 | 4413 / 2735, 1.61 | 1045 / 986, 1.06 |
 
-The machine is a laptop with an Intel Core Ultra 7 256V, under WSL 2. hnswlib is called from Python and its times include the calls, one per query, or one for all queries where that was faster: 4137. vecindex is v0.4.0. In nytimes 40,793 rows are copies of others, so its row does not describe v0.10.0, which [finds more](bench-results/ann/copies/README.md#nytimes) at the same `ef`. [BENCHMARKS.md](docs/BENCHMARKS.md) has the protocol, every point, the curves, and faiss and coder/hnsw.
+The machine is a rented server with an AMD EPYC 7713, a CPU without AVX-512. Where there is AVX-512, hnswlib uses it and vecindex does not: **PENDING: the ratios of the second machine on sift and glove (D042).** The void figure had passes too far apart. hnswlib is called from Python, one query or all queries per call, whichever was faster. [BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-a-rented-server) has the protocol, every point and the curves.
 
 ## Limits
 
@@ -165,6 +166,9 @@ Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 - Equal rows, such as templates, empty texts or rows loaded twice, are all found and hide no others, however many there are. An index that v0.9.0 or earlier built can miss rows if one occurs more than `M` times. If it does or you do not know, [repair or rebuild it, and save it](docs/REFERENCE.md#equal-rows).
 - Some rows are never found, because pruning can remove every link to a node: a few in 10,000 in most sets, many of a large group of [nearly equal rows](docs/REFERENCE.md#equal-rows), and by `InnerProduct` many rows much shorter than the others. `Reachable` and `Unreachable` [count them](docs/REFERENCE.md#rows-never-found).
 - Truncating a mapped file while `View` uses it can crash the process.
+- The 0.80 and the 1.61 [above](#speed-and-recall) come from the steps between the measured `ef` values: one library just missed the recall and is read at a slower point. At the same `M` and `ef`, vecindex ran 1.05 to 1.12 times as fast as hnswlib, by the median of each dataset.
+- On that server the slowest hundredth of the searches took longer than hnswlib's. p99 was 1.3 to 1.8 times as high on glove, sift and yandex, by the median of each dataset, and equal on nytimes: 1,041 µs against 607 on glove at `M` 16 and `ef` 200. The median search was faster. v0.4.0 shows the same, and no garbage collection ran. The cause is not found.
+- On nytimes, where a seventh of the rows are copies, v0.11.0 runs at 0.92 of v0.4.0's speed at recall 0.95 and at 1.37 at 0.90. At the same `ef` it is 7% slower and finds more. On glove and yandex the two are equally fast.
 - `View` needs a little-endian CPU.
 
 ## Links

@@ -1,0 +1,24 @@
+89 of 107 timed passes valid (mean sentinel within 5% of their language's median)
+sift-128-euclidean hnswlib batch M 16 ef 40: 6 valid passes, QPS spread 9.3%
+sift-128-euclidean hnswlib batch M 16 ef 80: 4 valid passes, QPS spread 5.5%
+sift-128-euclidean hnswlib batch M 32 ef 20: 4 valid passes, QPS spread 11.1%
+sift-128-euclidean hnswlib batch M 32 ef 40: 4 valid passes, QPS spread 17.8%
+sift-128-euclidean hnswlib single M 16 ef 10: 4 valid passes, QPS spread 18.1%
+sift-128-euclidean hnswlib single M 16 ef 20: 7 valid passes, QPS spread 15.8%
+sift-128-euclidean hnswlib single M 16 ef 40: 6 valid passes, QPS spread 13.4%
+sift-128-euclidean hnswlib single M 16 ef 80: 4 valid passes, QPS spread 3.3%
+sift-128-euclidean hnswlib single M 16 ef 120: 5 valid passes, QPS spread 9.7%
+sift-128-euclidean hnswlib single M 16 ef 200: 3 valid passes, QPS spread 3.3%
+sift-128-euclidean hnswlib single M 32 ef 10: 4 valid passes, QPS spread 4.9%
+sift-128-euclidean hnswlib single M 32 ef 20: 4 valid passes, QPS spread 3.8%
+sift-128-euclidean hnswlib single M 32 ef 40: 4 valid passes, QPS spread 11.7%
+sift-128-euclidean hnswlib single M 32 ef 80: 4 valid passes, QPS spread 19.3%
+sift-128-euclidean vecindex-BL single M 16 ef 10: 3 valid passes, QPS spread 17.5%
+sift-128-euclidean vecindex-BL single M 16 ef 20: 2 valid passes, QPS spread 0.6%
+sift-128-euclidean vecindex-BL single M 16 ef 40: 3 valid passes, QPS spread 10.4%
+sift-128-euclidean vecindex-BL single M 16 ef 80: 3 valid passes, QPS spread 4.3%
+sift-128-euclidean vecindex-BL single M 16 ef 120: 3 valid passes, QPS spread 6.1%
+sift-128-euclidean vecindex-BL single M 32 ef 10: 3 valid passes, QPS spread 10.3%
+sift-128-euclidean vecindex-BL single M 32 ef 20: 3 valid passes, QPS spread 4.5%
+sift-128-euclidean vecindex-BL single M 32 ef 40: 3 valid passes, QPS spread 3.1%
+sift-128-euclidean vecindex-BL single M 32 ef 80: 3 valid passes, QPS spread 1.4%
