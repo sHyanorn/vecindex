@@ -446,3 +446,18 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - Departure: the deadline was set to 15 hours, since the machine would have ended before 16. The run took 7.93
   - Found beside the rules: p99 above hnswlib's on three sets, and a Python sentinel that marks fewer passes than the Go one (docs/BENCHMARKS.md, Slowest searches and How it ran)
 - Result, second machine: not there yet
+
+## D043 A test of what makes p99 high on the server
+- Date: 2026-12-24, before it runs. It adds nothing to D042's rules and figures
+- Question: on S4's first machine p99 over p50 of vecindex was 1.2 to 2.1 times hnswlib's on sift and glove (docs/BENCHMARKS.md, Slowest searches). The suspect is Linux's automatic NUMA balancing. From time to time it marks a process's pages, and the next access to each one faults. In a process with one thread it leaves out the pages on the node it runs on. hnswlib was timed in such a process, and a Go program always has several threads
+- Decision: `bench/p99-numa.sh` runs on the second machine after its S4 run has ended, on that run's programs, data and graphs, for at most 25 minutes. It searches two points: sift-128-euclidean at M 16 and `ef` 40, and glove-100-angular at M 16 and `ef` 200, where the gap was widest on the first machine, 2.06 and 1.67. At each, up to six times and in changing order, one process and one pass each on one CPU:
+  1. vecindex as S4 timed it
+  2. hnswlib as S4 timed it
+  3. hnswlib beside a thread that sleeps
+  4. vecindex under the memory policy MPOL_LOCAL, which places pages as before and which the balancing skips. Where the container forbids `set_mempolicy`, vecindex with its rows mapped from their file, which the balancing skips too. The graph stays on the heap there, so this pass is reported and judges nothing
+- Rule, per point, over medians. The gap g is vecindex's p99 over p50 divided by hnswlib's. Under 1.2 there is nothing to explain, and the point does not count
+  - Shown: the sleeping thread multiplies hnswlib's p99 over p50 by at least the square root of g while its minor faults reach a quarter of vecindex's, and the policy, where it is allowed, divides vecindex's by as much while its faults fall to a tenth
+  - Refuted: vecindex has fewer than ten times hnswlib's faults; or the changes that moved the faults that far moved p99 over p50 by less than the fourth root of g; or the gap is there although the balancing is off or the machine has one node
+  - Open: anything else. The whole is shown or refuted if every point that counts is, and otherwise open
+- With one node or the balancing off, a level p99 fits the suspicion and does not show it. The test then says only whether p99 is level there
+- Limits: one machine. The faults are counted over the middle of a pass, from `/proc/PID/stat` twice a second, and hold those of any origin
