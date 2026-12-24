@@ -12,7 +12,7 @@ import (
 // only where they run.
 func TestAVX512(t *testing.T) {
 	if !useAVX512 {
-		t.Skip("NOT TESTED HERE: the AVX-512 kernels, which this CPU, its operating system or GODEBUG does not allow")
+		t.Skip("NOT TESTED HERE: the AVX-512 kernels, which vec does not use on this CPU and operating system, or GODEBUG turns off")
 	}
 	t.Log("the AVX-512 kernels run on this CPU, and the tests of this package cover them")
 }
@@ -97,15 +97,22 @@ func kernels(p pairs) []aKernel {
 	return out
 }
 
-// Every kernel equals its Go code to the bit at every length from 0 to 300
-// from every offset in a cache line, on random values and on values at the
-// ends of their range, with and without infinities and NaN.
+// AVX-512, AVX2 and the Go code give the same bits, and so do the exported
+// functions, whichever they choose: at every length from 0 to 300 from every
+// offset in a cache line, on random values, on values at the ends of their
+// range, on subnormal ones, and with infinities and NaN.
 func TestKernelsUnaligned(t *testing.T) {
 	const n, offsets = 300, 64
 	r := rand.New(rand.NewPCG(21, 21))
 	inf, nan := float32(math.Inf(1)), float32(math.NaN())
 	finite := []float32{0, float32(math.Copysign(0, -1)), 1, -1, math.SmallestNonzeroFloat32, -math.SmallestNonzeroFloat32, 0x1p-126, 1e19, -1e19, math.MaxFloat32, -math.MaxFloat32}
-	for name, ends := range map[string][]float32{"random": nil, "finite": finite, "with infinities": {0, 1, -2, inf}, "with NaN": append([]float32{inf, -inf, nan}, finite...)} {
+	for name, ends := range map[string][]float32{
+		"random":          nil,
+		"finite":          finite,
+		"subnormal":       {0x1p-149, -0x1p-140, 0x1.8p-130, -0x1.fp-127, 0x1p-126, 3, -0x1p-10}, // some sums and products are subnormal, some differences too
+		"with infinities": {0, 1, -2, inf},
+		"with NaN":        append([]float32{inf, -inf, nan}, finite...),
+	} {
 		p := newPairs(n + offsets)
 		copy(p.a, randomVector(r, len(p.a)))
 		copy(p.b, randomVector(r, len(p.b)))
