@@ -7,9 +7,9 @@ var useAVX2 = cpu.X86.HasAVX2 && cpu.X86.HasFMA
 // useAVX512 says that the CPU has the instructions of avx512_amd64.s, F, BW
 // and VL, and the operating system saves their registers, which cpu reads
 // with XGETBV. No kernel needs VBMI2. It came with Intel's Ice Lake and AMD's
-// Zen 4 and keeps out Skylake and Cascade Lake, whose clock falls on 512 bits
-// by more than the kernels gain. GODEBUG=cpu.avx512f=off turns AVX-512 off,
-// and cpu.avx2=off this and AVX2 (D045).
+// Zen 4 and keeps out Skylake and Cascade Lake, whose clock falls on 512 bits,
+// and on which nobody has measured these kernels. GODEBUG=cpu.avx512f=off
+// turns AVX-512 off, and cpu.avx2=off this and AVX2 (D045).
 var useAVX512 = useAVX2 && cpu.X86.HasAVX512F && cpu.X86.HasAVX512BW && cpu.X86.HasAVX512VL && cpu.X86.HasAVX512VBMI2
 
 // dotAVX2 is dotGo in AVX2 and FMA; len(b) == len(a).
