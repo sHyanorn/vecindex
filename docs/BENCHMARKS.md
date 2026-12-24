@@ -921,8 +921,8 @@ vecindex's QPS over hnswlib's, with the range over the passes:
 ### What the ratios mean
 
 - The figure at a recall is the fastest measured point that reaches it, as in S1. The `ef` values lie apart, so a program that just misses the recall at one of them is judged at a slower one
-- That makes the 0.80 and the 1.61. On yandex at M 32 and `ef` 80 hnswlib has recall 0.9517 and vecindex 0.9483, so vecindex is read at `ef` 120. On nytimes at M 32 and `ef` 40 vecindex has 0.9056 and hnswlib 0.8987, so hnswlib is read at M 16 and `ef` 120
-- At the same M and `ef`, single-query passes, the median ratio over a set's points is 1.06 on sift (1.02 to 1.11 from point to point), 1.05 on glove (0.93 to 1.13), 1.06 on yandex (1.02 to 1.14) and 1.12 on nytimes (1.05 to 1.17). The recalls are within 0.015 of each other, on nytimes vecindex's are 0.002 to 0.028 higher. This was computed after the figures were seen
+- That makes the 0.80 and the 1.61. On yandex at M 32 and `ef` 80 hnswlib has recall 0.9517 and vecindex 0.9483, so vecindex is read at `ef` 120. There vecindex ran at 3,438 QPS and hnswlib at 3,316, 1.04 times. On nytimes at M 32 and `ef` 40 vecindex has 0.9056 and hnswlib 0.8987, so hnswlib is read at M 16 and `ef` 120. There they ran at 4,413 and 3,872, 1.14 times
+- At the same M and `ef`, single-query passes, the median ratio over a set's points is 1.06 on sift (1.02 to 1.11 from point to point), 1.05 on glove (0.93 to 1.13), 1.06 on yandex (1.02 to 1.14) and 1.12 on nytimes (1.05 to 1.17). The recalls are within 0.015 of each other, on nytimes vecindex's are 0.002 to 0.028 higher. These medians and the two comparisons above were added after the results were seen
 
 ### Against v0.4.0
 
