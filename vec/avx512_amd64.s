@@ -131,8 +131,8 @@ TEXT ·l2Sq32AVX512(SB), NOSPLIT, $0-52
 	MOVSS X0, ret+48(FP)
 	RET
 
-// func dot32RowsAVX512(q, data []float32, ids []int32, out []float32)
-TEXT ·dot32RowsAVX512(SB), NOSPLIT, $0-96
+// func dot32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int)
+TEXT ·dot32RowsAVX512(SB), NOSPLIT, $0-104
 	MOVQ q_base+0(FP), SI
 	MOVQ q_len+8(FP), CX
 	MOVQ data_base+24(FP), R8
@@ -148,8 +148,8 @@ TEXT ·dot32RowsAVX512(SB), NOSPLIT, $0-96
 ret:
 	RET
 
-// func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32)
-TEXT ·l2Sq32RowsAVX512(SB), NOSPLIT, $0-96
+// func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int)
+TEXT ·l2Sq32RowsAVX512(SB), NOSPLIT, $0-104
 	MOVQ q_base+0(FP), SI
 	MOVQ q_len+8(FP), CX
 	MOVQ data_base+24(FP), R8

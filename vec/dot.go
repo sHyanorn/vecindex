@@ -98,7 +98,7 @@ func dot32Go(a, b []float32) float32 {
 // bit, where data holds rows of len(q) values. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
-// on each row and prefetches the rows of the next ids, up to 6 KB ahead: in a
+// on each row and prefetches the rows of the next ids, 4 or 6 KB ahead: in a
 // graph search the rows lie at random places in memory, and their loads then
 // overlap each other and the arithmetic (D016, D046). Elsewhere it calls
 // Dot32's Go code per row.
@@ -118,14 +118,29 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 		}
 	}
 	if useAVX512 {
-		dot32RowsAVX512(q, data, ids, out)
+		dot32RowsAVX512(q, data, ids, out, rowsAhead(data))
 		return
 	}
 	if useAVX2 {
-		dot32RowsAVX2(q, data, ids, out)
+		dot32RowsAVX2(q, data, ids, out, rowsAhead(data))
 		return
 	}
 	dot32RowsGo(q, data, ids, out)
+}
+
+// The bytes before it needs them at which a row kernel on amd64 asks for rows,
+// and the size of the data from which on it takes the greater distance (D046).
+const (
+	nearAhead = 4 << 10 // into the first cache, which has room for few loads at a time
+	farAhead  = 6 << 10 // into the second, for rows that come from main memory
+	farData   = 256 << 20
+)
+
+func rowsAhead(data []float32) int {
+	if len(data) < farData/4 {
+		return nearAhead
+	}
+	return farAhead
 }
 
 func dot32RowsGo(q, data []float32, ids []int32, out []float32) {
