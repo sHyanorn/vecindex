@@ -333,7 +333,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Files: the formats are unchanged, and over rows of which no two are equal so is the graph, to the byte. By `Cosine` a few of thousands of random rows of 2 values can be equal by chance. v0.9.0 opens a file with chains and takes copies for nodes. When it inserts, deletes or repairs, it links to copies or drops marks. `ReadMutable` notices, clears the marks and has an index as v0.9.0 leaves it, with every label and row. An index that v0.9.0 or earlier built keeps its graph. `Repair`, called by the user, mends both: if two live equal nodes have the same top layer, as those versions leave them, it inserts every row into a new graph. `Delete` never does. Taking out and inserting only the equal rows left hundreds of others lost
 - Alternatives: the chain with the search unchanged, which needs less code but lets copies take the places of ef, so that some queries still find nothing right at 300 copies; the copies in a list beside the graph, with the same recall, but which v0.9.0 would not find in a file; hnswlib's order of ties; `<=` for `<` in Algorithm 4, which left 14 of the trial's 21 queries at nothing right and changes every graph
 - Limits:
-  - Rows that are nearly equal are not copies. Large groups of them still hide rows of their own, as in hnswlib
+  - Rows that are nearly equal are not copies. Large groups of them still hide rows of their own, as in hnswlib (until D054)
   - The place of a deleted node is taken from the second on. The recall published for rows deleted and inserted again (D021) and the thresholds of `TestCycle` are those of a row linked beside its one deleted node
   - Below M 5 a row held hundreds of times can have as many nodes as a new one selects links. Recall is low there without copies too
 
@@ -572,4 +572,42 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Of those that pass, the one whose graphs equal 711660e's to the byte on the most sets where that loses no row; then the one that loses the fewest rows; then the shortest
 - Added on the same day, after the first five had been measured on the groups and all but the last on the five sets:
   - `detour` as first written fails point 4: it searches to the end for most of the links that go. It also loses rows of a group larger than `EfConstruction`, where every node that it finds is full. `detour-near` is the sixth candidate and does the same in another way. It looks for a way of up to three links first, ends the search as soon as it comes past the node, and goes on along the links of full nodes to the first with room. The rule above holds for it unchanged. Its tests and rough times were known when it was added, its tables were not
+  - `detour-near` got its final form after its first tables, and all of them were then made again:
+    - It took 1.059 times as long on glove by the median of 55 builds in turns, over the line of point 4 (`time-first.txt`). It asks for the lists now before it reads them. 15 rounds had given 1.000 once and 1.059 once, so point 4 is judged by 55 on sift, glove and yandex
+    - A build of the groups on 4 goroutines took 1.61 times as long (`time-4-first.txt`). Its last step now searches only as far as it must
+    - It linked to nodes that a search misses though there is a way, and a few such links changed the graph of glove for nothing. It now looks for a way from the other end too
   - The count of point 2 on the titles was wrong. It took a row for missed if ten others were returned that are equal to it. Those are left out now, for every candidate. The line stays
+
+## D054 A list gives up a link only if its node can still be reached
+- Date: 2026-12-24
+- Decision: `detour-near` of D053.
+  1. When a list on layer 0 is pruned, each node that it drops must still be reached from there. Most often a kept neighbor links to it, or a few steps back from it, along links that go both ways, meet a kept neighbor or one that such a neighbor links to. Otherwise a search for its row starts from the kept neighbors and ends as soon as it comes past the node. If it does not, and the steps back do not meet a node that it came past either, the nearest node found whose list has room links to it. If all are full, the first with room along their links does. If none has room, one gives up a link to a node that another of its neighbors links to. The new link is there before the old one goes
+  2. A new node that every neighbor refused gets its link in the same way. So does an entry point when a node above it takes its place
+  3. So each insert leaves layer 0 strongly connected, and no row is lost
+  4. In a build on several goroutines two of them could each drop a link that the other counts on. Such a build prunes as before, and so does a repair. At the end `join` walks the graph, links each node that the entry point does not reach, as NSG does (Fu et al., arXiv:1707.00143), and gives each that does not reach the entry point a way there
+  5. `Repair` does this also where no row is deleted. That mends an index of v0.12.0 or earlier
+  6. The layers above are pruned as before. A node that nothing links to there is still found on layer 0
+- Rationale:
+  - A lost row had its last link on layer 0 pruned away. Of the 8,067 rows of groups in `why.txt` that no link leads to, 3,494 lost it to a list full of nearer rows, mostly that of the row in the middle of the group, and 4,573 to a kept neighbor that is closer to them. 2,268 never had one after their own insert
+  - Algorithm 4 drops a link from e to j since e keeps an r closer to j, and takes for granted that r leads to j. Among near copies it often does not. The paper on unreachable points calls them exceedingly rare in a build without updates (Xiao et al., arXiv:2407.07871), which does not hold for near copies
+- Outcome of D053 (`bench-results/ann/near-copies`): `detour-near` alone passes
+  - `fill-prune`, `fill-both` and `last` lose too many rows, 7,443, 0 and 4,567 at the least after a build with 100 groups of 300, and 20,688, 738 and 16,815 of 49,900 after the ten rounds. The first two also change the graph that `hash_test.go` pins, and `fill-both` finds up to 0.024 less at the same number of distances
+  - `after` loses none after a build and 2,411 after the ten rounds, since a row inserted after a repair waits for the next one. It also misses 1 of 1,000 searches with the filter beside groups of 100
+  - `detour` takes 2.2 to 4.9 times as long to build sift, glove and yandex
+- Cost: a build of 20,000 rows on one goroutine takes 0.99 to 1.01 times as long as with 711660e on sift, glove and yandex, 0.98 on the titles, and 1.19 on 49,900 rows in groups. On 4 goroutines it is 1.00 to 1.01, and 1.10 on the groups, and a repair takes 1.01 to 1.08 times as long. Single builds on that machine differed by 0.7 to 1.5 times. An index takes no more memory. At the end of such a build and of a repair, the links are there a second time for a moment
+- Tests:
+  - By the three metrics, on 2,990 rows of which 10 groups have 200 near copies each, searches return every row and, with a filter that takes one row of each group, that row. This holds after `Build` on 1 and 4 goroutines, inserts after such a build, and deletes, inserts, repairs, a save and a `Grow`. Each way loses rows with the links pruned as before
+  - Before each list that an insert changes, the links there lead to every row linked before
+  - On three sets of 3,000 and 4,000 random rows where pruning as before cuts no row off, the graph is the one that it gives, to the byte. Without the steps back it is not
+  - `Repair` finds the rows that an old index lost, and a second one changes nothing
+  - Inserts from four goroutines, deletes and repairs beside searches, under the race detector, leave no row lost
+  - Random inserts, deletes, repairs, saves and `Grow`s, at M 2 to 5 and `EfConstruction` from 1 on, keep every node on layer 0 in reach of every other. The test fails without any one of the ways to find a node with room, and without either half of `join`
+  - `TestL2Hashes` keeps its values for the graph up to v0.12.0, which the mutation `lossy` builds and which loses 44 of its 5,000 rows, and pins the graph of today beside it. `TestFirstVersionHashes`, `TestCosineHashes` and `TestRepairStreamFiles` pass unchanged
+- What it touches: a graph changes only where pruning cut a row off, if only for a time. On the first 100,000 rows of sift, glove, nytimes and yandex it is the same to the byte. Over all rows of these sets it is not measured yet. A repair often cut rows off, so `ci-stream.tsv` changes from the step after its first repairs on, by -0.0025 to 0.0040 per step and 0.0002 in the mean. The figures for deletes and streams in REFERENCE.md and BENCHMARKS.md ([reinsert](../bench-results/ann/reinsert), [cycle](../bench-results/ann/cycle), [stream-wikipedia-1M](../bench-results/ann/stream-wikipedia-1M)) were measured with the repairs of before, and not again
+- Files: the formats stay. v0.12.0 opens the new files and this version those of v0.12.0, with the same hits (`files.txt`). An index that v0.12.0 repairs or inserts into can lose rows again, until this version repairs it
+- Alternatives: the other five of D053; a count of the links to each node, kept in memory, which `last` is and which does not see a group cut off as a whole
+- Limits:
+  - A row that is not lost can still be missed. A search for one of 300 near copies at `ef` 100 finds 100 of them, not always that one: 2,449 of 49,900 rows were not found so, and 10,833 before. With a filter that takes one row of a group it was found, but for 1 of 1,000 searches after the ten rounds and 1 of 1,000 after a build of groups of 100 on 4 goroutines
+  - The rows found again take places among the `ef` results. Beside groups of 300 other queries find up to 0.007 less at the same number of distances, and beside groups of 1,000 up to 0.011 (`recall.txt`)
+  - A search beside an insert can miss a row whose link moves from a list that it reads later to one that it has read. The next one finds it
+  - At M 2 a row can still be lost where many are equal, since a node with copies has two links left, and all can be needed. `Unreachable` counts it. From M 3 on no test found one

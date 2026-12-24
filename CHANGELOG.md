@@ -2,6 +2,22 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
+## [Unreleased]
+
+Changes since 0.12.0. A graph over rows of which 0.12.0 cut none off is the same to the byte, and both versions open each other's files.
+
+**What to do.** An index that 0.12.0 or earlier built can lack rows that no search finds. For a `Mutable` call `Repair` once and save it. For an `Index` call `Build` and save it. A `store` mends itself once a tenth of its documents have been deleted or replaced.
+
+### Fixed
+
+- No row is lost any more. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was a few in 10,000. Of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, it was 7,935 to 9,798, and after ten rounds that deleted a tenth of the rows and inserted them again 21,588. With a filter that takes one row of each group, as where each belongs to another customer, 26% to 32% of the searches for such a row missed it. Now none is lost, and after a build all of those searches find it (D053, D054; d135d19)
+- `Repair` links the rows that an index of 0.12.0 or earlier has lost, also where no row is deleted (D054; d135d19)
+
+### Changed
+
+- A graph that 0.12.0 cut rows off from differs from its own, and so do its files and hits. That is mostly so after a repair. A build takes about as long as before, 1.2 times as long where most rows are nearly equal, and an index as much memory (D054; d135d19)
+- Beside groups of 300 nearly equal rows a search for something else finds up to 0.007 less at the same number of distances, since the rows of the group that were lost take places now (D054; d135d19)
+
 ## [0.12.0] - 2026-12-31
 
 Changes since 0.11.1. The graphs, files and hits are those of 0.11.1 to the bit, and both versions open each other's files and stores.
