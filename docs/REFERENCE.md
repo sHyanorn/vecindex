@@ -152,14 +152,14 @@ One of the equal rows stands in the graph for all, and the others, its copies, a
 
 **Nearly equal rows are not copies**, such as one text with two dates or one product in ten sizes ([near-copies](../bench-results/ann/near-copies)).
 
-- **A filter that takes one row of a group finds it**, as where each belongs to another customer. In v0.12.0 and earlier, 26% to 32% of such searches missed it in groups of 300.
+- **With a filter that takes one row of a group, a search for that row finds it**, as where each belongs to another customer. At the worst 1 of 1,000 such searches missed it. In v0.12.0 and earlier 26% to 32% did in groups of 300.
 - **Without a filter a group larger than `ef` fills its places.** A search can then miss the rows beside the group, and some of its own. At `ef` 100, 2,449 of 49,900 rows were not found by a search for themselves, where 100 groups had 300 rows each, against 10,833 in v0.12.0. And since more of a group is found, more of it takes places: recall@10 of other queries there was 0.977 at `ef` 160, against 0.985. Let `ef` be larger than the largest group, or index one row for the group and keep the others beside.
 
 ## Rows never found
 
 From M 3 on this version loses none: from wherever a search starts, links lead to every row (D054). In v0.12.0 and earlier pruning could remove every link to a row, and then no search through the graph returned it, whatever `ef`. hnswlib and faiss prune in the same way.
 
-- **An index of v0.12.0 or earlier** lacks these rows until you mend it. They are a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. For a `Mutable` call `Repair` and save it. For an `Index` call `Build` and save it. A [store](#store) mends itself at its next repair, once a tenth of its documents have been deleted or replaced.
+- **An index of v0.12.0 or earlier** lacks these rows until you mend it. They are at most a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. For a `Mutable` call `Repair` and save it. For an `Index` call `Build` and save it. A [store](#store) mends itself at its next repair, once a tenth of its documents have been deleted or replaced.
 - **`Reachable`** marks the nodes that some search can return, and **`Unreachable`** counts the live labels that none can. They tell whether an index needs this.
 - **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`. By `InnerProduct` a short row is seldom among the best, also for itself.
 
@@ -340,7 +340,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The `L2` files and hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The second also pins an `L2` graph as v0.12.0 and earlier built it, which only the tests still build, and today's (D054).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
-- After v0.12.0 a graph over rows of which v0.12.0 cut one off, if only for a time, differs from that of v0.12.0 (D054). Otherwise it is the same, to the byte on the first 100,000 rows of sift, glove, nytimes and yandex. A repair of v0.12.0 often cut rows off. So a `Mutable` with deletes mostly has another graph now, with nearly the same recall: over the runbook of `ci-stream.tsv` 0.9883 in the mean at `ef` 40, where it was 0.9884.
+- After v0.12.0 a graph over rows of which v0.12.0 cut one off, if only for a time, differs from that of v0.12.0 (D054). Otherwise it is the same, to the byte for six of the eight graphs of [S4](BENCHMARKS.md#s4-v0110-on-two-rented-servers). The other two lacked 2 and 4 rows. A repair of v0.12.0 often cut rows off. So a `Mutable` with deletes mostly has another graph now, with nearly the same recall: over the runbook of `ci-stream.tsv` 0.9883 in the mean at `ef` 40, where it was 0.9884.
 
 CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 
