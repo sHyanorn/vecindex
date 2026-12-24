@@ -96,63 +96,63 @@ Rows lost by inner product
 
 Rows lost of 100,000
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | 0 | 0 | 0 | 0 |
-| glove, 100,000 rows | 0 | 0 | 0 | 0 |
-| nytimes, 100,000 rows | 0 |  |  | 0 |
-| yandex, 100,000 rows | 0 | 0 |  | 0 |
-| titles, 100,000 rows | 32 |  |  | 0 |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| sift, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| titles, 100,000 rows | 32 | 34 | 0 | 4 | 0 | 0 |
+| yandex, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
 
-Rows of 50,000 that a search for themselves with a filter of a fifth misses, less those behind ten equal ones
+Rows of 50,000 that a search for themselves with a filter of a fifth misses
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | 1 | 1 | 1 | 1 |
-| glove, 100,000 rows | 0 | 0 | 0 | 0 |
-| nytimes, 100,000 rows | 1 |  |  | 1 |
-| yandex, 100,000 rows | 0 | 0 |  | 0 |
-| titles, 100,000 rows | 143 |  |  | 125 |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 0 | 1 | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 1 | 0 | 1 | 1 | 1 | 1 |
+| sift, 100,000 rows | 1 | 1 | 1 | 1 | 1 | 1 |
+| titles, 100,000 rows | 143 | 148 | 131 | 126 | 125 | 125 |
+| yandex, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
 
-  of these behind ten equal ones
+Those of them for which ten equal rows were returned, so that they are no misses
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | 0 | 0 | 0 | 0 |
-| glove, 100,000 rows | 0 | 0 | 0 | 0 |
-| nytimes, 100,000 rows | 0 |  |  | 0 |
-| yandex, 100,000 rows | 0 | 0 |  | 0 |
-| titles, 100,000 rows | 120 |  |  | 120 |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| sift, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| titles, 100,000 rows | 120 | 120 | 120 | 120 | 120 | 120 |
+| yandex, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
 
 Rows of 50,000 that a search for themselves at `ef` 100 misses
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | 2 | 2 | 2 | 2 |
-| glove, 100,000 rows | 92 | 90 | 92 | 92 |
-| nytimes, 100,000 rows | 118 |  |  | 118 |
-| yandex, 100,000 rows | 2 | 2 |  | 2 |
-| titles, 100,000 rows | 570 |  |  | 551 |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 92 | 92 | 100 | 90 | 92 | 92 |
+| nytimes, 100,000 rows | 118 | 111 | 105 | 118 | 118 | 118 |
+| sift, 100,000 rows | 2 | 2 | 2 | 2 | 2 | 2 |
+| titles, 100,000 rows | 570 | 596 | 594 | 554 | 554 | 551 |
+| yandex, 100,000 rows | 2 | 2 | 2 | 2 | 2 | 2 |
 
-  of these behind ten equal ones
+Those of them for which ten equal rows were returned
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | 0 | 0 | 0 | 0 |
-| glove, 100,000 rows | 0 | 0 | 0 | 0 |
-| nytimes, 100,000 rows | 74 |  |  | 74 |
-| yandex, 100,000 rows | 0 | 0 |  | 0 |
-| titles, 100,000 rows | 448 |  |  | 448 |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 74 | 74 | 74 | 74 | 74 | 74 |
+| sift, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
+| titles, 100,000 rows | 448 | 448 | 448 | 448 | 448 | 448 |
+| yandex, 100,000 rows | 0 | 0 | 0 | 0 | 0 | 0 |
 
 The start of the SHA-256 of the graph
 
-| Set | 711660e | `last` | `after` | `detour-near` |
-|---|---|---|---|---|
-| sift, 100,000 rows | e88925da5e63 | 2d9aa6a33e20 | e88925da5e63 | e88925da5e63 |
-| glove, 100,000 rows | 77f2aa4ad7c6 | 546b58b93d6d | 77f2aa4ad7c6 | 77f2aa4ad7c6 |
-| nytimes, 100,000 rows | b9ac767dceb1 |  |  | b9ac767dceb1 |
-| yandex, 100,000 rows | 69aabb8dcb61 | 69aabb8dcb61 |  | 69aabb8dcb61 |
-| titles, 100,000 rows | 995332be20dd |  |  | 3de8ef6f90da |
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour-near` |
+|---|---|---|---|---|---|---|
+| glove, 100,000 rows | 77f2aa4ad7c6 | e58c9db5846d | 7c9819ab7a61 | 546b58b93d6d | 77f2aa4ad7c6 | 77f2aa4ad7c6 |
+| nytimes, 100,000 rows | b9ac767dceb1 | 4813f23b3986 | 37788ba98e23 | 5c917721253b | b9ac767dceb1 | b9ac767dceb1 |
+| sift, 100,000 rows | e88925da5e63 | b708ac35fab1 | e0fa00c5b1af | 2d9aa6a33e20 | e88925da5e63 | e88925da5e63 |
+| titles, 100,000 rows | 995332be20dd | a052c91eeae8 | 30fb576b6db0 | 1adbd79ae338 | 0dbf1b48d6a6 | 3de8ef6f90da |
+| yandex, 100,000 rows | 69aabb8dcb61 | 0a0a4acfffcd | 33eea9b107fe | 69aabb8dcb61 | 69aabb8dcb61 | 69aabb8dcb61 |
 
 Time of a build on one goroutine over that of 711660e, median
 

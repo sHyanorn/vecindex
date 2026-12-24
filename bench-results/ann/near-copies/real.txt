@@ -1,12 +1,3 @@
-sift	base	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
-sift	base	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-sift	base	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
-sift	base	ef 10	recall 0.7904	310.0 distances	2 without a right hit
-sift	base	ef 20	recall 0.9014	453.6 distances	0 without a right hit
-sift	base	ef 40	recall 0.9678	721.8 distances	0 without a right hit
-sift	base	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
-sift	base	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
-sift	base	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
 glove	base	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 77f2aa4ad7c6
 glove	base	ef 100	92 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 glove	base	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
@@ -25,15 +16,15 @@ nytimes	base	ef 40	recall 0.7825	1075.8 distances	88 without a right hit
 nytimes	base	ef 80	recall 0.8333	1826.4 distances	26 without a right hit
 nytimes	base	ef 160	recall 0.8789	3279.5 distances	2 without a right hit
 nytimes	base	ef 320	recall 0.9210	6139.8 distances	0 without a right hit
-yandex	base	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
-yandex	base	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-yandex	base	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
-yandex	base	ef 10	recall 0.6647	333.0 distances	53 without a right hit
-yandex	base	ef 20	recall 0.7980	485.3 distances	20 without a right hit
-yandex	base	ef 40	recall 0.8878	751.2 distances	12 without a right hit
-yandex	base	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
-yandex	base	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
-yandex	base	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
+sift	base	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
+sift	base	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	base	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	base	ef 10	recall 0.7904	310.0 distances	2 without a right hit
+sift	base	ef 20	recall 0.9014	453.6 distances	0 without a right hit
+sift	base	ef 40	recall 0.9678	721.8 distances	0 without a right hit
+sift	base	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
+sift	base	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
+sift	base	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
 titles	base	100000 rows	32 lost, by Reachable 31, the most by one search 32	strongly connected: false	graph 995332be20dd
 titles	base	ef 100	570 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
 titles	base	ef 100, a filter of 20058 rows, a fifth	143 of 50000 not found, 120 of them behind ten that are equal
@@ -43,15 +34,105 @@ titles	base	ef 40	recall 0.9859	451.6 distances	4 without a right hit
 titles	base	ef 80	recall 0.9922	705.6 distances	2 without a right hit
 titles	base	ef 160	recall 0.9967	1150.1 distances	0 without a right hit
 titles	base	ef 320	recall 0.9990	1917.5 distances	0 without a right hit
-sift	last	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2d9aa6a33e20
-sift	last	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-sift	last	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
-sift	last	ef 10	recall 0.7904	310.0 distances	2 without a right hit
-sift	last	ef 20	recall 0.9014	453.6 distances	0 without a right hit
-sift	last	ef 40	recall 0.9678	721.8 distances	0 without a right hit
-sift	last	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
-sift	last	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
-sift	last	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
+yandex	base	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
+yandex	base	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+yandex	base	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+yandex	base	ef 10	recall 0.6647	333.0 distances	53 without a right hit
+yandex	base	ef 20	recall 0.7980	485.3 distances	20 without a right hit
+yandex	base	ef 40	recall 0.8878	751.2 distances	12 without a right hit
+yandex	base	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
+yandex	base	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
+yandex	base	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
+glove	fill-prune	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e58c9db5846d
+glove	fill-prune	ef 100	92 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+glove	fill-prune	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+glove	fill-prune	ef 10	recall 0.5548	438.1 distances	158 without a right hit
+glove	fill-prune	ef 20	recall 0.6728	659.5 distances	54 without a right hit
+glove	fill-prune	ef 40	recall 0.7746	1058.0 distances	8 without a right hit
+glove	fill-prune	ef 80	recall 0.8562	1789.3 distances	0 without a right hit
+glove	fill-prune	ef 160	recall 0.9156	3157.0 distances	0 without a right hit
+glove	fill-prune	ef 320	recall 0.9604	5673.9 distances	0 without a right hit
+nytimes	fill-prune	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 4813f23b3986
+nytimes	fill-prune	ef 100	111 of 50000 rows not found by a search for themselves, 74 of them behind ten that are equal
+nytimes	fill-prune	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+nytimes	fill-prune	ef 10	recall 0.6111	435.0 distances	433 without a right hit
+nytimes	fill-prune	ef 20	recall 0.7160	676.1 distances	213 without a right hit
+nytimes	fill-prune	ef 40	recall 0.7882	1091.7 distances	75 without a right hit
+nytimes	fill-prune	ef 80	recall 0.8387	1858.3 distances	24 without a right hit
+nytimes	fill-prune	ef 160	recall 0.8826	3339.4 distances	3 without a right hit
+nytimes	fill-prune	ef 320	recall 0.9226	6255.5 distances	1 without a right hit
+sift	fill-prune	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph b708ac35fab1
+sift	fill-prune	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	fill-prune	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	fill-prune	ef 10	recall 0.8104	330.4 distances	2 without a right hit
+sift	fill-prune	ef 20	recall 0.9120	486.7 distances	1 without a right hit
+sift	fill-prune	ef 40	recall 0.9724	775.3 distances	0 without a right hit
+sift	fill-prune	ef 80	recall 0.9938	1285.9 distances	0 without a right hit
+sift	fill-prune	ef 160	recall 0.9989	2144.8 distances	0 without a right hit
+sift	fill-prune	ef 320	recall 0.9998	3539.3 distances	0 without a right hit
+titles	fill-prune	100000 rows	34 lost, by Reachable 33, the most by one search 34	strongly connected: false	graph a052c91eeae8
+titles	fill-prune	ef 100	596 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
+titles	fill-prune	ef 100, a filter of 20058 rows, a fifth	148 of 50000 not found, 120 of them behind ten that are equal
+titles	fill-prune	ef 10	recall 0.9330	226.7 distances	30 without a right hit
+titles	fill-prune	ef 20	recall 0.9688	316.2 distances	12 without a right hit
+titles	fill-prune	ef 40	recall 0.9867	473.9 distances	4 without a right hit
+titles	fill-prune	ef 80	recall 0.9911	737.5 distances	3 without a right hit
+titles	fill-prune	ef 160	recall 0.9965	1200.0 distances	0 without a right hit
+titles	fill-prune	ef 320	recall 0.9990	1991.3 distances	0 without a right hit
+yandex	fill-prune	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 0a0a4acfffcd
+yandex	fill-prune	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+yandex	fill-prune	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+yandex	fill-prune	ef 10	recall 0.6886	359.2 distances	56 without a right hit
+yandex	fill-prune	ef 20	recall 0.8096	521.9 distances	30 without a right hit
+yandex	fill-prune	ef 40	recall 0.8996	813.5 distances	12 without a right hit
+yandex	fill-prune	ef 80	recall 0.9565	1327.5 distances	6 without a right hit
+yandex	fill-prune	ef 160	recall 0.9820	2231.2 distances	4 without a right hit
+yandex	fill-prune	ef 320	recall 0.9945	3823.3 distances	1 without a right hit
+glove	fill-both	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 7c9819ab7a61
+glove	fill-both	ef 100	100 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+glove	fill-both	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+glove	fill-both	ef 10	recall 0.5556	456.4 distances	157 without a right hit
+glove	fill-both	ef 20	recall 0.6738	681.3 distances	56 without a right hit
+glove	fill-both	ef 40	recall 0.7768	1083.3 distances	6 without a right hit
+glove	fill-both	ef 80	recall 0.8576	1817.4 distances	0 without a right hit
+glove	fill-both	ef 160	recall 0.9159	3185.6 distances	0 without a right hit
+glove	fill-both	ef 320	recall 0.9601	5708.5 distances	0 without a right hit
+nytimes	fill-both	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 37788ba98e23
+nytimes	fill-both	ef 100	105 of 50000 rows not found by a search for themselves, 74 of them behind ten that are equal
+nytimes	fill-both	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+nytimes	fill-both	ef 10	recall 0.6100	446.5 distances	427 without a right hit
+nytimes	fill-both	ef 20	recall 0.7126	686.3 distances	207 without a right hit
+nytimes	fill-both	ef 40	recall 0.7883	1103.1 distances	72 without a right hit
+nytimes	fill-both	ef 80	recall 0.8406	1872.5 distances	18 without a right hit
+nytimes	fill-both	ef 160	recall 0.8839	3350.3 distances	4 without a right hit
+nytimes	fill-both	ef 320	recall 0.9216	6271.3 distances	1 without a right hit
+sift	fill-both	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e0fa00c5b1af
+sift	fill-both	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	fill-both	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	fill-both	ef 10	recall 0.8254	373.2 distances	1 without a right hit
+sift	fill-both	ef 20	recall 0.9195	536.8 distances	0 without a right hit
+sift	fill-both	ef 40	recall 0.9751	835.1 distances	0 without a right hit
+sift	fill-both	ef 80	recall 0.9953	1360.7 distances	0 without a right hit
+sift	fill-both	ef 160	recall 0.9994	2241.8 distances	0 without a right hit
+sift	fill-both	ef 320	recall 1.0000	3668.6 distances	0 without a right hit
+titles	fill-both	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 30fb576b6db0
+titles	fill-both	ef 100	594 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
+titles	fill-both	ef 100, a filter of 20058 rows, a fifth	131 of 50000 not found, 120 of them behind ten that are equal
+titles	fill-both	ef 10	recall 0.9290	264.9 distances	41 without a right hit
+titles	fill-both	ef 20	recall 0.9613	347.0 distances	22 without a right hit
+titles	fill-both	ef 40	recall 0.9791	490.7 distances	11 without a right hit
+titles	fill-both	ef 80	recall 0.9888	738.9 distances	6 without a right hit
+titles	fill-both	ef 160	recall 0.9943	1183.7 distances	2 without a right hit
+titles	fill-both	ef 320	recall 0.9988	1966.2 distances	0 without a right hit
+yandex	fill-both	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 33eea9b107fe
+yandex	fill-both	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+yandex	fill-both	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+yandex	fill-both	ef 10	recall 0.7042	389.7 distances	57 without a right hit
+yandex	fill-both	ef 20	recall 0.8138	553.5 distances	33 without a right hit
+yandex	fill-both	ef 40	recall 0.9019	849.2 distances	14 without a right hit
+yandex	fill-both	ef 80	recall 0.9583	1363.7 distances	5 without a right hit
+yandex	fill-both	ef 160	recall 0.9851	2279.9 distances	1 without a right hit
+yandex	fill-both	ef 320	recall 0.9963	3885.3 distances	0 without a right hit
 glove	last	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 546b58b93d6d
 glove	last	ef 100	90 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 glove	last	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
@@ -61,6 +142,33 @@ glove	last	ef 40	recall 0.7703	1036.0 distances	7 without a right hit
 glove	last	ef 80	recall 0.8545	1755.1 distances	0 without a right hit
 glove	last	ef 160	recall 0.9144	3100.4 distances	0 without a right hit
 glove	last	ef 320	recall 0.9599	5586.7 distances	0 without a right hit
+nytimes	last	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 5c917721253b
+nytimes	last	ef 100	118 of 50000 rows not found by a search for themselves, 74 of them behind ten that are equal
+nytimes	last	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+nytimes	last	ef 10	recall 0.6004	427.8 distances	449 without a right hit
+nytimes	last	ef 20	recall 0.7067	661.7 distances	222 without a right hit
+nytimes	last	ef 40	recall 0.7823	1075.9 distances	88 without a right hit
+nytimes	last	ef 80	recall 0.8336	1826.5 distances	25 without a right hit
+nytimes	last	ef 160	recall 0.8790	3280.0 distances	2 without a right hit
+nytimes	last	ef 320	recall 0.9210	6139.8 distances	0 without a right hit
+sift	last	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2d9aa6a33e20
+sift	last	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	last	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	last	ef 10	recall 0.7904	310.0 distances	2 without a right hit
+sift	last	ef 20	recall 0.9014	453.6 distances	0 without a right hit
+sift	last	ef 40	recall 0.9678	721.8 distances	0 without a right hit
+sift	last	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
+sift	last	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
+sift	last	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
+titles	last	100000 rows	4 lost, by Reachable 2, the most by one search 4	strongly connected: false	graph 1adbd79ae338
+titles	last	ef 100	554 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
+titles	last	ef 100, a filter of 20058 rows, a fifth	126 of 50000 not found, 120 of them behind ten that are equal
+titles	last	ef 10	recall 0.9318	216.9 distances	29 without a right hit
+titles	last	ef 20	recall 0.9659	301.1 distances	13 without a right hit
+titles	last	ef 40	recall 0.9860	451.6 distances	4 without a right hit
+titles	last	ef 80	recall 0.9923	705.7 distances	2 without a right hit
+titles	last	ef 160	recall 0.9968	1150.2 distances	0 without a right hit
+titles	last	ef 320	recall 0.9992	1917.5 distances	0 without a right hit
 yandex	last	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
 yandex	last	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 yandex	last	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
@@ -70,15 +178,6 @@ yandex	last	ef 40	recall 0.8878	751.2 distances	12 without a right hit
 yandex	last	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
 yandex	last	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
 yandex	last	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
-sift	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
-sift	after	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-sift	after	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
-sift	after	ef 10	recall 0.7904	310.0 distances	2 without a right hit
-sift	after	ef 20	recall 0.9014	453.6 distances	0 without a right hit
-sift	after	ef 40	recall 0.9678	721.8 distances	0 without a right hit
-sift	after	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
-sift	after	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
-sift	after	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
 glove	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 77f2aa4ad7c6
 glove	after	ef 100	92 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 glove	after	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
@@ -88,15 +187,42 @@ glove	after	ef 40	recall 0.7701	1035.5 distances	7 without a right hit
 glove	after	ef 80	recall 0.8545	1754.8 distances	0 without a right hit
 glove	after	ef 160	recall 0.9144	3099.9 distances	0 without a right hit
 glove	after	ef 320	recall 0.9597	5586.2 distances	0 without a right hit
-sift	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
-sift	detour-near	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-sift	detour-near	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
-sift	detour-near	ef 10	recall 0.7904	310.0 distances	2 without a right hit
-sift	detour-near	ef 20	recall 0.9014	453.6 distances	0 without a right hit
-sift	detour-near	ef 40	recall 0.9678	721.8 distances	0 without a right hit
-sift	detour-near	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
-sift	detour-near	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
-sift	detour-near	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
+nytimes	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph b9ac767dceb1
+nytimes	after	ef 100	118 of 50000 rows not found by a search for themselves, 74 of them behind ten that are equal
+nytimes	after	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+nytimes	after	ef 10	recall 0.6005	427.8 distances	449 without a right hit
+nytimes	after	ef 20	recall 0.7070	661.6 distances	222 without a right hit
+nytimes	after	ef 40	recall 0.7825	1075.8 distances	88 without a right hit
+nytimes	after	ef 80	recall 0.8333	1826.4 distances	26 without a right hit
+nytimes	after	ef 160	recall 0.8789	3279.5 distances	2 without a right hit
+nytimes	after	ef 320	recall 0.9210	6139.8 distances	0 without a right hit
+sift	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
+sift	after	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	after	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	after	ef 10	recall 0.7904	310.0 distances	2 without a right hit
+sift	after	ef 20	recall 0.9014	453.6 distances	0 without a right hit
+sift	after	ef 40	recall 0.9678	721.8 distances	0 without a right hit
+sift	after	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
+sift	after	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
+sift	after	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
+titles	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 0dbf1b48d6a6
+titles	after	ef 100	554 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
+titles	after	ef 100, a filter of 20058 rows, a fifth	125 of 50000 not found, 120 of them behind ten that are equal
+titles	after	ef 10	recall 0.9319	216.9 distances	29 without a right hit
+titles	after	ef 20	recall 0.9660	301.1 distances	13 without a right hit
+titles	after	ef 40	recall 0.9860	451.6 distances	4 without a right hit
+titles	after	ef 80	recall 0.9923	705.7 distances	2 without a right hit
+titles	after	ef 160	recall 0.9968	1150.2 distances	0 without a right hit
+titles	after	ef 320	recall 0.9992	1917.5 distances	0 without a right hit
+yandex	after	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
+yandex	after	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+yandex	after	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+yandex	after	ef 10	recall 0.6647	333.0 distances	53 without a right hit
+yandex	after	ef 20	recall 0.7980	485.3 distances	20 without a right hit
+yandex	after	ef 40	recall 0.8878	751.2 distances	12 without a right hit
+yandex	after	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
+yandex	after	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
+yandex	after	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
 glove	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 77f2aa4ad7c6
 glove	detour-near	ef 100	92 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 glove	detour-near	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
@@ -115,15 +241,15 @@ nytimes	detour-near	ef 40	recall 0.7825	1075.8 distances	88 without a right hit
 nytimes	detour-near	ef 80	recall 0.8333	1826.4 distances	26 without a right hit
 nytimes	detour-near	ef 160	recall 0.8789	3279.5 distances	2 without a right hit
 nytimes	detour-near	ef 320	recall 0.9210	6139.8 distances	0 without a right hit
-yandex	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
-yandex	detour-near	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
-yandex	detour-near	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
-yandex	detour-near	ef 10	recall 0.6647	333.0 distances	53 without a right hit
-yandex	detour-near	ef 20	recall 0.7980	485.3 distances	20 without a right hit
-yandex	detour-near	ef 40	recall 0.8878	751.2 distances	12 without a right hit
-yandex	detour-near	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
-yandex	detour-near	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
-yandex	detour-near	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
+sift	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e88925da5e63
+sift	detour-near	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+sift	detour-near	ef 100, a filter of 20058 rows, a fifth	1 of 50000 not found, 0 of them behind ten that are equal
+sift	detour-near	ef 10	recall 0.7904	310.0 distances	2 without a right hit
+sift	detour-near	ef 20	recall 0.9014	453.6 distances	0 without a right hit
+sift	detour-near	ef 40	recall 0.9678	721.8 distances	0 without a right hit
+sift	detour-near	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
+sift	detour-near	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
+sift	detour-near	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
 titles	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 3de8ef6f90da
 titles	detour-near	ef 100	551 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
 titles	detour-near	ef 100, a filter of 20058 rows, a fifth	125 of 50000 not found, 120 of them behind ten that are equal
@@ -133,3 +259,12 @@ titles	detour-near	ef 40	recall 0.9860	451.6 distances	4 without a right hit
 titles	detour-near	ef 80	recall 0.9923	705.7 distances	2 without a right hit
 titles	detour-near	ef 160	recall 0.9968	1150.2 distances	0 without a right hit
 titles	detour-near	ef 320	recall 0.9992	1917.5 distances	0 without a right hit
+yandex	detour-near	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
+yandex	detour-near	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
+yandex	detour-near	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal
+yandex	detour-near	ef 10	recall 0.6647	333.0 distances	53 without a right hit
+yandex	detour-near	ef 20	recall 0.7980	485.3 distances	20 without a right hit
+yandex	detour-near	ef 40	recall 0.8878	751.2 distances	12 without a right hit
+yandex	detour-near	ef 80	recall 0.9508	1225.7 distances	7 without a right hit
+yandex	detour-near	ef 160	recall 0.9809	2073.4 distances	3 without a right hit
+yandex	detour-near	ef 320	recall 0.9938	3573.1 distances	0 without a right hit
