@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
+## [Unreleased]
+
+### Changed
+
+- Searches of large sets are faster on amd64, with the same graphs, files and hits to the bit. On one Xeon with AVX-512, over 290,000 to a million rows of 128 to 256 values, 1.31 to 1.50 times as many queries ran in the same time as with 0.11.0. With AVX2 alone it was 1.24 to 1.38 times. Up to 50,000 rows little changes, 0.96 to 1.04 times ([figures](bench-results/ann/avx512)). Two changes make this:
+  - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 where the CPU and the operating system have it. `GODEBUG=cpu.avx512f=off` turns it off (D045; 4f985e4)
+  - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows 4 to 6 KB before they need them, where they asked for the next row only (D046; aab9f10, e910381)
+
 ## [0.11.1] - 2026-12-24
 
 Changes since 0.11.0. The graphs, files and hits are those of 0.11.0 to the bit, and both versions open each other's stores.
