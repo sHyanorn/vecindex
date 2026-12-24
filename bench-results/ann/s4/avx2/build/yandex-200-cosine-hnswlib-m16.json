@@ -1,0 +1,1 @@
+{"impl": "hnswlib", "version": "0.9.0", "m": 16, "ef_construction": 500, "rows": 1000000, "graph": "/root/s4/graphs/yandex-200-cosine/hnswlib-m16", "graph_sha256": "0d7e106bd462a9203cbcb3bdb1d46d00b4fe97705c0d6c6bf81edbfc1c40073f", "seconds": 1362.0407193009742, "end": "2026-12-23T15:41:02Z"}
