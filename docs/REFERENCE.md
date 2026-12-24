@@ -309,7 +309,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 ## vec
 
-- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go, in AVX2 and FMA assembly and, but for `Dot`, in AVX-512 assembly they equal that definition to the bit. So the hits and files do not depend on the CPU. The fastest form that the CPU and the operating system allow is chosen when the program starts (D045).
+- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go, in AVX2 and FMA assembly and, but for `Dot`, in AVX-512 assembly they equal that definition to the bit. So the hits and files do not depend on the CPU. The form is chosen when the program starts: AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on, AVX2 on other CPUs that have it (D045).
 - `Dot32Rows` and `L2Sq32Rows` equal `Dot32` and `L2Sq32` on every row.
 - `Normalize` scales rows to unit length in place.
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.

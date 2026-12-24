@@ -65,7 +65,7 @@ func benchRows(b *testing.B, f rowsFunc) {
 			}
 			b.Run(size.name+"/"+strconv.Itoa(n), func(b *testing.B) {
 				for k := 0; b.Loop(); k = (k + 32) % len(ids) {
-					f(data[:n], data, ids[k:k+32], out)
+					f(data[:n], data[:size.values], ids[k:k+32], out)
 				}
 			})
 		}

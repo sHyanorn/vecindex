@@ -141,3 +141,48 @@ fb9911d                  0.9748   1.00 (1.00 to 1.00)
 4f985e4                  0.9748   1.01 (0.76 to 1.15)
 aab9f10                  0.9748   0.90 (0.79 to 1.20)
 aab9f10-avx2             0.9748   0.89 (0.76 to 1.20)
+
+The distance chosen on yandex, on the other sets, AVX-512; T0: first cache, T1: second
+
+sift-128-euclidean-1k, ef 40
+one row                            recall 0.96500 us   134.57 (130.74-170.17)  speed/one row 1.000 (1.000-1.000)
+4 KB T0                            recall 0.96500 us   113.83 (107.11-136.18)  speed/one row 1.187 (1.009-1.491)
+4 KB T1                            recall 0.96500 us   105.78 (102.99-132.76)  speed/one row 1.275 (1.056-1.477)
+6 KB T1                            recall 0.96500 us   103.22 (97.67-115.56)  speed/one row 1.316 (1.213-1.496)
+8 KB T1                            recall 0.96500 us   102.57 (98.82-112.71)  speed/one row 1.320 (1.181-1.549)
+12 KB T1                           recall 0.96500 us   105.02 (101.30-127.37)  speed/one row 1.286 (1.045-1.491)
+nytimes-256-angular-1k, ef 120
+one row                            recall 0.91860 us   353.99 (338.59-367.35)  speed/one row 1.000 (1.000-1.000)
+4 KB T0                            recall 0.91860 us   316.02 (294.04-363.44)  speed/one row 1.132 (0.976-1.181)
+4 KB T1                            recall 0.91860 us   301.61 (293.94-328.40)  speed/one row 1.166 (1.057-1.215)
+6 KB T1                            recall 0.91860 us   295.63 (284.45-358.66)  speed/one row 1.192 (0.974-1.246)
+8 KB T1                            recall 0.91860 us   295.98 (287.31-329.00)  speed/one row 1.187 (1.062-1.262)
+12 KB T1                           recall 0.91860 us   307.67 (297.04-326.42)  speed/one row 1.144 (1.070-1.194)
+glove-100-angular-1k, ef 200
+one row                            recall 0.89380 us   465.03 (435.73-546.74)  speed/one row 1.000 (1.000-1.000)
+4 KB T0                            recall 0.89380 us   386.28 (366.13-446.19)  speed/one row 1.172 (1.003-1.428)
+4 KB T1                            recall 0.89380 us   375.72 (355.83-544.00)  speed/one row 1.226 (0.873-1.469)
+6 KB T1                            recall 0.89380 us   367.86 (351.39-440.08)  speed/one row 1.261 (0.990-1.492)
+8 KB T1                            recall 0.89380 us   373.58 (352.86-469.32)  speed/one row 1.259 (0.959-1.428)
+12 KB T1                           recall 0.89380 us   376.78 (358.83-465.80)  speed/one row 1.235 (1.003-1.425)
+
+Small sets, in one process: 1,000 to 100,000 rows, M 16, ef 80, one row, 4 KB and two rows into the first cache
+
+y1k one row                        recall 0.99910 us    40.78 (39.88-60.85)  speed/y1k one row 1.000 (1.000-1.000)
+y1k 4KB                            recall 0.99910 us    41.21 (40.64-61.65)  speed/y1k one row 0.987 (0.728-1.434)
+y1k two rows                       recall 0.99910 us    40.60 (40.04-81.76)  speed/y1k one row 0.999 (0.710-1.481)
+y5k one row                        recall 0.99390 us    62.72 (59.37-89.93)  speed/y5k one row 1.000 (1.000-1.000)
+y5k 4KB                            recall 0.99390 us    62.62 (59.26-88.75)  speed/y5k one row 1.001 (0.786-1.452)
+y5k two rows                       recall 0.99390 us    62.17 (58.68-83.45)  speed/y5k one row 1.013 (0.832-1.423)
+y10k one row                       recall 0.99030 us    81.06 (71.25-117.38)  speed/y10k one row 1.000 (1.000-1.000)
+y10k 4KB                           recall 0.99030 us    81.36 (72.20-112.69)  speed/y10k one row 1.005 (0.724-1.350)
+y10k two rows                      recall 0.99030 us    80.89 (70.54-122.89)  speed/y10k one row 1.014 (0.601-1.503)
+y20k one row                       recall 0.98770 us    89.90 (81.25-116.26)  speed/y20k one row 1.000 (1.000-1.000)
+y20k 4KB                           recall 0.98770 us    89.78 (82.95-113.16)  speed/y20k one row 1.001 (0.763-1.273)
+y20k two rows                      recall 0.98770 us    89.99 (81.37-123.19)  speed/y20k one row 1.001 (0.724-1.376)
+y50k one row                       recall 0.97480 us   148.59 (107.22-197.00)  speed/y50k one row 1.000 (1.000-1.000)
+y50k 4KB                           recall 0.97480 us   135.95 (110.22-256.17)  speed/y50k one row 1.087 (0.584-1.608)
+y50k two rows                      recall 0.97480 us   142.67 (106.38-182.69)  speed/y50k one row 1.040 (0.742-1.615)
+y100k one row                      recall 0.96520 us   165.02 (134.43-248.34)  speed/y100k one row 1.000 (1.000-1.000)
+y100k 4KB                          recall 0.96520 us   144.98 (123.24-206.36)  speed/y100k one row 1.119 (0.663-1.530)
+y100k two rows                     recall 0.96520 us   157.23 (128.23-203.20)  speed/y100k one row 1.048 (0.753-1.502)
