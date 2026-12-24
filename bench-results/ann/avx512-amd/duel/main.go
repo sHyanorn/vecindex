@@ -308,17 +308,20 @@ func (b *bench) graph(dir string, l2 bool, size int) {
 }
 
 func (b *bench) mutable() {
-	const dim, live = 200, 5000
-	rows := rowsOf(live, dim, false, 0)
-	qs := rowsOf(queries, dim, false, 1)
-	for _, slots := range []int{live, rowCount(sizes[1], dim), rowCount(sizes[2], dim)} {
+	const dim = 200
+	for _, c := range []struct{ live, slots int }{
+		{5000, 5000}, {5000, rowCount(sizes[1], dim)}, {5000, rowCount(sizes[2], dim)},
+		{20000, 20000}, {20000, rowCount(sizes[2], dim)},
+	} {
+		rows := rowsOf(c.live, dim, false, 0)
+		qs := rowsOf(queries, dim, false, 1)
 		s := map[string]search{}
 		for v, code := range variants {
 			var err error
-			s[v], err = code.mutable(rows, dim, slots, false)
+			s[v], err = code.mutable(rows, dim, c.slots, false)
 			must(err)
 		}
-		b.searches("mutable-5000-rows-slots-of", slots*dim*4/mb, s, qs, dim)
+		b.searches(fmt.Sprintf("mutable-%d-rows-slots-of", c.live), c.slots*dim*4/mb, s, qs, dim)
 	}
 }
 

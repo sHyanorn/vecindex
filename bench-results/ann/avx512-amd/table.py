@@ -24,6 +24,7 @@ def main():
     for folder in map(pathlib.Path, args):
         machine = (folder / "machine.txt").read_text()
         cpu = re.sub(r" +", " ", re.search(r"Model name: +(.*)", machine)[1]).strip()
+        cpu += ", AVX-512" if "avx512f" in machine else ", AVX2 alone"  # the host may hide it
         jobs.setdefault(cpu, []).append(folder.name)
         rounds = {}
         with gzip.open(folder / "passes.tsv.gz", "rt") as f:

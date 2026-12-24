@@ -42,3 +42,8 @@ For each CPU model, size and main case: the median over the jobs of the job's me
 Results: a checksum of all hits, IDs and score bits, must be the same for all five. `four` compares the AVX-512, AVX2 and Go kernels and a plain one written from D004's text on random input, and must find no difference.
 
 At least three jobs on each CPU model, each on a machine of its own. At most 20 runs of the workflow.
+
+## Added after the first six machines
+
+- A `Mutable` of 20,000 rows, with slots for as many and with slots for 320 MB, since 5,000 rows in slots for 320 MB read below the line
+- One EPYC 9V74 of the six had no AVX-512: the host can hide it. `table.py` lists such machines on their own
