@@ -2,7 +2,7 @@
 // rows lie at random places, and a row takes several times as long to arrive
 // as to compute. So a loop asks for the rows up to "ahead" bytes before it
 // needs them, at least for the next one: into the first cache up to nearAhead
-// and into the second above it (rowsAhead in dot.go).
+// and into the second above that (rowsAhead in dot.go).
 //
 //	R8 the first row of the data
 //	R9 the next id to ask for, which the macros move on
