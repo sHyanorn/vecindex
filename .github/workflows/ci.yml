@@ -9,8 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # amd64 runs vec's AVX2 assembly, arm64 its Go code: Linux on both,
-        # macOS on arm64 and Windows on amd64.
+        # amd64 runs vec's AVX-512 assembly where the machine has it and its
+        # AVX2 assembly elsewhere, arm64 its Go code: Linux on both, macOS on
+        # arm64 and Windows on amd64.
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
         # go.mod's toolchain line, and the oldest Go its go line allows (D005).
         go: [go.mod, '1.26']
@@ -29,6 +30,10 @@ jobs:
           uname -m
           grep -m1 -E '^(model name|CPU part)' /proc/cpuinfo || true
           echo "cpuinfo lines with avx2 and fma: $(grep -c -E '\bavx2\b.*\bfma\b|\bfma\b.*\bavx2\b' /proc/cpuinfo || true)"
+      # Not every machine has AVX-512: the log says whether its kernels are
+      # tested in this job (D045).
+      - name: AVX-512
+        run: go test -count=1 -v -run '^TestAVX512$' ./vec
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -39,6 +44,10 @@ jobs:
       - name: Tests without AVX2
         if: runner.arch == 'X64'
         run: GODEBUG=cpu.avx2=off go test ./...
+      # And AVX2's on a machine with AVX-512, whose tests above took that.
+      - name: Hash tests without AVX-512
+        if: runner.arch == 'X64'
+        run: GODEBUG=cpu.avx512f=off go test -run Hash ./hnsw
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
       - name: README's install command in an empty module

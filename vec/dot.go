@@ -51,10 +51,13 @@ func dotGo(a, b []float32) float64 {
 // is rounded to float32 and the additions follow one fixed order (D055): 32
 // partial sums over the full blocks of 32 elements, the first 8 of them also
 // over the last blocks of 8, then the lanes, then the last elements one at a
-// time. On amd64 with AVX2 it runs in assembly, elsewhere in Go, with the
-// same result to the bit; neither fuses a multiply with an add.
+// time. On amd64 with AVX-512 or AVX2 it runs in assembly, elsewhere in Go,
+// with the same result to the bit; none fuses a multiply with an add.
 func Dot32(a, b []float32) float32 {
 	b = b[:len(a)]
+	if useAVX512 {
+		return dot32AVX512(a, b)
+	}
 	if useAVX2 {
 		return dot32AVX2(a, b)
 	}
@@ -94,7 +97,7 @@ func dot32Go(a, b []float32) float32 {
 // Dot32Rows sets out[k] to Dot32(q, row ids[k] of data) for every k, to the
 // bit, where data holds rows of len(q) values. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
-// 0. On amd64 with AVX2 and FMA one assembly loop runs Dot32's instructions
+// 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
 // on each row and, while it computes a row, prefetches every cache line of
 // the next: in a graph search the rows lie at random places in memory, and
 // the next row's loads then overlap the current row's arithmetic (D016).
@@ -113,6 +116,10 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 		if uint(id) >= uint(rows) {
 			panic(fmt.Sprintf("vec: Dot32Rows: row %d, data holds %d rows", id, rows))
 		}
+	}
+	if useAVX512 {
+		dot32RowsAVX512(q, data, ids, out)
+		return
 	}
 	if useAVX2 {
 		dot32RowsAVX2(q, data, ids, out)
