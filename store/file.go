@@ -239,6 +239,7 @@ func (s *Store) replay(before string, last bool) error {
 	if h != s.head {
 		return fmt.Errorf("%s does not follow %s: the files are of different moments: restore the backup into an empty directory", f.Name(), before)
 	}
+	kept := 0
 	for s.end = end; ; {
 		var rec record
 		b, err := decode(r, &rec)
@@ -246,7 +247,7 @@ func (s *Store) replay(before string, last bool) error {
 			return nil
 		}
 		if err == errDamaged && last {
-			return s.cut(f)
+			return s.cut(f, kept)
 		}
 		if err == nil {
 			err = s.apply(rec.Docs, rec.Deleted)
@@ -255,6 +256,7 @@ func (s *Store) replay(before string, last bool) error {
 			return fmt.Errorf("%s, byte %d: %w", f.Name(), s.end.Len, err)
 		}
 		s.end = s.end.add(b)
+		kept += len(rec.Docs) + len(rec.Deleted)
 	}
 }
 
@@ -262,7 +264,7 @@ func (s *Store) replay(before string, last bool) error {
 // early or in zeros, as a write does that a kill or a power cut stopped. For
 // anything else it returns an error. Zeros that something else wrote over
 // confirmed records up to the end of the file look the same.
-func (s *Store) cut(f *os.File) error {
+func (s *Store) cut(f *os.File, kept int) error {
 	at := s.end.Len
 	b, err := io.ReadAll(io.NewSectionReader(f, at, math.MaxInt64-at))
 	if err != nil {
@@ -277,7 +279,7 @@ func (s *Store) cut(f *os.File) error {
 	if err := os.Truncate(f.Name(), at); err != nil {
 		return err
 	}
-	slog.Warn("store: the log ended in an incomplete record or in zeros, and what followed this byte is removed", "log", f.Name(), "byte", at, "removed_bytes", len(b))
+	slog.Warn("store: the log ended in an incomplete record or in zeros, and what followed this byte is removed", "log", f.Name(), "byte", at, "removed_bytes", len(b), "writes_kept", kept)
 	return nil
 }
 
