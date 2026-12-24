@@ -334,7 +334,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 
-CI runs these tests on amd64, with AVX-512 where the machine has it, with AVX2 and without either, and on arm64.
+CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 
 ## Measured
 

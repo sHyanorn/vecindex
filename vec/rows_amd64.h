@@ -12,8 +12,7 @@
 // FETCH asks for the row of the id at R9, every cache line of it: the start
 // of each 64 bytes and the row's last byte. bytes holds the size of a row,
 // at is scratch, near, far and done are labels. Data in a cache takes the
-// loop near, so that one goes on without a jump and is aligned: with the two
-// the other way round searches of 1,000 rows were 5% slower.
+// loop near, so that one goes on without a jump and is aligned.
 #define FETCH(bytes, at, near, far, done) \
 	MOVLQSX (R9), DI; \
 	ADDQ $4, R9; \
