@@ -1,0 +1,19 @@
+package vec
+
+// The kernels by name, for four.
+type Kernels struct {
+	Dot, L2         func(a, b []float32) float32
+	DotRows, L2Rows func(q, data []float32, ids []int32, out []float32, ahead int)
+	DotInt8         func(c []int8, v []int16) int32
+}
+
+var (
+	UseAVX2, UseAVX512 = useAVX2, useAVX512
+
+	AVX512 = Kernels{dot32AVX512, l2Sq32AVX512, dot32RowsAVX512, l2Sq32RowsAVX512, dotInt8AVX512}
+	AVX2   = Kernels{dot32AVX2, l2Sq32AVX2, dot32RowsAVX2, l2Sq32RowsAVX2, dotInt8AVX2}
+	Go     = Kernels{dot32Go, l2Sq32Go,
+		func(q, data []float32, ids []int32, out []float32, _ int) { dot32RowsGo(q, data, ids, out) },
+		func(q, data []float32, ids []int32, out []float32, _ int) { l2Sq32RowsGo(q, data, ids, out) },
+		dotInt8Go}
+)

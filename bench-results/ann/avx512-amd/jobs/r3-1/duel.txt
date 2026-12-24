@@ -1,0 +1,124 @@
+launch 1, layout 9332
+search-ip	5	control 0.991 (0.95 to 1.00)	avx512 1.002 (0.90 to 1.03)	prefetch 0.984 (0.96 to 1.01)	both 0.998 (0.96 to 1.01)
+search-ip	5	the hits of all 5 are the same, 5834a7d5
+search-ip	100	control 1.001 (0.88 to 1.02)	avx512 0.993 (0.97 to 1.01)	prefetch 1.025 (0.99 to 1.05)	both 1.020 (1.00 to 1.07)
+search-ip	100	the hits of all 5 are the same, 57de18e2
+search-ip	320	control 1.009 (0.96 to 1.03)	avx512 1.001 (0.98 to 1.02)	prefetch 1.000 (0.97 to 1.01)	both 0.996 (0.97 to 1.01)
+search-ip	320	the hits of all 5 are the same, 0a5b9619
+search-ip-all-cpus	320	control 1.001 (0.96 to 1.03)	avx512 1.002 (0.92 to 1.04)	prefetch 0.991 (0.96 to 1.03)	both 0.998 (0.94 to 1.03)
+search-l2	5	control 1.022 (1.02 to 1.06)	avx512 1.003 (0.92 to 1.04)	prefetch 0.999 (0.93 to 1.04)	both 1.003 (0.99 to 1.02)
+search-l2	5	the hits of all 5 are the same, 104db377
+search-l2	100	control 1.022 (0.93 to 1.06)	avx512 1.003 (0.89 to 1.02)	prefetch 1.062 (1.03 to 1.10)	both 1.061 (1.04 to 1.10)
+search-l2	100	the hits of all 5 are the same, b06d93c3
+search-l2	320	control 1.010 (0.99 to 1.03)	avx512 1.007 (0.97 to 1.03)	prefetch 0.995 (0.96 to 1.03)	both 0.990 (0.97 to 1.02)
+search-l2	320	the hits of all 5 are the same, 36a5aa2a
+search-l2-all-cpus	320	control 0.978 (0.92 to 1.02)	avx512 0.990 (0.94 to 1.03)	prefetch 1.000 (0.95 to 1.04)	both 1.009 (0.97 to 1.08)
+mutable-5000-rows-slots-of	4	control 0.990 (0.98 to 0.99)	avx512 1.003 (0.95 to 1.01)	prefetch 0.992 (0.97 to 1.04)	both 0.999 (0.94 to 1.05)
+mutable-5000-rows-slots-of	4	the hits of all 5 are the same, 906ec361
+mutable-5000-rows-slots-of	100	control 0.987 (0.96 to 1.04)	avx512 1.004 (1.00 to 1.02)	prefetch 0.956 (0.87 to 0.96)	both 0.961 (0.92 to 0.97)
+mutable-5000-rows-slots-of	100	the hits of all 5 are the same, 906ec361
+mutable-5000-rows-slots-of	320	control 0.981 (0.89 to 0.99)	avx512 1.002 (0.98 to 1.01)	prefetch 0.938 (0.93 to 0.95)	both 0.946 (0.94 to 0.96)
+mutable-5000-rows-slots-of	320	the hits of all 5 are the same, 906ec361
+mutable-20000-rows-slots-of	16	control 0.981 (0.90 to 1.02)	avx512 1.001 (0.95 to 1.03)	prefetch 1.007 (0.99 to 1.09)	both 0.984 (0.89 to 1.01)
+mutable-20000-rows-slots-of	16	the hits of all 5 are the same, 604f4b42
+mutable-20000-rows-slots-of	320	control 1.021 (0.99 to 1.06)	avx512 1.019 (1.00 to 1.07)	prefetch 0.996 (0.93 to 1.03)	both 0.960 (0.90 to 1.02)
+mutable-20000-rows-slots-of	320	the hits of all 5 are the same, 604f4b42
+build-ip	5	control 0.987 (0.97 to 1.01)	avx512 1.017 (0.99 to 1.04)	prefetch 1.000 (0.99 to 1.02)	both 1.001 (0.98 to 1.04)
+build-ip	5	the hits of all 5 are the same, d53a45fa
+build-l2	5	control 1.008 (0.98 to 1.02)	avx512 1.000 (0.99 to 1.01)	prefetch 1.001 (0.98 to 1.02)	both 0.996 (0.98 to 1.02)
+build-l2	5	the hits of all 5 are the same, 68523aef
+rows-random-l2-128	5	control 1.026 (0.96 to 1.12)	avx512 0.989 (0.83 to 1.15)	prefetch 1.036 (1.02 to 1.06)	both 0.999 (0.99 to 1.01)
+rows-random-ip-200	5	control 0.993 (0.98 to 1.01)	avx512 0.999 (0.99 to 1.03)	prefetch 0.994 (0.98 to 1.02)	both 0.988 (0.98 to 1.00)
+rows-in-order-ip-200	5	control 1.001 (0.86 to 1.01)	avx512 1.006 (0.99 to 1.03)	prefetch 1.015 (1.00 to 1.03)	both 1.012 (0.99 to 1.03)
+rows-random-ip-384	5	control 0.998 (0.98 to 1.01)	avx512 1.001 (0.98 to 1.01)	prefetch 1.006 (1.00 to 1.01)	both 0.999 (0.97 to 1.01)
+rows-random-ip-768	5	control 0.997 (0.98 to 1.01)	avx512 0.985 (0.89 to 0.99)	prefetch 0.986 (0.98 to 1.00)	both 0.985 (0.95 to 1.00)
+rows-in-order-ip-768	5	control 0.951 (0.94 to 1.02)	avx512 0.987 (0.83 to 1.07)	prefetch 0.993 (0.87 to 1.06)	both 0.992 (0.98 to 1.06)
+rows-random-ip-1536	5	control 0.999 (0.99 to 1.02)	avx512 0.981 (0.97 to 0.99)	prefetch 0.984 (0.98 to 0.99)	both 0.986 (0.98 to 1.02)
+rows-random-l2-128	100	control 1.022 (0.96 to 1.05)	avx512 1.003 (0.95 to 1.05)	prefetch 1.017 (0.98 to 1.05)	both 1.008 (0.99 to 1.04)
+rows-random-ip-200	100	control 1.007 (0.97 to 1.04)	avx512 1.006 (0.92 to 1.05)	prefetch 1.030 (1.00 to 1.08)	both 1.046 (1.01 to 1.07)
+rows-in-order-ip-200	100	control 0.995 (0.96 to 1.06)	avx512 0.983 (0.96 to 1.02)	prefetch 0.904 (0.87 to 0.94)	both 0.904 (0.89 to 0.94)
+rows-random-ip-384	100	control 1.008 (0.97 to 1.05)	avx512 0.997 (0.96 to 1.01)	prefetch 0.974 (0.93 to 1.00)	both 1.002 (0.97 to 1.05)
+rows-random-ip-768	100	control 1.004 (0.95 to 1.04)	avx512 0.983 (0.93 to 1.02)	prefetch 0.998 (0.95 to 1.02)	both 0.988 (0.94 to 1.02)
+rows-in-order-ip-768	100	control 0.970 (0.94 to 1.01)	avx512 1.020 (0.97 to 1.05)	prefetch 1.025 (0.99 to 1.07)	both 1.029 (0.98 to 1.07)
+rows-random-ip-1536	100	control 0.977 (0.95 to 1.01)	avx512 0.989 (0.95 to 1.05)	prefetch 0.982 (0.96 to 1.02)	both 0.997 (0.97 to 1.02)
+rows-random-l2-128	320	control 1.026 (0.99 to 1.08)	avx512 1.007 (0.98 to 1.04)	prefetch 0.931 (0.82 to 0.95)	both 0.922 (0.78 to 0.95)
+rows-random-ip-200	320	control 1.010 (0.97 to 1.03)	avx512 1.007 (0.98 to 1.10)	prefetch 0.978 (0.95 to 1.02)	both 0.963 (0.91 to 1.01)
+rows-in-order-ip-200	320	control 0.992 (0.95 to 1.02)	avx512 0.998 (0.92 to 1.03)	prefetch 0.890 (0.85 to 0.94)	both 0.893 (0.85 to 0.92)
+rows-random-ip-384	320	control 1.018 (1.00 to 1.05)	avx512 0.988 (0.94 to 1.05)	prefetch 0.976 (0.91 to 1.02)	both 0.975 (0.95 to 1.02)
+rows-random-ip-768	320	control 1.002 (0.96 to 1.04)	avx512 0.995 (0.96 to 1.02)	prefetch 0.991 (0.93 to 1.02)	both 0.977 (0.96 to 1.01)
+rows-in-order-ip-768	320	control 0.979 (0.96 to 1.00)	avx512 1.017 (1.01 to 1.06)	prefetch 1.038 (0.98 to 1.07)	both 1.044 (1.02 to 1.08)
+rows-random-ip-1536	320	control 0.990 (0.96 to 1.02)	avx512 0.992 (0.94 to 1.03)	prefetch 0.989 (0.97 to 1.04)	both 0.996 (0.94 to 1.04)
+pair-ip-50	0	control 0.999 (0.98 to 1.01)	avx512 0.960 (0.89 to 0.97)	prefetch 0.984 (0.98 to 1.01)	both 0.984 (0.94 to 1.00)
+pair-l2-50	0	control 1.015 (0.99 to 1.09)	avx512 1.003 (0.87 to 1.03)	prefetch 1.004 (0.98 to 1.02)	both 0.994 (0.94 to 1.03)
+pair-ip-100	0	control 1.001 (0.87 to 1.09)	avx512 1.001 (0.99 to 1.09)	prefetch 1.001 (1.00 to 1.09)	both 1.003 (0.94 to 1.09)
+pair-l2-100	0	control 1.000 (1.00 to 1.00)	avx512 0.994 (0.99 to 1.00)	prefetch 0.993 (0.99 to 1.00)	both 0.993 (0.98 to 1.00)
+pair-ip-200	0	control 1.001 (0.99 to 1.07)	avx512 1.003 (1.00 to 1.07)	prefetch 0.973 (0.97 to 0.99)	both 0.973 (0.96 to 0.98)
+pair-l2-200	0	control 1.007 (1.00 to 1.10)	avx512 1.003 (1.00 to 1.09)	prefetch 1.003 (0.99 to 1.09)	both 1.000 (0.98 to 1.01)
+pair-ip-768	0	control 1.001 (0.90 to 1.02)	avx512 1.002 (0.99 to 1.05)	prefetch 1.000 (0.90 to 1.05)	both 0.999 (0.97 to 1.01)
+pair-l2-768	0	control 1.000 (0.95 to 1.02)	avx512 0.999 (0.90 to 1.02)	prefetch 0.998 (0.91 to 1.00)	both 0.999 (0.91 to 1.00)
+DotInt8-200	0	control 1.107 (1.05 to 1.21)	avx512 1.108 (1.06 to 1.21)	prefetch 1.103 (1.04 to 1.19)	both 0.982 (0.94 to 1.07)
+DotInt8-200	100	control 1.008 (0.98 to 1.06)	avx512 0.996 (0.92 to 1.03)	prefetch 1.009 (0.97 to 1.03)	both 0.998 (0.95 to 1.02)
+DotInt8-768	0	control 1.398 (1.32 to 1.50)	avx512 1.427 (1.28 to 1.51)	prefetch 1.404 (1.34 to 1.51)	both 0.985 (0.96 to 1.00)
+DotInt8-768	100	control 1.041 (1.01 to 1.10)	avx512 1.030 (1.01 to 1.09)	prefetch 1.040 (1.00 to 1.10)	both 0.997 (0.97 to 1.04)
+launch 2, layout 9333
+search-ip	5	control 1.002 (0.98 to 1.02)	avx512 1.009 (1.00 to 1.03)	prefetch 1.000 (0.98 to 1.03)	both 1.004 (0.99 to 1.06)
+search-ip	5	the hits of all 5 are the same, 5834a7d5
+search-ip	100	control 0.995 (0.97 to 1.07)	avx512 1.000 (0.97 to 1.02)	prefetch 1.021 (0.98 to 1.07)	both 1.018 (1.00 to 1.05)
+search-ip	100	the hits of all 5 are the same, 57de18e2
+search-ip	320	control 1.009 (0.98 to 1.02)	avx512 0.996 (0.98 to 1.02)	prefetch 1.007 (0.97 to 1.02)	both 1.009 (0.99 to 1.05)
+search-ip	320	the hits of all 5 are the same, 0a5b9619
+search-ip-all-cpus	320	control 1.030 (0.98 to 1.09)	avx512 1.015 (0.94 to 1.03)	prefetch 0.997 (0.95 to 1.02)	both 1.001 (0.97 to 1.03)
+search-l2	5	control 1.004 (0.94 to 1.04)	avx512 1.009 (0.94 to 1.05)	prefetch 1.022 (0.99 to 1.07)	both 0.998 (0.98 to 1.01)
+search-l2	5	the hits of all 5 are the same, 104db377
+search-l2	100	control 1.013 (0.98 to 1.03)	avx512 1.003 (0.98 to 1.03)	prefetch 1.085 (1.05 to 1.12)	both 1.072 (1.04 to 1.09)
+search-l2	100	the hits of all 5 are the same, b06d93c3
+search-l2	320	control 1.003 (0.94 to 1.03)	avx512 1.011 (0.98 to 1.05)	prefetch 1.000 (0.98 to 1.04)	both 0.991 (0.97 to 1.02)
+search-l2	320	the hits of all 5 are the same, 36a5aa2a
+search-l2-all-cpus	320	control 0.995 (0.93 to 1.01)	avx512 0.995 (0.94 to 1.04)	prefetch 1.004 (0.96 to 1.04)	both 1.002 (0.88 to 1.03)
+mutable-5000-rows-slots-of	4	control 1.002 (0.99 to 1.04)	avx512 1.010 (0.94 to 1.03)	prefetch 0.994 (0.98 to 1.03)	both 1.006 (1.00 to 1.04)
+mutable-5000-rows-slots-of	4	the hits of all 5 are the same, 906ec361
+mutable-5000-rows-slots-of	100	control 1.005 (0.93 to 1.03)	avx512 1.006 (0.96 to 1.01)	prefetch 0.960 (0.95 to 1.02)	both 0.972 (0.85 to 1.03)
+mutable-5000-rows-slots-of	100	the hits of all 5 are the same, 906ec361
+mutable-5000-rows-slots-of	320	control 1.002 (0.99 to 1.05)	avx512 1.000 (0.87 to 1.01)	prefetch 0.952 (0.95 to 0.96)	both 0.965 (0.95 to 0.98)
+mutable-5000-rows-slots-of	320	the hits of all 5 are the same, 906ec361
+mutable-20000-rows-slots-of	16	control 1.023 (1.00 to 1.09)	avx512 1.065 (1.03 to 1.10)	prefetch 0.986 (0.95 to 1.00)	both 1.030 (0.94 to 1.05)
+mutable-20000-rows-slots-of	16	the hits of all 5 are the same, 604f4b42
+mutable-20000-rows-slots-of	320	control 0.992 (0.97 to 1.06)	avx512 0.983 (0.91 to 1.02)	prefetch 1.001 (0.89 to 1.08)	both 0.997 (0.89 to 1.03)
+mutable-20000-rows-slots-of	320	the hits of all 5 are the same, 604f4b42
+build-ip	5	control 1.005 (1.00 to 1.02)	avx512 1.019 (1.01 to 1.04)	prefetch 1.010 (0.99 to 1.03)	both 1.013 (0.99 to 1.04)
+build-ip	5	the hits of all 5 are the same, d53a45fa
+build-l2	5	control 0.991 (0.99 to 0.99)	avx512 0.986 (0.97 to 1.00)	prefetch 1.015 (1.00 to 1.02)	both 0.998 (0.99 to 1.01)
+build-l2	5	the hits of all 5 are the same, 68523aef
+rows-random-l2-128	5	control 1.007 (0.90 to 1.02)	avx512 0.998 (0.96 to 1.09)	prefetch 1.029 (0.99 to 1.11)	both 0.989 (0.98 to 1.00)
+rows-random-ip-200	5	control 0.999 (0.95 to 1.01)	avx512 1.023 (1.01 to 1.04)	prefetch 1.036 (1.00 to 1.06)	both 1.013 (1.00 to 1.14)
+rows-in-order-ip-200	5	control 0.997 (0.99 to 1.01)	avx512 1.048 (1.01 to 1.06)	prefetch 1.028 (1.02 to 1.04)	both 1.034 (0.97 to 1.05)
+rows-random-ip-384	5	control 1.000 (0.97 to 1.07)	avx512 1.013 (0.89 to 1.08)	prefetch 1.012 (0.88 to 1.04)	both 1.011 (0.98 to 1.04)
+rows-random-ip-768	5	control 0.995 (0.99 to 1.00)	avx512 0.988 (0.96 to 0.99)	prefetch 0.989 (0.98 to 1.05)	both 0.991 (0.98 to 1.05)
+rows-in-order-ip-768	5	control 1.001 (0.99 to 1.01)	avx512 1.064 (0.92 to 1.14)	prefetch 1.056 (0.98 to 1.14)	both 1.056 (1.05 to 1.13)
+rows-random-ip-1536	5	control 0.997 (0.94 to 1.01)	avx512 0.987 (0.98 to 1.02)	prefetch 0.982 (0.97 to 1.02)	both 0.984 (0.97 to 1.00)
+rows-random-l2-128	100	control 1.026 (0.99 to 1.06)	avx512 1.006 (0.98 to 1.03)	prefetch 1.001 (0.97 to 1.04)	both 1.014 (0.97 to 1.04)
+rows-random-ip-200	100	control 0.996 (0.98 to 1.03)	avx512 0.996 (0.95 to 1.03)	prefetch 1.023 (0.99 to 1.05)	both 1.019 (0.97 to 1.05)
+rows-in-order-ip-200	100	control 1.003 (0.97 to 1.04)	avx512 1.010 (0.97 to 1.05)	prefetch 0.870 (0.82 to 0.92)	both 0.902 (0.86 to 0.94)
+rows-random-ip-384	100	control 1.002 (0.92 to 1.05)	avx512 0.981 (0.95 to 1.02)	prefetch 0.972 (0.92 to 1.00)	both 0.977 (0.92 to 1.00)
+rows-random-ip-768	100	control 0.998 (0.98 to 1.06)	avx512 0.996 (0.96 to 1.04)	prefetch 1.005 (0.95 to 1.03)	both 0.993 (0.94 to 1.02)
+rows-in-order-ip-768	100	control 1.002 (0.96 to 1.03)	avx512 1.048 (1.02 to 1.09)	prefetch 1.057 (1.02 to 1.09)	both 1.048 (1.01 to 1.10)
+rows-random-ip-1536	100	control 0.991 (0.94 to 1.05)	avx512 1.006 (0.98 to 1.04)	prefetch 0.997 (0.96 to 1.04)	both 1.006 (0.95 to 1.03)
+rows-random-l2-128	320	control 1.028 (0.99 to 1.06)	avx512 1.011 (0.98 to 1.06)	prefetch 0.934 (0.89 to 0.96)	both 0.927 (0.91 to 0.97)
+rows-random-ip-200	320	control 0.999 (0.97 to 1.03)	avx512 0.996 (0.92 to 1.04)	prefetch 0.971 (0.94 to 0.99)	both 0.964 (0.93 to 0.99)
+rows-in-order-ip-200	320	control 1.000 (0.97 to 1.04)	avx512 1.007 (0.97 to 1.05)	prefetch 0.882 (0.87 to 0.92)	both 0.883 (0.86 to 0.92)
+rows-random-ip-384	320	control 0.988 (0.96 to 1.04)	avx512 0.984 (0.95 to 1.04)	prefetch 0.956 (0.89 to 0.98)	both 0.974 (0.94 to 1.04)
+rows-random-ip-768	320	control 1.003 (0.96 to 1.05)	avx512 0.995 (0.94 to 1.03)	prefetch 0.996 (0.94 to 1.02)	both 0.996 (0.96 to 1.02)
+rows-in-order-ip-768	320	control 1.000 (0.97 to 1.02)	avx512 1.054 (1.01 to 1.07)	prefetch 1.075 (1.05 to 1.09)	both 1.068 (1.03 to 1.09)
+rows-random-ip-1536	320	control 1.001 (0.99 to 1.02)	avx512 1.001 (0.96 to 1.06)	prefetch 1.008 (0.99 to 1.03)	both 1.007 (0.99 to 1.04)
+pair-ip-50	0	control 1.001 (0.81 to 1.12)	avx512 0.971 (0.97 to 1.09)	prefetch 0.962 (0.80 to 1.08)	both 0.965 (0.81 to 1.08)
+pair-l2-50	0	control 0.988 (0.97 to 1.09)	avx512 0.973 (0.87 to 1.07)	prefetch 0.959 (0.82 to 1.03)	both 0.988 (0.98 to 1.00)
+pair-ip-100	0	control 1.000 (0.69 to 1.01)	avx512 0.997 (0.82 to 1.01)	prefetch 0.993 (0.99 to 1.09)	both 0.990 (0.99 to 1.08)
+pair-l2-100	0	control 1.001 (0.96 to 1.06)	avx512 0.997 (0.88 to 1.08)	prefetch 0.997 (0.99 to 1.08)	both 1.003 (0.89 to 1.08)
+pair-ip-200	0	control 1.001 (0.99 to 1.03)	avx512 0.964 (0.95 to 0.98)	prefetch 0.954 (0.90 to 0.96)	both 0.981 (0.96 to 0.99)
+pair-l2-200	0	control 0.993 (0.90 to 1.09)	avx512 0.984 (0.95 to 1.08)	prefetch 0.988 (0.98 to 1.08)	both 0.996 (0.84 to 1.08)
+pair-ip-768	0	control 1.002 (0.90 to 1.09)	avx512 0.995 (0.90 to 1.06)	prefetch 0.990 (0.98 to 1.04)	both 0.989 (0.98 to 1.00)
+pair-l2-768	0	control 1.000 (0.91 to 1.05)	avx512 0.997 (0.93 to 1.05)	prefetch 0.999 (0.99 to 1.01)	both 0.999 (0.99 to 1.06)
+DotInt8-200	0	control 0.881 (0.85 to 0.90)	avx512 0.895 (0.89 to 0.91)	prefetch 0.865 (0.85 to 0.95)	both 0.906 (0.90 to 1.00)
+DotInt8-200	100	control 0.994 (0.94 to 1.02)	avx512 0.994 (0.97 to 1.02)	prefetch 0.988 (0.95 to 1.02)	both 0.987 (0.93 to 1.03)
+DotInt8-768	0	control 0.700 (0.68 to 0.72)	avx512 0.706 (0.63 to 0.74)	prefetch 0.704 (0.67 to 0.73)	both 0.705 (0.69 to 0.74)
+DotInt8-768	100	control 0.969 (0.91 to 1.00)	avx512 0.959 (0.93 to 0.99)	prefetch 0.964 (0.88 to 1.02)	both 0.956 (0.92 to 1.01)

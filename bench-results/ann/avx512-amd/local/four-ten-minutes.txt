@@ -1,0 +1,2 @@
+seed 1798107405210580970, AVX2 true, AVX-512 true
+5841547 cases, 2120953443 results equal in 3 kernels and the plain form; 477853365 NaN, of which 52669756 with another payload

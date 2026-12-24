@@ -1,0 +1,16 @@
+Thu Dec 24 09:32:07 UTC 2026
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+CPU family:                              25
+Model:                                   17
+Thread(s) per core:                      2
+Stepping:                                1
+L1d cache:                               64 KiB (2 instances)
+L1i cache:                               64 KiB (2 instances)
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+flags: avx2 avx512_vbmi2 avx512bw avx512f avx512vl fma 
+Mem:            15Gi       1.5Gi        12Gi        46Mi       2.3Gi        14Gi
+7.0.0-1024-azure
+go version go1.27.3 linux/amd64
+huge pages: always [madvise] never

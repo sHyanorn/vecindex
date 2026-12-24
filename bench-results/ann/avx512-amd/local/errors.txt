@@ -1,0 +1,78 @@
+Nine errors put into 258e94e one at a time, other than the ten of D045. After each: go test ./vec, then the same with
+GODEBUG=cpu.avx512f=off. The two that no test of vec catches ran through go test ./hnsw too, which passes as well.
+
+A-first-overread: AVX-512 caught, unexpected fault address; AVX2 caught, unexpected fault address
+51c51
+< 	JLT  first; \
+---
+> 	JMP  first; \
+
+B-next-off-by-one: AVX-512 caught, unexpected fault address; AVX2 caught, unexpected fault address
+57c57
+< 	JGE  done2; \
+---
+> 	JG   done2; \
+
+C-stride-without-tail: AVX-512 caught, FAIL: TestDot32RowsEqualsDot32 (the error is in avx512_amd64.s alone)
+99c99
+< 	LEAQ (R13)(BX*1), CX; \
+---
+> 	MOVQ R13, CX; \
+
+D-offset-32-bits: AVX-512 NOT CAUGHT (the error is in avx512_amd64.s alone)
+105c105
+< 	IMULQ CX, DI; \
+---
+> 	IMULL CX, DI; \
+
+E-no-vzeroupper: AVX-512 NOT CAUGHT (the error is in avx512_amd64.s alone)
+120c120
+< 	VZEROUPPER
+---
+> 
+131c131
+< 	VZEROUPPER
+---
+> 
+147c147
+< 	VZEROUPPER
+---
+> 
+164c164
+< 	VZEROUPPER
+---
+> 
+225c225
+< 	VZEROUPPER
+---
+> 
+
+F-sums-kept: AVX-512 caught, FAIL: TestDot32SumsInThirtyTwoLanes (the error is in avx512_amd64.s alone)
+40c40
+< 	VXORPS X1, X1, X1; \
+---
+> 	NOP; \
+
+G-upper-half-after-blocks8: AVX-512 caught, FAIL: TestDot32SumsInThirtyTwoLanes (the error is in avx512_amd64.s alone)
+56d55
+< 	VEXTRACTF64X4 $1, Z0, Y2; \ // sums 8 to 15
+67a67
+> 	VEXTRACTF64X4 $1, Z0, Y2; \
+
+H-codes-tail-merged: AVX-512 caught, FAIL: TestQuery (the error is in avx512_amd64.s alone)
+209,210c209,210
+< 	VPMOVSXBW.Z (SI)(AX*1), K1, Z2
+< 	VMOVDQU16.Z (DI)(AX*2), K1, Z3
+---
+> 	VPMOVSXBW (SI)(AX*1), K1, Z2
+> 	VMOVDQU16 (DI)(AX*2), K1, Z3
+
+I-out-one-further: AVX-512 caught, FAIL: TestDot32RowsEqualsDot32 (the error is in avx512_amd64.s alone)
+111c111
+< 	JLT  row
+---
+> 	JLE  row
+
+D gives wrong sums where a row starts 2 GB or more after the first. far, which checks the kernels over a mapping of
+9 GB with 2,000 rows in it, finds 2216 of 4000 results different with D and none without. E changes no result; by
+Intel's documents it can slow the SSE code after it, which was not measured.
