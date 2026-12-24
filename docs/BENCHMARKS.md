@@ -902,7 +902,7 @@ C2, B2 against B1: 50 of 51 points counted; median r 1.094 (at least 1.03: yes);
 
 One thread of v0.11.0 against hnswlib v0.9.0 and v0.4.0, by the protocol and the rules of D042. The first server has an AMD EPYC 7713 without AVX-512 and ran four sets on 2026-12-23. The second has an AMD EPYC 9655P with AVX-512 and ran two of them on 2026-12-24. The figures of one server do not compare with the other's.
 
-v0.11.0 has assembly for AVX2 and none for AVX-512. hnswlib is compiled for the CPU it runs on. On the second server it computes the distances of sift, 128 values, with AVX-512. For the 100 values of glove it has AVX code only, since it uses AVX-512 where the number of values is a multiple of 16 or no multiple of 4 ([source](https://github.com/nmslib/hnswlib/blob/d9b3608c83d83b46c96e25088cb1d729b29dcfe9/hnswlib/space_ip.h#L372-L379)).
+v0.11.0 has assembly for AVX2 and none for AVX-512. hnswlib is compiled for the CPU it runs on. On the second server it computes the distances of sift, 128 values, with AVX-512. For the 100 values of glove it has AVX code only, since it uses AVX-512 where the number of values is a multiple of 16, or above 16 and no multiple of 4 ([source](https://github.com/nmslib/hnswlib/blob/d9b3608c83d83b46c96e25088cb1d729b29dcfe9/hnswlib/space_ip.h#L372-L379)).
 
 ### Outcome
 
@@ -924,7 +924,7 @@ On the second server, with AVX-512:
 
 - D030's rule a, L2 at 0.95 of hnswlib or more at both recalls: met
 - D030's rule b, inner product at 0.99 of v0.4.0 or more on glove: met, median r 1.008 over all 18 points
-- On the first server two figures are void, both of glove at 0.90, since their ranges are wider than a quarter: the ratio to hnswlib, 0.86 to 1.34, and the one to v0.4.0 [below](#against-v040), 0.84 to 1.06. Three of hnswlib's five passes there ran at 1,670 to 2,035 QPS and two at 2,147 and 2,234
+- On the first server two figures are void, both of glove at 0.90, since their ranges are wider than a quarter: the ratio to hnswlib, 0.86 to 1.34, and the one to v0.4.0 [below](#against-v040), 0.84 to 1.06.
 - On the second server one figure is void for the same reason, the ratio to v0.4.0 on glove at 0.90, 0.92 to 1.16
 - No other figure, no set and no run is void. Every pass returned the IDs of its untimed pass
 
@@ -934,7 +934,7 @@ On the second server, with AVX-512:
 - That makes the 0.80 and the 1.61. On yandex at M 32 and `ef` 80 hnswlib has recall 0.9517 and vecindex 0.9483. At that point vecindex ran at 3,438 QPS and hnswlib at 3,316, 1.04 times, but vecindex is read at `ef` 120. On nytimes at M 32 and `ef` 40 vecindex has 0.9056 and hnswlib 0.8987. At that point they ran at 4,413 and 3,872, 1.14 times, but hnswlib is read at M 16 and `ef` 120
 - At the same M and `ef`, single-query passes, the median ratio over a set's points is 1.06 on sift (1.02 to 1.11 from point to point), 1.05 on glove (0.93 to 1.13), 1.06 on yandex (1.02 to 1.14) and 1.12 on nytimes (1.05 to 1.17). The recalls are within 0.015 of each other, on nytimes vecindex's are 0.002 to 0.028 higher. These medians and the two comparisons above were added after the results were seen
 - On the second server the same median is 1.15 on sift (1.10 to 1.17) and 1.07 on glove (0.98 to 1.14)
-- On yandex at M 32 vecindex has recall 0.9500 at `ef` 84. There it ran at 1.07 times the speed of hnswlib at `ef` 80 (0.84 to 1.46 over 24 rounds). Over an hnswlib compiled for AVX2 it was 1.01 times (0.79 to 1.65). This was measured after S4's figures were seen, on a shared virtual machine with a Xeon ([output](https://github.com/sHyanorn/vecindex/blob/258e94eef359b4f93d6ef9cf29726cba9686bc70/bench-results/ann/avx512/runs.txt), [every pass](https://github.com/sHyanorn/vecindex/blob/258e94eef359b4f93d6ef9cf29726cba9686bc70/bench-results/ann/avx512/passes.tsv))
+- On yandex at M 32 vecindex has recall 0.9500 at `ef` 84. There it ran at 1.07 times the speed of hnswlib at `ef` 80 (0.84 to 1.46 over 24 rounds). Over an hnswlib compiled for AVX2 it was 1.01 times (0.79 to 1.65). This was measured after S4's figures were seen, on a shared virtual machine with a Xeon ([output](../bench-results/ann/avx512/runs.txt), [every pass](../bench-results/ann/avx512/passes.tsv))
 
 ### Against v0.4.0
 
@@ -946,10 +946,9 @@ On the first server:
 | yandex-200-cosine | 1.04 (0.96 to 1.07) | 1.05 (0.894 to 1.117) | 1.007 (0.96 to 1.05) |
 | nytimes-256-angular | 1.37 (1.27 to 1.43) | 0.92 (0.82 to 0.95) | 0.933 (0.88 to 0.97) |
 
-- glove and yandex run at the speed of v0.4.0. The range of yandex at 0.95 is 1.2497 wide, just inside the quarter that D042 allows
+- glove and yandex run at the speed of v0.4.0
 - On nytimes, where a seventh of the rows are copies, v0.11.0 is slower at every one of the 18 points, by 7% in the median, and finds more at each: 0.002 to 0.023 more recall. Copies no longer fill places of `ef`, so a search goes through more different rows (D036)
 - At equal recall it is ahead at 0.90 and behind at 0.95. By D042 this counts as slower than v0.4.0 at 0.95, by 8%
-- The steps between the `ef` values weigh in both figures. Read on a straight line between the points, log QPS over recall, v0.11.0 runs at 1.09 of v0.4.0 at 0.90 and at 1.05 at 0.95. This reading was not registered
 - On the second server, which ran no set with copies, glove is level again: void at 0.90 (1.00, 0.92 to 1.16), 0.99 at 0.95 (0.90 to 1.07) and 1.008 at the same settings (0.93 to 1.15)
 
 ### Slowest searches
@@ -969,7 +968,7 @@ p99 of a search over hnswlib's at the same M and `ef`, single-query passes, medi
 
 The median search is faster than hnswlib's. On the first server the slowest hundredth begins at up to 2.2 times hnswlib's time, on the second at about the same time. On glove at M 16 and `ef` 200, p99 is 1,041 µs against 607 on the first.
 
-The cause is not found. One suspect is Linux's automatic NUMA balancing, which marks a program's pages so that their next use faults. It skips the local pages of a program with one thread, as hnswlib was timed. A test of it on the second server says nothing on the cause: the balancing is off there, and p99 over p50 is level, 1.05 times hnswlib's on sift and 1.06 on glove (D043, [record](../bench-results/ann/p99/numa)).
+The cause is not found. A test of one suspect, Linux's automatic NUMA balancing, on the second server was inconclusive, and whether the first had it on is not recorded (D043, [record](../bench-results/ann/p99/numa)).
 
 What the records of the first server and one check exclude:
 
@@ -978,56 +977,9 @@ What the records of the first server and one check exclude:
 - The graph and the queries: on the laptop v0.4.0 had p99 at 1.75 times p50 on yandex at M 16 and `ef` 200 and hnswlib at 1.69 (S3). Here, with the same graphs, it is 3.38 and 1.60
 - The rows on the Go heap alone: on a virtual machine with a Xeon, with this run's graph of sift, p99 over p50 is alike with the rows on the heap, with the rows mapped and in hnswlib, 1.76, 1.98 and 1.71 at `ef` 40 ([record](../bench-results/ann/p99))
 
-### How the first server ran
+### How the servers ran
 
-- `bench/s4-slot.sh` at 8fc2782, whose `hnsw` and `vec` are those of fb9911d, version 0.11.0. It ended by itself after 7.93 h. Its deadline was set to 15 h where D042 says 16, and was not reached
-- The container had 8 logical CPUs of 256, which are 4 cores: 21, 36, 56 and 64 with 149, 164, 184 and 192. The passes ran on 149, 184, 36 and 64, at 3.1 GHz
-- Go 1.27.3; hnswlib built by g++ 13.3.0 for `znver3`, without an instruction on 512-bit registers; transparent huge pages on `madvise`
-- The pilot had 5 and 6 of 6 valid passes, their QPS within 7.2% and 4.3%
-- On sift, vecindex's program has the `bench/` of 8fc2782 (`l2.tsv`), where D042 names that of 9abae61, which knows no L2. The code that times a search is the same in both
-- The six graphs of v0.4.0 and the six of hnswlib on S1's sets equal S1's to the byte
-- Records, reports and the log are in [bench-results/ann/s4/avx2](../bench-results/ann/s4/avx2)
-
-| Slot | Time, UTC | Load at start over 1, 5 and 15 minutes | Valid timed passes | vecindex | v0.4.0 | hnswlib | hnswlib, batch | Sentinel median, Go and Python |
-|---|---|---|---|---|---|---|---|---|
-| S4-sift | 15:50:02 to 16:36:09 | 60.88, 62.53, 60.43 | 89 of 107 | 26 of 43 | does not run | 45 of 46 | 18 of 18 | 2.282 ms, 1.610 ms |
-| S4-glove | 16:36:27 to 19:01:09 | 42.20, 61.27, 64.50 | 218 of 267 | 57 of 83 | 63 of 83 | 82 of 83 | 16 of 18 | 2.229 ms, 1.594 ms |
-| S4-yandex | 19:01:28 to 20:15:27 | 87.53, 83.25, 87.77 | 165 of 181 | 48 of 56 | 52 of 56 | 52 of 56 | 13 of 13 | 2.212 ms, 1.619 ms |
-| S4-nytimes | 20:15:42 to 22:21:36 | 92.13, 88.68, 82.11 | 198 of 232 | 57 of 72 | 61 of 72 | 66 of 72 | 14 of 16 | 2.216 ms, 1.607 ms |
-
-- The load is the whole server's, whose CPUs were 22% busy in the median pass. The other CPU of a pass's core was 0.5% busy in the median, 2.5% or less in 95 of 100 passes and 15% at most (`cpu.tsv`)
-- The highest median sentinel of a slot is 3.2% above the lowest in Go and 1.6% in Python, so no set is void
-- Two points have two valid passes after four further rounds: glove, v0.4.0 at M 32 and `ef` 200, and sift, vecindex at M 16 and `ef` 20. Neither is a figure above. All others have three or more
-- The Go sentinel found more passes slow than the Python one: 101 of 465 invalid against 16 of 322, all of them slower than the median. So a slow time could strike out a pass of vecindex and leave hnswlib's. Counted without striking out any pass, the eight ratios move by 0.04 at most: yandex at 0.95 falls from 0.80 to 0.77, and both ranges of nytimes grow wider than a quarter. Median r on glove is 1.013
-
-hnswlib's batch passes at the points of its figures, over its single-query passes. Above 1.03 they are used:
-
-| Dataset | At recall 0.90 | At recall 0.95 |
-|---|---|---|
-| sift-128-euclidean | M 32, ef 20: 1.037, used | M 32, ef 40: 1.015 |
-| glove-100-angular | M 32, ef 120: 0.958 | M 16, ef 600: 1.049, used |
-| yandex-200-cosine | M 16, ef 80: 1.025 | M 32, ef 80: 0.990 |
-| nytimes-256-angular | M 16, ef 120: 1.033, used | M 16, ef 400: 0.946 |
-
-### How the second server ran
-
-- `bench/s4-slot.sh` at 8fc2782, as on the first, with sift and glove. It ended by itself after 2.99 h, before its deadline of 6.5 h
-- Two servers rented before it failed the pilot and were given back. The QPS of the same setting lay 13% to 15% apart there, where D042 allows 10%. Their records are not kept
-- The pilot had 6 and 6 of 6 valid passes, their QPS within 2.6% and 2.3%
-- The container had 8 logical CPUs of 192, which are 4 cores: 9, 27, 68 and 82 with 105, 123, 164 and 178. The passes ran on 27, 164 and 178, at 4.5 GHz
-- Go 1.27.3; hnswlib built by g++ 13.3.0 for `znver4`, with 205 instructions on 512-bit registers; transparent huge pages on `madvise`
-- The graphs of vecindex equal the first server's to the byte, and so do hnswlib's on sift. hnswlib's two on glove differ, and its untimed passes return the same IDs as there
-- Records, reports and the log are in [bench-results/ann/s4/avx512](../bench-results/ann/s4/avx512)
-
-| Slot | Time, UTC | Load at start over 1, 5 and 15 minutes | Valid timed passes | vecindex | v0.4.0 | hnswlib | hnswlib, batch | Sentinel median, Go and Python |
-|---|---|---|---|---|---|---|---|---|
-| S4-sift | 06:20:20 to 06:58:57 | 39.04, 48.09, 63.45 | 76 of 98 | 29 of 38 | does not run | 34 of 42 | 13 of 18 | 1.233 ms, 0.779 ms |
-| S4-glove | 06:58:57 to 08:36:13 | 21.92, 28.88, 34.98 | 196 of 219 | 60 of 68 | 62 of 68 | 61 of 68 | 13 of 15 | 1.232 ms, 0.773 ms |
-
-- The server's CPUs were 13% busy in the median pass. The other CPU of a pass's core was 0.4% busy in the median and 10% at most (`cpu.tsv`)
-- The highest median sentinel of a slot is 0.1% above the lowest in Go and 0.8% in Python, so no set is void. Every point has three valid passes or more
-- 23 of 174 Go passes and 22 of 143 Python passes are invalid. Counted without striking out any pass, the four ratios to hnswlib move by 0.04 at most, and both ranges of sift grow wider than a quarter
-- No batch pass of hnswlib is used. At the points of its figures they ran at 1.010 and 0.975 of the single queries on sift and at 1.023 and 0.975 on glove
+The machines, the slots with their valid passes and sentinels, the invalid passes, and hnswlib's batch passes beside its single queries are in [bench-results/ann/s4](../bench-results/ann/s4/README.md), with the records.
 
 ### Every point on the first server
 
@@ -1344,8 +1296,6 @@ vecindex-BL is v0.11.0, vecindex-B2 v0.4.0. On sift vecindex-BL searches by L2, 
 | yandex-200-cosine | S4-yandex | 32 | 400 | 940 | 919 | 3, 3 | 0.977 | no |
 
 ### Every point on the second server
-
-The names are those of the first.
 
 ![Recall@10 against QPS on sift-128-euclidean with AVX-512](../bench-results/ann/s4/avx512/all/sift-128-euclidean.svg)
 
