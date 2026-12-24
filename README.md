@@ -3,13 +3,13 @@
 [![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sHyanorn/vecindex.svg)](https://pkg.go.dev/github.com/sHyanorn/vecindex)
 
-vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, at recall 0.90 and 0.95. The main limit is that it runs on one machine, and all vectors have to fit there.
+vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, at recall 0.90 and 0.95 on a server without AVX-512. The main limit is that it runs on one machine, and all vectors have to fit there.
 
 It builds an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 vectors. It searches by cosine, inner product, Euclidean distance or a distance you compute. It uses no cgo, and its one dependency is `golang.org/x/sys`.
 
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, over rows under int32 labels.
 
-- **Speed.** At the same settings one thread of v0.11.0 is 1.05 to 1.15 times as fast as hnswlib, by the median of each dataset ([numbers](#speed-and-recall)).
+- **Speed.** At the same settings one thread of v0.11.0 was 1.05 to 1.15 times as fast as hnswlib on two servers, by the median of each dataset. On a third machine it ran at 0.86 to 1.11 times hnswlib's speed, and v0.12.0 at 1.17 to 1.66 times. v0.12.0 uses AVX-512, as hnswlib does on two of the four datasets ([numbers](#speed-and-recall)).
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
@@ -155,14 +155,20 @@ Queries per second on one thread, vecindex v0.11.0 / hnswlib v0.9.0, and their r
 | yandex-200-cosine | 1,000,000 | 4795 / 4696, 1.02 | 2669 / 3316, 0.80 |
 | nytimes-256-angular | 289,761 | 4413 / 2735, 1.61 | 1045 / 986, 1.06 |
 
-This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. v0.11.0 runs on AVX2 alone.
+This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. It also uses it for 256, 384, 768 and 1,536 values, which were not timed there. v0.11.0 runs on AVX2 alone.
 
 [BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-two-rented-servers) has the protocol, every point and the curves.
 
 What to know about these numbers:
 
 - A figure is the fastest measured setting that reaches the recall. A library that just misses it is read at the next, slower one. The 0.80 and the 1.61 come from that: one library missed by less than 0.002.
-- Two comparisons were added after the results were seen. At the same settings vecindex ran 1.05 to 1.12 times as fast as hnswlib on the first server, and 1.07 and 1.15 times on the second, by the median of each dataset. On yandex, at a setting where vecindex just reaches 0.95, it ran 1.07 times as fast on another machine ([output](https://github.com/sHyanorn/vecindex/blob/258e94eef359b4f93d6ef9cf29726cba9686bc70/bench-results/ann/avx512/runs.txt)).
+- Two comparisons were added after the results were seen. At the same settings the datasets' medians are 1.05 to 1.12 times hnswlib's speed on the first server, and 1.07 and 1.15 on the second. The other is weaker evidence: a third machine with AVX-512 that other programs shared, at one setting per dataset ([record](bench-results/ann/avx512)). The ratios there:
+
+  | | sift | glove | yandex | nytimes |
+  |---|---|---|---|---|
+  | v0.11.0 | 1.11 | 0.99 | 1.05 | 0.86 |
+  | v0.12.0 | 1.66 | 1.30 | 1.37 | 1.17 |
+
 - hnswlib is called from Python with one query per call, or with all in one call where that was more than 3% faster.
 - p99 was 1.3 to 1.8 times hnswlib's on sift, glove and yandex on the first server, by the median of each dataset. It was no higher on nytimes and on the second server. [The cause is not found](docs/BENCHMARKS.md#slowest-searches).
 - On nytimes v0.11.0 runs at 0.92 of v0.4.0's speed at recall 0.95, and at 1.37 at 0.90.
