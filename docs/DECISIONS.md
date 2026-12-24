@@ -552,3 +552,21 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: `TestAnotherDirectory` moves the directory or changes that of the process, then fills the disk or saves, and compares the documents of both stores. By paths each of the four fails. Windows moves no directory with open files, which the test requires before it skips the two
 - Alternatives: `filepath.Abs` in `Open` and `os.SameFile` before a cut. A save after a move would still replace the other store, and a check before each step leaves a moment between the two
 - Limits: a symbolic link among the files that leads out of the directory is an error. If the directory is deleted, writes go on into a log without a name and are lost, as before. The next save fails and is reported
+
+## D053 The rule that chooses a change against lost rows
+- Date: 2026-12-24
+- Question: pruning removes the last link to rows that are nearly equal to many others, and no search finds them (`bench-results/ann/near-copies`). This entry fixes how a change is chosen, before any two candidates are compared. The outcome is added below
+- Candidates, each a diff there against 711660e, the simplest first:
+  1. `fill-prune`: a pruned list on layer 0 is filled up to its length with the nearest candidates that Algorithm 4 left out (keepPrunedConnections, faiss's `keep_max_size_level0`)
+  2. `fill-both`: so are all lists, also a new node's
+  3. `last`: a pruning keeps a link that is the last one to its node, in place of one to a node that others link to
+  4. `after`: at the end of a build or a repair, each node that is not reached gets a link from the nearest node found that has room, as NSG makes its graph connected (Fu et al., arXiv:1707.00143)
+  5. `detour`: a list gives up a link only if its node can still be reached from there, and otherwise the nearest node found that has room links to it
+- A candidate passes if all of this holds:
+  1. Of the rows with groups, at most 4 in 10,000 are lost after a build, and after 10 rounds that each delete a tenth and insert it again. Lost is what 20 searches with `ef` at the number of rows do not return, not what `Reachable` says. Without groups 2 in 10,000 are lost at 711660e
+  2. With a filter that takes one row of each group, over the limit of `SearchFiltered`, all of 1,000 searches for such a row return it. On the product titles, with a filter that takes a random fifth, at most 1 in 1,000 rows is missed
+  3. On the first 100,000 rows of sift (L2), glove and nytimes (InnerProduct), yandex and the titles (Cosine), recall@10 at `ef` 10 to 320 is nowhere more than 0.002 below 711660e's at the same number of distances, and not more than 0.001 below it in the mean over `ef`. Another seed of 711660e moves a point by up to 0.006
+  4. A build on one goroutine takes at most 1.05 times as long on sift, glove and yandex, and at most 1.25 times on the titles and the groups, by the median of builds in turns
+  5. An `Index` takes no more memory per row, a `Mutable` at most 4 bytes more. The file formats stay: 711660e opens the new files and the new code opens those of 711660e, with the same hits
+  6. A build on one goroutine gives the same bytes every time, and a repair the same for any number of workers. `hnsw/hash_test.go` passes as it is
+- Of those that pass, the one whose graphs equal 711660e's to the byte on the most sets where that loses no row; then the one that loses the fewest rows; then the shortest
