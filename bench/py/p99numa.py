@@ -182,8 +182,8 @@ def judge_point(tail, faults, on):
 
 def judge(rows, nodes, balancing):
     """The table of medians and the outcome, as text."""
-    on = nodes.isdigit() and int(nodes) > 1 and balancing.isdigit() and int(balancing) & 1 == 1
-    unknown = not (nodes.isdigit() and int(nodes) > 0 and balancing.isdigit())
+    unknown = not balancing.isdigit()
+    on = not unknown and int(balancing) & 1 == 1  # 2 alone is the balancing between fast and slow memory
     head = f"NUMA nodes {nodes}, kernel.numa_balancing {balancing}: the balancing is {'unknown' if unknown else 'on' if on else 'off'}"
     if not rows:
         return f"{head}\n\nOutcome: none, there is no pass"
@@ -211,9 +211,8 @@ def judge(rows, nodes, balancing):
     elif all(v == "missing" for _, v, _ in verdicts):
         end = "none, no point has a pass of both programs"
     elif not asked:
-        end = "p99 is level here, so this run says nothing on the cause"
-        if not on:
-            end += ". The balancing is off here, which a level p99 fits without showing the cause"
+        end = "p99 is level here, so this run says nothing on the cause. The balancing is "
+        end += "on, so its faults alone did not raise p99" if on else "off, which a level p99 fits without showing the cause"
     elif len(asked) > 1 or asked == {"open"}:
         end = "open"
     elif asked == {"shown"}:
