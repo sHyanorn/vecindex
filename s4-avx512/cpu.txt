@@ -1,0 +1,4 @@
+model name	: AMD EPYC 9655P 96-Core Processor
+fma
+avx2
+avx512f

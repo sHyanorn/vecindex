@@ -1,0 +1,28 @@
+2026-12-24T05:36:55Z
+0
+/sys/devices/system/node/node0
+numa_hit 86569122263
+numa_miss 0
+numa_foreign 0
+numa_interleave 1035
+numa_local 86562764808
+numa_other 0
+numa_pte_updates 0
+numa_huge_pte_updates 0
+numa_hint_faults 0
+numa_hint_faults_local 0
+numa_pages_migrated 0
+2026-12-24T08:36:14Z
+0
+/sys/devices/system/node/node0
+numa_hit 92084593868
+numa_miss 0
+numa_foreign 0
+numa_interleave 1035
+numa_local 92079587385
+numa_other 0
+numa_pte_updates 0
+numa_huge_pte_updates 0
+numa_hint_faults 0
+numa_hint_faults_local 0
+numa_pages_migrated 0
