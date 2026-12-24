@@ -7,4 +7,13 @@ What groups of nearly equal rows do to an index, and which change keeps their ro
 - A row is lost if none of 20 searches with `ef` at the number of rows returns it. A hit is right if it scores no lower than the tenth best row to the bit, so a near copy of a right row does not count.
 - The files named after a change, `*.diff`, are against 711660e.
 
+## Several goroutines
+
+D053's rule says nothing of builds on several goroutines, which most users run. These lines were fixed on 2026-12-24 after the first counts of `fill-prune` on the groups had been seen, and after tests of `detour` that build on 4 goroutines had passed, but before anything below was measured. They do not take part in the rule.
+
+- A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done.
+- A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups.
+
+## Commands
+
 `prepare.sh` builds the program with a version of the library, `run.sh` runs it, and `compare.py` compares recall at the same number of distances. `titles.py` names the files of the titles.

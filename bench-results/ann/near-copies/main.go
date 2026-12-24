@@ -429,8 +429,97 @@ func churn() {
 	s.print("Mutable, 10 rounds, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
 
-// timed prints the seconds that a build of the set takes on one goroutine; run.sh
-// lets the versions take turns.
+// writers inserts a set with groups into a Mutable from 4 goroutines while 2
+// search it, and counts when they are done.
+func writers() {
+	s := synthetic(300, 1e-3)
+	x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric}))
+	var done atomic.Bool
+	var searches atomic.Int64
+	var wg sync.WaitGroup
+	for w := range 2 {
+		wg.Go(func() {
+			for i := w; !done.Load(); i++ {
+				x.Search(s.q(i%s.nq()), k, 100, nil)
+				searches.Add(1)
+			}
+		})
+	}
+	parallel(s.n(), func(i int) { check(x.Insert(int32(i), s.row(i))) })
+	done.Store(true)
+	wg.Wait()
+	check(x.Check())
+	never, most := s.lost(x)
+	s.print("Mutable, 4 goroutines insert beside %d searches\t%d lost, by Unreachable %d, the most by one search %d", searches.Load(), never, x.Unreachable(), most)
+	miss, of, allow := s.filtered(x, 100)
+	s.print("Mutable, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
+}
+
+// lengths counts 20,000 rows of 64 values by inner product whose lengths span a
+// factor of 10, as ../copies does: short rows are far from every other then.
+func lengths() {
+	s := synthetic(1, 0)
+	s.name, s.metric = "rows of any length", hnsw.InnerProduct
+	r := rand.New(rand.NewSource(8))
+	for i := range s.n() {
+		a := float32(math.Exp(r.Float64()*2.3 - 1.15))
+		for j := range s.row(i) {
+			s.row(i)[j] *= a
+		}
+	}
+	x := s.build()
+	s.count(x)
+	s.recall(x, s.truth())
+}
+
+// hits returns the start of a SHA-256 of what searches of x return.
+func (s *set) hits(x index) string {
+	h := sha256.New()
+	for i := range s.nq() {
+		for _, hit := range x.Search(s.q(i), k, 100, nil) {
+			check(binary.Write(h, binary.LittleEndian, hit))
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)[:6])
+}
+
+// save writes an Index and a Mutable that was changed since to -dir, and open
+// opens those that another version wrote: both print what searches return.
+func save() {
+	s := synthetic(100, 1e-3)
+	x := s.build()
+	f := must(os.Create(filepath.Join(*dir, "index")))
+	must(x.WriteAligned(f))
+	check(f.Close())
+	s.print("wrote an Index\thits %s", s.hits(x))
+	y := must(hnsw.NewMutableFrom(x, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric}))
+	for i := 0; i < s.n(); i += 9 {
+		check(y.Delete(int32(i)))
+	}
+	for i := 0; i < s.n(); i += 18 {
+		check(y.Insert(int32(i), s.row(i)))
+	}
+	f = must(os.Create(filepath.Join(*dir, "mutable")))
+	must(y.WriteTo(f))
+	check(f.Close())
+	s.print("wrote a Mutable\t%d lost, hits %s", y.Unreachable(), s.hits(y))
+}
+
+func open() {
+	s := synthetic(100, 1e-3)
+	x := must(hnsw.View(must(os.ReadFile(filepath.Join(*dir, "index"))), s.rows, s.dim))
+	check(x.Check())
+	s.print("opened the Index\thits %s", s.hits(x))
+	y := must(hnsw.ReadMutable(must(os.Open(filepath.Join(*dir, "mutable"))), 4))
+	check(y.Check())
+	s.print("opened the Mutable\t%d lost, hits %s", y.Unreachable(), s.hits(y))
+	y.Repair()
+	check(y.Check())
+	s.print("called its Repair\t%d lost", y.Unreachable())
+}
+
+// timed prints the seconds that a build of the set takes; time.sh lets the
+// versions take turns.
 func timed() {
 	s := synthetic(1, 0)
 	if *dir != "" {
@@ -440,14 +529,14 @@ func timed() {
 		s = synthetic(300, 1e-3)
 	}
 	t := time.Now()
-	must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: 1, Metric: s.metric}))
+	must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: *workers, Metric: s.metric}))
 	s.print("build\t%.3f", time.Since(t).Seconds())
 }
 
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "lengths": lengths, "save": save, "open": open, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
