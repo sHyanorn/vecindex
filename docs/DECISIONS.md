@@ -380,6 +380,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: a process that writes from four goroutines is killed amid the writes and at each step of a save, first of the one that makes the store, sixteen times on one directory, and each time every confirmed write is there and the one under way whole or not at all; a bit changed at 200 places of each file; a last record cut at many lengths, with and without zeros for the rest; the log cut at the byte an error names; a missing log or save; the files of 29 moments of three stores with one beginning, laid over each other and one by one, which `Open` refuses or which give the documents of one moment; a later format; saves that fail at the log and at the rename; a full disk. Each protection was taken out once, and a test failed
 - Alternatives: the vectors in the log alone and the graph in a file of its own, which writes less but needs the rows of deleted nodes kept, a compaction and a second format of `hnsw`; a sync for several Puts of different goroutines; a save at each `Close`, which rewrites 100,000 documents for one; a random number in each log for the next one to name, which does not tell where that log ended
 - Limits: no test cuts the power. A last record with wrong bytes other than zeros at its end, as a power cut can leave it, is refused as damage. Files of two moments that fit give the documents of one of them, and that need not be the backup's
+- Amended 2026-12-24: a write that finds the disk full no longer ends the others (D050)
 
 ## D041 A store's searches wait only for a document that is taken out
 - Date: 2026-12-23
@@ -392,3 +393,15 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Rationale: in a trial on 100,000 rows with two goroutines searching, a lock that each new document took cost the searches 36% to 40% of their number. The inserts of a `Mutable` let them run
 - Tests: under the race detector, searches of all three kinds beside replacements, some with the vector the document has, and documents that come and go, while the labels wrap around
 - Limits: writes wait for a repair, 1.0 to 1.2 s at 100,000 documents once in 11,000 deletes. A slow search holds up a replacement, and that the searches behind it
+
+## D050 A write that finds the disk full is cut from the log, and the store goes on
+- Date: 2026-12-24
+- Problem: on a disk of 60 MB a save took the last space and the `Put` beside it failed. By D040 every write after it failed too, though the save had given 28 MB back, and `examples/service` exited at each write
+- Decision:
+  1. After `ENOSPC` or `EDQUOT`, or 39, 112 or 1295 on Windows, from the write or its sync, the log is cut to the end of the last confirmed write and synced. If both succeed, only this write is an error. All bytes up to there were synced without an error before, so a full disk can only have refused later ones
+  2. After any other error, and if the cut or its sync fails, the store takes no writes until the directory is opened again, as before. After an I/O error the kernel may have dropped pages, and it reports that once, so a later sync that succeeds says nothing. The confirmed writes end in a block that the failed one wrote again
+  3. `errors.Is` finds `syscall.ENOSPC` in the error if the store goes on, on each system, and does not if it has stopped. So a caller can tell the two apart. Both are an `*os.PathError` to `errors.As`, as before
+- What it changes: point 7 of D040. `examples/service` answers 507 to a write that finds the disk full, 500 after another error of the disk and 503 while it stops, and searches go on
+- Tests: writes of which nothing, half or all is in the log when the disk is full, each with the files opened as after a kill; an I/O error; a cut whose sync fails; `TestKill` with such a write at every 30th and with kills before the cut. Without the cut, its sync or point 3 a test fails. On a full tmpfs of 60 MB and a full ext4 of 40 MB the store went on after each save that failed, every confirmed document was there and none of 600 to 4,000 refused ones, after a copy of the files and after a `Close`. The service on a full tmpfs answered 4,620 writes with 507 and all searches, where it had exited three times in 4 s
+- Alternatives: cutting the log at the next write, which leaves the refused write to a kill; trying the write again, which a caller can do
+- Limits: if the store stops, the failed write can be there after the next `Open`. A cut can need space where a file system writes each changed block to a new place, and then the store stops. No test ran on one, against a quota, or on a full disk of Windows or macOS. The store frees no space: logs that failed saves have left can fill a disk for good
