@@ -1,0 +1,1 @@
+{"impl": "hnswlib", "version": "0.9.0", "m": 32, "ef_construction": 500, "rows": 1183514, "graph": "/root/s4/graphs/glove-100-angular/hnswlib-m32", "graph_sha256": "c53c9d65fe8baea707d1734db8a44a1c8c601ddbbc0f9c7c60cc9fe7f61dc890", "seconds": 2031.600833436998, "end": "2026-12-24T06:18:54Z"}

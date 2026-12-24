@@ -446,7 +446,13 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - Against hnswlib at recall 0.90 and 0.95: sift 1.01 and 1.06, glove void and 1.02, yandex 1.02 and 0.80, nytimes 1.61 and 1.06. The README's first number is 0.80 to 1.61
   - Departures: the deadline was set to 15 hours, since the machine would have ended before 16. The run took 7.93. On sift, BL was built with the `bench/` tree of 8fc2782, since 9abae61's knows no L2. The code that times a search is the same in both
   - Found beside the rules: p99 above hnswlib's on three sets, and a Python sentinel that marks fewer passes than the Go one (docs/BENCHMARKS.md, Slowest searches and How it ran)
-- Result, second machine: not there yet
+- Result, second machine, 2026-12-24, 05:36:56Z to 08:36:14Z, commit 8fc2782, EPYC 9655P with AVX-512 in EU-RO-1, 272 of 317 timed passes valid (`bench-results/ann/s4/avx512`, docs/BENCHMARKS.md, S4):
+  - Against hnswlib at recall 0.90 and 0.95: sift 1.17 and 1.14, glove 1.09 and 1.05. None is void: their ranges are 1.11, 1.15, 1.17 and 1.17 wide, and each has at least three valid passes on both sides
+  - Void: the ratio to v0.4.0 on glove at 0.90, whose range 0.92 to 1.16 is wider than a quarter. At 0.95 it is 0.99. No set and not the run: the highest median sentinel of a slot is 0.1% above the lowest in Go and 0.8% in Python, and every pass returned the IDs of its untimed pass
+  - Two machines rented before it failed the pilot and were given back by point 10, with QPS 13% to 15% apart where 10% is allowed
+  - `annbench report` again writes the outcome of D018's rule, which does not apply, as on the first machine. It names sift for a rerun because v0.4.0 does not run there
+  - Correction: hnswlib does not use AVX-512 wherever there is one. It takes it for the 128 values of sift, and for the 100 of glove it has AVX code only. The README says so
+  - The deadline was set to 6.5 hours. The run took 2.99
 
 ## D043 A test of what makes p99 high on the server
 - Date: 2026-12-24, before it runs. It adds nothing to D042's rules and figures
@@ -463,6 +469,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - With the balancing off, a level p99 fits the suspicion and does not show it. The test then says only whether p99 is level there. With it on, a level p99 says that the faults alone do not raise it
 - Seen before, on a virtual machine with one node and the balancing switched on, on made-up rows, medians of six passes: vecindex had 8,500 to 12,400 faults per second, hnswlib 16 to 46, and 6,400 to 10,200 beside a sleeping thread. p99 over p50 was level all the same, 1.65 and 1.60 at `ef` 40 and 1.31 and 1.27 at `ef` 200. So the faults come as suspected, and whether they make the gap is for the server to show
 - Limits: one machine. The faults are counted over the middle of a pass, from `/proc/PID/stat` twice a second, and hold those of any origin
+- Result, 2026-12-24, 08:36:14Z to 08:56:09Z, on S4's second machine (`bench-results/ann/p99/numa`): nothing is judged. The gap is 1.05 on sift and 1.06 on glove, medians of six passes, so neither point counts. The machine has one node and the balancing is off, so the level p99 fits the suspicion and does not show it. The cause of the first machine's p99 is still not found. The container forbade `set_mempolicy`, so vecindex ran with its rows mapped, at p99 over p50 of 1.40 and 1.42 where it had 1.40 and 1.43 on the heap
 
 ## D050 A write that finds the disk full is cut from the log, and the store goes on
 - Date: 2026-12-24

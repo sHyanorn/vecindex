@@ -1,0 +1,10 @@
+glove-100-angular	B2	16	10,20,40,80,120,200,400,600,800	-
+glove-100-angular	B2	32	10,20,40,80,120,200,400,600,800	-
+glove-100-angular	BL	16	10,20,40,80,120,200,400,600,800	-
+glove-100-angular	BL	32	10,20,40,80,120,200,400,600,800	-
+sift-128-euclidean	L2	16	10,20,40,80,120	-
+sift-128-euclidean	L2	32	10,20,40,80	-
+glove-100-angular	hnswlib	16	10,20,40,80,120,200,400,600,800	400,600
+glove-100-angular	hnswlib	32	10,20,40,80,120,200,400,600,800	120,400
+sift-128-euclidean	hnswlib	16	10,20,40,80,120,200	40,80
+sift-128-euclidean	hnswlib	32	10,20,40,80	20,40
