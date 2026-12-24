@@ -1,1 +1,2 @@
 1: five machines
+2: three machines, the last of eight, for a Zen 3

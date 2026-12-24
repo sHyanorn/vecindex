@@ -1,0 +1,62 @@
+launch 1, layout 12714
+search-ip	5	control 0.995 (0.99 to 1.01)	before 1.032 (1.01 to 1.05)	mend 1.030 (1.01 to 1.05)
+search-ip	5	the hits of all 4 are the same, 5834a7d5
+search-ip	320	control 0.993 (0.95 to 1.03)	before 1.475 (1.40 to 1.53)	mend 1.467 (1.42 to 1.54)
+search-ip	320	the hits of all 4 are the same, 1b31d05b
+search-l2	5	control 0.999 (0.99 to 1.02)	before 1.038 (1.01 to 1.05)	mend 1.030 (1.00 to 1.04)
+search-l2	5	the hits of all 4 are the same, c1ab2365
+search-l2	320	control 0.992 (0.86 to 1.05)	before 1.545 (1.44 to 1.62)	mend 1.544 (1.42 to 1.61)
+search-l2	320	the hits of all 4 are the same, 36a5aa2a
+mutable-5000-rows-slots-of	4	control 0.999 (0.94 to 1.08)	before 1.031 (0.92 to 1.05)	mend 1.020 (0.96 to 1.07)
+mutable-5000-rows-slots-of	4	the hits of all 4 are the same, 906ec361
+mutable-5000-rows-slots-of	100	control 1.008 (0.99 to 1.03)	before 1.027 (1.02 to 1.04)	mend 1.027 (1.02 to 1.05)
+mutable-5000-rows-slots-of	100	the hits of all 4 are the same, 906ec361
+mutable-5000-rows-slots-of	320	control 1.002 (0.99 to 1.02)	before 1.029 (0.96 to 1.04)	mend 1.028 (1.01 to 1.04)
+mutable-5000-rows-slots-of	320	the hits of all 4 are the same, 906ec361
+mutable-20000-rows-slots-of	16	control 1.017 (0.82 to 1.13)	before 1.094 (0.99 to 1.19)	mend 1.080 (0.95 to 1.34)
+mutable-20000-rows-slots-of	16	the hits of all 4 are the same, 604f4b42
+mutable-20000-rows-slots-of	320	control 1.012 (0.90 to 1.14)	before 1.247 (1.02 to 1.48)	mend 1.067 (0.95 to 1.26)
+mutable-20000-rows-slots-of	320	the hits of all 4 are the same, 604f4b42
+rows-in-order-ip-200	5	control 0.988 (0.97 to 1.13)	before 0.997 (0.99 to 1.00)	mend 0.995 (0.97 to 1.00)
+rows-in-order-ip-768	5	control 1.030 (1.02 to 1.05)	before 1.164 (1.15 to 1.18)	mend 1.160 (1.14 to 1.27)
+rows-random-l2-128	100	control 1.001 (0.92 to 1.06)	before 1.205 (1.06 to 1.23)	mend 1.195 (1.13 to 1.31)
+rows-random-ip-200	100	control 0.996 (0.94 to 1.04)	before 1.089 (0.99 to 1.12)	mend 1.068 (1.03 to 1.13)
+rows-in-order-ip-200	100	control 0.971 (0.77 to 1.03)	before 0.951 (0.90 to 1.12)	mend 0.985 (0.87 to 1.02)
+rows-random-ip-768	100	control 0.999 (0.97 to 1.06)	before 1.042 (1.00 to 1.11)	mend 1.042 (0.89 to 1.12)
+rows-in-order-ip-768	100	control 1.059 (1.00 to 1.17)	before 1.363 (1.22 to 1.42)	mend 1.345 (1.21 to 1.49)
+rows-random-l2-128	320	control 1.002 (0.96 to 1.08)	before 1.896 (1.57 to 2.01)	mend 1.897 (1.75 to 1.97)
+rows-random-ip-200	320	control 0.987 (0.96 to 1.07)	before 1.527 (1.37 to 1.56)	mend 1.534 (1.44 to 1.57)
+rows-in-order-ip-200	320	control 0.982 (0.90 to 1.02)	before 0.915 (0.84 to 0.95)	mend 0.969 (0.92 to 1.01)
+rows-random-ip-768	320	control 0.997 (0.97 to 1.06)	before 1.722 (1.62 to 1.79)	mend 1.741 (1.62 to 1.78)
+rows-in-order-ip-768	320	control 1.055 (1.00 to 1.14)	before 0.924 (0.86 to 0.99)	mend 1.283 (1.18 to 1.38)
+launch 2, layout 12715
+search-ip	5	control 1.010 (1.00 to 1.04)	before 1.037 (1.03 to 1.04)	mend 1.036 (1.02 to 1.05)
+search-ip	5	the hits of all 4 are the same, 5834a7d5
+search-ip	320	control 0.991 (0.97 to 1.00)	before 1.415 (1.39 to 1.51)	mend 1.417 (1.37 to 1.49)
+search-ip	320	the hits of all 4 are the same, 1b31d05b
+search-l2	5	control 1.006 (1.00 to 1.02)	before 1.039 (1.03 to 1.05)	mend 1.033 (1.03 to 1.04)
+search-l2	5	the hits of all 4 are the same, c1ab2365
+search-l2	320	control 0.999 (0.97 to 1.03)	before 1.520 (1.46 to 1.54)	mend 1.506 (1.47 to 1.61)
+search-l2	320	the hits of all 4 are the same, 36a5aa2a
+mutable-5000-rows-slots-of	4	control 1.006 (0.99 to 1.02)	before 1.023 (1.02 to 1.03)	mend 1.027 (0.99 to 1.06)
+mutable-5000-rows-slots-of	4	the hits of all 4 are the same, 906ec361
+mutable-5000-rows-slots-of	100	control 1.003 (0.99 to 1.01)	before 1.007 (1.00 to 1.01)	mend 1.025 (0.94 to 1.06)
+mutable-5000-rows-slots-of	100	the hits of all 4 are the same, 906ec361
+mutable-5000-rows-slots-of	320	control 1.002 (1.00 to 1.01)	before 1.013 (1.01 to 1.02)	mend 1.026 (1.00 to 1.03)
+mutable-5000-rows-slots-of	320	the hits of all 4 are the same, 906ec361
+mutable-20000-rows-slots-of	16	control 1.000 (0.95 to 1.02)	before 1.041 (1.03 to 1.06)	mend 1.023 (0.94 to 1.05)
+mutable-20000-rows-slots-of	16	the hits of all 4 are the same, 604f4b42
+mutable-20000-rows-slots-of	320	control 0.983 (0.90 to 1.01)	before 1.058 (0.96 to 1.07)	mend 1.012 (0.94 to 1.03)
+mutable-20000-rows-slots-of	320	the hits of all 4 are the same, 604f4b42
+rows-in-order-ip-200	5	control 1.012 (0.96 to 1.02)	before 0.974 (0.96 to 0.98)	mend 0.969 (0.96 to 1.10)
+rows-in-order-ip-768	5	control 1.022 (1.01 to 1.13)	before 1.140 (1.11 to 1.17)	mend 1.076 (1.06 to 1.15)
+rows-random-l2-128	100	control 1.006 (0.99 to 1.03)	before 1.221 (1.17 to 1.25)	mend 1.215 (1.19 to 1.24)
+rows-random-ip-200	100	control 0.995 (0.98 to 1.01)	before 1.098 (1.08 to 1.12)	mend 1.098 (1.08 to 1.13)
+rows-in-order-ip-200	100	control 0.970 (0.94 to 1.00)	before 0.937 (0.92 to 0.95)	mend 0.956 (0.92 to 0.98)
+rows-random-ip-768	100	control 1.008 (0.99 to 1.03)	before 1.051 (1.00 to 1.07)	mend 1.056 (1.05 to 1.07)
+rows-in-order-ip-768	100	control 1.117 (1.04 to 1.25)	before 1.379 (1.32 to 1.47)	mend 1.301 (1.22 to 1.44)
+rows-random-l2-128	320	control 1.004 (0.97 to 1.03)	before 1.888 (1.81 to 1.95)	mend 1.896 (1.84 to 1.99)
+rows-random-ip-200	320	control 0.993 (0.98 to 1.02)	before 1.548 (1.53 to 1.57)	mend 1.553 (1.50 to 1.58)
+rows-in-order-ip-200	320	control 0.970 (0.95 to 0.99)	before 0.915 (0.90 to 0.94)	mend 0.949 (0.93 to 0.98)
+rows-random-ip-768	320	control 1.001 (0.99 to 1.02)	before 1.662 (1.64 to 1.71)	mend 1.670 (1.64 to 1.74)
+rows-in-order-ip-768	320	control 1.069 (1.02 to 1.18)	before 0.880 (0.84 to 0.95)	mend 1.379 (1.21 to 1.48)
