@@ -7,7 +7,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 old=fb9911d55fff9cec095dc2b084c0cb1449f5b291 new=258e94eef359b4f93d6ef9cf29726cba9686bc70
 mkdir -p "$1"
 work=$(cd "$1" && pwd)
-cp -r "$here/duel" "$here/four" "$work"
+cp -r "$here/duel" "$here/four" "$here/far" "$work"
 cp "$root/go.sum" "$work"
 sed 's#^module .*#module amd#' "$root/go.mod" >"$work/go.mod"
 copy() { # NAME COMMIT
