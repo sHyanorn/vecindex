@@ -2,10 +2,15 @@
 //
 //	duel graph DIR KIND MB   builds the graph of a set with v0.11.0 into DIR
 //	duel run DIR LAUNCH ROUNDS RAW   runs all cases, appends every pass to RAW
+//
+// It holds the first of $VERSIONS against the others, by default those of
+// PLAN.md. $CASES is a regular expression for the cases to run, each written
+// as its name, a space and its size.
 package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/binary"
 	"fmt"
 	"hash/crc32"
@@ -15,10 +20,12 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -50,8 +57,13 @@ func (c *check) add(id int32, score float64) {
 
 var (
 	variants = map[string]variant{}
-	names    = []string{"control", "avx512", "prefetch", "both"}
+	versions = strings.Fields(cmp.Or(os.Getenv("VERSIONS"), "v0110 control avx512 prefetch both"))
+	base     = versions[0]
+	names    = versions[1:]
+	cases    = regexp.MustCompile(os.Getenv("CASES"))
 )
+
+func wanted(name string, size int) bool { return cases.MatchString(fmt.Sprint(name, " ", size)) }
 
 const (
 	mb      = 1e6
@@ -150,7 +162,7 @@ func main() {
 		f, err := os.Create(path + ".tmp")
 		must(err)
 		start := time.Now()
-		must(variants["v0110"].build(rows, dim, l2, runtime.NumCPU(), f))
+		must(variants[base].build(rows, dim, l2, runtime.NumCPU(), f))
 		must(f.Close())
 		must(os.Rename(path+".tmp", path))
 		fmt.Printf("graph\t%s\t%d MB\t%d rows\t%.0f s\n", kind(l2), size, len(rows)/dim, time.Since(start).Seconds())
@@ -177,6 +189,9 @@ type bench struct {
 // duel runs the rounds of one case: pass(name) runs the work of one pass with
 // the variant's code. After one untimed round come the timed ones.
 func (b *bench) duel(name string, size, rounds int, pass func(variant string)) {
+	if !wanted(name, size) {
+		return
+	}
 	runtime.GC()
 	timed := func(v string) float64 {
 		start := time.Now()
@@ -185,7 +200,7 @@ func (b *bench) duel(name string, size, rounds int, pass func(variant string)) {
 	}
 	ratios := map[string][]float64{}
 	for r := -1; r < rounds; r++ {
-		first := timed("v0110")
+		first := timed(base)
 		before := first
 		for i := range names {
 			v := names[i]
@@ -193,7 +208,7 @@ func (b *bench) duel(name string, size, rounds int, pass func(variant string)) {
 				v = names[len(names)-1-i]
 			}
 			t := timed(v)
-			after := timed("v0110")
+			after := timed(base)
 			if r >= 0 {
 				ratios[v] = append(ratios[v], (before+after)/2/t)
 				fmt.Fprintf(b.raw, "%s\t%d\t%s\t%d\t%s\t%.0f\t%.0f\t%.0f\n", name, size, b.launch, r, v, before, t, after)
@@ -215,7 +230,7 @@ func median(s []float64) float64 {
 	return (s[(n-1)/2] + s[n/2]) / 2
 }
 
-// reps returns how often to run f, which v0.11.0's code runs in, for a pass
+// reps returns how often to run f, which the base's code runs in, for a pass
 // of 30 ms.
 func reps(f func()) int {
 	n := 1
@@ -266,14 +281,17 @@ func (b *bench) searches(name string, size int, s map[string]search, qs []float3
 // same checks that all variants returned the same hits.
 func same(name string, size int, sums map[string]uint32) {
 	for v, sum := range sums {
-		if sum != sums["v0110"] {
-			log.Fatalf("DIFFERENT HITS: %s %d: %s %08x, v0110 %08x", name, size, v, sum, sums["v0110"])
+		if sum != sums[base] {
+			log.Fatalf("DIFFERENT HITS: %s %d: %s %08x, %s %08x", name, size, v, sum, base, sums[base])
 		}
 	}
-	fmt.Printf("%s\t%d\tthe hits of all %d are the same, %08x\n", name, size, len(sums), sums["v0110"])
+	fmt.Printf("%s\t%d\tthe hits of all %d are the same, %08x\n", name, size, len(sums), sums[base])
 }
 
 func (b *bench) graph(dir string, l2 bool, size int) {
+	if !wanted("search-"+kind(l2), size) {
+		return
+	}
 	file, err := os.ReadFile(graphPath(dir, l2, size))
 	if err != nil {
 		fmt.Printf("search-%s\t%d\tno graph\n", kind(l2), size)
@@ -313,6 +331,10 @@ func (b *bench) mutable() {
 		{5000, 5000}, {5000, rowCount(sizes[1], dim)}, {5000, rowCount(sizes[2], dim)},
 		{20000, 20000}, {20000, rowCount(sizes[2], dim)},
 	} {
+		name, size := fmt.Sprintf("mutable-%d-rows-slots-of", c.live), c.slots*dim*4/mb
+		if !wanted(name, size) {
+			continue
+		}
 		rows := rowsOf(c.live, dim, false, 0)
 		qs := rowsOf(queries, dim, false, 1)
 		s := map[string]search{}
@@ -321,12 +343,15 @@ func (b *bench) mutable() {
 			s[v], err = code.mutable(rows, dim, c.slots, false)
 			must(err)
 		}
-		b.searches(fmt.Sprintf("mutable-%d-rows-slots-of", c.live), c.slots*dim*4/mb, s, qs, dim)
+		b.searches(name, size, s, qs, dim)
 	}
 }
 
 func (b *bench) builds() {
 	for _, l2 := range []bool{false, true} {
+		if !wanted("build-"+kind(l2), 5) {
+			continue
+		}
 		dim := dimOf(l2)
 		rows := rowsOf(rowCount(5, dim), dim, l2, 0)
 		sums := map[string]uint32{}
@@ -375,7 +400,7 @@ func (b *bench) kernels() {
 				}
 				sink += out[0]
 			}
-			base := of("v0110")
+			base := of(base)
 			n := reps(func() { step(base) })
 			b.duel(fmt.Sprintf("rows-random-%s-%d", kind(c.l2), c.dim), size, b.rounds, func(v string) {
 				f := of(v)
@@ -409,7 +434,7 @@ func (b *bench) kernels() {
 				}
 				return variants[v].dot
 			}
-			base := of("v0110")
+			base := of(base)
 			n := reps(func() { sink += base(p, q) })
 			b.duel(fmt.Sprintf("pair-%s-%d", kind(l2), dim), 0, b.rounds, func(v string) {
 				f := of(v)
@@ -440,7 +465,7 @@ func (b *bench) kernels() {
 				isink += f(codes[ids[at]:][:dim], q)
 				at = (at + 1) & (len(ids) - 1)
 			}
-			base := variants["v0110"].dotInt8
+			base := variants[base].dotInt8
 			n := reps(func() { step(base) })
 			b.duel(fmt.Sprintf("DotInt8-%d", dim), size, b.rounds, func(v string) {
 				f := variants[v].dotInt8

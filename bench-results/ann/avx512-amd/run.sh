@@ -1,9 +1,12 @@
 #!/bin/bash
-# run.sh OUT: everything that one machine measures (PLAN.md), into OUT.
+# run.sh OUT [NAME=COMMIT...]: everything that one machine measures (PLAN.md),
+# into OUT. With versions named, the first is held against the others, without
+# four. CASES is a regular expression for the cases to run (duel/main.go).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
+shift
 work=$(mktemp -d)
 {
 	date -u
@@ -14,13 +17,17 @@ work=$(mktemp -d)
 	go version
 	echo "huge pages: $(cat /sys/kernel/mm/transparent_hugepage/enabled)"
 } | tee "$out/machine.txt"
-"$here/setup.sh" "$work"
+"$here/setup.sh" "$work" "$@"
 cd "$work"
-go build -o four.bin ./four
-for off in none avx512f avx2; do
-	echo "GODEBUG=cpu.$off=off"
-	GODEBUG=$([ $off = none ] || echo cpu.$off=off) ./four.bin "${FOUR:-60s}"
-done 2>&1 | tee "$out/four.txt"
+if [ $# -gt 0 ]; then
+	export VERSIONS="${*%%=*}"
+else
+	go build -o four.bin ./four
+	for off in none avx512f avx2; do
+		echo "GODEBUG=cpu.$off=off"
+		GODEBUG=$([ $off = none ] || echo cpu.$off=off) ./four.bin "${FOUR:-60s}"
+	done 2>&1 | tee "$out/four.txt"
+fi
 seed=$(($(date +%s) % 100000))
 for launch in 1 2; do # the same code with its functions in another order
 	go build -ldflags=-randlayout=$((seed + launch)) -o "duel$launch" ./duel
@@ -28,6 +35,7 @@ done
 mkdir graphs
 for kind in ip l2; do
 	for size in 5 100 320; do
+		[[ "search-$kind $size" =~ ${CASES:-} ]] || continue
 		timeout 600 ./duel1 graph graphs $kind $size || echo "graph	$kind	$size MB	not within ten minutes"
 	done
 done | tee "$out/graphs.txt"
