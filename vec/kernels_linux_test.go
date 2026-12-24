@@ -1,6 +1,8 @@
 package vec
 
 import (
+	"math"
+	"strconv"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -75,6 +77,51 @@ func TestRowKernelsStayInside(t *testing.T) {
 					if want := float32(n * (k % 3) * (k % 3)); s != want {
 						t.Fatalf("%s by L2, %d ids of rows of %d values: sum %d is %v, want %v", name, count, n, k, s, want)
 					}
+				}
+			}
+		}
+	}
+}
+
+// A row's offset needs more than 32 bits once the data passes 4 GB, and more
+// than 31 from 2 GB on. The data is a mapping of 5 GB of which only the pages
+// of a few rows are written, so it takes no memory. A kernel that cuts the
+// offset reads another place, whose values are 0.
+func TestRowsBeyond4GB(t *testing.T) {
+	const n = 200
+	size := int64(5 << 30)
+	if strconv.IntSize == 32 {
+		t.Skip("NOT TESTED HERE: rows beyond 4 GB, which a program of 32 bits cannot hold")
+	}
+	m, err := syscall.Mmap(-1, 0, int(size), syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_ANON|syscall.MAP_PRIVATE|syscall.MAP_NORESERVE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Munmap(m) })
+	data := unsafe.Slice((*float32)(unsafe.Pointer(&m[0])), size/4)
+	const row = 4 * n
+	last := int32(size/row - 1)
+	ids := []int32{1, last, 1<<31/row + 1, 1<<31/row - 1, 1<<32/row + 1, 1<<32/row - 1, last - 7} // out of order
+	q := make([]float32, n)
+	for i := range q {
+		q[i] = 1
+	}
+	for k, id := range ids {
+		for i := range n {
+			data[int(id)*n+i] = float32(k + 2)
+		}
+	}
+	for l2, impls := range map[bool]map[string]rowsFunc{false: rowImplementations(), true: l2RowImplementations()} {
+		for name, rows := range impls {
+			out := make([]float32, len(ids))
+			rows(q, data, ids, out)
+			for k, got := range out {
+				want := float32(n * (k + 2))
+				if l2 {
+					want = float32(n * (k + 1) * (k + 1))
+				}
+				if math.Float32bits(got) != math.Float32bits(want) {
+					t.Errorf("%s, L2 %v: row %d, %.2f GB into the data: %v, want %v", name, l2, ids[k], float64(ids[k])*row/(1<<30), got, want)
 				}
 			}
 		}
