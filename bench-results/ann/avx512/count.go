@@ -4,4 +4,4 @@ package main
 
 import "x/lib/hnsw"
 
-func init() { distances = func() int { return hnsw.Distances } }
+func init() { distances, counting = func() int { return int(hnsw.Distances.Load()) }, true }

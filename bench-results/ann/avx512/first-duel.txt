@@ -1,0 +1,21 @@
+The first comparison at yandex, M 32, recall 0.95, 2026-12-24 06:13 UTC, before any change to vec: eight
+rounds in alternating order on one CPU, after one untimed pass each. h32 is hnswlib v0.9.0 (d9b3608)
+compiled with g++ -O3 -march=haswell, v32 is vecindex fb9911d (v0.11.0) with AVX2; the number after the
+stroke is ef. Each over its own graph of S4's build, rows on the heap, two runs of the 1,000 queries per
+pass. "us" is the median time per query with its lowest and highest pass, "speed" the median ratio of the
+rounds with the lowest and highest.
+
+It ran with earlier forms of duel.py, main.go and hnswlib/main.cpp, which took the command
+
+  duel.py 1 8 "h32/80=hl-avx2 yandex-200-cosine hnswlib-m32 cosine 0;;80 2" \
+              "v32/80=vi-main yandex-200-cosine vecindex-m32 cosine heap;;80 2" \
+              "v32/84=...;;84 2" "v32/120=...;;120 2" "h32/78=...;;78 2"
+
+and printed this summary only. The times of the single passes were not kept. runs.txt has the same points
+again, against v0.11.0 and later commits, and passes.tsv every pass of that.
+
+h32/80                             recall 0.95170 us   384.12 (363.99-458.83)  speed/h32/80 1.000 (1.000-1.000)
+v32/80                             recall 0.94830 us   358.95 (341.17-411.98)  speed/h32/80 1.070 (1.007-1.290)
+v32/84                             recall 0.95000 us   364.76 (356.61-404.20)  speed/h32/80 1.052 (0.925-1.267)
+v32/120                            recall 0.96630 us   495.73 (470.98-581.43)  speed/h32/80 0.768 (0.673-0.974)
+h32/78                             recall 0.94970 us   378.40 (365.75-429.62)  speed/h32/80 1.014 (0.871-1.241)
