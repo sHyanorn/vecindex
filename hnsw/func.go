@@ -2,6 +2,7 @@ package hnsw
 
 import (
 	"math"
+	"slices"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -127,42 +128,8 @@ func (x *Index) StronglyConnected() bool {
 	if x.n == 0 {
 		return true
 	}
-	for _, ok := range x.reach(0) {
-		if !ok {
-			return false
-		}
-	}
-	// The links reversed, as offsets into one array of sources.
-	start := make([]int, x.n+1)
-	for i := range int32(x.n) {
-		l := x.list(i, 0)
-		for _, j := range l[1 : 1+l[0]] {
-			start[j+1]++
-		}
-	}
-	for i := range x.n {
-		start[i+1] += start[i]
-	}
-	from := make([]int32, start[x.n])
-	fill := append([]int(nil), start[:x.n]...)
-	for i := range int32(x.n) {
-		l := x.list(i, 0)
-		for _, j := range l[1 : 1+l[0]] {
-			from[fill[j]] = i
-			fill[j]++
-		}
-	}
-	seen := make([]bool, x.n)
-	seen[x.entry] = true
-	queue := []int32{x.entry}
-	for h := 0; h < len(queue); h++ {
-		j := queue[h]
-		for _, i := range from[start[j]:start[j+1]] {
-			if !seen[i] {
-				seen[i] = true
-				queue = append(queue, i)
-			}
-		}
-	}
-	return len(queue) == x.n
+	from, to := make([]bool, x.n), make([]bool, x.n)
+	walk(from, x.entry, x.links)
+	walk(to, x.entry, x.sources())
+	return !slices.Contains(from, false) && !slices.Contains(to, false)
 }

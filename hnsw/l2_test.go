@@ -305,16 +305,58 @@ func l2HashRows() []float32 {
 	return all
 }
 
-// TestL2Hashes pins an L2 graph as TestFirstVersionHashes pins the
+// l2Hashes are the SHA-256 values that TestL2Hashes pins.
+type l2Hashes struct {
+	mutable, aligned                     string // Mutable.WriteTo's file and WriteAligned's
+	ef10, ef50, ef100, ef400, odd, by100 string // the hits in the six settings
+}
+
+// TestL2Hashes pins two L2 graphs as TestFirstVersionHashes pins the
 // inner-product graph: l2HashRows built with M 16, efConstruction 200,
 // seed 1 and one goroutine, and searched with its 100 queries in that
 // test's six settings. Build's graph and a Mutable's that takes the rows
 // one at a time in order give the same hashes: of the input, of
 // WriteAligned's file, vecindex-hnsw-4, and of the hits; the Mutable's own
-// file, vecindex-mutable-2, is pinned too. The values were taken with the
-// code that added L2 (D029) and hold with vec.L2Sq32 in AVX2 assembly and in
-// Go and on arm64; they are never updated to let a change pass.
+// file, vecindex-mutable-2, is pinned too. All values hold with vec.L2Sq32 in
+// AVX-512 and AVX2 assembly and in Go and on arm64; they are never updated to
+// let a change pass.
+//
+// "up to v0.12.0" are the values of the code that added L2 (D029). That graph
+// loses 44 of the 5,000 rows, and later versions do not build it any more
+// (D054): the mutation lossy does, so that its hashes go on pinning the
+// distances, the files and the search. "now" is the graph that users get.
 func TestL2Hashes(t *testing.T) {
+	for name, c := range map[string]struct {
+		mut  mutation
+		lost int
+		want l2Hashes
+	}{
+		"up to v0.12.0": {mutation{lossy: true}, 44, l2Hashes{
+			mutable: "3640f804304f4e0f56c4f8e49965659612e8ca3610e0c9b4144979aecaf4fd28",
+			aligned: "74ed6708d91b50cf5eaa50610048bfa7092babc0ee060e1f755e2539707a0d35",
+			ef10:    "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d",
+			ef50:    "7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d",
+			ef100:   "009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b",
+			ef400:   "fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2",
+			odd:     "f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14",
+			by100:   "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88",
+		}},
+		"now": {mutation{}, 0, l2Hashes{
+			mutable: "a64aff82db78d0bed912d488705fd7072d7f8e52382ecff8729706a86d28b7af",
+			aligned: "f106742e71542f7b5eb2312c447742d8196799dda261f8f18fc47f73ced2d69b",
+			ef10:    "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d",
+			ef50:    "2e813f53ff50f4a0c9285bc003bb9d98aecb8fc960937065db8eb1cc4decaadd",
+			ef100:   "c1f69820bf0593baaab8d06a7d5f0428cb85f745443d869eee29da8b9ca76690",
+			ef400:   "803f5478aa9a200729125fdc5d86eb2ed349ac0d70d2a536bb2fad18995b12f4",
+			odd:     "b1385a2b0e29d1d4edc40c07df60e5410a9a8b6128986ff0e6b579b18b3787d1",
+			by100:   "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88",
+		}},
+	} {
+		t.Run(name, func(t *testing.T) { checkL2Hashes(t, c.mut, c.lost, c.want) })
+	}
+}
+
+func checkL2Hashes(t *testing.T, mut mutation, lost int, want l2Hashes) {
 	all := l2HashRows()
 	var raw []byte
 	for _, v := range all {
@@ -325,21 +367,25 @@ func TestL2Hashes(t *testing.T) {
 	}
 	data, queries := all[:hashRows*hashDim], all[hashRows*hashDim:]
 	cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1, Metric: L2}
-	built, err := Build(data, hashDim, cfg)
+	built, err := build(data, hashDim, cfg, mut)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := hashRows - reachable(built); got != lost {
+		t.Errorf("%d rows are lost, want %d", got, lost)
 	}
 	m, err := NewMutable(hashDim, hashRows, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.x.mut = mut
 	for i := range hashRows {
 		if err := m.Insert(int32(i), data[i*hashDim:(i+1)*hashDim]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, want := sha256Hex(saveMutable(t, m)), "3640f804304f4e0f56c4f8e49965659612e8ca3610e0c9b4144979aecaf4fd28"; got != want {
-		t.Errorf("Mutable.WriteTo: sha256 %s, want %s", got, want)
+	if got := sha256Hex(saveMutable(t, m)); got != want.mutable {
+		t.Errorf("Mutable.WriteTo: sha256 %s, want %s", got, want.mutable)
 	}
 	for name, c := range map[string]struct {
 		writeAligned func(io.Writer) (int64, error)
@@ -352,8 +398,8 @@ func TestL2Hashes(t *testing.T) {
 		if _, err := c.writeAligned(&file); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := sha256Hex(file.Bytes()), "74ed6708d91b50cf5eaa50610048bfa7092babc0ee060e1f755e2539707a0d35"; got != want {
-			t.Errorf("%s: WriteAligned: sha256 %s, want %s", name, got, want)
+		if got := sha256Hex(file.Bytes()); got != want.aligned {
+			t.Errorf("%s: WriteAligned: sha256 %s, want %s", name, got, want.aligned)
 		}
 		for _, s := range []struct {
 			name string
@@ -361,12 +407,12 @@ func TestL2Hashes(t *testing.T) {
 			skip func(int32) bool
 			want string
 		}{
-			{"ef 10", 10, nil, "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d"},
-			{"ef 50", 50, nil, "7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d"},
-			{"ef 100", 100, nil, "009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b"},
-			{"ef 400", 400, nil, "fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2"},
-			{"ef 100, odd IDs skipped", 100, oddIDs, "f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14"},
-			{"ef 10, IDs divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88"},
+			{"ef 10", 10, nil, want.ef10},
+			{"ef 50", 50, nil, want.ef50},
+			{"ef 100", 100, nil, want.ef100},
+			{"ef 400", 400, nil, want.ef400},
+			{"ef 100, odd IDs skipped", 100, oddIDs, want.odd},
+			{"ef 10, IDs divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, want.by100},
 		} {
 			var b []byte
 			for i := range hashQueries {

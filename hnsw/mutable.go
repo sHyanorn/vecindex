@@ -242,7 +242,9 @@ func (m *Mutable) SetRepairShare(share float64) {
 // Searches and the methods that read labels and rows run while Insert
 // takes the slot and links the row: they find the label once its row is
 // copied, and may or may not reach its node through the graph until Insert
-// returns, each list as it was before or after the insert changed it. The
+// returns, each list as it was before or after the insert changed it. An insert
+// takes no other row out of reach (D054), but a search beside it can miss one
+// whose links it moves from a list not read yet to one read before. The
 // first row and a row whose level is above the graph's top level become
 // the entry point, and searches wait while Insert links them. A save,
 // Check and Unreachable wait for the whole insert.
@@ -416,11 +418,12 @@ func (m *Mutable) Delete(label int32) error {
 	return nil
 }
 
-// Repair removes the deleted nodes from the graph now (D021). In an index
-// that v0.9.0 or earlier built, where equal rows link to each other and can
-// hide others, it instead inserts every row into a new graph (D036): searches
-// run on the old one meanwhile, writes wait, and it takes the memory of the
-// index a second time.
+// Repair removes the deleted nodes from the graph now (D021), and links the
+// rows that an index of v0.12.0 or earlier has lost, also where none is deleted
+// (D054). In an index that v0.9.0 or earlier built, where equal rows link to
+// each other and can hide others, it instead inserts every row into a new graph
+// (D036): searches run on the old one meanwhile, writes wait, and it takes the
+// memory of the index a second time.
 func (m *Mutable) Repair() {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
@@ -471,16 +474,16 @@ func (m *Mutable) tangled() bool {
 // graph as it stands and written into a copy of the link arrays, so the
 // result does not depend on the workers. The deleted nodes' lists are
 // cleared and their slots freed in copies too, and a deleted entry point
-// gives way to the lowest live slot of the highest level. The caller holds
+// gives way to the lowest live slot of the highest level. Then join links the
+// nodes that this, or an earlier version, has cut off. The caller holds
 // wmu, so the graph does not change meanwhile, and searches and saves run
 // on it; repair takes mu only to swap the copies in, so a search or a save
 // sees the graph before the repair or after it, never a mix of the two.
 func (m *Mutable) repair() {
-	if m.ndel == 0 {
-		return
-	}
 	x := m.x
-	g := &Index{m: x.m, m0: x.m0, upperOff: x.upperOff, links0: slices.Clone(x.links0), upper: slices.Clone(x.upper)}
+	g := &Index{dim: x.dim, n: x.n, data: x.data, m: x.m, m0: x.m0, efc: x.efc, levels: x.levels, upperOff: x.upperOff,
+		links0: slices.Clone(x.links0), upper: slices.Clone(x.upper), metric: x.metric, inv: x.inv, mut: x.mut}
+	g.chained.Store(x.chained.Load())
 	var wg sync.WaitGroup
 	for w := range m.workers {
 		wg.Go(func() {
@@ -571,6 +574,9 @@ func (m *Mutable) repair() {
 			}
 		}
 		g.top = max(g.top, 0)
+	}
+	if len(m.slot) > 0 && !x.mut.lossy {
+		g.join(m.s, func(i int32) bool { return int(i) < m.used() && !freed[i] })
 	}
 	deleted := make([]bool, x.n)
 	if m.beforeWrite != nil {
@@ -685,8 +691,9 @@ func (m *Mutable) Metric() Metric {
 
 // Unreachable returns the number of live labels that no search through the
 // graph can return, whatever the query and ef: those Index.Reachable would
-// not mark. SearchFiltered finds them while it scores its labels one by one.
-// It waits for an insert.
+// not mark. There are none but in an index that v0.12.0 or earlier built, until
+// a repair links them. SearchFiltered finds them while it scores its labels one
+// by one. It waits for an insert.
 func (m *Mutable) Unreachable() int {
 	m.lmu.RLock()
 	defer m.lmu.RUnlock()

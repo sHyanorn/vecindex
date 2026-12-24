@@ -170,10 +170,6 @@ const (
 	// The recall floor of checks, set from measurements on these datasets
 	// with margin: loose 1.000 at ef=40, tight 0.968 at ef=10.
 	minRecall = 0.95
-	// Pruning can remove every link to a node, so a few nodes may be
-	// unreachable (also in hnswlib and faiss); measured: 3 of 3,000 on
-	// tight, 0 to 16 of 10,000 on loose.
-	minReachable = 0.995
 )
 
 // checks are the properties every build must have; each returns an error
@@ -184,7 +180,7 @@ func checks(tightIx, looseIx *Index) []error {
 		if err := ix.Check(); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 		}
-		if n := reachable(ix); float64(n) < minReachable*float64(ix.n) {
+		if n := reachable(ix); n < ix.n {
 			errs = append(errs, fmt.Errorf("%s: %d of %d nodes reachable", name, n, ix.n))
 		}
 	}
@@ -317,7 +313,7 @@ func TestParallelBuild(t *testing.T) {
 	if err := par.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if n := reachable(par); float64(n) < minReachable*float64(par.n) {
+	if n := reachable(par); n < par.n {
 		t.Fatalf("%d of %d nodes reachable", n, par.n)
 	}
 	// Small builds with many workers make concurrent inserts meet often.

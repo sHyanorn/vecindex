@@ -519,7 +519,7 @@ func TestRepairChainsCopies(t *testing.T) {
 		data, group := rowsWithCopies(metric)
 		cfg := copiesCfg
 		cfg.Metric = metric
-		x, err := build(data, copyDim, cfg, mutation{unchained: true})
+		x, err := build(data, copyDim, cfg, mutation{unchained: true, lossy: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -538,7 +538,7 @@ func TestRepairChainsCopies(t *testing.T) {
 		if err := errors.Join(m.Check(), copiesFound(m, metric, data, group, upTo(len(group)))); err != nil {
 			t.Errorf("metric %d: after Repair: %v", metric, err)
 		}
-		if n := m.Unreachable(); n > 5 {
+		if n := m.Unreachable(); n > 0 {
 			t.Errorf("metric %d: after Repair %d rows cannot be found", metric, n)
 		}
 		file := saveMutable(t, m)
