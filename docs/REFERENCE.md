@@ -14,6 +14,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
+**New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
+
 **New in v0.11.0:** package [store](#store). `WriteTo` of `Mutable` no longer copies the rows.
 
 **New in v0.10.0:** [equal rows](#equal-rows) cost nothing in recall and are all found; `Reachable` and `Unreachable` count the rows that no search returns.
@@ -30,6 +32,7 @@ Package `store` keeps documents in a directory: a string ID, a text, fields and 
 - `Get(id)` returns a copy of a document, and false if there is none.
 - `Search(q, k, where)` returns the k best of the documents that have every field of `where` with the same value. A document without the field does not match `""`. If `where` is nil or empty, all documents count. **A service that keeps several customers' documents must pass the customer in each search.** A misspelt field name matches nothing and is no error.
 - `All(where)` yields a copy of each document that matches, in no particular order. It takes the IDs when the loop begins and reads each document when it comes to it. So the loop may write, and it leaves out what is gone or no longer matches. That is the way to count the documents with a field, to delete them ([example](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/store#example-Store.All)) and to put all again with the vectors of another model.
+- The vector of a query comes from the model that made those of the documents. A Go program asks a server for both: `ollama pull all-minilm` gets a model of 384 values, and a POST of `{"model": "all-minilm", "input": text}` to [Ollama's `/api/embed`](https://docs.ollama.com/api/embed) returns `{"embeddings": [[...]]}`, which `json.Unmarshal` puts into a `[][]float32`.
 - `SetEf(ef)` sets `ef` for the searches after it, 200 unless set. The store does not save it.
 - `Len()` returns the number of documents.
 - `Close()` waits for a save under way, makes one if more than a hundredth of the documents were written since the last, and closes the files. Later writes and searches return an error that `errors.Is` finds to be `os.ErrClosed`, `Get` and `All` return nothing, and another `Close` does nothing.
@@ -41,6 +44,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 - **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200.
 - **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them ([store](../bench-results/ann/store)).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
+- **After many changes** a store need not be built again. Deleted and replaced documents leave the graph at a [repair](#repairs), and a new one in their place gets more links. In a `Mutable` of 100,000 GloVe rows, 20 rounds that deleted 5% of them and inserted them again took recall@10 at `ef` 100 from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)). There is no record at a store's `ef` of 200.
 - Each value of each field has a list of its documents, in memory. A `Put` appends to one list per field. A search with several fields intersects their lists, which takes 0.9 to 1.0 ms for lists of 60,000 and 70,000.
 
 ### Writes, saves and files
