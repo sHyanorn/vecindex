@@ -17,13 +17,13 @@ Take it if your program is in Go and its vectors fit on one machine. If comparin
 
 ## Install
 
-v0.9.0 and later need Go 1.26 or later, earlier versions Go 1.27.3.
+In a module of yours (`go mod init`), with Go 1.26 or later:
 
 ```bash
-go get github.com/sHyanorn/vecindex@latest
+go get github.com/sHyanorn/vecindex/store@latest
 ```
 
-`store` needs v0.11.0 or later, the other examples on this page v0.9.0, or the main branch: `go get github.com/sHyanorn/vecindex@main`.
+This page describes v0.11.0.
 
 ## Search documents
 
