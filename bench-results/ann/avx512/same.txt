@@ -1,98 +1,98 @@
 yandex-200-cosine angular vecindex-m32 | - count-fb9911d 40 0.8906 1311.8 da03041f
 yandex-200-cosine angular vecindex-m32 | - count-fb9911d 84 0.9500 2255.0 ff03f7d0
 yandex-200-cosine angular vecindex-m32 | - count-fb9911d 200 0.9831 4426.9 cb59bacf
-yandex-200-cosine angular vecindex-m32 | - count-c05246c 40 0.8906 1311.8 da03041f
-yandex-200-cosine angular vecindex-m32 | - count-c05246c 84 0.9500 2255.0 ff03f7d0
-yandex-200-cosine angular vecindex-m32 | - count-c05246c 200 0.9831 4426.9 cb59bacf
+yandex-200-cosine angular vecindex-m32 | - count-e5b4341 40 0.8906 1311.8 da03041f
+yandex-200-cosine angular vecindex-m32 | - count-e5b4341 84 0.9500 2255.0 ff03f7d0
+yandex-200-cosine angular vecindex-m32 | - count-e5b4341 200 0.9831 4426.9 cb59bacf
     equal to fb9911d
-yandex-200-cosine angular vecindex-m32 | - count-a085513 40 0.8906 1311.8 da03041f
-yandex-200-cosine angular vecindex-m32 | - count-a085513 84 0.9500 2255.0 ff03f7d0
-yandex-200-cosine angular vecindex-m32 | - count-a085513 200 0.9831 4426.9 cb59bacf
+yandex-200-cosine angular vecindex-m32 | - count-a1dc9aa 40 0.8906 1311.8 da03041f
+yandex-200-cosine angular vecindex-m32 | - count-a1dc9aa 84 0.9500 2255.0 ff03f7d0
+yandex-200-cosine angular vecindex-m32 | - count-a1dc9aa 200 0.9831 4426.9 cb59bacf
     equal to fb9911d
-yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a085513 40 0.8906 1311.8 da03041f
-yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a085513 84 0.9500 2255.0 ff03f7d0
-yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a085513 200 0.9831 4426.9 cb59bacf
+yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a1dc9aa 40 0.8906 1311.8 da03041f
+yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a1dc9aa 84 0.9500 2255.0 ff03f7d0
+yandex-200-cosine angular vecindex-m32 | cpu.avx512f=off count-a1dc9aa 200 0.9831 4426.9 cb59bacf
     equal to fb9911d
-yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a085513 40 0.8906 1311.8 da03041f
-yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a085513 84 0.9500 2255.0 ff03f7d0
-yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a085513 200 0.9831 4426.9 cb59bacf
+yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a1dc9aa 40 0.8906 1311.8 da03041f
+yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a1dc9aa 84 0.9500 2255.0 ff03f7d0
+yandex-200-cosine angular vecindex-m32 | cpu.avx2=off count-a1dc9aa 200 0.9831 4426.9 cb59bacf
     equal to fb9911d
 glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-fb9911d 40 0.7397 1183.5 30bffd60
 glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-fb9911d 200 0.8938 4104.7 2c0820dc
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-c05246c 40 0.7397 1183.5 30bffd60
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-c05246c 200 0.8938 4104.7 2c0820dc
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-e5b4341 40 0.7397 1183.5 30bffd60
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-e5b4341 200 0.8938 4104.7 2c0820dc
     equal to fb9911d
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-a085513 40 0.7397 1183.5 30bffd60
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-a085513 200 0.8938 4104.7 2c0820dc
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-a1dc9aa 40 0.7397 1183.5 30bffd60
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | - count-a1dc9aa 200 0.8938 4104.7 2c0820dc
     equal to fb9911d
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx512f=off count-a085513 40 0.7397 1183.5 30bffd60
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx512f=off count-a085513 200 0.8938 4104.7 2c0820dc
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx512f=off count-a1dc9aa 40 0.7397 1183.5 30bffd60
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx512f=off count-a1dc9aa 200 0.8938 4104.7 2c0820dc
     equal to fb9911d
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx2=off count-a085513 40 0.7397 1183.5 30bffd60
-glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx2=off count-a085513 200 0.8938 4104.7 2c0820dc
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx2=off count-a1dc9aa 40 0.7397 1183.5 30bffd60
+glove-100-angular-1k angular glove-100-angular-vecindex-m16 | cpu.avx2=off count-a1dc9aa 200 0.8938 4104.7 2c0820dc
     equal to fb9911d
 sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-fb9911d 20 0.8985 868.1 be688eb6
 sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-fb9911d 40 0.9650 1399.0 7577987e
 sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-fb9911d 120 0.9966 3300.9 218e3cb4
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-c05246c 20 0.8985 868.1 be688eb6
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-c05246c 40 0.9650 1399.0 7577987e
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-c05246c 120 0.9966 3300.9 218e3cb4
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-e5b4341 20 0.8985 868.1 be688eb6
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-e5b4341 40 0.9650 1399.0 7577987e
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-e5b4341 120 0.9966 3300.9 218e3cb4
     equal to fb9911d
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a085513 20 0.8985 868.1 be688eb6
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a085513 40 0.9650 1399.0 7577987e
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a085513 120 0.9966 3300.9 218e3cb4
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a1dc9aa 20 0.8985 868.1 be688eb6
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a1dc9aa 40 0.9650 1399.0 7577987e
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | - count-a1dc9aa 120 0.9966 3300.9 218e3cb4
     equal to fb9911d
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a085513 20 0.8985 868.1 be688eb6
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a085513 40 0.9650 1399.0 7577987e
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a085513 120 0.9966 3300.9 218e3cb4
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a1dc9aa 20 0.8985 868.1 be688eb6
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a1dc9aa 40 0.9650 1399.0 7577987e
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx512f=off count-a1dc9aa 120 0.9966 3300.9 218e3cb4
     equal to fb9911d
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a085513 20 0.8985 868.1 be688eb6
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a085513 40 0.9650 1399.0 7577987e
-sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a085513 120 0.9966 3300.9 218e3cb4
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a1dc9aa 20 0.8985 868.1 be688eb6
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a1dc9aa 40 0.9650 1399.0 7577987e
+sift-128-euclidean-1k euclidean sift-128-euclidean-vecindex-m32 | cpu.avx2=off count-a1dc9aa 120 0.9966 3300.9 218e3cb4
     equal to fb9911d
 nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-fb9911d 40 0.8456 1072.4 e9c2a4b4
 nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-fb9911d 120 0.9186 2495.7 236407e7
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-c05246c 40 0.8456 1072.4 e9c2a4b4
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-c05246c 120 0.9186 2495.7 236407e7
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-e5b4341 40 0.8456 1072.4 e9c2a4b4
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-e5b4341 120 0.9186 2495.7 236407e7
     equal to fb9911d
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-a085513 40 0.8456 1072.4 e9c2a4b4
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-a085513 120 0.9186 2495.7 236407e7
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-a1dc9aa 40 0.8456 1072.4 e9c2a4b4
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | - count-a1dc9aa 120 0.9186 2495.7 236407e7
     equal to fb9911d
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx512f=off count-a085513 40 0.8456 1072.4 e9c2a4b4
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx512f=off count-a085513 120 0.9186 2495.7 236407e7
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx512f=off count-a1dc9aa 40 0.8456 1072.4 e9c2a4b4
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx512f=off count-a1dc9aa 120 0.9186 2495.7 236407e7
     equal to fb9911d
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx2=off count-a085513 40 0.8456 1072.4 e9c2a4b4
-nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx2=off count-a085513 120 0.9186 2495.7 236407e7
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx2=off count-a1dc9aa 40 0.8456 1072.4 e9c2a4b4
+nytimes-256-angular-1k angular nytimes-256-angular-vecindex-m16 | cpu.avx2=off count-a1dc9aa 120 0.9186 2495.7 236407e7
     equal to fb9911d
 yandex-200-cosine codes vecindex-m16 | - count-fb9911d 80 0.9137 1444.1 1cda195e
 yandex-200-cosine codes vecindex-m16 | - count-fb9911d 200 0.9620 2901.5 1182e810
-yandex-200-cosine codes vecindex-m16 | - count-c05246c 80 0.9137 1444.1 1cda195e
-yandex-200-cosine codes vecindex-m16 | - count-c05246c 200 0.9620 2901.5 1182e810
+yandex-200-cosine codes vecindex-m16 | - count-e5b4341 80 0.9137 1444.1 1cda195e
+yandex-200-cosine codes vecindex-m16 | - count-e5b4341 200 0.9620 2901.5 1182e810
     equal to fb9911d
-yandex-200-cosine codes vecindex-m16 | - count-a085513 80 0.9137 1444.1 1cda195e
-yandex-200-cosine codes vecindex-m16 | - count-a085513 200 0.9620 2901.5 1182e810
+yandex-200-cosine codes vecindex-m16 | - count-a1dc9aa 80 0.9137 1444.1 1cda195e
+yandex-200-cosine codes vecindex-m16 | - count-a1dc9aa 200 0.9620 2901.5 1182e810
     equal to fb9911d
-yandex-200-cosine codes vecindex-m16 | cpu.avx512f=off count-a085513 80 0.9137 1444.1 1cda195e
-yandex-200-cosine codes vecindex-m16 | cpu.avx512f=off count-a085513 200 0.9620 2901.5 1182e810
+yandex-200-cosine codes vecindex-m16 | cpu.avx512f=off count-a1dc9aa 80 0.9137 1444.1 1cda195e
+yandex-200-cosine codes vecindex-m16 | cpu.avx512f=off count-a1dc9aa 200 0.9620 2901.5 1182e810
     equal to fb9911d
-yandex-200-cosine codes vecindex-m16 | cpu.avx2=off count-a085513 80 0.9137 1444.1 1cda195e
-yandex-200-cosine codes vecindex-m16 | cpu.avx2=off count-a085513 200 0.9620 2901.5 1182e810
+yandex-200-cosine codes vecindex-m16 | cpu.avx2=off count-a1dc9aa 80 0.9137 1444.1 1cda195e
+yandex-200-cosine codes vecindex-m16 | cpu.avx2=off count-a1dc9aa 200 0.9620 2901.5 1182e810
     equal to fb9911d
 y5k angular y5k-v16 | - count-fb9911d 80 0.9939 1102.5 b824ba0c
-y5k angular y5k-v16 | - count-c05246c 80 0.9939 1102.5 b824ba0c
+y5k angular y5k-v16 | - count-e5b4341 80 0.9939 1102.5 b824ba0c
     equal to fb9911d
-y5k angular y5k-v16 | - count-a085513 80 0.9939 1102.5 b824ba0c
+y5k angular y5k-v16 | - count-a1dc9aa 80 0.9939 1102.5 b824ba0c
     equal to fb9911d
-y5k angular y5k-v16 | cpu.avx512f=off count-a085513 80 0.9939 1102.5 b824ba0c
+y5k angular y5k-v16 | cpu.avx512f=off count-a1dc9aa 80 0.9939 1102.5 b824ba0c
     equal to fb9911d
-y5k angular y5k-v16 | cpu.avx2=off count-a085513 80 0.9939 1102.5 b824ba0c
+y5k angular y5k-v16 | cpu.avx2=off count-a1dc9aa 80 0.9939 1102.5 b824ba0c
     equal to fb9911d
 y50k angular y50k-v16 | - count-fb9911d 80 0.9748 1264.9 71172c7e
-y50k angular y50k-v16 | - count-c05246c 80 0.9748 1264.9 71172c7e
+y50k angular y50k-v16 | - count-e5b4341 80 0.9748 1264.9 71172c7e
     equal to fb9911d
-y50k angular y50k-v16 | - count-a085513 80 0.9748 1264.9 71172c7e
+y50k angular y50k-v16 | - count-a1dc9aa 80 0.9748 1264.9 71172c7e
     equal to fb9911d
-y50k angular y50k-v16 | cpu.avx512f=off count-a085513 80 0.9748 1264.9 71172c7e
+y50k angular y50k-v16 | cpu.avx512f=off count-a1dc9aa 80 0.9748 1264.9 71172c7e
     equal to fb9911d
-y50k angular y50k-v16 | cpu.avx2=off count-a085513 80 0.9748 1264.9 71172c7e
+y50k angular y50k-v16 | cpu.avx2=off count-a1dc9aa 80 0.9748 1264.9 71172c7e
     equal to fb9911d

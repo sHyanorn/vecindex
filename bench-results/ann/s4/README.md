@@ -1,6 +1,6 @@
 # S4: v0.11.0 on two rented servers (D042)
 
-`avx2/` is the first machine: an AMD EPYC 7713, which has no AVX-512, 2026-12-23, 14:25:48Z to 22:21:38Z, at commit 8fc2782 by `bash bench/s4-slot.sh start` with `CAP=54000`. The SHA-256 of the archive the script made is 54d81c82176feb2e05c9bf4624fa0eb30dacb6a63138d72e990a03f138ff2e0b.
+`avx2/` is the first machine: an AMD EPYC 7713, which has no AVX-512, 2026-12-23, 14:25:48Z to 22:21:38Z, at commit 369c745 by `bash bench/s4-slot.sh start` with `CAP=54000`. The SHA-256 of the archive the script made is 54d81c82176feb2e05c9bf4624fa0eb30dacb6a63138d72e990a03f138ff2e0b. The records name that commit 8fc2782, its id before it came into main.
 
 `avx512/` is the second machine: an AMD EPYC 9655P, which has AVX-512, 2026-12-24, 05:36:56Z to 08:36:14Z, at the same commit with `CAP=23400`, on sift and glove. The SHA-256 of its archive is f053835f587d8f30b746d0b46d8813d136da38db6a095438d8f841572e2c5869.
 
@@ -26,11 +26,11 @@ CI makes every report again from the records and requires the same bytes. The ar
 
 ## How the first server ran
 
-- `bench/s4-slot.sh` at 8fc2782, whose `hnsw` and `vec` are those of fb9911d, version 0.11.0. It ended by itself after 7.93 h. Its deadline was set to 15 h where D042 says 16, and was not reached
+- `bench/s4-slot.sh` at 369c745, whose `hnsw` and `vec` are those of fb9911d, version 0.11.0. It ended by itself after 7.93 h. Its deadline was set to 15 h where D042 says 16, and was not reached
 - The container had 8 logical CPUs of 256, which are 4 cores: 21, 36, 56 and 64 with 149, 164, 184 and 192. The passes ran on 149, 184, 36 and 64, at 3.1 GHz
 - Go 1.27.3; hnswlib built by g++ 13.3.0 for `znver3`, without an instruction on 512-bit registers; transparent huge pages on `madvise`
 - The pilot had 5 and 6 of 6 valid passes, their QPS within 7.2% and 4.3%
-- On sift, vecindex's program has the `bench/` of 8fc2782 (`l2.tsv`), where D042 names that of 9abae61, which knows no L2. The code that times a search is the same in both
+- On sift, vecindex's program has the `bench/` of 369c745 (`l2.tsv`), where D042 names that of 9abae61, which knows no L2. The code that times a search is the same in both
 - The six graphs of v0.4.0 and the six of hnswlib on S1's sets equal S1's to the byte
 
 | Slot | Time, UTC | Load at start over 1, 5 and 15 minutes | Valid timed passes | vecindex | v0.4.0 | hnswlib | hnswlib, batch | Sentinel median, Go and Python |
@@ -59,7 +59,7 @@ hnswlib's batch passes at the points of its figures, over its single-query passe
 
 ## How the second server ran
 
-- `bench/s4-slot.sh` at 8fc2782, as on the first, with sift and glove. It ended by itself after 2.99 h, before its deadline of 6.5 h
+- `bench/s4-slot.sh` at 369c745, as on the first, with sift and glove. It ended by itself after 2.99 h, before its deadline of 6.5 h
 - Two servers rented before it failed the pilot and were given back. The QPS of the same setting lay 13% to 16% apart there, where D042 allows 10%
 - The pilot had 6 and 6 of 6 valid passes, their QPS within 2.6% and 2.3%
 - The container had 8 logical CPUs of 192, which are 4 cores: 9, 27, 68 and 82 with 105, 123, 164 and 178. The passes ran on 27, 164 and 178, at 4.5 GHz

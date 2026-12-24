@@ -67,7 +67,7 @@ M 16, `ef` 80, 1,000 queries over rows near a random subspace. In each cell the 
 
 ## After two changes
 
-5c12935 changes the two uses above that the prefetch made slower (D046): a `Mutable` counts the slots in use alone, and IDs that follow each other ask for one row ahead. `mend/run.sh` holds v0.11.1, whose kernels are those of v0.11.0, against 0f8b4d4, whose kernels are those of 258e94e, and against 5c12935, in the same rounds. It ran on the Xeon at 2.1 GHz of `../avx512` and on eight of GitHub's machines. All versions returned the same hits. Each cell is before, then after. With an asterisk the control was off by more than 2%.
+4433537 changes the two uses above that the prefetch made slower (D046): a `Mutable` counts the slots in use alone, and IDs that follow each other ask for one row ahead. `mend/run.sh` holds v0.11.1, whose kernels are those of v0.11.0, against da75633, whose kernels are those of 258e94e, and against 4433537, in the same rounds. It ran on the Xeon at 2.1 GHz of `../avx512` and on eight of GitHub's machines. All versions returned the same hits. Each cell is before, then after. With an asterisk the control was off by more than 2%.
 
 | Case | 9V74, 2 | 9V45, 4 | Xeon, 2.1 GHz, 1 | 8370C, 1 | 6973P-C, 1 |
 |---|---|---|---|---|---|

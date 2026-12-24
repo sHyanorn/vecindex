@@ -127,20 +127,20 @@ The same over the first 200,000 rows, 160 MB, M 32, ef 80
 512-T1-p4                          recall 0.97290 us   197.10 (190.07-243.96)  speed/512-p1 1.072 (0.963-1.248)
 512-T1-6KB                         recall 0.97290 us   189.99 (184.59-233.20)  speed/512-p1 1.116 (0.928-1.329)
 
-The first version, ee95286, 6 KB into the second cache for data of any size
+The first version, dc80c25, 6 KB into the second cache for data of any size
 
 y5k: M 16, ef 80
                          recall   ratio, median (lowest to highest) of 60
 fb9911d                  0.9939   1.00 (1.00 to 1.00)
-c05246c                  0.9939   1.00 (0.83 to 1.48)
-ee95286                  0.9939   0.87 (0.72 to 1.31)
-ee95286-avx2             0.9939   0.88 (0.65 to 1.38)
+e5b4341                  0.9939   1.00 (0.83 to 1.48)
+dc80c25                  0.9939   0.87 (0.72 to 1.31)
+dc80c25-avx2             0.9939   0.88 (0.65 to 1.38)
 y50k: M 16, ef 80
                          recall   ratio, median (lowest to highest) of 60
 fb9911d                  0.9748   1.00 (1.00 to 1.00)
-c05246c                  0.9748   1.01 (0.76 to 1.15)
-ee95286                  0.9748   0.90 (0.79 to 1.20)
-ee95286-avx2             0.9748   0.89 (0.76 to 1.20)
+e5b4341                  0.9748   1.01 (0.76 to 1.15)
+dc80c25                  0.9748   0.90 (0.79 to 1.20)
+dc80c25-avx2             0.9748   0.89 (0.76 to 1.20)
 
 The distance chosen on yandex, on the other sets, AVX-512; T0: first cache, T1: second
 

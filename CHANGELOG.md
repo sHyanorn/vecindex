@@ -7,8 +7,8 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 ### Changed
 
 - Searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, Intel's from Ice Lake and AMD's from Zen 4 on, and graphs, files and hits stay the same to the bit. On one Xeon with AVX-512, over 297 to 800 MB of rows, 1.32 to 1.50 times as many queries ran in the same time as with 0.11.0, and with AVX2 alone 1.23 to 1.39 times. Over synthetic sets of 320 MB it was 1.34 to 1.52 times on AMD EPYC 9V74 and 9V45 (Zen 4 and 5), 1.05 to 1.35 on five Xeons, and 0.99 to 1.00 on EPYC 7763 (Zen 3), which has no AVX-512. Where the rows fit in a cache the speed stays about the same, 0.93 to 1.07 times ([Xeon](bench-results/ann/avx512), [AMD and others](bench-results/ann/avx512-amd)). Two changes make this:
-  - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on. Older CPUs with AVX-512 stay on AVX2. `GODEBUG=cpu.avx512f=off` turns it off (D045; c05246c, e78ea84)
-  - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows up to 6 KB before they need them, by the size of the data, where they asked for the next row only. For ids that follow each other they still ask for the next one only, and a `Mutable` counts the slots in use and not the free ones (D046; ee95286, 0964657, 7610c17, a085513, 6f6dd23, 5c12935)
+  - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on. Older CPUs with AVX-512 stay on AVX2. `GODEBUG=cpu.avx512f=off` turns it off (D045; e5b4341, 3438037)
+  - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows up to 6 KB before they need them, by the size of the data, where they asked for the next row only. For ids that follow each other they still ask for the next one only, and a `Mutable` counts the slots in use and not the free ones (D046; dc80c25, b39b133, 5c214c3, a1dc9aa, a1692cb, 4433537)
 
 ### Known limits
 
