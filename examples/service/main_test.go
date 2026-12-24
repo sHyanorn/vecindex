@@ -2,9 +2,8 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -24,12 +23,16 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// start runs the service on dir in a process of its own and returns its URL
-// and a function that kills it and waits.
-func start(t *testing.T, dir string) (url string, kill func()) {
+// run runs the service in cwd, in a process of its own, and returns the first
+// line it logs and a function that kills it and waits.
+func run(t *testing.T, cwd string, args ...string) (line string, kill func()) {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], "-addr", "127.0.0.1:0", "-dir", dir, "-dim", "2")
-	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, append(args, "-addr", "127.0.0.1:0", "-dim", "2")...)
+	cmd.Dir, cmd.Env = cwd, append(os.Environ(), "RUN_SERVICE=1")
 	stderr, err := cmd.StderrPipe()
 	if err == nil {
 		err = cmd.Start()
@@ -39,8 +42,15 @@ func start(t *testing.T, dir string) (url string, kill func()) {
 	}
 	kill = func() { cmd.Process.Kill(); cmd.Wait() }
 	t.Cleanup(kill)
-	line, _ := bufio.NewReader(stderr).ReadString('\n')
-	_, addr, ok := strings.Cut(strings.TrimSpace(line), "listening on ")
+	line, _ = bufio.NewReader(stderr).ReadString('\n')
+	return strings.TrimSpace(line), kill
+}
+
+// start runs the service on dir and returns its URL and a function that kills it.
+func start(t *testing.T, dir string) (url string, kill func()) {
+	t.Helper()
+	line, kill := run(t, "", "-dir", dir)
+	_, addr, ok := strings.Cut(line, " documents in "+dir+", listening on ")
 	if !ok {
 		t.Fatalf("the service did not start: %s", line)
 	}
@@ -130,15 +140,38 @@ func TestRefuses(t *testing.T) {
 	}
 }
 
-// The service does not start an empty store beside the files of v0.10.0.
+// The service does not start an empty store on or beside the files of v0.10.0
+// or earlier, and takes no other file for them.
 func TestOldFiles(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(os.Args[0], "-dir", dir)
-	cmd.Env = append(os.Environ(), "RUN_SERVICE=1")
-	if out, err := cmd.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("CHANGELOG")) {
-		t.Errorf("%v, %s; want an error that names CHANGELOG.md", err, fmt.Sprint(string(out)))
+	log, index := `05970ade{"ID":"d1","Customer":"a","Vector":[1,1]}`+"\n", "99914b93{}\n"
+	for _, c := range []struct {
+		file, content string
+		args          []string
+		refused       bool
+	}{
+		{"here/log", log, []string{"-dir", "here"}, true},
+		{"here/index", index, []string{"-dir", "here"}, true},
+		{"data/log", log, nil, true},
+		{"log", log, nil, true},
+		{"index", index, nil, true},
+		{"log", log, []string{"-dir", "data"}, false},
+		{"log", "", nil, false},
+		{"log", "2026/12/23 10:00:00 0 documents\n", nil, false},
+		{"log/2026", log, nil, false},
+	} {
+		cwd := t.TempDir()
+		file := filepath.Join(cwd, c.file)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), os.WriteFile(file, []byte(c.content), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		line, kill := run(t, cwd, c.args...)
+		kill()
+		want := " documents in " // and the directory
+		if c.refused {
+			want = filepath.FromSlash(c.file) + " has documents of v0.10.0 or earlier: CHANGELOG.md"
+		}
+		if !strings.Contains(line, want) {
+			t.Errorf("%q in %s, started with %v: %s; want %q", c.content, c.file, c.args, line, want)
+		}
 	}
 }
