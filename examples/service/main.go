@@ -28,6 +28,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
@@ -119,14 +120,31 @@ func handle[In, Out any](s *store.Store, do func(*store.Store, In) (Out, error))
 	}
 }
 
+// refuseOld ends the service if dir has documents of v0.10.0 or earlier, whose
+// files log and index begin with a CRC-32 and a JSON object.
+func refuseOld(dir string) {
+	for _, name := range []string{"log", "index"} {
+		path, _ := filepath.Abs(filepath.Join(dir, name))
+		f, _ := os.Open(path)
+		b := make([]byte, 9)
+		f.Read(b)
+		f.Close()
+		if regexp.MustCompile(`^[0-9a-f]{8}\{`).Match(b) {
+			log.Fatalf("%s has documents of v0.10.0 or earlier: CHANGELOG.md tells how to move them, under 0.11.1", path)
+		}
+	}
+}
+
 func main() {
 	addr := flag.String("addr", "localhost:8080", "address to listen on")
-	dir := flag.String("dir", "data", "directory of the store")
+	dir := flag.String("dir", "", "directory of the store (default \"data\")")
 	dim := flag.Int("dim", 384, "values per vector")
 	flag.Parse()
-	if _, err := os.Stat(filepath.Join(*dir, "index")); err == nil {
-		log.Fatalf("%s holds the files of v0.10.0 or earlier: CHANGELOG.md tells how to move them, under 0.11.0", *dir)
+	if *dir == "" {
+		*dir = "data"
+		refuseOld(".") // the default up to v0.10.0
 	}
+	refuseOld(*dir)
 	s, err := store.Open(*dir, *dim, hnsw.Cosine)
 	if err != nil {
 		log.Fatal(err)
@@ -138,7 +156,8 @@ func main() {
 	http.Handle("POST /write", handle(s, write))
 	http.Handle("POST /read", handle(s, read))
 	http.Handle("POST /search", handle(s, search))
-	log.Printf("%d documents, listening on %s", s.Len(), l.Addr())
+	path, _ := filepath.Abs(*dir)
+	log.Printf("%d documents in %s, listening on %s", s.Len(), path, l.Addr())
 	go http.Serve(l, nil)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
