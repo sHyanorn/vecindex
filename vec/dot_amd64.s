@@ -133,14 +133,14 @@ done32:
 	MOVSS X0, ret+48(FP)
 	RET
 
-// func dot32RowsAVX2(q, data []float32, ids []int32, out []float32)
+// func dot32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int)
 // out[k] = dot32AVX2(q, row ids[k] of data), rows of len(q) values, with
 // dot32AVX2's instructions. Each row is asked for before it is needed
 // (rows_amd64.h). Dot32Rows has checked the ids and len(out).
 // SI q, CX len(q), R12 the bytes of a row, R8 data, R9 the next id to ask
 // for, R10 the next id to compute, R13 the end of the ids, R11 the next out,
 // DI the current row.
-TEXT ·dot32RowsAVX2(SB), NOSPLIT, $0-96
+TEXT ·dot32RowsAVX2(SB), NOSPLIT, $0-104
 	MOVQ q_base+0(FP), SI
 	MOVQ q_len+8(FP), CX
 	MOVQ data_base+24(FP), R8
