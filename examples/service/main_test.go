@@ -4,14 +4,20 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
+
+	"github.com/sHyanorn/vecindex/hnsw"
+	"github.com/sHyanorn/vecindex/store"
 )
 
 // The test binary runs the service itself when this variable is set.
@@ -172,6 +178,42 @@ func TestOldFiles(t *testing.T) {
 		}
 		if !strings.Contains(line, want) {
 			t.Errorf("%q in %s, started with %v: %s; want %q", c.content, c.file, c.args, line, want)
+		}
+	}
+}
+
+// What the disk refuses and what comes while the service stops is no fault of
+// the client.
+func TestStatus(t *testing.T) {
+	s, err := store.Open(t.TempDir(), 2, hnsw.Cosine)
+	if err == nil {
+		err = s.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopping.Store(true)
+	defer stopping.Store(false)
+	fails := func(err error) http.HandlerFunc {
+		return handle(s, func(*store.Store, document) (string, error) { return "", fmt.Errorf("store: %w", err) })
+	}
+	for _, c := range []struct {
+		name   string
+		h      http.Handler
+		body   string
+		status int
+	}{
+		{"a write after Close", handle(s, write), `{"id": "a", "customer": "c", "vector": [1, 2]}`, 503},
+		{"a delete after Close", handle(s, write), `{"id": "a", "delete": true}`, 503},
+		{"a search after Close", handle(s, search), `{"customer": "c", "vector": [1, 2], "k": 1}`, 503},
+		{"a read after Close", handle(s, read), `{"id": "a"}`, 503},
+		{"a full disk", fails(syscall.ENOSPC), `{}`, 507},
+		{"an I/O error", fails(&os.PathError{Op: "sync", Path: "log.1", Err: syscall.EIO}), `{}`, 500},
+	} {
+		w := httptest.NewRecorder()
+		c.h.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(c.body)))
+		if w.Code != c.status || w.Body.Len() < 2 {
+			t.Errorf("%s: %d, %s; want %d", c.name, w.Code, w.Body, c.status)
 		}
 	}
 }
