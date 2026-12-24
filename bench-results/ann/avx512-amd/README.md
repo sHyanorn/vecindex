@@ -65,17 +65,52 @@ M 16, `ef` 80, 1,000 queries over rows near a random subspace. In each cell the 
 - Two of these cells had a control off by more than 2%: 768 values in order on 9V74 with AVX2, 1.07, and 20,000 rows of a `Mutable` on 9V45, 0.98
 - `table.txt` has every case, with the lowest and highest machine
 
+## After two changes
+
+5c12935 changes the two uses above that the prefetch made slower (D046): a `Mutable` counts the slots in use alone, and IDs that follow each other ask for one row ahead. `mend/run.sh` holds v0.11.1, whose kernels are those of v0.11.0, against 0f8b4d4, whose kernels are those of 258e94e, and against 5c12935, in the same rounds. It ran on the Xeon at 2.1 GHz of `../avx512` and on five of GitHub's machines. All versions returned the same hits. Each cell is before, then after. With an asterisk the control was off by more than 2%.
+
+| Case | 9V74, 2 | 9V45, 2 | Xeon, 2.1 GHz, 1 | 6973P-C, 1 |
+|---|---|---|---|---|
+| Search, 200 values, 5 MB | 1.03, 1.03 | 1.01, 1.00 | 0.98, 1.00 | 0.98, 0.97 |
+| Search, 128 values, L2, 5 MB | 1.03, 1.03 | 1.02, 1.02 | 1.03, 1.01 | 1.00, 1.00 |
+| Search, 200 values, 320 MB | 1.44, 1.44 | 1.34, 1.34 | 1.10, 1.09 | 1.19, 1.19 |
+| Search, 128 values, L2, 320 MB | 1.52, 1.51 | 1.41, 1.42 | 1.30, 1.32 | 1.21, 1.20 |
+| `Mutable`, 5,000 rows, no free slots | 1.03, 1.02 | 1.01, 1.02 | 1.00, 1.00 | 0.98, 0.97* |
+| `Mutable`, 5,000 rows in slots for 100 MB | 1.01, 1.02 | 1.01, 1.00 | 1.02, 1.01 | 1.00, 1.03* |
+| `Mutable`, 5,000 rows in slots for 320 MB | 1.01, 1.02 | 0.94, 1.01 | 0.93, 0.98 | 0.87, 0.97* |
+| `Mutable`, 20,000 rows, no free slots | 1.04, 1.02 | 0.99, 0.99 | 1.00, 0.99 | 0.98, 0.96 |
+| `Mutable`, 20,000 rows in slots for 320 MB | 1.09, 1.02* | 0.96, 1.02* | 0.93, 0.98 | 0.85, 0.96 |
+| All rows in order, 200 values, 5 MB | 0.99, 0.98 | 1.03, 1.04 | 1.03, 1.03 | 0.99, 0.99 |
+| All rows in order, 200 values, 100 MB | 0.97, 0.99 | 0.94, 0.80 | 1.02, 1.00 | 1.30, 1.10 |
+| All rows in order, 200 values, 320 MB | 0.94, 0.98 | 0.91, 0.86 | 1.12, 1.05 | 0.98, 1.03 |
+| All rows in order, 768 values, 5 MB | 1.11, 1.11 | 1.10, 1.10 | 1.06, 1.06 | 1.00, 1.00 |
+| All rows in order, 768 values, 100 MB | 1.29, 1.29 | 0.99, 0.99 | 1.03, 1.03 | 1.16, 1.17 |
+| All rows in order, 768 values, 320 MB | 0.91, 1.27 | 0.92, 0.99 | 1.05, 1.03 | 1.13, 1.15 |
+| Random rows, 128 values, L2, 320 MB | 1.90, 1.90 | 1.61, 1.61 | 1.51, 1.50 | 1.24, 1.24 |
+| Random rows, 200 values, 320 MB | 1.56, 1.56 | 1.46, 1.46 | 1.22, 1.24 | 1.04, 1.10 |
+| Random rows, 768 values, 320 MB | 1.68, 1.68 | 1.13, 1.13 | 1.13, 1.14 | 1.45, 1.45 |
+
+- No cell of a whole search is slower than before by more than 0.02
+- A `Mutable` with free slots reads within 0.03 of one without on the same machine, but for one cell whose control was off
+- In order, 9V74 is at 0.98 or more from 100 MB on. **9V45 is below the line with 200 values, and further than before**: AVX-512 alone costs that much there, and the prefetch had made up for a part. With 768 values it is above the line
+- The Xeons give up a part of what they gained in order, down to 1.00 at the lowest
+- Below the line are also cells that the two changes do not reach. The 6973P-C reads 0.96 to 0.97 with 4 to 16 MB of rows by inner product, by AVX-512, as in the first measurement. 9V74 reads 0.976 over 5 MB in order, where both versions ask for one row ahead
+- No Zen 3 is among them. There the kernels run one row ahead as in the column avx512 of `table.txt`, which has 1.00 and 1.04 for 200 and 768 values in order over 320 MB on the 7763
+
 ## Files
 
 The ids 258e94e, 3f53e08 and 4f985e4 here are those of the branches `pm-vi-r12` and `pm-vi-r12-amd`, on which this was measured. Main has the same kernels under other ids.
 
 - `jobs/`: the output of `run.sh` on each machine, `passes.tsv.gz` the time of every pass
 - `table.txt`: `table.py jobs/*/`
-- `local/errors.txt`: nine errors put into the assembly, of which the tests catch seven
-- `REVIEW.md`: what of the changelog, the reference and D044 to D046 has no record or should change
+- `local/errors.txt`: nine errors put into the assembly, of which the tests caught seven. The offset cut to 32 bits is caught since, by `TestRowsBeyond4GB`
+- `REVIEW.md`: what of the changelog, the reference and D044 to D046 had no record or should change. All of it is done but for the README of `../avx512`
+- `mend/`: the measurement after the two changes. `jobs/` has the output on each machine and `table.txt` every case
+- `go.mod`: keeps the programs out of the main module, and is the one `setup.sh` uses
 
 ```bash
-bench-results/ann/avx512-amd/run.sh OUT   # one machine, about 20 minutes
+bench-results/ann/avx512-amd/run.sh OUT        # one machine, about 20 minutes
+bench-results/ann/avx512-amd/mend/run.sh OUT   # the two changes, about 10 minutes
 ```
 
 Not measured: graphs of real data, Windows and macOS, more than 320 MB, Zen 4 and Zen 5 on desktops, Skylake and Cascade Lake, and any effect on the clock of other programs.
