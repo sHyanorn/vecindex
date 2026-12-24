@@ -321,8 +321,8 @@ func (x *Index) dist(q []float32, i int32) float32 {
 
 // dots returns the scores of the rows ids for q, their inner products or
 // cosines or minus their squared distances, in one call to vec.Dot32Rows or
-// vec.L2Sq32Rows, which prefetch each row while they compute the one before
-// (D016): -dots[k] is x.dist(q, ids[k]) to the bit.
+// vec.L2Sq32Rows, which prefetch the rows of the next ids (D046): -dots[k] is
+// x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
 	if x.metric == L2 {

@@ -1,4 +1,5 @@
 #include "textflag.h"
+#include "rows_amd64.h"
 
 // The kernels in AVX-512 (F, BW and VL; D045). Each adds in the order of its
 // AVX2 form, so its result is the same to the bit. The macros below are the
@@ -85,37 +86,19 @@ ones: \
 	JNZ  ones; \
 done:
 
-// PREFETCH fetches the row of the id at R9, every cache line of it: the
-// start of each 64 bytes and the row's last byte. CX holds the bytes of a
-// row, R8 the first row. It changes R9, to the next id, AX and DI.
-#define PREFETCH(lines) \
-	MOVLQSX (R9), DI; \
-	ADDQ $4, R9; \
-	IMULQ CX, DI; \
-	ADDQ R8, DI; \
-	XORQ AX, AX; \
-lines: \
-	PREFETCHT0 (DI)(AX*1); \
-	ADDQ $64, AX; \
-	CMPQ AX, CX; \
-	JLT  lines; \
-	PREFETCHT0 -1(DI)(CX*1)
-
 // ROWS sets the values from R11 on to the sums over the row of each id from
-// R10 to DX, at least one, and fetches each row while the one before it is
-// computed (D016). R9 is the next id to fetch.
+// R10 to DX, at least one, of rows of CX values. It asks for each row before
+// it needs it (rows_amd64.h). CX then holds the bytes of a row.
 #define ROWS(TERM) \
-	MOVQ CX, DI; \
-	BOUNDS; \
-	MOVQ DI, CX; \
 	SHLQ $2, CX; \
 	MOVQ R10, R9; \
-	PREFETCH(first); \
+	FETCHFIRST(CX, AX, R12, DX); \
+	SHRQ $2, CX; \
+	BOUNDS; \
+	LEAQ (R13)(BX*1), CX; \
+	SHLQ $2, CX; \
 row: \
-	CMPQ R9, DX; \
-	JGE  sum; \
-	PREFETCH(next); \
-sum: \
+	FETCHNEXT(CX, AX, DX); \
 	MOVLQSX (R10), DI; \
 	ADDQ $4, R10; \
 	IMULQ CX, DI; \

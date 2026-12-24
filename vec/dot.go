@@ -98,10 +98,10 @@ func dot32Go(a, b []float32) float32 {
 // bit, where data holds rows of len(q) values. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
-// on each row and, while it computes a row, prefetches every cache line of
-// the next: in a graph search the rows lie at random places in memory, and
-// the next row's loads then overlap the current row's arithmetic (D016).
-// Elsewhere it calls Dot32's Go code per row.
+// on each row and prefetches the rows of the next ids, up to 6 KB ahead: in a
+// graph search the rows lie at random places in memory, and their loads then
+// overlap each other and the arithmetic (D016, D046). Elsewhere it calls
+// Dot32's Go code per row.
 func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 	if len(out) < len(ids) {
 		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
