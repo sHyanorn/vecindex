@@ -1,0 +1,9 @@
+GODEBUG=cpu.none=off
+seed 1798107467105197606, AVX2 true, AVX-512 false
+912446 cases, 220940404 results equal in 2 kernels and the plain form; 49694768 NaN, of which 4111285 with another payload
+GODEBUG=cpu.avx512f=off
+seed 1798107527109864398, AVX2 true, AVX-512 false
+1000958 cases, 242247652 results equal in 2 kernels and the plain form; 54632844 NaN, of which 4525493 with another payload
+GODEBUG=cpu.avx2=off
+seed 1798107587114392917, AVX2 false, AVX-512 false
+1083121 cases, 131124357 results equal in 1 kernels and the plain form; 29571958 NaN, of which 15887 with another payload

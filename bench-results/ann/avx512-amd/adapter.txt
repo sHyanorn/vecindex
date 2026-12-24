@@ -1,0 +1,57 @@
+package main
+
+import (
+	"io"
+
+	"amd/lib/VARIANT/hnsw"
+	"amd/lib/VARIANT/vec"
+)
+
+func init() {
+	hits := func(h []vec.Hit, sum *check) {
+		for _, x := range h {
+			sum.add(x.ID, x.Score)
+		}
+	}
+	config := func(l2 bool, workers int) hnsw.Config {
+		c := hnsw.Config{M: 16, EfConstruction: 100, Seed: 1, Workers: workers}
+		if l2 {
+			c.Metric = hnsw.L2
+		}
+		return c
+	}
+	variants["VARIANT"] = variant{
+		dotRows: vec.Dot32Rows,
+		l2Rows:  vec.L2Sq32Rows,
+		dot:     vec.Dot32,
+		l2:      vec.L2Sq32,
+		dotInt8: vec.DotInt8,
+		build: func(rows []float32, dim int, l2 bool, workers int, w io.Writer) error {
+			x, err := hnsw.Build(rows, dim, config(l2, workers))
+			if err != nil {
+				return err
+			}
+			_, err = x.WriteAligned(w)
+			return err
+		},
+		view: func(file []byte, rows []float32, dim int) (search, error) {
+			x, err := hnsw.View(file, rows, dim)
+			if err != nil {
+				return nil, err
+			}
+			return func(q []float32, ef int, sum *check) { hits(x.Search(q, 10, ef, nil), sum) }, nil
+		},
+		mutable: func(rows []float32, dim, slots int, l2 bool) (search, error) {
+			m, err := hnsw.NewMutable(dim, slots, config(l2, 1))
+			if err != nil {
+				return nil, err
+			}
+			for i := 0; i < len(rows)/dim; i++ {
+				if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
+					return nil, err
+				}
+			}
+			return func(q []float32, ef int, sum *check) { hits(m.Search(q, 10, ef, nil), sum) }, nil
+		},
+	}
+}
