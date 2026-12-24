@@ -1,13 +1,28 @@
-sift	last	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
-sift	after	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
-sift	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+glove	fill-prune	ef 10 +0.0068	ef 20 +0.0049	ef 40 +0.0011	ef 80 -0.0003	ef 160 -0.0002	ef 320 -0.0005	least -0.0005	mean +0.0020
+glove	fill-both	ef 10 -0.0045	ef 20 -0.0015	ef 40 -0.0005	ef 80 -0.0006	ef 160 -0.0006	ef 320 -0.0013	least -0.0045	mean -0.0015
 glove	last	ef 10 -0.0000	ef 20 -0.0002	ef 40 +0.0001	ef 80 -0.0000	ef 160 -0.0000	ef 320 +0.0002	least -0.0002	mean +0.0000
 glove	after	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
 glove	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+nytimes	fill-prune	ef 10 +0.0065	ef 20 +0.0056	ef 40 +0.0043	ef 80 +0.0041	ef 160 +0.0025	ef 320 +0.0003	least +0.0003	mean +0.0039
+nytimes	fill-both	ef 10 -0.0010	ef 20 -0.0001	ef 40 +0.0034	ef 80 +0.0054	ef 160 +0.0036	ef 320 -0.0008	least -0.0010	mean +0.0017
+nytimes	last	ef 10 -0.0001	ef 20 -0.0003	ef 40 -0.0002	ef 80 +0.0003	ef 160 +0.0001	ef 320 +0.0000	least -0.0003	mean -0.0000
+nytimes	after	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
 nytimes	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
-yandex	last	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
-yandex	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+sift	fill-prune	ef 10 +0.0014	ef 20 +0.0005	ef 40 +0.0011	ef 80 +0.0002	ef 160 -0.0000	ef 320 -0.0002	least -0.0002	mean +0.0005
+sift	fill-both	ef 10 -0.0191	ef 20 -0.0060	ef 40 +0.0002	ef 80 +0.0011	ef 160 +0.0004	ef 320 -0.0001	least -0.0191	mean -0.0039
+sift	last	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+sift	after	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+sift	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+titles	fill-prune	ef 10 -0.0034	ef 20 +0.0005	ef 40 +0.0001	ef 80 -0.0015	ef 160 -0.0004	ef 320 -0.0002	least -0.0034	mean -0.0008
+titles	fill-both	ef 10 -0.0236	ef 20 -0.0116	ef 40 -0.0080	ef 80 -0.0038	ef 160 -0.0025	ef 320 -0.0003	least -0.0236	mean -0.0083
+titles	last	ef 10 +0.0000	ef 20 -0.0000	ef 40 +0.0001	ef 80 +0.0001	ef 160 +0.0001	ef 320 +0.0002	least -0.0000	mean +0.0001
+titles	after	ef 10 +0.0001	ef 20 +0.0001	ef 40 +0.0001	ef 80 +0.0001	ef 160 +0.0001	ef 320 +0.0002	least +0.0001	mean +0.0001
 titles	detour-near	ef 10 +0.0001	ef 20 +0.0001	ef 40 +0.0001	ef 80 +0.0001	ef 160 +0.0001	ef 320 +0.0002	least +0.0001	mean +0.0001
+yandex	fill-prune	ef 10 -0.0029	ef 20 -0.0033	ef 40 +0.0015	ef 80 +0.0011	ef 160 -0.0006	ef 320 -0.0009	least -0.0033	mean -0.0009
+yandex	fill-both	ef 10 -0.0162	ef 20 -0.0112	ef 40 -0.0017	ef 80 +0.0014	ef 160 +0.0019	ef 320 +0.0005	least -0.0162	mean -0.0042
+yandex	last	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+yandex	after	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
+yandex	detour-near	ef 10 +0.0000	ef 20 +0.0000	ef 40 +0.0000	ef 80 +0.0000	ef 160 +0.0000	ef 320 +0.0000	least +0.0000	mean +0.0000
 no groups	fill-prune	ef 10 +0.0065	ef 20 +0.0039	ef 40 +0.0009	ef 80 -0.0000	ef 160 +0.0000	ef 320 +0.0000	least -0.0000	mean +0.0019
 no groups	fill-both	ef 10 -0.0102	ef 20 +0.0028	ef 40 +0.0023	ef 80 +0.0006	ef 160 +0.0002	ef 320 +0.0000	least -0.0102	mean -0.0007
 no groups	last	ef 10 +0.0000	ef 20 -0.0002	ef 40 -0.0000	ef 80 -0.0000	ef 160 +0.0000	ef 320 +0.0000	least -0.0002	mean -0.0000
