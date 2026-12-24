@@ -98,10 +98,10 @@ func dot32Go(a, b []float32) float32 {
 // bit, where data holds rows of len(q) values. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
-// on each row and prefetches the rows of the next ids, 4 or 6 KB ahead: in a
-// graph search the rows lie at random places in memory, and their loads then
-// overlap each other and the arithmetic (D016, D046). Elsewhere it calls
-// Dot32's Go code per row.
+// on each row and prefetches the rows of the next ids, one row, 4 KB or 6 KB
+// ahead by the size of data: in a graph search the rows lie at random places
+// in memory, and their loads then overlap each other and the arithmetic
+// (D016, D046). Elsewhere it calls Dot32's Go code per row.
 func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 	if len(out) < len(ids) {
 		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
@@ -128,16 +128,20 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 	dot32RowsGo(q, data, ids, out)
 }
 
-// The bytes before it needs them at which a row kernel on amd64 asks for rows,
-// and the size of the data from which on it takes the greater distance (D046).
+// How many bytes before it needs them a row kernel on amd64 asks for rows, by
+// the size of the data (D046).
 const (
-	nearAhead = 4 << 10 // into the first cache, which has room for few loads at a time
-	farAhead  = 6 << 10 // into the second, for rows that come from main memory
-	farData   = 256 << 20
+	nearData  = 16 << 20  // below it the rows are in a cache, and one row ahead is enough
+	nearAhead = 4 << 10   // into the first cache, which has room for few loads at a time
+	farData   = 256 << 20 // from it on most rows come from main memory
+	farAhead  = 6 << 10   // into the second cache
 )
 
 func rowsAhead(data []float32) int {
-	if len(data) < farData/4 {
+	switch size := len(data); {
+	case size < nearData/4:
+		return 0
+	case size < farData/4:
 		return nearAhead
 	}
 	return farAhead
