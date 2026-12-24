@@ -37,6 +37,7 @@ var (
 	seed    = flag.Uint64("seed", 1, "seed of the build")
 	workers = flag.Int("workers", 1, "goroutines of the build")
 	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
+	at      = flag.String("file", "", "pending and repairs: the file of the Mutable")
 	only    = flag.String("only", "", "groups: only the set of this name")
 )
 
@@ -384,7 +385,7 @@ func groups() {
 }
 
 func real() {
-	s := &set{name: filepath.Base(*dir), metric: map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}[*metric]}
+	s := &set{name: filepath.Base(*dir), metric: metrics[*metric]}
 	s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
 	s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
 	x := s.build()
@@ -518,12 +519,41 @@ func open() {
 	s.print("called its Repair\t%d lost", y.Unreachable())
 }
 
+// pending writes to -file a Mutable of the first rows of -dir of which a tenth
+// is deleted and not repaired yet, and repairs times Repair on it, 5 times.
+func pending() {
+	s := &set{name: filepath.Base(*dir), metric: metrics[*metric]}
+	s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
+	x := must(hnsw.NewMutableFrom(s.build(), s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric}))
+	x.SetRepairShare(0)
+	for i := 0; i < s.n(); i += 10 {
+		check(x.Delete(int32(i)))
+	}
+	f := must(os.Create(*at))
+	must(x.WriteTo(f))
+	check(f.Close())
+}
+
+func repairs() {
+	var took []float64
+	for range 5 {
+		x := must(hnsw.ReadMutable(must(os.Open(*at)), 4))
+		t := time.Now()
+		x.Repair()
+		took = append(took, time.Since(t).Seconds())
+	}
+	slices.Sort(took)
+	fmt.Printf("repair of %s\t%s\tbuild\t%.3f\n", filepath.Base(*at), *name, took[2])
+}
+
+var metrics = map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}
+
 // timed prints the seconds that a build of the set takes; time.sh lets the
 // versions take turns.
 func timed() {
 	s := synthetic(1, 0)
 	if *dir != "" {
-		s = &set{name: filepath.Base(*dir), metric: map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}[*metric]}
+		s = &set{name: filepath.Base(*dir), metric: metrics[*metric]}
 		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
 	} else if *only != "" {
 		s = synthetic(300, 1e-3)
@@ -536,7 +566,7 @@ func timed() {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "lengths": lengths, "save": save, "open": open, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
