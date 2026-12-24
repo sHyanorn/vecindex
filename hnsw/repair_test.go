@@ -20,7 +20,7 @@ import (
 func inGraphStronglyConnected(m *Mutable) bool {
 	x := m.x
 	var nodes []int32
-	for i := range int32(m.used) {
+	for i := range int32(m.used()) {
 		if !m.freed[i] {
 			nodes = append(nodes, i)
 		}
@@ -59,8 +59,8 @@ func inGraphStronglyConnected(m *Mutable) bool {
 func sameState(a, b *Mutable) error {
 	x, y := a.x, b.x
 	switch {
-	case a.used != b.used || a.ndel != b.ndel:
-		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used, b.used, a.ndel, b.ndel)
+	case a.used() != b.used() || a.ndel != b.ndel:
+		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used(), b.used(), a.ndel, b.ndel)
 	case x.metric != y.metric:
 		return fmt.Errorf("metrics %d and %d", x.metric, y.metric)
 	case !slices.Equal(x.data, y.data):
@@ -336,8 +336,8 @@ func TestRepairStreamWorkers(t *testing.T) {
 			if err := m.Check(); err != nil {
 				t.Fatalf("op %d: %s: index %d: %v", op, desc, k, err)
 			}
-			if m.Len() != len(live) || float64(m.used) > float64(peak)/0.9+1 {
-				t.Fatalf("op %d: %s: Len %d with %d live; %d slots used with at most %d live", op, desc, m.Len(), len(live), m.used, peak)
+			if m.Len() != len(live) || float64(m.used()) > float64(peak)/0.9+1 {
+				t.Fatalf("op %d: %s: Len %d with %d live; %d slots used with at most %d live", op, desc, m.Len(), len(live), m.used(), peak)
 			}
 		}
 		if err := sameState(ms[0], ms[1]); err != nil {
@@ -347,7 +347,7 @@ func TestRepairStreamWorkers(t *testing.T) {
 	if repairs < 50 || reused < 1000 {
 		t.Fatalf("%d repairs and %d inserts into freed slots: the stream does not test repair", repairs, reused)
 	}
-	t.Logf("%d repairs, %d inserts into freed slots, %d slots used, at most %d live", repairs, reused, ms[0].used, peak)
+	t.Logf("%d repairs, %d inserts into freed slots, %d slots used, at most %d live", repairs, reused, ms[0].used(), peak)
 }
 
 // D019's test of exact search over the live labels, with repair on: a PCG
@@ -407,7 +407,7 @@ func TestMutableSearchIsExactWithRepair(t *testing.T) {
 	if reused < inserts/4 {
 		t.Fatalf("%d of %d inserts took a freed slot", reused, inserts)
 	}
-	t.Logf("%d of %d inserts took a freed slot; %d slots used", reused, inserts, m.used)
+	t.Logf("%d of %d inserts took a freed slot; %d slots used", reused, inserts, m.used())
 }
 
 // A repair parked between computing its new lists and swapping them in holds

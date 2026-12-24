@@ -72,7 +72,7 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 // score of their rows for q by m's metric, ties to the lower slot.
 func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit {
 	var all []vec.Hit
-	for i := range int32(m.used) {
+	for i := range int32(m.used()) {
 		if !m.deleted[i] && !m.freed[i] && (skip == nil || !skip(m.label[i])) {
 			all = append(all, vec.Hit{ID: i, Score: score(m.x.metric, q, m.x.vec(i))})
 		}
@@ -102,7 +102,7 @@ func liveSearchIsExact(t *testing.T, m *Mutable, queries []float32) error {
 		t.Fatalf("inGraphStronglyConnected %v, StronglyConnected %v, with no freed slot", ok, !ok)
 	}
 	if !ok {
-		t.Fatalf("precondition: the graph over %d used slots, %d freed, is not strongly connected on layer 0", m.used, len(m.free))
+		t.Fatalf("precondition: the graph over %d used slots, %d freed, is not strongly connected on layer 0", m.used(), len(m.free))
 	}
 	dim := m.x.dim
 	for i := range len(queries) / dim {
@@ -119,7 +119,7 @@ func liveSearchIsExact(t *testing.T, m *Mutable, queries []float32) error {
 					}
 				}
 				if want := exactLive(m, q, k, skip); !slices.Equal(got, want) {
-					return fmt.Errorf("query %d, k %d, %d used, %d deleted: got %v, want %v", i, k, m.used, m.ndel, got, want)
+					return fmt.Errorf("query %d, k %d, %d used, %d deleted: got %v, want %v", i, k, m.used(), m.ndel, got, want)
 				}
 			}
 		}
@@ -147,7 +147,7 @@ func TestMutableSearchIsExactOverLive(t *testing.T) {
 		r := rand.New(rand.NewPCG(5, 5))
 		var live, dead []int32
 		fresh := int32(3)
-		for m.used < capacity {
+		for m.used() < capacity {
 			if len(live) > 0 && r.IntN(3) == 0 {
 				j := r.IntN(len(live))
 				if err := m.Delete(live[j]); err != nil {
@@ -166,16 +166,16 @@ func TestMutableSearchIsExactOverLive(t *testing.T) {
 			} else {
 				l, fresh = fresh, fresh+7
 			}
-			if err := m.Insert(l, rows[m.used*dim:(m.used+1)*dim]); err != nil {
+			if err := m.Insert(l, rows[m.used()*dim:(m.used()+1)*dim]); err != nil {
 				t.Fatal(err)
 			}
 			live = append(live, l)
-			if m.used%250 == 0 {
+			if m.used()%250 == 0 {
 				if err := m.Check(); err != nil {
 					t.Fatal(err)
 				}
-				if m.Len() != len(live) || m.Deleted() != m.used-len(live) {
-					t.Fatalf("Len %d, Deleted %d; %d live of %d used", m.Len(), m.Deleted(), len(live), m.used)
+				if m.Len() != len(live) || m.Deleted() != m.used()-len(live) {
+					t.Fatalf("Len %d, Deleted %d; %d live of %d used", m.Len(), m.Deleted(), len(live), m.used())
 				}
 				if err := liveSearchIsExact(t, m, queries); err != nil {
 					return err
@@ -290,12 +290,12 @@ func TestMutableCheckCatches(t *testing.T) {
 		return m
 	}
 	for name, corrupt := range map[string]func(m *Mutable){
-		"link to an unused slot":            func(m *Mutable) { m.x.list(1, 0)[1] = int32(m.used) },
-		"links in an unused slot":           func(m *Mutable) { l := m.x.list(int32(m.used), 0); l[0], l[1] = 1, 0 },
+		"link to an unused slot":            func(m *Mutable) { m.x.list(1, 0)[1] = int32(m.used()) },
+		"links in an unused slot":           func(m *Mutable) { l := m.x.list(int32(m.used()), 0); l[0], l[1] = 1, 0 },
 		"deleted label still mapped":        func(m *Mutable) { m.slot[100] = 0 },
 		"live label not mapped":             func(m *Mutable) { delete(m.slot, 101) },
 		"live label mapped to another slot": func(m *Mutable) { m.slot[101] = 0 },
-		"unused slot deleted":               func(m *Mutable) { m.deleted[m.used] = true },
+		"unused slot deleted":               func(m *Mutable) { m.deleted[m.used()] = true },
 		"entry point below top":             func(m *Mutable) { m.x.top++ },
 		"links in a freed slot":             func(m *Mutable) { l := m.x.list(m.free[0], 0); l[0], l[1] = 1, m.slot[101] },
 		"link to a freed slot":              func(m *Mutable) { m.x.list(m.slot[101], 0)[1] = m.free[0] },

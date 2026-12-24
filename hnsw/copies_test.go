@@ -606,7 +606,7 @@ func TestOneNodeOnATopLayer(t *testing.T) {
 	// insert inserts the row into the next slot of this level, and others into
 	// the slots before that.
 	insert := func(level uint8) int32 {
-		l := int32(m.used)
+		l := int32(m.used())
 		for ; m.x.levels[l] != level; l++ {
 			err = errors.Join(err, m.Insert(l, []float32{float32(l), 1}))
 		}
@@ -816,7 +816,7 @@ func TestCheckCatchesChains(t *testing.T) {
 		"a copy linked to from a node":  func(m *Mutable, _, _, _, last, other int32) { m.x.list(other, 0)[1] = last },
 		"a deleted node with copies":    func(m *Mutable, node, _, _, _, _ int32) { m.deleted[node] = true },
 		"a deleted copy":                func(m *Mutable, _, _, _, last, _ int32) { m.deleted[last] = true },
-		"a mark in a slot not used yet": func(m *Mutable, _, _, _, _, _ int32) { m.x.list(int32(m.used), 0)[m.x.m0] = hasCopies },
+		"a mark in a slot not used yet": func(m *Mutable, _, _, _, _, _ int32) { m.x.list(int32(m.used()), 0)[m.x.m0] = hasCopies },
 		"a copy that has more than two links": func(m *Mutable, node, first, _, _, other int32) {
 			l := m.x.list(first, 0)
 			l[0], l[3] = 3, other

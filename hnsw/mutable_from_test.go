@@ -33,8 +33,8 @@ func sameGraphFrom(t *testing.T, ix *Index, m *Mutable) {
 	t.Helper()
 	x, n := m.x, ix.n
 	switch {
-	case m.used != n || m.Len() != n || m.Deleted() != 0 || len(m.free) != 0:
-		t.Fatalf("%d slots used, %d live, %d deleted, %d free; the index has %d rows", m.used, m.Len(), m.Deleted(), len(m.free), n)
+	case m.used() != n || m.Len() != n || m.Deleted() != 0 || len(m.free) != 0:
+		t.Fatalf("%d slots used, %d live, %d deleted, %d free; the index has %d rows", m.used(), m.Len(), m.Deleted(), len(m.free), n)
 	case x.dim != ix.dim || x.m != ix.m || x.m0 != ix.m0 || x.efc != ix.efc || x.metric != ix.metric:
 		t.Fatalf("dim, M, Mmax0, efConstruction and metric %d %d %d %d %d; the index's %d %d %d %d %d",
 			x.dim, x.m, x.m0, x.efc, x.metric, ix.dim, ix.m, ix.m0, ix.efc, ix.metric)

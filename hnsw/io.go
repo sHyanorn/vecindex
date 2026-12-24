@@ -333,7 +333,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	// The levels and upper offsets never change in place: Grow replaces them.
 	c := &Index{dim: x.dim, n: x.n, m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
-	magic, more := mutableMagic, []int64{int64(m.used), int64(math.Float64bits(m.share))}
+	magic, more := mutableMagic, []int64{int64(m.used()), int64(math.Float64bits(m.share))}
 	if x.metric != InnerProduct {
 		magic, more = mutableMagic2, append(more, int64(x.metric))
 	}
@@ -497,7 +497,6 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	}
 	m := &Mutable{
 		x:       x,
-		used:    int(used),
 		label:   label,
 		slot:    make(map[int32]int32),
 		deleted: make([]bool, n),
@@ -507,6 +506,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		s:       x.newSearcher(),
 	}
 	m.s.writer = true
+	x.used.Store(used)
 	for i, k := range marks {
 		switch {
 		case k == 1:
@@ -517,7 +517,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 			m.free = append(m.free, int32(i))
 		case k != 0:
 			return nil, fmt.Errorf("hnsw: slot %d has mark %d", i, k)
-		case i < m.used:
+		case i < m.used():
 			m.slot[label[i]] = int32(i)
 		}
 	}
@@ -527,7 +527,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err := checkRows(x.data, x.dim); err != nil {
 		return nil, err
 	}
-	if err := x.invert(m.used); err != nil {
+	if err := x.invert(m.used()); err != nil {
 		return nil, err
 	}
 	err = m.Check()

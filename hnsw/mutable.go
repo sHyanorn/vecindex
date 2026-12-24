@@ -54,8 +54,7 @@ type Mutable struct {
 	rmu   sync.Mutex
 	saves []*rowSave
 
-	x       *Index          // n is the capacity; data is the mutable's own copy
-	used    int             // slots 0 to used-1 hold rows
+	x       *Index          // n is the capacity; data is the mutable's own copy; its slots 0 to used-1 hold rows
 	label   []int32         // per slot, the label its row was inserted with
 	slot    map[int32]int32 // per live label, its slot
 	deleted []bool          // per slot
@@ -154,7 +153,7 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 	copy(y.upper, x.upper)
 	y.entry, y.top = x.entry, x.top
 	y.chained.Store(x.chained.Load())
-	m.used = x.n
+	y.used.Store(int64(x.n))
 	m.slot = make(map[int32]int32, x.n)
 	for i := range int32(x.n) {
 		m.label[i] = i
@@ -208,6 +207,7 @@ func (m *Mutable) Grow(capacity int) error {
 	copy(y.upper, x.upper)
 	y.entry, y.top, y.mut = x.entry, x.top, x.mut
 	y.chained.Store(x.chained.Load())
+	y.used.Store(x.used.Load())
 	copy(g.label, m.label)
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
@@ -266,7 +266,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	if _, ok := m.slot[label]; ok {
 		return fmt.Errorf("hnsw: label %d is already in the index", label)
 	}
-	if len(m.free) == 0 && m.used == x.n {
+	if len(m.free) == 0 && m.used() == x.n {
 		if m.ndel == 0 {
 			return fmt.Errorf("hnsw: all %d slots are used", x.n)
 		}
@@ -274,7 +274,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	}
 	m.lmu.Lock()
 	defer m.lmu.Unlock()
-	i, sel0 := int32(m.used), x.m
+	i, sel0 := int32(m.used()), x.m
 	if n := len(m.free); n > 0 {
 		i = m.free[n-1]
 	}
@@ -310,7 +310,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 		// fewer in-links each round (D021).
 		sel0 = x.m0
 	} else {
-		m.used++
+		x.used.Add(1)
 	}
 	if node < 0 {
 		x.add(bucket, i)
@@ -348,7 +348,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 func (m *Mutable) makeTable() {
 	if x := m.x; x.rows == nil {
 		x.newTable()
-		for i := range int32(m.used) {
+		for i := range int32(m.used()) {
 			if !m.freed[i] && x.mark(i) != isCopy {
 				x.add(x.bucket(i), i)
 			}
@@ -430,7 +430,7 @@ func (m *Mutable) Repair() {
 	}
 	x := m.x
 	g, err := newMutable(x.dim, x.levels, Config{M: x.m, EfConstruction: x.efc, Metric: x.metric})
-	for i := int32(0); err == nil && int(i) < m.used; i++ {
+	for i := int32(0); err == nil && int(i) < m.used(); i++ {
 		if !m.deleted[i] && !m.freed[i] {
 			err = g.Insert(m.label[i], x.vec(i))
 		}
@@ -440,7 +440,7 @@ func (m *Mutable) Repair() {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.x, m.s, m.used, m.label, m.slot = g.x, g.s, g.used, g.label, g.slot
+	m.x, m.s, m.label, m.slot = g.x, g.s, g.label, g.slot
 	m.deleted, m.ndel, m.freed, m.free = g.deleted, 0, g.freed, nil
 }
 
@@ -449,7 +449,7 @@ func (m *Mutable) Repair() {
 func (m *Mutable) tangled() bool {
 	m.makeTable()
 	x := m.x
-	for i := range int32(m.used) {
+	for i := range int32(m.used()) {
 		if m.deleted[i] || m.freed[i] || x.mark(i) == isCopy {
 			continue
 		}
@@ -486,7 +486,7 @@ func (m *Mutable) repair() {
 		wg.Go(func() {
 			var ids []int32
 			var cand, sel []item
-			for i := int32(w); int(i) < m.used; i += int32(m.workers) {
+			for i := int32(w); int(i) < m.used(); i += int32(m.workers) {
 				if m.deleted[i] || m.freed[i] {
 					continue
 				}
@@ -548,7 +548,7 @@ func (m *Mutable) repair() {
 	}
 	wg.Wait()
 	freed, free := slices.Clone(m.freed), slices.Clone(m.free)
-	for i := range int32(m.used) {
+	for i := range int32(m.used()) {
 		if !m.deleted[i] {
 			continue
 		}
@@ -565,7 +565,7 @@ func (m *Mutable) repair() {
 	g.entry, g.top = x.entry, x.top
 	if freed[g.entry] {
 		g.entry, g.top = 0, -1
-		for i := range int32(m.used) {
+		for i := range int32(m.used()) {
 			if !freed[i] && g.mark(i) != isCopy && int(x.levels[i]) > g.top {
 				g.entry, g.top = i, int(x.levels[i])
 			}
@@ -619,6 +619,10 @@ func (m *Mutable) Len() int {
 	defer m.mu.RUnlock()
 	return m.live()
 }
+
+// used returns the number of slots that hold or held a row; the caller holds
+// wmu or lmu.
+func (m *Mutable) used() int { return int(m.x.used.Load()) }
 
 // live returns the number of live labels; the caller holds mu or lmu.
 func (m *Mutable) live() int {
@@ -714,7 +718,7 @@ func (m *Mutable) Check() error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	x := m.x
-	if m.used < 0 || m.used > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
+	if m.used() < 0 || m.used() > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
 		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.vers) != x.n {
 		return errors.New("hnsw: array sizes do not match the capacity")
 	}
@@ -741,16 +745,16 @@ func (m *Mutable) Check() error {
 	// slots, which a freed slot can hold alone: it checks a view whose entry
 	// point is such a slot, no copy, and m's entry point is checked below.
 	g := m.usedGraph()
-	if m.used > 0 {
+	if m.used() > 0 {
 		g.top = int(slices.Max(g.levels))
-		for g.entry = 0; int(g.entry) < m.used-1 && (int(g.levels[g.entry]) != g.top || g.mark(g.entry) == isCopy); {
+		for g.entry = 0; int(g.entry) < m.used()-1 && (int(g.levels[g.entry]) != g.top || g.mark(g.entry) == isCopy); {
 			g.entry++
 		}
 	}
 	if err := g.Check(); err != nil {
 		return err
 	}
-	for i := int32(m.used); int(i) < x.n; i++ {
+	for i := int32(m.used()); int(i) < x.n; i++ {
 		for layer := 0; layer <= int(x.levels[i]); layer++ {
 			if x.list(i, layer)[0] != 0 {
 				return fmt.Errorf("hnsw: unused slot %d holds links on layer %d", i, layer)
@@ -764,7 +768,7 @@ func (m *Mutable) Check() error {
 		}
 	}
 	live, ndel, nfreed, top := 0, 0, 0, -1
-	for i := range int32(m.used) {
+	for i := range int32(m.used()) {
 		if (m.freed[i] || m.deleted[i]) && x.mark(i) < 0 {
 			return errCopies
 		}
@@ -799,14 +803,14 @@ func (m *Mutable) Check() error {
 	if live != len(m.slot) || ndel != m.ndel {
 		return fmt.Errorf("hnsw: %d live and %d deleted slots, %d labels and %d deletes recorded", live, ndel, len(m.slot), m.ndel)
 	}
-	if live+ndel > 0 && (int(x.entry) >= m.used || m.freed[x.entry] || int(x.levels[x.entry]) != top || x.top != top || x.mark(x.entry) == isCopy) {
+	if live+ndel > 0 && (int(x.entry) >= m.used() || m.freed[x.entry] || int(x.levels[x.entry]) != top || x.top != top || x.mark(x.entry) == isCopy) {
 		return fmt.Errorf("hnsw: entry point %d at level %d is not a node of the graph's top level %d", x.entry, x.top, top)
 	}
 	if nfreed != len(m.free) || !slices.IsSortedFunc(m.free, func(a, b int32) int { return int(b) - int(a) }) {
 		return errors.New("hnsw: the free list does not hold the freed slots, highest first")
 	}
 	for k, i := range m.free {
-		if i < 0 || int(i) >= m.used || !m.freed[i] || (k > 0 && m.free[k-1] == i) {
+		if i < 0 || int(i) >= m.used() || !m.freed[i] || (k > 0 && m.free[k-1] == i) {
 			return fmt.Errorf("hnsw: free list entry %d is not a freed slot", i)
 		}
 	}
@@ -820,15 +824,15 @@ func (m *Mutable) Check() error {
 func (m *Mutable) usedGraph() *Index {
 	x := m.x
 	end := len(x.upper)
-	for _, o := range x.upperOff[m.used:] {
+	for _, o := range x.upperOff[m.used():] {
 		if o >= 0 {
 			end = int(o)
 			break
 		}
 	}
 	return &Index{
-		dim: x.dim, n: m.used, data: x.data[:m.used*x.dim], m: x.m, m0: x.m0, efc: x.efc,
-		levels: x.levels[:m.used], links0: x.links0[:m.used*(1+x.m0)], upperOff: x.upperOff[:m.used], upper: x.upper[:end],
+		dim: x.dim, n: m.used(), data: x.data[:m.used()*x.dim], m: x.m, m0: x.m0, efc: x.efc,
+		levels: x.levels[:m.used()], links0: x.links0[:m.used()*(1+x.m0)], upperOff: x.upperOff[:m.used()], upper: x.upper[:end],
 		entry: x.entry, top: x.top,
 	}
 }

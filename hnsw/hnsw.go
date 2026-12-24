@@ -92,6 +92,10 @@ type Index struct {
 	// writer at a time, which the Mutable's wmu ensures: two writers of a
 	// node could leave its version even while both change the list.
 	vers []atomic.Uint32
+	// used is how many slots of a Mutable's index hold or held a row, the
+	// first ones. Insert raises it before it links the row, or publishes its
+	// slot, so that a search that has the row's slot finds it counted.
+	used atomic.Int64
 	pool sync.Pool // *searcher
 	mut  mutation
 
@@ -295,6 +299,18 @@ func (x *Index) Metric() Metric { return x.metric }
 
 func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)*x.dim] }
 
+// usedRows returns the rows without a Mutable's slots that no row has taken
+// yet: vec goes by the size of what it is given to choose how far ahead it
+// asks for rows, and free slots are in no search's way (D046). A search beside
+// an insert calls it after it has read the slots it wants, never before, or a
+// row inserted since would lie outside.
+func (x *Index) usedRows() []float32 {
+	if x.vers == nil {
+		return x.data
+	}
+	return x.data[:int(x.used.Load())*x.dim]
+}
+
 // unit returns q as dist takes it: for Cosine a copy on s, scaled to unit
 // length or, where q has no direction, with a NaN that makes each score NaN.
 func (x *Index) unit(s *searcher, q []float32) []float32 {
@@ -325,14 +341,15 @@ func (x *Index) dist(q []float32, i int32) float32 {
 // x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+	rows := x.usedRows()
 	if x.metric == L2 {
-		vec.L2Sq32Rows(q, x.data, ids, s.dots)
+		vec.L2Sq32Rows(q, rows, ids, s.dots)
 		for k, d := range s.dots {
 			s.dots[k] = -d
 		}
 		return s.dots
 	}
-	vec.Dot32Rows(q, x.data, ids, s.dots)
+	vec.Dot32Rows(q, rows, ids, s.dots)
 	if x.metric == Cosine {
 		for k, id := range ids {
 			s.dots[k] *= x.inv[id]
