@@ -915,13 +915,13 @@ vecindex's QPS over hnswlib's, with the range over the passes:
 
 - D030's rule a, L2 at 0.95 of hnswlib or more at both recalls: met
 - D030's rule b, inner product at 0.99 of v0.4.0 or more on glove: met, median r 1.008 over all 18 points
-- The figure of glove at 0.90 is void: its range is wider than a quarter, 1.34 over 0.86. Three of the five passes of hnswlib there ran at 1,670 to 2,035 QPS and two at 2,147 and 2,234
+- Two figures are void, both of glove at 0.90, since their ranges are wider than a quarter: the ratio to hnswlib, 0.86 to 1.34, and the one to v0.4.0 [below](#against-v040), 0.84 to 1.06. Three of hnswlib's five passes there ran at 1,670 to 2,035 QPS and two at 2,147 and 2,234
 - No other figure, no set and not the run is void. Every pass returned the IDs of its untimed pass
 
 ### What the ratios mean
 
 - The figure at a recall is the fastest measured point that reaches it, as in S1. The `ef` values lie apart, so a program that just misses the recall at one of them is judged at a slower one
-- That makes the 0.80 and the 1.61. On yandex at M 32 and `ef` 80 hnswlib has recall 0.9517 and vecindex 0.9483, so vecindex is read at `ef` 120. There vecindex ran at 3,438 QPS and hnswlib at 3,316, 1.04 times. On nytimes at M 32 and `ef` 40 vecindex has 0.9056 and hnswlib 0.8987, so hnswlib is read at M 16 and `ef` 120. There they ran at 4,413 and 3,872, 1.14 times
+- That makes the 0.80 and the 1.61. On yandex at M 32 and `ef` 80 hnswlib has recall 0.9517 and vecindex 0.9483. At that point vecindex ran at 3,438 QPS and hnswlib at 3,316, 1.04 times, but vecindex is read at `ef` 120. On nytimes at M 32 and `ef` 40 vecindex has 0.9056 and hnswlib 0.8987. At that point they ran at 4,413 and 3,872, 1.14 times, but hnswlib is read at M 16 and `ef` 120
 - At the same M and `ef`, single-query passes, the median ratio over a set's points is 1.06 on sift (1.02 to 1.11 from point to point), 1.05 on glove (0.93 to 1.13), 1.06 on yandex (1.02 to 1.14) and 1.12 on nytimes (1.05 to 1.17). The recalls are within 0.015 of each other, on nytimes vecindex's are 0.002 to 0.028 higher. These medians and the two comparisons above were added after the results were seen
 
 ### Against v0.4.0
@@ -929,10 +929,10 @@ vecindex's QPS over hnswlib's, with the range over the passes:
 | Dataset | At recall 0.90 | At recall 0.95 | At the same M and `ef`, median (points) |
 |---|---|---|---|
 | glove-100-angular | void (0.95, 0.84 to 1.06) | 1.00 (0.97 to 1.09) | 1.008 (0.89 to 1.05) |
-| yandex-200-cosine | 1.04 (0.96 to 1.07) | 1.05 (0.89 to 1.12) | 1.007 (0.96 to 1.05) |
+| yandex-200-cosine | 1.04 (0.96 to 1.07) | 1.05 (0.894 to 1.117) | 1.007 (0.96 to 1.05) |
 | nytimes-256-angular | 1.37 (1.27 to 1.43) | 0.92 (0.82 to 0.95) | 0.933 (0.88 to 0.97) |
 
-- glove and yandex run at the speed of v0.4.0. The figure of glove at 0.90 is void here too, by its range
+- glove and yandex run at the speed of v0.4.0. The range of yandex at 0.95 is 1.2497 wide, just inside the quarter that D042 allows
 - On nytimes, where a seventh of the rows are copies, v0.11.0 is slower at every one of the 18 points, by 7% in the median, and finds more at each: 0.002 to 0.023 more recall. Copies no longer fill places of `ef`, so a search goes through more different rows (D036)
 - At equal recall it is ahead at 0.90 and behind at 0.95. By D042 this counts as slower than v0.4.0 at 0.95, by 8%
 - The steps between the `ef` values weigh in both figures. Read on a straight line between the points, log QPS over recall, v0.11.0 runs at 1.09 of v0.4.0 at 0.90 and at 1.05 at 0.95. This reading was not registered
@@ -953,7 +953,7 @@ The median search is faster than hnswlib's. The slowest hundredth begins at up t
 The cause is not found. What the records and one check exclude:
 
 - A garbage collection: none ended in any of the 465 Go passes
-- A change since v0.4.0: its p99 on the same server is as high
+- A change since v0.4.0: on glove and yandex its p99 is as high, 1.34 and 1.86 of hnswlib's by the median. On glove at M 16 and `ef` 200 it is 800 µs. It did not run on sift
 - The graph and the queries: on the laptop v0.4.0 had p99 at 1.75 times p50 on yandex at M 16 and `ef` 200 and hnswlib at 1.69 (S3). Here, with the same graphs, it is 3.38 and 1.60
 - The rows on the Go heap alone: on a virtual machine with a Xeon, with this run's graph of sift, p99 over p50 is alike with the rows on the heap, with the rows mapped and in hnswlib, 1.76, 1.98 and 1.71 at `ef` 40 ([record](../bench-results/ann/p99))
 
@@ -963,6 +963,7 @@ The cause is not found. What the records and one check exclude:
 - The container had 8 logical CPUs of 256, which are 4 cores: 21, 36, 56 and 64 with 149, 164, 184 and 192. The passes ran on 149, 184, 36 and 64, at 3.1 GHz
 - Go 1.27.3; hnswlib built by g++ 13.3.0 for `znver3`, without an instruction on 512-bit registers; transparent huge pages on `madvise`
 - The pilot had 5 and 6 of 6 valid passes, their QPS within 7.2% and 4.3%
+- On sift, vecindex's program has the `bench/` of 8fc2782 (`l2.tsv`), where D042 names that of 9abae61, which knows no L2. The code that times a search is the same in both
 - The six graphs of v0.4.0 and the six of hnswlib on S1's sets equal S1's to the byte
 - Records, reports and the log are in [bench-results/ann/s4](../bench-results/ann/s4)
 
@@ -976,7 +977,7 @@ The cause is not found. What the records and one check exclude:
 - The load is the whole server's, whose CPUs were 22% busy in the median pass. The other CPU of a pass's core was 0.5% busy in the median, 2.5% or less in 95 of 100 passes and 15% at most (`cpu.tsv`)
 - The highest median sentinel of a slot is 3.2% above the lowest in Go and 1.6% in Python, so no set is void
 - Two points have two valid passes after four further rounds: glove, v0.4.0 at M 32 and `ef` 200, and sift, vecindex at M 16 and `ef` 20. Neither is a figure above. All others have three or more
-- The Go sentinel found more passes slow than the Python one: 101 of 465 invalid against 16 of 322, all of them slower than the median. So a slow time could strike out a pass of vecindex and leave hnswlib's. Counted without striking out any pass, the eight ratios move by 0.04 at most, sift stays at 1.02 and 1.05, and median r on glove is 1.013
+- The Go sentinel found more passes slow than the Python one: 101 of 465 invalid against 16 of 322, all of them slower than the median. So a slow time could strike out a pass of vecindex and leave hnswlib's. Counted without striking out any pass, the eight ratios move by 0.04 at most: yandex at 0.95 falls from 0.80 to 0.77, and both ranges of nytimes grow wider than a quarter. Median r on glove is 1.013
 
 hnswlib's batch passes at the points of its figures, over its single-query passes. Above 1.03 they are used:
 
