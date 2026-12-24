@@ -74,5 +74,5 @@ I-out-one-further: AVX-512 caught, FAIL: TestDot32RowsEqualsDot32 (the error is 
 > 	JLE  row
 
 D gives wrong sums where a row starts 2 GB or more after the first. far, which checks the kernels over a mapping of
-9 GB with 2,000 rows in it, finds 2216 of 4000 results different with D and none without. E changes no result: Go's
-own code runs slower after it.
+9 GB with 2,000 rows in it, finds 2216 of 4000 results different with D and none without. E changes no result; by
+Intel's documents it can slow the SSE code after it, which was not measured.
