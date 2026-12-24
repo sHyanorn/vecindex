@@ -23,6 +23,9 @@ func implementationsL2() map[string]func(a, b []float32) float32 {
 	if useAVX2 {
 		m["AVX2"] = func(a, b []float32) float32 { return l2Sq32AVX2(a, b[:len(a)]) }
 	}
+	if useAVX512 {
+		m["AVX512"] = func(a, b []float32) float32 { return l2Sq32AVX512(a, b[:len(a)]) }
+	}
 	return m
 }
 
@@ -112,6 +115,9 @@ func l2RowImplementations() map[string]rowsFunc {
 	m := map[string]rowsFunc{"L2Sq32Rows": L2Sq32Rows, "Go": l2Sq32RowsGo}
 	if useAVX2 {
 		m["AVX2"] = l2Sq32RowsAVX2
+	}
+	if useAVX512 {
+		m["AVX512"] = l2Sq32RowsAVX512
 	}
 	return m
 }

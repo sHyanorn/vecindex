@@ -1,0 +1,157 @@
+package vec
+
+import (
+	"math"
+	"math/rand/v2"
+	"testing"
+)
+
+// Which assembly runs depends on the CPU, so a log must be able to say which
+// it was: go test -v -run TestAVX512 ./vec. The other tests of this package
+// go through the lists of implementations, which hold the AVX-512 kernels
+// only where they run.
+func TestAVX512(t *testing.T) {
+	if !useAVX512 {
+		t.Skip("NOT TESTED HERE: the AVX-512 kernels, which this CPU, its operating system or GODEBUG does not allow")
+	}
+	t.Log("the AVX-512 kernels run on this CPU, and the tests of this package cover them")
+}
+
+// aKernel is one implementation of a kernel. run returns the bits of its
+// result over n values and of the Go code's: a[off:] and b[off/2:], or for
+// DotInt8 the codes and the query from there.
+type aKernel struct {
+	name string
+	run  func(n, off int) (got, want uint64)
+	// three is the result where one pair of values is 3 and 2, for L2 3 and
+	// 0, and every other first value is 0, for L2 the second too.
+	three uint64
+}
+
+// pairs is the input of the kernels: float32 values for most, codes and a
+// query for DotInt8.
+type pairs struct {
+	a, b []float32
+	c    []int8
+	v    []int16
+}
+
+func newPairs(n int) pairs {
+	return pairs{make([]float32, n), make([]float32, n), make([]int8, n), make([]int16, n)}
+}
+
+// resultBits is x's bits, the same for every NaN: its sign and payload are
+// not part of a kernel's definition.
+func resultBits(x float64) uint64 {
+	if math.IsNaN(x) {
+		return math.MaxUint64
+	}
+	return math.Float64bits(x)
+}
+
+// kernels returns every implementation that runs on this CPU over p.
+func kernels(p pairs) []aKernel {
+	var out []aKernel
+	for name, f := range implementations() {
+		out = append(out, aKernel{"Dot " + name, func(n, off int) (uint64, uint64) {
+			a, b := p.a[off:][:n:n], p.b[off/2:][:n:n]
+			return resultBits(f(a, b)), resultBits(dotGo(a, b))
+		}, resultBits(6)})
+	}
+	for _, k := range []struct {
+		name  string
+		code  func(a, b []float32) float32
+		impls map[string]func(a, b []float32) float32
+		rows  map[string]rowsFunc
+		three float64
+	}{
+		{"Dot32", dot32Go, implementations32(), rowImplementations(), 6},
+		{"L2Sq32", l2Sq32Go, implementationsL2(), l2RowImplementations(), 9},
+	} {
+		add := func(name string, f func(a, b []float32) float32) {
+			out = append(out, aKernel{k.name + name, func(n, off int) (uint64, uint64) {
+				a, b := p.a[off:][:n:n], p.b[off/2:][:n:n]
+				return resultBits(float64(f(a, b))), resultBits(float64(k.code(a, b)))
+			}, resultBits(k.three)})
+		}
+		for name, f := range k.impls {
+			add(" "+name, f)
+		}
+		for name, rows := range k.rows {
+			ids, sum := []int32{0}, make([]float32, 1)
+			add("Rows "+name, func(a, b []float32) float32 {
+				if len(a) == 0 {
+					return 0 // which the exported function returns without the kernel
+				}
+				rows(a, b, ids, sum)
+				return sum[0]
+			})
+		}
+	}
+	for name, f := range implementationsInt8() {
+		out = append(out, aKernel{"DotInt8 " + name, func(n, off int) (uint64, uint64) {
+			c, v := p.c[off:][:n:n], p.v[off/2:][:n:n]
+			return uint64(uint32(f(c, v))), uint64(uint32(dotInt8Go(c, v)))
+		}, 6})
+	}
+	return out
+}
+
+// Every kernel equals its Go code to the bit at every length from 0 to 300
+// from every offset in a cache line, on random values and on values at the
+// ends of their range, with and without infinities and NaN.
+func TestKernelsUnaligned(t *testing.T) {
+	const n, offsets = 300, 64
+	r := rand.New(rand.NewPCG(21, 21))
+	inf, nan := float32(math.Inf(1)), float32(math.NaN())
+	finite := []float32{0, float32(math.Copysign(0, -1)), 1, -1, math.SmallestNonzeroFloat32, -math.SmallestNonzeroFloat32, 0x1p-126, 1e19, -1e19, math.MaxFloat32, -math.MaxFloat32}
+	for name, ends := range map[string][]float32{"random": nil, "finite": finite, "with infinities": {0, 1, -2, inf}, "with NaN": append([]float32{inf, -inf, nan}, finite...)} {
+		p := newPairs(n + offsets)
+		copy(p.a, randomVector(r, len(p.a)))
+		copy(p.b, randomVector(r, len(p.b)))
+		for i := range p.c {
+			p.c[i], p.v[i] = int8(r.Uint32()), int16(r.Uint32())
+			if ends != nil {
+				p.c[i], p.v[i] = []int8{-128, 127, 0}[r.IntN(3)], []int16{-32768, 32767, 0}[r.IntN(3)]
+				if r.IntN(4) > 0 {
+					p.a[i], p.b[i] = ends[r.IntN(len(ends))], ends[r.IntN(len(ends))]
+				}
+			}
+		}
+		for _, k := range kernels(p) {
+			for m := range n + 1 {
+				for off := range offsets {
+					if got, want := k.run(m, off); got != want {
+						t.Fatalf("%s, %s, %d values from %d on: %x, want %x", k.name, name, m, off, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// Every value counts once at every place: where one pair differs from 0 the
+// result is that pair's term. A lane, a block or a last value that a kernel
+// drops, or counts twice, fails here at its place.
+func TestKernelsCountEveryValue(t *testing.T) {
+	const n = 300
+	p := newPairs(n)
+	for _, k := range kernels(p) {
+		second := float32(2)
+		if k.three == resultBits(9) {
+			second = 0
+		}
+		for i := range n {
+			p.b[i], p.v[i] = second, 2
+		}
+		for m := 1; m <= n; m++ {
+			for i := range m {
+				p.a[i], p.c[i] = 3, 3
+				if got, _ := k.run(m, 0); got != k.three {
+					t.Fatalf("%s, %d values, all 0 but the one at %d: %x, want %x", k.name, m, i, got, k.three)
+				}
+				p.a[i], p.c[i] = 0, 0
+			}
+		}
+	}
+}
