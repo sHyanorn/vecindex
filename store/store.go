@@ -63,7 +63,8 @@ type Hit struct {
 // Store holds the documents of a directory. Its methods may be called from any
 // number of goroutines at once.
 type Store struct {
-	dir    string
+	dir    string   // for messages only: it may come to name another directory
+	root   *os.Root // the directory, through which each file is reached
 	dim    int
 	metric hnsw.Metric
 	index  *hnsw.Mutable
@@ -129,6 +130,9 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 // runs, after a kill amid it and after a save that failed. If the newest of them
 // is missing, Open does not notice, and the writes in it are gone.
 //
+// The store keeps to this directory if it is moved, or if dir is relative and
+// the process changes its own.
+//
 // After a Close Open takes 1 s for 100,000 documents of 384 values. After a
 // kill it also inserts the documents written since the last save again, each in
 // 0.4 to 1.2 ms there. That is up to 1,000 of them, or a tenth of the store if
@@ -137,14 +141,23 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := filepath.Abs(dir)
+	if err == nil {
+		err = os.MkdirAll(dir, 0o755)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
-	lock, err := openLock(filepath.Join(dir, "lock"))
+	root, err := os.OpenRoot(dir)
 	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	lock, err := openLock(root)
+	if err != nil {
+		root.Close()
 		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
 	}
-	s := &Store{dir: dir, dim: dim, metric: metric, lock: lock,
+	s := &Store{dir: dir, root: root, dim: dim, metric: metric, lock: lock,
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
 	s.saved = sync.NewCond(&s.wmu)
 	s.ef.Store(200)
@@ -152,6 +165,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if err := s.load(); err != nil {
 		s.log.Close()
 		lock.Close()
+		root.Close()
 		return nil, fmt.Errorf("store: %w", err)
 	}
 	return s, nil
@@ -184,7 +198,7 @@ func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ids, s.labels, s.lists = nil, nil, nil
-	return errors.Join(s.saveErr, s.log.Close(), s.lock.Close())
+	return errors.Join(s.saveErr, s.log.Close(), s.lock.Close(), s.root.Close())
 }
 
 // Put writes documents, each in place of the one with its ID, if there is one.
@@ -383,7 +397,7 @@ func (s *Store) write(r record) error {
 	if s.err != nil {
 		return s.err
 	}
-	if err := writeLog(s.log, b); err != nil {
+	if err := writeLog(s.log, b, s.end.Len); err != nil {
 		return s.cutBack(err)
 	}
 	s.end = s.end.add(b)
@@ -405,7 +419,7 @@ func (s *Store) cutBack(err error) error {
 		return s.err
 	}
 	step("cuts the log")
-	if cut := errors.Join(os.Truncate(s.log.Name(), s.end.Len), s.log.Sync()); cut != nil {
+	if cut := errors.Join(s.log.Truncate(s.end.Len), s.log.Sync()); cut != nil {
 		// Without ENOSPC, by which callers know that the store goes on.
 		s.fail(&os.PathError{Op: "cut", Path: s.log.Name(), Err: fmt.Errorf("%v, after %v", cut, err)})
 		return s.err
