@@ -162,3 +162,39 @@ func TestKernelsCountEveryValue(t *testing.T) {
 		}
 	}
 }
+
+// The rows of large data are asked for further ahead (D046), but for ids that
+// follow each other, as in a scan of all rows.
+func TestRowsAhead(t *testing.T) {
+	const near, far = nearData / 4, farData / 4 // in values
+	random, all := []int32{5, 2, 9, 7}, make([]int32, 1000)
+	for i := range all {
+		all[i] = int32(i)
+	}
+	for _, c := range []struct {
+		name   string
+		values int
+		ids    []int32
+		want   int
+	}{
+		{"no data", 0, random, 0},
+		{"below 16 MiB", near - 1, random, 0},
+		{"16 MiB", near, random, nearAhead},
+		{"below 256 MiB", far - 1, random, nearAhead},
+		{"256 MiB", far, random, farAhead},
+		{"no ids", far, nil, 0},
+		{"one id", far, []int32{8}, 0},
+		{"all rows in order", far, all, 0},
+		{"rows in order from the middle on", far, all[400:], 0},
+		{"rows in order in 16 MiB", near, all, 0},
+		{"rows in order, one left out", far, append(all[:500:500], all[501:]...), farAhead},
+		{"rows in order, one twice", far, append(all[:500:500], all[499:]...), farAhead},
+		{"rows in falling order", far, []int32{4, 3, 2, 1}, farAhead},
+		{"one row again and again", far, []int32{3, 3, 3}, farAhead},
+		{"out of order between two ends that fit", far, []int32{10, 90, 5, 13}, 0},
+	} {
+		if got := rowsAhead(c.values, c.ids); got != c.want {
+			t.Errorf("%s: %d bytes ahead, want %d", c.name, got, c.want)
+		}
+	}
+}

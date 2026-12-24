@@ -99,9 +99,10 @@ func dot32Go(a, b []float32) float32 {
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
 // on each row and prefetches the rows of the next ids, one row, 4 KB or 6 KB
-// ahead by the size of data: in a graph search the rows lie at random places
-// in memory, and their loads then overlap each other and the arithmetic
-// (D016, D046). Elsewhere it calls Dot32's Go code per row.
+// ahead by the size of data, and one row where the ids follow each other: in a
+// graph search the rows lie at random places in memory, and their loads then
+// overlap each other and the arithmetic (D016, D046). Elsewhere it calls
+// Dot32's Go code per row.
 func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 	if len(out) < len(ids) {
 		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
@@ -118,11 +119,11 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 		}
 	}
 	if useAVX512 {
-		dot32RowsAVX512(q, data, ids, out, rowsAhead(data))
+		dot32RowsAVX512(q, data, ids, out, rowsAhead(len(data), ids))
 		return
 	}
 	if useAVX2 {
-		dot32RowsAVX2(q, data, ids, out, rowsAhead(data))
+		dot32RowsAVX2(q, data, ids, out, rowsAhead(len(data), ids))
 		return
 	}
 	dot32RowsGo(q, data, ids, out)
@@ -137,11 +138,19 @@ const (
 	farAhead  = 6 << 10   // into the second cache
 )
 
-func rowsAhead(data []float32) int {
-	switch size := len(data); {
-	case size < nearData/4:
+// rowsAhead chooses among them for the rows ids of data of so many values, 0
+// for one row. That is enough for ids that follow each other, whose rows the
+// CPU's own prefetcher brings: asking for more costs time there. It looks at
+// the first and the last id only. Other ids between two that fit get one row
+// as well, which changes the speed and not the results.
+func rowsAhead(values int, ids []int32) int {
+	if n := len(ids); n == 0 || int(ids[n-1])-int(ids[0]) == n-1 {
 		return 0
-	case size < farData/4:
+	}
+	switch {
+	case values < nearData/4:
+		return 0
+	case values < farData/4:
 		return nearAhead
 	}
 	return farAhead
