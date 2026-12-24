@@ -151,21 +151,21 @@ Queries per second on one thread, vecindex v0.11.0 / hnswlib v0.9.0, and their r
 | Dataset | Rows | At recall@10 0.90 | At recall@10 0.95 |
 |---|---|---|---|
 | sift-128-euclidean, by `L2` | 1,000,000 | 11377 / 11272, 1.01 | 6917 / 6509, 1.06 |
-| glove-100-angular | 1,183,514 | void | 870 / 852, 1.02 |
+| glove-100-angular | 1,183,514 | void, passes too far apart | 870 / 852, 1.02 |
 | yandex-200-cosine | 1,000,000 | 4795 / 4696, 1.02 | 2669 / 3316, 0.80 |
 | nytimes-256-angular | 289,761 | 4413 / 2735, 1.61 | 1045 / 986, 1.06 |
 
-This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. v0.11.0 runs on AVX2 alone. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. [BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-two-rented-servers) has the protocol, every point and the curves.
+This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. v0.11.0 runs on AVX2 alone.
+
+[BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-two-rented-servers) has the protocol, every point and the curves.
 
 What to know about these numbers:
 
 - A figure is the fastest measured setting that reaches the recall. A library that just misses it is read at the next, slower one. The 0.80 and the 1.61 come from that: one library missed by less than 0.002.
-- On yandex, at a setting where vecindex just reaches 0.95, it ran at 1.07 times hnswlib's speed. This was measured afterwards, on another machine ([output](https://github.com/sHyanorn/vecindex/blob/258e94eef359b4f93d6ef9cf29726cba9686bc70/bench-results/ann/avx512/runs.txt)).
-- The comparison at the same settings was added after the results were seen, too. Its medians are 1.05 to 1.12 on the first server and 1.07 and 1.15 on the second.
-- The passes of the void figure lay too far apart.
+- Two comparisons were added after the results were seen. At the same settings vecindex ran 1.05 to 1.12 times as fast as hnswlib on the first server, and 1.07 and 1.15 times on the second, by the median of each dataset. On yandex, at a setting where vecindex just reaches 0.95, it ran 1.07 times as fast on another machine ([output](https://github.com/sHyanorn/vecindex/blob/258e94eef359b4f93d6ef9cf29726cba9686bc70/bench-results/ann/avx512/runs.txt)).
 - hnswlib is called from Python with one query per call, or with all in one call where that was more than 3% faster.
 - p99 was 1.3 to 1.8 times hnswlib's on sift, glove and yandex on the first server, by the median of each dataset. It was no higher on nytimes and on the second server. [The cause is not found](docs/BENCHMARKS.md#slowest-searches).
-- On nytimes, where a seventh of the rows are copies, v0.11.0 runs at 1.37 of v0.4.0's speed at recall 0.90 and at 0.92 at 0.95.
+- On nytimes v0.11.0 runs at 0.92 of v0.4.0's speed at recall 0.95, and at 1.37 at 0.90.
 
 ## Limits
 
