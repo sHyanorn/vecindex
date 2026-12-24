@@ -1,6 +1,6 @@
 # Rows nearly equal (D053, D054)
 
-What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.**
+What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.** It was added after the first five had been measured, and judged by the same rule.
 
 | Change | Lost rows of the groups, after a build and after ten rounds of deletes and inserts | With a filter | Recall | Time | `hash_test.go` |
 |---|---|---|---|---|---|
@@ -38,13 +38,14 @@ The times are medians of 55 builds in turns on sift, glove and yandex, and of 15
 - `real.txt`: the first 100,000 rows of sift by L2, of glove and nytimes by InnerProduct, and of yandex by Cosine ([the sets](../../../docs/BENCHMARKS.md#data)), and 100,000 product titles by Cosine. `seeds.txt`: 711660e on them with three seeds. Another seed moves recall at the same number of distances by up to 0.007 downward and 0.017 upward.
 - The titles are the English ones of Amazon Berkeley Objects (Amazon.com, CC BY 4.0, https://amazon-berkeley-objects.s3.amazonaws.com/index.html), embedded by `titles.py`: phone cases in many colors for many phones, shoes and sofas in many variants. Of the 100,000 titles 95,029 are different. Of a sample of 10,000 rows, 7.2% have 32 or more others at a cosine of 0.95 or above, and 1.1% at 0.98 (`titles.txt`).
 - `recall.txt`: recall less that of 711660e at the same number of distances. Beside groups `detour-near` is up to 0.007 lower, and up to 0.011 beside groups of 1,000: the rows of the group that are found again take places among the `ef` results.
+- `full.txt`, `whole.txt` and `points.txt`: the eight graphs of S4 in [BENCHMARKS.md](../../../docs/BENCHMARKS.md), over all rows at efConstruction 500. Six are the same to the byte with `detour-near`. In the other two 711660e loses 2 and 4 rows, and the published recall holds within 0.00002.
 - `hashes.txt`: which of the pinned graphs each change leaves as they are. `files.txt`: 711660e and `detour-near` open each other's files with the same hits.
 
 ## Several goroutines
 
 D053's rule says nothing of builds on several goroutines, which most users run. These lines were fixed on 2026-12-24 after the first counts of `fill-prune` on the groups had been seen, and after tests of `detour` that build on 4 goroutines had passed, but before anything below was measured. They do not take part in the rule.
 
-- A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done. `detour-near` loses none.
+- A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done. `detour-near` loses none. With the filter 1 of 1,000 searches missed its row beside groups of 100, and none beside larger ones.
 - A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups. `detour-near` takes 1.00 to 1.01 times as long, and 1.10 on the groups (`time-4.txt`).
 
 ## Commands
@@ -58,6 +59,7 @@ for v in fill-prune fill-both last after detour detour-near; do ./prepare.sh $v 
 ./run.sh SETS base fill-prune fill-both last after detour detour-near   # SETS from bench/py/convert.py and titles.py
 ./time.sh SETS                                                          # with nothing else running
 ./hashes.sh
+./full.sh SETS                                                          # two hours
 ./files.sh base detour-near
 ./prepare.sh trace 711660e trace.diff && ./near-trace.bin -single 19900 -size 300 -groups 100
 python3 tables.py > tables.md
