@@ -225,17 +225,28 @@ func (s *set) lost(x index) (never, most int) {
 }
 
 // missed counts the rows that a search for the row itself does not return
-// among its k hits, of every step-th row.
-func (s *set) missed(x index, ef, step int) (miss, of int) {
+// among its k hits, of every step-th row, and how many of those are no miss:
+// k other rows score as high as the row, being equal to it.
+func (s *set) missed(x index, ef, step int) (miss, tied, of int) {
+	return s.searchEach(step, func(i int) []vec.Hit { return x.Search(s.row(i), k, ef, nil) })
+}
+
+func (s *set) searchEach(step int, search func(i int) []vec.Hit) (miss, tied, of int) {
 	of = (s.n() + step - 1) / step
-	var c atomic.Int64
+	var c, t atomic.Int64
 	parallel(of, func(j int) {
 		i := j * step
-		if !slices.ContainsFunc(x.Search(s.row(i), k, ef, nil), func(h vec.Hit) bool { return int(h.ID) == i }) {
-			c.Add(1)
+		hits := search(i)
+		if slices.ContainsFunc(hits, func(h vec.Hit) bool { return int(h.ID) == i }) {
+			return
+		}
+		c.Add(1)
+		own := s.score(s.row(i), s.row(i))
+		if len(hits) == k && !slices.ContainsFunc(hits, func(h vec.Hit) bool { return s.score(s.row(i), s.row(int(h.ID))) < own }) {
+			t.Add(1)
 		}
 	})
-	return int(c.Load()), of
+	return int(c.Load()), int(t.Load()), of
 }
 
 // filtered counts the rows of groups that a search for the row itself does not
@@ -277,10 +288,9 @@ func (s *set) filtered(x index, ef int) (miss, of, allow int) {
 	return int(c.Load()), of, allow
 }
 
-// shared counts the rows that a search for the row itself does not return with
-// a filter that takes a fifth of all rows, drawn at random, as where five
-// customers store one catalog. It asks for every step-th row.
-func (s *set) shared(x index, ef, step int) (miss, of, allow int) {
+// shared counts as missed does with a filter that takes a fifth of all rows,
+// drawn at random, as where five customers store one catalog.
+func (s *set) shared(x index, ef, step int) (miss, tied, of, allow int) {
 	r := rand.New(rand.NewSource(4))
 	owner, lists := make([]int, s.n()), make([][]int32, 5)
 	for i := range owner {
@@ -290,15 +300,8 @@ func (s *set) shared(x index, ef, step int) (miss, of, allow int) {
 	if limit := math.Sqrt(float64(s.n()) * float64(ef) * float64(*m)); float64(len(lists[0])) <= limit {
 		log.Fatalf("%d allowed rows are scored one by one", len(lists[0]))
 	}
-	of = (s.n() + step - 1) / step
-	var c atomic.Int64
-	parallel(of, func(j int) {
-		i := j * step
-		if !slices.ContainsFunc(x.SearchFiltered(s.row(i), k, ef, lists[owner[i]]), func(h vec.Hit) bool { return int(h.ID) == i }) {
-			c.Add(1)
-		}
-	})
-	return int(c.Load()), of, len(lists[0])
+	miss, tied, of = s.searchEach(step, func(i int) []vec.Hit { return x.SearchFiltered(s.row(i), k, ef, lists[owner[i]]) })
+	return miss, tied, of, len(lists[0])
 }
 
 // recall prints recall@k of the queries and the distances computed for one, at
@@ -373,7 +376,7 @@ func groups() {
 		x := s.build()
 		s.count(x)
 		for _, ef := range []int{100, 1000} {
-			miss, of := s.missed(x, ef, 1+s.n()/100000)
+			miss, _, of := s.missed(x, ef, 1+s.n()/100000)
 			s.print("ef %d\t%d of %d rows not found by a search for themselves", ef, miss, of)
 		}
 		if c.size > 1 {
@@ -391,10 +394,10 @@ func real() {
 	x := s.build()
 	s.count(x)
 	step := max(1, s.n()/50000)
-	miss, of := s.missed(x, 100, step)
-	s.print("ef 100\t%d of %d rows not found by a search for themselves", miss, of)
-	miss, of, allow := s.shared(x, 100, step)
-	s.print("ef 100, a filter of %d rows, a fifth\t%d of %d not found", allow, miss, of)
+	miss, tied, of := s.missed(x, 100, step)
+	s.print("ef 100\t%d of %d rows not found by a search for themselves, %d of them behind ten that are equal", miss, of, tied)
+	miss, tied, of, allow := s.shared(x, 100, step)
+	s.print("ef 100, a filter of %d rows, a fifth\t%d of %d not found, %d of them behind ten that are equal", allow, miss, of, tied)
 	s.recall(x, s.truth())
 }
 
@@ -548,6 +551,33 @@ func repairs() {
 
 var metrics = map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}
 
+// center counts 10,000 rows of 16 values that are all near copies of the first,
+// moved by about a thousandth of its length: more than any search of a build
+// returns.
+func center() {
+	for name := range metrics {
+		for _, c := range []int{40, 200} {
+			r := rand.New(rand.NewSource(9))
+			s := &set{name: fmt.Sprintf("10,000 around one, %s, efConstruction %d", name, c), dim: 16, metric: metrics[name], rows: make([]float32, 10000*16)}
+			for i := range s.n() {
+				for j := range s.row(i) {
+					if i == 0 {
+						s.rows[j] = float32(r.NormFloat64())
+					} else {
+						s.row(i)[j] = s.rows[j] + float32(r.NormFloat64()*.001)
+					}
+				}
+			}
+			s.queries = s.rows[:20*s.dim]
+			*efc = c
+			t := time.Now()
+			x := s.build()
+			s.print("%d rows\t%.1f s", s.n(), time.Since(t).Seconds())
+			s.count(x)
+		}
+	}
+}
+
 // timed prints the seconds that a build of the set takes; time.sh lets the
 // versions take turns.
 func timed() {
@@ -566,7 +596,7 @@ func timed() {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}

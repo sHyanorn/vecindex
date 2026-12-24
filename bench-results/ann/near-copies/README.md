@@ -6,6 +6,7 @@ What groups of nearly equal rows do to an index, and which change keeps their ro
 - `why.txt`: which rule removed the last link to each lost row, on graphs from 60 rows up. `trace.diff` makes the library tell.
 - A row is lost if none of 20 searches with `ef` at the number of rows returns it. A hit is right if it scores no lower than the tenth best row to the bit, so a near copy of a right row does not count.
 - `seeds.txt`: 711660e with three seeds on the five sets, which shows how far recall moves by chance.
+- `lengths.txt`: rows of any length by inner product. `center.txt`: 10,000 rows around one. `parallel.txt` and `writers.txt`: several goroutines. `hashes.txt`: which pinned graphs a change leaves as they are.
 - The files named after a change, `*.diff`, are against 711660e. That of `detour` holds its tests too.
 
 ## Several goroutines
