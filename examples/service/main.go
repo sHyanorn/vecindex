@@ -29,6 +29,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"sync/atomic"
 	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
@@ -54,6 +55,8 @@ type hit struct {
 
 var errMissing = errors.New("no document has this ID")
 
+var stopping atomic.Bool // a closed store has no documents
+
 func write(s *store.Store, d document) (string, error) {
 	if d.Customer == "" && !d.Delete {
 		return "", errors.New("a document needs a customer")
@@ -64,14 +67,14 @@ func write(s *store.Store, d document) (string, error) {
 	} else {
 		err = s.Put(store.Doc{ID: d.ID, Text: d.Text, Fields: map[string]string{"customer": d.Customer}, Vector: d.Vector})
 	}
-	if errors.As(err, new(*os.PathError)) {
-		log.Fatal(err) // the disk failed: the store takes writes again after a restart
-	}
 	return "done", err
 }
 
 func read(s *store.Store, q struct{ ID string }) (document, error) {
 	d, ok := s.Get(q.ID)
+	if !ok && stopping.Load() {
+		return document{}, os.ErrClosed
+	}
 	if !ok {
 		return document{}, errMissing
 	}
@@ -110,12 +113,19 @@ func handle[In, Out any](s *store.Store, do func(*store.Store, In) (Out, error))
 			out, err = do(s, in)
 		}
 		switch {
+		case err == nil:
+			json.NewEncoder(w).Encode(out)
 		case err == errMissing:
 			http.Error(w, err.Error(), http.StatusNotFound)
-		case err != nil:
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		case errors.Is(err, os.ErrClosed): // the service is stopping
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		case errors.Is(err, syscall.ENOSPC): // the store takes writes again once there is space
+			http.Error(w, err.Error(), http.StatusInsufficientStorage)
+		case errors.As(err, new(*os.PathError)): // the store takes writes again after a restart
+			log.Print(err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 		default:
-			json.NewEncoder(w).Encode(out)
+			http.Error(w, err.Error(), http.StatusBadRequest)
 		}
 	}
 }
@@ -162,6 +172,7 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
+	stopping.Store(true)
 	if err := s.Close(); err != nil { // after a kill the next start takes longer
 		log.Fatal(err)
 	}
