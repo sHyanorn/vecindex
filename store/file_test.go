@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -488,6 +489,98 @@ func TestMixedFiles(t *testing.T) {
 		}
 	}
 	t.Logf("%d moments: %d mixtures opened, %d refused", len(moments), opened, refused)
+	if opened == 0 || refused == 0 {
+		t.Error("precondition: both outcomes")
+	}
+}
+
+// A copy of the directory made while the store writes and saves, a file after
+// the other, has every write that was confirmed before it began, or Open
+// refuses it, or a file was gone before its turn. Without that file a copy may
+// open and lack writes.
+func TestCopyWhileWriting(t *testing.T) {
+	fewer(t, 10)
+	defer func(old func(string)) { step = old }(step)
+	step = func(at string) {
+		if at == "renames save" { // or there would seldom be two logs
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+	const ids = 50
+	s := open(t, t.TempDir(), hnsw.Cosine)
+	defer s.Close() // before step changes back
+	v := randomVector(rand.New(rand.NewPCG(17, 17)))
+	text := func(n int) string { return fmt.Sprint(n, strings.Repeat(" long", 1000)) }
+	var confirmed atomic.Int64
+	writes, done := make(chan bool, 5), make(chan error, 1)
+	go func() { // write n puts document n%ids with the text n
+		var err error
+		for range writes {
+			n := int(confirmed.Load())
+			if err = errors.Join(err, s.Put(Doc{ID: fmt.Sprint(n % ids), Text: text(n), Vector: v})); err == nil {
+				confirmed.Add(1)
+			}
+		}
+		done <- err
+	}()
+	r := rand.New(rand.NewPCG(18, 18))
+	opened, refused, gone, lacking := 0, 0, 0, 0
+	for range 60 {
+		before := int(confirmed.Load())
+		files, err := os.ReadDir(s.dir)
+		must(t, err)
+		r.Shuffle(len(files), func(i, j int) { files[i], files[j] = files[j], files[i] })
+		dir, whole := t.TempDir(), true
+		for _, f := range files {
+			for range []int{0, 1, 2, 3, 4, 25}[r.IntN(6)] {
+				writes <- true // up to 5 of them go on while the file is read
+			}
+			if r.IntN(2) == 0 {
+				s.wmu.Lock()
+				for s.saving {
+					s.saved.Wait()
+				}
+				s.wmu.Unlock()
+			}
+			b, err := os.ReadFile(s.path(f.Name()))
+			if err != nil {
+				whole = false
+				continue
+			}
+			must(t, os.WriteFile(filepath.Join(dir, f.Name()), b, 0o600))
+		}
+		c, err := Open(dir, dim, hnsw.Cosine)
+		if err != nil {
+			refused++
+			continue
+		}
+		last := -1
+		for d := range c.All(nil) {
+			var n int
+			fmt.Sscan(d.Text, &n)
+			last = max(last, n)
+		}
+		if whole {
+			opened++
+			if last+1 < before || c.Len() != min(last+1, ids) {
+				t.Errorf("a copy begun after %d writes has %d, and %d documents", before, last+1, c.Len())
+			}
+			for n := max(0, last+1-ids); n <= last; n++ {
+				if d, _ := c.Get(fmt.Sprint(n % ids)); d.Text != text(n) {
+					t.Errorf("a copy with write %d lacks write %d", last, n)
+				}
+			}
+		} else {
+			gone++
+			if last+1 < before {
+				lacking++
+			}
+		}
+		must(t, c.Close())
+	}
+	close(writes)
+	must(t, <-done)
+	t.Logf("%d writes: %d copies opened, %d refused, %d opened without a file that was gone, %d of them without confirmed writes", confirmed.Load(), opened, refused, gone, lacking)
 	if opened == 0 || refused == 0 {
 		t.Error("precondition: both outcomes")
 	}
