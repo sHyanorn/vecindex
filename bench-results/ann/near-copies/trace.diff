@@ -1,0 +1,55 @@
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 8725253..838b6fc 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -662,6 +662,11 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
+ 	}
+ }
+ 
++// Trace is told of each link from e to j that connect adds and of each that it
++// removes or refuses: by is the kept neighbor closer to j than e is, or -1 if
++// the list was full. Upper layers are told as layer 1.
++var Trace func(layer int, e, j, by int32, added bool)
++
+ // connect adds links from e to the nodes in add on layer, skipping those
+ // already linked. A list that would overflow selects again from its links
+ // and the new ones with Algorithm 4. In a serial build a new node's list is
+@@ -690,6 +695,9 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 			if int(l[0]) < limit {
+ 				x.set(l, 1+int(l[0]), j)
+ 				x.set(l, 0, l[0]+1)
++				if Trace != nil {
++					Trace(layer, e, j, -1, true)
++				}
+ 			} else {
+ 				s.ids2 = append(s.ids2, j)
+ 			}
+@@ -711,6 +719,28 @@ func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
+ 	}
+ 	slices.SortFunc(s.ov, cmpItems)
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
++	if Trace != nil && int(e)*(1+x.m0) < len(x.links0) {
++		layer := 0
++		if &l[0] != &x.list(e, 0)[0] {
++			layer = 1
++		}
++		for _, c := range s.ov {
++			kept := slices.Contains(s.ovSel, c)
++			if kept && slices.Contains(more, c.id) {
++				Trace(layer, e, c.id, -1, true)
++			}
++			if !kept {
++				by := int32(-1)
++				for _, r := range s.ovSel {
++					if closer(r, c) && x.between(c.id, r.id) < c.d {
++						by = r.id
++						break
++					}
++				}
++				Trace(layer, e, c.id, by, false)
++			}
++		}
++	}
+ 	k := 1
+ 	if first >= 0 {
+ 		k = 2

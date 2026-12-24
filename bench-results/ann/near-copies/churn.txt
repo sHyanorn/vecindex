@@ -1,0 +1,6 @@
+300 of each, moved by 0.001	base	Mutable, 0 rounds	9793 lost, by Unreachable 9168, the most by one search 9794
+300 of each, moved by 0.001	base	Mutable, 1 rounds	11563 lost, by Unreachable 10812, the most by one search 11564
+300 of each, moved by 0.001	base	Mutable, 4 rounds	15239 lost, by Unreachable 14320, the most by one search 15240
+300 of each, moved by 0.001	base	Mutable, 7 rounds	18499 lost, by Unreachable 17361, the most by one search 18501
+300 of each, moved by 0.001	base	Mutable, 10 rounds	21588 lost, by Unreachable 20264, the most by one search 21589
+300 of each, moved by 0.001	base	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	668 of 1000 not found

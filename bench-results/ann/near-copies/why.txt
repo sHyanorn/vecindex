@@ -1,0 +1,49 @@
+why -single 40 -size 20 -m 3 -efc 60 -each
+row 10: links to 2 rows; the last link to it, from row 3 (the first of the group), went by the insert of row 57: the list was full of nearer rows
+row 18: links to 1 rows; the last link to it, from row 3 (the first of the group), went by the insert of row 45: the list was full of nearer rows
+row 25: links to 3 rows; the last link to it, from row 16, went by the insert of row 37: row 12, which it kept, is closer to it
+row 27: links to 1 rows; the last link to it, from row 3 (the first of the group), went by its own insert, so it never had one: the list was full of nearer rows
+row 41: links to 3 rows; the last link to it, from row 29, went by its own insert, so it never had one: row 6, which it kept, is closer to it
+row 43: links to 3 rows; the last link to it, from row 6, went by the insert of row 54: row 45, which it kept, is closer to it
+row 48: links to 1 rows; the last link to it, from row 3 (the first of the group), went by its own insert, so it never had one: the list was full of nearer rows
+row 56: links to 3 rows; the last link to it, from row 5, went by the insert of row 59: row 0, which it kept, is closer to it
+60 rows, 1 groups of 20, M 3: 8 lost, 0 of them in no group
+of the lost rows of groups: 8 were inserted after the row that the group is moved from; they link to 2.1 rows on average
+0 have links, all from lost rows; of the others the last link was refused or removed
+  by their own insert: 3, by a later one: 5
+  since the list was full of nearer rows: 4, since a kept row is closer: 4 (the group's first row: 0)
+  from the group's first row: 4
+the group's first row is row 3
+
+why -single 200 -size 300
+500 rows, 1 groups of 300, M 16: 76 lost, 0 of them in no group
+of the lost rows of groups: 76 were inserted after the row that the group is moved from; they link to 2.6 rows on average
+0 have links, all from lost rows; of the others the last link was refused or removed
+  by their own insert: 38, by a later one: 38
+  since the list was full of nearer rows: 41, since a kept row is closer: 35 (the group's first row: 0)
+  from the group's first row: 41
+
+why -single 19900 -size 34 -groups 100
+23300 rows, 100 groups of 34, M 16: 25 lost, 23 of them in no group
+of the lost rows of groups: 2 were inserted after the row that the group is moved from; they link to 8.5 rows on average
+0 have links, all from lost rows; of the others the last link was refused or removed
+  by their own insert: 0, by a later one: 2
+  since the list was full of nearer rows: 2, since a kept row is closer: 0 (the group's first row: 0)
+  from the group's first row: 2
+
+why -single 19900 -size 100 -groups 100
+29900 rows, 100 groups of 100, M 16: 711 lost, 35 of them in no group
+of the lost rows of groups: 674 were inserted after the row that the group is moved from; they link to 9.4 rows on average
+0 have links, all from lost rows; of the others the last link was refused or removed
+  by their own insert: 24, by a later one: 652
+  since the list was full of nearer rows: 191, since a kept row is closer: 485 (the group's first row: 0)
+  from the group's first row: 174
+
+why -single 19900 -size 300 -groups 100
+49900 rows, 100 groups of 300, M 16: 8279 lost, 184 of them in no group
+of the lost rows of groups: 8092 were inserted after the row that the group is moved from; they link to 4.9 rows on average
+28 have links, all from lost rows; of the others the last link was refused or removed
+  by their own insert: 2268, by a later one: 5799
+  since the list was full of nearer rows: 3494, since a kept row is closer: 4573 (the group's first row: 2)
+  from the group's first row: 3296
+
