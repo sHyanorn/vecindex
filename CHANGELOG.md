@@ -30,15 +30,15 @@ Changes since 0.11.0. The graphs, files and hits are those of 0.11.0 to the bit,
 
 ### Fixed
 
-- `examples/service` refuses the files of 0.10.0 and earlier also when there is only `log`, and with the default directory also in the current one. It names the absolute path of its directory when it starts, beside the number of documents (99c6669)
-- A write to a `store` that finds the disk or a quota full no longer ends all writes until the directory is opened again. It is cut from the log, its error is `syscall.ENOSPC` to `errors.Is`, and the store takes writes again once there is space, as after a save that filled the disk itself and failed. After an I/O error the store still takes none (D050; 3440a07)
-- `examples/service` goes on when the disk refuses a write, where it exited. It answers 507 if the disk is full and 500 after another error of the disk, which it logs. While it stops it answers 503, where a write got 400 and a read could get 404 for a document that is there (33ef54b)
-- The warning of `store.Open` about a log that ended early says how many writes the log kept, as `writes_kept`. The reference told to judge by the number of bytes, which does not show confirmed writes that are gone, and now tells what to look for (8100cd0)
+- `examples/service` refuses the files of 0.10.0 and earlier also when there is only `log`, and with the default directory also in the current one. It names the absolute path of its directory when it starts, beside the number of documents (cf327b6)
+- A write to a `store` that finds the disk or a quota full no longer ends all writes until the directory is opened again. It is cut from the log, its error is `syscall.ENOSPC` to `errors.Is`, and the store takes writes again once there is space, as after a save that filled the disk itself and failed. After an I/O error the store still takes none (D050; e8f1687)
+- `examples/service` goes on when the disk refuses a write, where it exited. It answers 507 if the disk is full and 500 after another error of the disk, which it logs. While it stops it answers 503, where a write got 400 and a read could get 404 for a document that is there (3800719)
+- The warning of `store.Open` about a log that ended early says how many writes the log kept, as `writes_kept`. The reference told to judge by the number of bytes, which does not show confirmed writes that are gone, and now tells what to look for (3884146)
 - README's install command names a package. The one of 0.11.0, `go get github.com/sHyanorn/vecindex@latest`, left the examples unbuildable, with a missing go.sum entry for `golang.org/x/sys` (7eea88f)
 
 ### Added
 
-- The reference tells how to back up a store without closing it, how a Go program gets the vector of a query, and what many changes do to recall (D051; 5adb5ab, e28ab44)
+- The reference tells how to back up a store without closing it, how a Go program gets the vector of a query, and what many changes do to recall (D051; 2166b63, 2a3a632)
 
 ## [0.11.0] - 2026-12-23
 
