@@ -1,0 +1,39 @@
+# Measures 258e94e against v0.11.0 on GitHub's machines (PLAN.md in
+# bench-results/ann/avx512-amd). On this branch only, never merged.
+name: avx512-amd
+on:
+  push:
+    branches: [pm-vi-r12-amd]
+    paths: [bench-results/ann/avx512-amd/trigger.txt]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: bench-results/ann/avx512-amd/run.sh out
+      - name: The kernels' own tests
+        run: |
+          go test -count=1 -v -run '^TestAVX512$' ./vec
+          go test -count=1 ./vec ./hnsw
+          GODEBUG=cpu.avx512f=off go test -count=1 ./vec
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: out-${{ matrix.machine }}
+          path: out
