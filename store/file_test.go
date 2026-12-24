@@ -337,7 +337,7 @@ func TestDamage(t *testing.T) {
 		}
 	}
 	// A last record that ends early, or in zeros up to the end of the file, is
-	// removed, and the log says from where on and how much.
+	// removed, and the log says from where on, how much and how many writes stay.
 	var out bytes.Buffer
 	old := slog.Default()
 	defer slog.SetDefault(old)
@@ -354,7 +354,7 @@ func TestDamage(t *testing.T) {
 			if _, ok := s.Get(last.ID); ok || s.Len() != len(want)-1 {
 				t.Fatalf("with %d of %d bytes of the last record and %d zeros: %d documents, want %d", n, length, zeros, s.Len(), len(want)-1)
 			}
-			says := fmt.Sprintf("byte=%d removed_bytes=%d\n", before, n+zeros)
+			says := fmt.Sprintf("byte=%d removed_bytes=%d writes_kept=%d\n", before, n+zeros, len(starts)-3)
 			if said := strings.Contains(out.String(), says); said != (n+zeros > 0) {
 				t.Errorf("with %d bytes and %d zeros the log says %q", n, zeros, out.Bytes())
 			}
