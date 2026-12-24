@@ -130,12 +130,15 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.locks[r].Lock()
 		defer x.locks[r].Unlock()
 	}
+	l, c := x.list(r, 0), x.list(i, 0)
+	if l[x.m0] != hasCopies && int(l[0]) > x.m0-2 {
+		x.relink(s, r, 0, nil, x.m0-2)
+	}
+	x.chained.Store(true) // before a search can read the mark
 	if x.vers != nil {
 		x.vers[r].Add(1)
 		defer x.vers[r].Add(1)
 	}
-	x.chained.Store(true) // before a search can read the mark
-	l, c := x.list(r, 0), x.list(i, 0)
 	x.set(c, 0, 1)
 	x.set(c, 1, r)
 	x.set(c, x.m0, isCopy)
@@ -143,9 +146,6 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.set(c, 0, 2)
 		x.set(c, 2, l[1])
 	} else {
-		if int(l[0]) > x.m0-2 {
-			x.relink(s, r, l, nil, x.m0-2)
-		}
 		for k := int(l[0]); k > 0; k-- {
 			x.set(l, 1+k, l[k])
 		}

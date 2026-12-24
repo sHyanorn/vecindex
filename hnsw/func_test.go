@@ -194,12 +194,12 @@ func TestStronglyConnected(t *testing.T) {
 	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
 		t.Fatalf("hand graph with 1 -> 0 at ef = n: %v, want all 4 nodes", got)
 	}
-	tight := tightIx(t)
-	if reachable(tight) == tight.n {
-		t.Fatal("precondition: every node of tight is reachable")
-	}
-	if tight.StronglyConnected() {
-		t.Fatal("tight: some nodes unreachable, yet strongly connected")
+	// Built as up to v0.12.0 tight loses rows, now it does not (D054).
+	for _, lossy := range []bool{true, false} {
+		ix := mustBuild(t, tight, tightCfg, mutation{lossy: lossy})
+		if all := reachable(ix) == ix.n; all == lossy || ix.StronglyConnected() != all {
+			t.Fatalf("tight, lossy %v: every node reachable %v, strongly connected %v", lossy, all, ix.StronglyConnected())
+		}
 	}
 	empty, err := Build(nil, 3, Config{M: 4, EfConstruction: 8})
 	if err != nil || !empty.StronglyConnected() || empty.SearchFunc(func(int32) float32 { return 0 }, 5, nil) != nil {
