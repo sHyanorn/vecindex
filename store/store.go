@@ -17,9 +17,12 @@
 // Texts and vectors are held in memory: with 100,000 documents of 384 values
 // and up to 500 characters a process in use has 700 to 780 MB, 320 MB of them
 // for the documents and the index. A directory belongs to one process at a
-// time. To back it up, close the store and copy the directory. Restore the copy
-// into an empty directory. Open may refuse a copy made while the store is open
-// or laid over other files.
+// time.
+//
+// To back a directory up, copy it and open the copy once. If a file was gone
+// before it could be copied, or Open refuses the copy, as happens when a save
+// ends meanwhile, copy again. Restore the copy into an empty directory: Open may
+// refuse one laid over other files.
 package store
 
 import (
