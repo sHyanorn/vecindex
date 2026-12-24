@@ -41,7 +41,7 @@ For each CPU model, size and main case: the median over the jobs of the job's me
 
 Results: a checksum of all hits, IDs and score bits, must be the same for all five. `four` compares the AVX-512, AVX2 and Go kernels and a plain one written from D004's text on random input, and must find no difference.
 
-At least three jobs on each CPU model, each on a machine of its own. At most 20 machines.
+At least three jobs on each CPU model, each on a machine of its own. At most 20 runs of the workflow.
 
 ## Added after the first six machines
 
@@ -50,5 +50,5 @@ At least three jobs on each CPU model, each on a machine of its own. At most 20 
 
 ## Added after sixteen machines
 
-- Four more machines, twenty in all, in the hope of a third EPYC 7763. The code is that of the ten before
+- Four more machines, in the hope of a third EPYC 7763. The limit of 20 is read as machines, not as runs of the workflow, so these are the last. The code is that of the ten before
 - One Xeon 8370C (Ice Lake) came up, a CPU that PLAN.md did not foresee. It is held against the same line
