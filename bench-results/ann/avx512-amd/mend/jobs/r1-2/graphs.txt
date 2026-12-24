@@ -1,0 +1,4 @@
+graph	ip	5 MB	6250 rows	0 s
+graph	ip	320 MB	400000 rows	31 s
+graph	l2	5 MB	9765 rows	0 s
+graph	l2	320 MB	625000 rows	48 s
