@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh BIN DATA GRAPHS OUT [PART...]: the figures of README.md, over the
-# programs that build.sh made for fb9911d, 4f985e4 and 3f53e08. OUT gets
+# programs that build.sh made for fb9911d, c05246c and a085513. OUT gets
 # runs.txt, passes.tsv with every pass, and same.txt. The parts are same,
 # small, large, codes and load, all unless named. README.md names the sets
 # and the graphs.
@@ -8,13 +8,13 @@ set -e
 cd "$(dirname "$0")"
 bin=$1 data=$2 graphs=$3 out=$4
 shift 4
-new=3f53e08
+new=a085513
 
 # duel TITLE CPUS LAUNCHES ROUNDS SET SPACE vecindex's GRAPH and EF [hnswlib's GRAPH and EF]
 duel() {
 	local v="$data/$5 $graphs/$7 $6: $8 1" h="$data/$5 $graphs/$9 $6 time: ${10} 1" hnswlib=()
 	[ -z "$9" ] || hnswlib=("hnswlib-native*=$bin/hnswlib-native $h" "hnswlib-avx2=$bin/hnswlib-avx2 $h")
-	python3 duel.py "$out/passes.tsv" "$1" "$2" "$3" "$4" "fb9911d=$bin/vecindex-fb9911d $v" "4f985e4=$bin/vecindex-4f985e4 $v" "$new=$bin/vecindex-$new $v" \
+	python3 duel.py "$out/passes.tsv" "$1" "$2" "$3" "$4" "fb9911d=$bin/vecindex-fb9911d $v" "c05246c=$bin/vecindex-c05246c $v" "$new=$bin/vecindex-$new $v" \
 		"$new, AVX2=env GODEBUG=cpu.avx512f=off $bin/vecindex-$new $v" "${hnswlib[@]}" >> "$out/runs.txt"
 }
 
@@ -24,7 +24,7 @@ same() {
 	local set=$1 space=$2 graph=$3 ef
 	shift 3
 	for ef in "$@"; do echo "$ef 1"; done > "$out/efs"
-	for run in "- count-fb9911d" "- count-4f985e4" "- count-$new" "cpu.avx512f=off count-$new" "cpu.avx2=off count-$new"; do
+	for run in "- count-fb9911d" "- count-c05246c" "- count-$new" "cpu.avx512f=off count-$new" "cpu.avx2=off count-$new"; do
 		GODEBUG=${run% *} "$bin/${run#* }" "$data/$set" "$graphs/$graph" "$space" < "$out/efs" 2> /dev/null | awk -v r="$run" 'NF == 6 { print r, $1, $2, $4, $6 }' > "$out/one"
 		awk -v s="$set $space $graph" '{ print s, "|", $0 }' "$out/one"
 		cut -d' ' -f3- "$out/one" > "$out/now"

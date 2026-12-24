@@ -7,8 +7,8 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 ### Changed
 
 - Searches of large sets are faster on amd64, with the same graphs, files and hits to the bit. On one Xeon with AVX-512, over 290,000 to 1.2 million rows of 100 to 256 values, 1.32 to 1.50 times as many queries ran in the same time as with 0.11.0. With AVX2 alone it was 1.23 to 1.39 times. Up to 50,000 rows the speed stays, 0.98 to 1.02 times ([figures](bench-results/ann/avx512)). Two changes make this:
-  - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on. Older CPUs with AVX-512 stay on AVX2. `GODEBUG=cpu.avx512f=off` turns it off (D045; 4f985e4, a09d9d2)
-  - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows up to 6 KB before they need them, by the size of the data, where they asked for the next row only (D046; aab9f10, e910381, 67259fb, 3f53e08)
+  - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on. Older CPUs with AVX-512 stay on AVX2. `GODEBUG=cpu.avx512f=off` turns it off (D045; c05246c, e78ea84)
+  - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows up to 6 KB before they need them, by the size of the data, where they asked for the next row only (D046; ee95286, 0964657, 7610c17, a085513)
 
 ## [0.11.1] - 2026-12-24
 
