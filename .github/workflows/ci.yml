@@ -41,6 +41,15 @@ jobs:
         run: GODEBUG=cpu.avx2=off go test ./...
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
+      - name: README's install command in an empty module
+        if: runner.os == 'Linux'
+        run: |
+          cd "$(mktemp -d)"
+          go mod init example.com/try
+          go mod edit -replace "github.com/sHyanorn/vecindex=$GITHUB_WORKSPACE"
+          eval "$(grep -m 1 '^go get ' "$GITHUB_WORKSPACE/README.md" | sed 's/@latest//')"
+          printf 'package main\n\nimport (\n\t_ "github.com/sHyanorn/vecindex/hnsw"\n\t_ "github.com/sHyanorn/vecindex/store"\n)\n\nfunc main() {}\n' > main.go
+          go build
 
   # The ANN benchmark's nested module (docs/DECISIONS.md D012): its tests, and
   # vecindex's recall on synthetic sets equal to the committed files, by inner

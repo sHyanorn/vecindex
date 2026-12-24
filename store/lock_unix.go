@@ -7,9 +7,9 @@ import (
 	"syscall"
 )
 
-// openLock makes and locks a file, until it is closed or the process ends.
-func openLock(path string) (*os.File, error) {
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+// openLock makes and locks the file lock, until it is closed or the process ends.
+func openLock(root *os.Root) (*os.File, error) {
+	f, err := root.OpenFile("lock", os.O_RDWR|os.O_CREATE, 0o600)
 	if err == nil {
 		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 	}

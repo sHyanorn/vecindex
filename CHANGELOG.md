@@ -2,6 +2,45 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
+## [0.11.1] - 2026-12-24
+
+Changes since 0.11.0. The graphs, files and hits are those of 0.11.0 to the bit, and both versions open each other's stores.
+
+**What to do if you ran `examples/service` of 0.10.0 or earlier.** Its documents are in the files `log` and `index` of its directory, by default the one it was started in. 0.11.0 promised to refuse them and did so only if there was `index`, which comes with the first save, at 10,000 writes. Otherwise it started without the documents, and with its new default directory `data` it did so in every case. They are still in the old files. 0.11.1 refuses to start on them, and with the default directory also beside them. These steps move the documents, also into a store that 0.11.0 has written to, and take the place of those under 0.11.0:
+
+1. Stop the service. In the directory it was started in, `mkdir old`, and move `log`, and `index` if there is one, from the old service's directory into `old`.
+2. Run both services, each in a terminal. For vectors of other than 384 values give both `-dim`:
+
+   ```bash
+   go run github.com/sHyanorn/vecindex/examples/service@v0.10.0 -dir old -addr localhost:8080 -save-every 1
+   go run github.com/sHyanorn/vecindex/examples/service@v0.11.1 -dir data -addr localhost:8081
+   ```
+
+3. Copy each document whose ID the new store does not have, with `jq`. A document that you deleted from the new store since comes back:
+
+   ```bash
+   curl localhost:8080/write -d '{"id": "no such document", "delete": true}'   # makes the old one save
+   head -n 1 old/index | cut -c 9- | jq -c 'keys[] | {id: .}' | while read -r id; do
+   	curl -sf localhost:8081/read -d "$id" > /dev/null ||
+   		curl -s localhost:8080/read -d "$id" | curl -s localhost:8081/write --data-binary @-
+   done
+   ```
+
+**If you have a copy of `examples/service` of 0.11.0**, take over what `handle` answers and drop the `log.Fatal` in `write`. Otherwise it still exits when the disk is full.
+
+### Fixed
+
+- `examples/service` refuses the files of 0.10.0 and earlier also when there is only `log`, and with the default directory also in the current one. It names the absolute path of its directory when it starts, beside the number of documents (cf327b6)
+- A write to a `store` that finds the disk or a quota full no longer ends all writes until the directory is opened again. It is cut from the log, its error is `syscall.ENOSPC` to `errors.Is`, and the store takes writes again once there is space, as after a save that filled the disk itself and failed. After an I/O error the store still takes none (D050; e8f1687)
+- A `store` writes only to the directory that it opened. In 0.11.0, the first version with `store`, a save replaced another store if the directory was moved and that one put in its place, or if the store was opened by a relative path and the process changed its own directory. The documents of the program are then all in that other directory, and those that were there are gone. A program that stays with 0.11.0 should open its store by an absolute path and close it before the directory is moved (D052; d07461c)
+- `examples/service` goes on when the disk refuses a write, where it exited. It answers 507 if the disk is full and 500 after another error of the disk, which it logs. While it stops it answers 503, where a write got 400 and a read could get 404 for a document that is there (3800719)
+- The warning of `store.Open` about a log that ended early says how many writes the log kept, as `writes_kept`. The reference told to judge by the number of bytes, which does not show confirmed writes that are gone, and now tells what to look for (3884146)
+- README's install command names a package. The one of 0.11.0, `go get github.com/sHyanorn/vecindex@latest`, left the examples unbuildable, with a missing go.sum entry for `golang.org/x/sys` (7eea88f)
+
+### Added
+
+- The reference tells how to back up a store without closing it, how a Go program gets the vector of a query, and what many changes do to recall (D051; 2166b63, 2a3a632)
+
 ## [0.11.0] - 2026-12-23
 
 Changes since 0.10.0. The graphs, files and hits of `hnsw` are those of 0.10.0 to the bit.

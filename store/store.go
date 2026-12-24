@@ -17,9 +17,12 @@
 // Texts and vectors are held in memory: with 100,000 documents of 384 values
 // and up to 500 characters a process in use has 700 to 780 MB, 320 MB of them
 // for the documents and the index. A directory belongs to one process at a
-// time. To back it up, close the store and copy the directory. Restore the copy
-// into an empty directory. Open may refuse a copy made while the store is open
-// or laid over other files.
+// time.
+//
+// To back a directory up, copy it and open the copy once. If a file was gone
+// before it could be copied, or Open refuses the copy, as happens when a save
+// ends meanwhile, copy again. Restore the copy into an empty directory: Open may
+// refuse one laid over other files.
 package store
 
 import (
@@ -33,6 +36,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/vec"
@@ -59,7 +63,8 @@ type Hit struct {
 // Store holds the documents of a directory. Its methods may be called from any
 // number of goroutines at once.
 type Store struct {
-	dir    string
+	dir    string   // for messages only: it may come to name another directory
+	root   *os.Root // the directory, through which each file is reached
 	dim    int
 	metric hnsw.Metric
 	index  *hnsw.Mutable
@@ -125,6 +130,9 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 // runs, after a kill amid it and after a save that failed. If the newest of them
 // is missing, Open does not notice, and the writes in it are gone.
 //
+// The store keeps to this directory if it is moved, or if dir is relative and
+// the process changes its own.
+//
 // After a Close Open takes 1 s for 100,000 documents of 384 values. After a
 // kill it also inserts the documents written since the last save again, each in
 // 0.4 to 1.2 ms there. That is up to 1,000 of them, or a tenth of the store if
@@ -133,14 +141,23 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := filepath.Abs(dir)
+	if err == nil {
+		err = os.MkdirAll(dir, 0o755)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
-	lock, err := openLock(filepath.Join(dir, "lock"))
+	root, err := os.OpenRoot(dir)
 	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	lock, err := openLock(root)
+	if err != nil {
+		root.Close()
 		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
 	}
-	s := &Store{dir: dir, dim: dim, metric: metric, lock: lock,
+	s := &Store{dir: dir, root: root, dim: dim, metric: metric, lock: lock,
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
 	s.saved = sync.NewCond(&s.wmu)
 	s.ef.Store(200)
@@ -148,6 +165,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if err := s.load(); err != nil {
 		s.log.Close()
 		lock.Close()
+		root.Close()
 		return nil, fmt.Errorf("store: %w", err)
 	}
 	return s, nil
@@ -180,7 +198,7 @@ func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ids, s.labels, s.lists = nil, nil, nil
-	return errors.Join(s.saveErr, s.log.Close(), s.lock.Close())
+	return errors.Join(s.saveErr, s.log.Close(), s.lock.Close(), s.root.Close())
 }
 
 // Put writes documents, each in place of the one with its ID, if there is one.
@@ -191,6 +209,11 @@ func (s *Store) Close() error {
 // new one. A document is replaced as a whole: with a new text goes the vector of
 // that text. A Put holds a copy of all its documents in memory and other writes
 // wait for it, so put a few thousand at a time.
+//
+// If the disk or a quota is full, errors.Is finds syscall.ENOSPC in the error,
+// on Windows too. Nothing was written then, and the store takes writes again
+// once there is space. After another error of the disk it takes none until the
+// directory is opened again.
 func (s *Store) Put(docs ...Doc) error {
 	seen := make(map[string]bool, len(docs))
 	for i, d := range docs {
@@ -374,10 +397,8 @@ func (s *Store) write(r record) error {
 	if s.err != nil {
 		return s.err
 	}
-	_, err = s.log.Write(b)
-	if err := errors.Join(err, s.log.Sync()); err != nil {
-		s.fail(err) // what the log holds now is not known
-		return s.err
+	if err := writeLog(s.log, b, s.end.Len); err != nil {
+		return s.cutBack(err)
 	}
 	s.end = s.end.add(b)
 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
@@ -387,6 +408,23 @@ func (s *Store) write(r record) error {
 		s.save()
 	}
 	return nil
+}
+
+// cutBack takes a write that failed with err out of the log. After an error
+// other than a full disk what the log holds is not known, and the store takes
+// no more writes. A full disk leaves what was synced before, up to end.
+func (s *Store) cutBack(err error) error {
+	if !full(err) {
+		s.fail(err)
+		return s.err
+	}
+	step("cuts the log")
+	if cut := errors.Join(s.log.Truncate(s.end.Len), s.log.Sync()); cut != nil {
+		// Without ENOSPC, by which callers know that the store goes on.
+		s.fail(&os.PathError{Op: "cut", Path: s.log.Name(), Err: fmt.Errorf("%v, after %v", cut, err)})
+		return s.err
+	}
+	return fmt.Errorf("store: nothing was written: %w: %w", syscall.ENOSPC, err)
 }
 
 func (s *Store) fail(err error) {

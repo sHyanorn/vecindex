@@ -16,6 +16,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -37,9 +39,19 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// errFull is what a write gets from a full disk.
+func errFull(f *os.File) error {
+	code := syscall.ENOSPC
+	if runtime.GOOS == "windows" {
+		code = 112 // ERROR_DISK_FULL
+	}
+	return &os.PathError{Op: "write", Path: f.Name(), Err: code}
+}
+
 // child makes the writes of a round, each client one after the other, and
-// prints the client after each write that is confirmed. It kills itself at the
-// step kill of a save.
+// prints the client after each write that is confirmed. Every 30th write finds
+// the disk full once nothing, half or all of it is in the log, and is made
+// again. The process kills itself at the step kill.
 func child(dir, round, kill string) error {
 	saveEvery = 50
 	slog.SetLogLoggerLevel(slog.LevelError) // a write that the last kill cut short is no error
@@ -49,6 +61,15 @@ func child(dir, round, kill string) error {
 			p.Kill()
 			time.Sleep(time.Minute) // select {} would be a deadlock to the runtime if it is first
 		}
+	}
+	n, part, write := 0, len(round), writeLog
+	writeLog = func(f *os.File, b []byte, at int64) error {
+		if n++; n%30 > 0 {
+			return write(f, b, at)
+		}
+		part++
+		f.WriteAt(b[:part%3*len(b)/2], at)
+		return errFull(f)
 	}
 	s, err := Open(dir, dim, hnsw.Cosine)
 	if err != nil {
@@ -60,7 +81,13 @@ func child(dir, round, kill string) error {
 		go func() {
 			for range 1000 {
 				put, deleted := w.next()
-				if err := errors.Join(s.Put(put...), s.Delete(deleted...)); err != nil {
+				var err error
+				for range 5 {
+					if err = errors.Join(s.Put(put...), s.Delete(deleted...)); !errors.Is(err, syscall.ENOSPC) {
+						break
+					}
+				}
+				if err != nil {
 					errs <- err
 				}
 				fmt.Println(c)
@@ -105,9 +132,11 @@ func (w *writer) next() (put []Doc, deleted []string) {
 }
 
 // Four clients put, replace and delete documents, several in one Put, in a
-// process that is killed amid the writes and at each step of a save, first of
-// the one that makes the store. After each kill a client's documents are those after its last confirmed write or
-// after the one that was under way, and the next process goes on from there.
+// process that is killed amid the writes, at each step of a save, first of the
+// one that makes the store, and before a write that found the disk full is cut
+// from the log. After each kill a client's documents are those after its last
+// confirmed write or after the one that was under way, and the next process
+// goes on from there.
 func TestKill(t *testing.T) {
 	dir := t.TempDir()
 	want := make([]map[string]Doc, clients)
@@ -115,7 +144,7 @@ func TestKill(t *testing.T) {
 		want[c] = map[string]Doc{}
 	}
 	round := ""
-	for _, kill := range []string{"renames log", "has two logs", "writes save", "renames save", "removes", "", "renames log", "has two logs", "writes save", "", "renames save", "removes", "", "has two logs", "has two logs", ""} {
+	for _, kill := range []string{"renames log", "has two logs", "writes save", "renames save", "removes", "", "renames log", "has two logs", "writes save", "", "renames save", "removes", "", "has two logs", "has two logs", "cuts", "cuts", "cuts", ""} {
 		round += "+"
 		cmd := exec.Command(os.Args[0])
 		cmd.Env = append(os.Environ(), "STORE_DIR="+dir, "STORE_ROUND="+round, "STORE_KILL="+kill)
@@ -217,7 +246,7 @@ func files(t *testing.T) (dir string, want map[string]Doc, last Doc) {
 // abandon leaves the files of a store as a kill would.
 func abandon(s *Store) error {
 	s.err = errClosed
-	return errors.Join(s.log.Close(), s.lock.Close())
+	return errors.Join(s.log.Close(), s.lock.Close(), s.root.Close())
 }
 
 // A changed byte anywhere in save or a log, and a file that is cut, missing or
@@ -309,7 +338,7 @@ func TestDamage(t *testing.T) {
 		}
 	}
 	// A last record that ends early, or in zeros up to the end of the file, is
-	// removed, and the log says from where on and how much.
+	// removed, and the log says from where on, how much and how many writes stay.
 	var out bytes.Buffer
 	old := slog.Default()
 	defer slog.SetDefault(old)
@@ -326,7 +355,7 @@ func TestDamage(t *testing.T) {
 			if _, ok := s.Get(last.ID); ok || s.Len() != len(want)-1 {
 				t.Fatalf("with %d of %d bytes of the last record and %d zeros: %d documents, want %d", n, length, zeros, s.Len(), len(want)-1)
 			}
-			says := fmt.Sprintf("byte=%d removed_bytes=%d\n", before, n+zeros)
+			says := fmt.Sprintf("byte=%d removed_bytes=%d writes_kept=%d\n", before, n+zeros, len(starts)-3)
 			if said := strings.Contains(out.String(), says); said != (n+zeros > 0) {
 				t.Errorf("with %d bytes and %d zeros the log says %q", n, zeros, out.Bytes())
 			}
@@ -337,6 +366,25 @@ func TestDamage(t *testing.T) {
 			compare(t, s, want, last.Vector, 5, nil)
 			must(t, abandon(s))
 		}
+	}
+}
+
+// Of a log that ends early, Open also counts the deletions that it keeps.
+func TestWritesKept(t *testing.T) {
+	dir, d := t.TempDir(), randomDoc(rand.New(rand.NewPCG(11, 11)), 1)
+	s := open(t, dir, hnsw.Cosine)
+	must(t, s.Put(d))
+	must(t, s.Delete(d.ID))
+	must(t, s.Put(d))
+	log, end := s.log.Name(), s.end.Len
+	must(t, abandon(s))
+	must(t, os.Truncate(log, end-1))
+	var out bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	must(t, abandon(open(t, dir, hnsw.Cosine)))
+	if !strings.Contains(out.String(), "writes_kept=2\n") {
+		t.Errorf("a Put and a Delete before a Put that was cut: %s", out.Bytes())
 	}
 }
 
@@ -465,6 +513,98 @@ func TestMixedFiles(t *testing.T) {
 	}
 }
 
+// A copy of the directory made while the store writes and saves, a file after
+// the other, has every write that was confirmed before it began, or Open
+// refuses it, or a file was gone before its turn. Without that file a copy may
+// open and lack writes.
+func TestCopyWhileWriting(t *testing.T) {
+	fewer(t, 10)
+	defer func(old func(string)) { step = old }(step)
+	step = func(at string) {
+		if at == "renames save" { // or there would seldom be two logs
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+	const ids = 50
+	s := open(t, t.TempDir(), hnsw.Cosine)
+	defer s.Close() // before step changes back
+	v := randomVector(rand.New(rand.NewPCG(17, 17)))
+	text := func(n int) string { return fmt.Sprint(n, strings.Repeat(" long", 1000)) }
+	var confirmed atomic.Int64
+	writes, done := make(chan bool, 5), make(chan error, 1)
+	go func() { // write n puts document n%ids with the text n
+		var err error
+		for range writes {
+			n := int(confirmed.Load())
+			if err = errors.Join(err, s.Put(Doc{ID: fmt.Sprint(n % ids), Text: text(n), Vector: v})); err == nil {
+				confirmed.Add(1)
+			}
+		}
+		done <- err
+	}()
+	r := rand.New(rand.NewPCG(18, 18))
+	opened, refused, gone, lacking := 0, 0, 0, 0
+	for range 60 {
+		before := int(confirmed.Load())
+		files, err := os.ReadDir(s.dir)
+		must(t, err)
+		r.Shuffle(len(files), func(i, j int) { files[i], files[j] = files[j], files[i] })
+		dir, whole := t.TempDir(), true
+		for _, f := range files {
+			for range []int{0, 1, 2, 3, 4, 25}[r.IntN(6)] {
+				writes <- true // up to 5 of them go on while the file is read
+			}
+			if r.IntN(2) == 0 {
+				s.wmu.Lock()
+				for s.saving {
+					s.saved.Wait()
+				}
+				s.wmu.Unlock()
+			}
+			b, err := os.ReadFile(s.path(f.Name()))
+			if err != nil {
+				whole = false
+				continue
+			}
+			must(t, os.WriteFile(filepath.Join(dir, f.Name()), b, 0o600))
+		}
+		c, err := Open(dir, dim, hnsw.Cosine)
+		if err != nil {
+			refused++
+			continue
+		}
+		last := -1
+		for d := range c.All(nil) {
+			var n int
+			fmt.Sscan(d.Text, &n)
+			last = max(last, n)
+		}
+		if whole {
+			opened++
+			if last+1 < before || c.Len() != min(last+1, ids) {
+				t.Errorf("a copy begun after %d writes has %d, and %d documents", before, last+1, c.Len())
+			}
+			for n := max(0, last+1-ids); n <= last; n++ {
+				if d, _ := c.Get(fmt.Sprint(n % ids)); d.Text != text(n) {
+					t.Errorf("a copy with write %d lacks write %d", last, n)
+				}
+			}
+		} else {
+			gone++
+			if last+1 < before {
+				lacking++
+			}
+		}
+		must(t, c.Close())
+	}
+	close(writes)
+	must(t, <-done)
+	t.Logf("%d writes: %d copies opened, %d refused, %d opened without a file that was gone, %d of them without confirmed writes", confirmed.Load(), opened, refused, gone, lacking)
+	if opened == 0 || refused == 0 {
+		t.Error("precondition: both outcomes")
+	}
+}
+
 // Saves that fail, when the log is made or at the rename, lose no write. They
 // are logged, tried again after as many writes as between two saves, and Close
 // returns the error of the last if it failed.
@@ -542,44 +682,145 @@ func TestLogThatStays(t *testing.T) {
 	compare(t, open(t, s.dir, hnsw.Cosine), want, randomVector(r), 5, nil)
 }
 
-// A Put that the log does not take, as on a full disk, is an error and so is
-// every write after it. Searches go on, and after opening the directory again
-// all confirmed writes are there.
+// failWrites makes each write to a log fail with what fail returns once n of
+// its bytes are written, for the time of a test or until the function returned
+// is called.
+func failWrites(t *testing.T, n func(b []byte) int, fail func(f *os.File) error) (mend func()) {
+	old := writeLog
+	mend = func() { writeLog = old }
+	t.Cleanup(mend)
+	writeLog = func(f *os.File, b []byte, at int64) error {
+		f.WriteAt(b[:n(b)], at)
+		return fail(f)
+	}
+	return mend
+}
+
+// A Put that finds the disk full, once nothing, a part or all of it is in the
+// log, is an error that is ENOSPC and leaves nothing behind, also after a kill.
+// The store goes on taking writes.
 func TestFullDisk(t *testing.T) {
-	dir := t.TempDir()
-	s := open(t, dir, hnsw.Cosine)
+	s := open(t, t.TempDir(), hnsw.Cosine)
 	r := rand.New(rand.NewPCG(12, 12))
 	want := map[string]Doc{}
-	for range 5 {
+	asAfterKill := func() {
+		t.Helper()
+		dir := t.TempDir()
+		must(t, os.CopyFS(dir, os.DirFS(s.dir)))
+		killed := open(t, dir, hnsw.Cosine)
+		compare(t, killed, want, randomVector(r), 5, nil)
+		must(t, killed.Close())
+	}
+	for i, n := range []func(b []byte) int{
+		func(b []byte) int { return 0 },
+		func(b []byte) int { return len(b) / 2 },
+		func(b []byte) int { return len(b) },
+	} {
 		d := randomDoc(r, 1000)
 		must(t, s.Put(d))
 		want[d.ID] = d
-	}
-	log := s.log
-	full, err := os.OpenFile("/dev/full", os.O_WRONLY, 0)
-	if runtime.GOOS != "linux" {
-		full, err = os.Open(log.Name()) // which takes no writes either
-	}
-	must(t, err)
-	defer full.Close()
-	s.log = full
-	d := randomDoc(r, 1)
-	for range 2 {
-		if err := s.Put(d); err == nil || !strings.Contains(err.Error(), "opened again") {
-			t.Errorf("Put returns %v", err)
+		mend := failWrites(t, n, errFull)
+		for _, err := range []error{s.Put(Doc{ID: "refused", Vector: d.Vector}), s.Delete(d.ID)} {
+			if !errors.Is(err, syscall.ENOSPC) || errors.Is(err, os.ErrClosed) {
+				t.Errorf("part %d: %v, want ENOSPC", i, err)
+			}
+			asAfterKill()
 		}
-		s.log = log // once a write has failed the store takes none
+		mend()
 	}
-	if err := s.Delete(d.ID); err == nil {
-		t.Error("a Delete was taken")
-	}
+	d := randomDoc(r, 1000)
+	must(t, s.Put(d))
+	want[d.ID] = d
 	compare(t, s, want, d.Vector, 5, nil)
-	b, err := encode(record{Docs: []Doc{d}})
-	must(t, err)
-	_, err = log.Write(b[:len(b)/2]) // what fitted
-	must(t, err)
-	must(t, s.Close())
-	compare(t, open(t, dir, hnsw.Cosine), want, d.Vector, 5, nil)
+	asAfterKill()
+}
+
+// After an I/O error, or if a write that found the disk full cannot be cut
+// from the log, that Put and every write after it are errors that are not
+// ENOSPC. Searches go on, and after opening the directory again all confirmed
+// writes are there.
+func TestLogFails(t *testing.T) {
+	r := rand.New(rand.NewPCG(12, 13))
+	for name, fail := range map[string]func(f *os.File) error{
+		"I/O error":          func(f *os.File) error { return &os.PathError{Op: "sync", Path: f.Name(), Err: syscall.EIO} },
+		"no sync of the cut": func(f *os.File) error { f.Close(); return errFull(f) },
+	} {
+		s, want := open(t, t.TempDir(), hnsw.Cosine), map[string]Doc{}
+		for range 5 {
+			d := randomDoc(r, 1000)
+			must(t, s.Put(d))
+			want[d.ID] = d
+		}
+		refused := Doc{ID: "refused", Vector: randomVector(r)}
+		mend := failWrites(t, func(b []byte) int { return len(b) / 2 }, fail)
+		for range 2 {
+			for _, err := range []error{s.Put(refused), s.Delete(refused.ID)} {
+				if err == nil || !strings.Contains(err.Error(), "opened again") || errors.Is(err, syscall.ENOSPC) || !errors.As(err, new(*os.PathError)) {
+					t.Errorf("%s: a write returns %v", name, err)
+				}
+			}
+			mend() // once a write has failed the store takes none
+		}
+		compare(t, s, want, refused.Vector, 5, nil)
+		s.Close() // the log may be closed already
+		compare(t, open(t, s.dir, hnsw.Cosine), want, refused.Vector, 5, nil)
+	}
+}
+
+// A store keeps to the directory that it opened when its path comes to name
+// another one, because the directory was moved and a store put in its place, or
+// because the path is relative and the process changed its own directory. Then
+// neither a write that finds the disk full nor a save changes the other store.
+func TestAnotherDirectory(t *testing.T) {
+	r := rand.New(rand.NewPCG(19, 19))
+	put := func(s *Store, want map[string]Doc, n int) {
+		for range n {
+			d := randomDoc(r, 1<<30)
+			must(t, s.Put(d))
+			want[d.ID] = d
+		}
+	}
+	for _, how := range []string{"moved", "chdir"} {
+		for _, what := range []string{"full disk", "save"} {
+			t.Run(how+", "+what, func(t *testing.T) {
+				here, there := t.TempDir(), t.TempDir()
+				want, other := map[string]Doc{}, map[string]Doc{}
+				s := open(t, filepath.Join(there, "data"), hnsw.Cosine)
+				put(s, other, 50)
+				must(t, abandon(s))
+				t.Chdir(here)
+				s = open(t, "data", hnsw.Cosine)
+				put(s, want, 5)
+				mine := filepath.Join(here, "data")
+				if how == "chdir" {
+					t.Chdir(there)
+				} else {
+					mine = filepath.Join(here, "moved")
+					err := os.Rename("data", mine)
+					if (err == nil) == (runtime.GOOS == "windows") {
+						t.Fatalf("the directory of an open store was moved: %v", err)
+					}
+					if err != nil {
+						t.Skip("Windows moves no directory with open files")
+					}
+					must(t, os.CopyFS("data", os.DirFS(filepath.Join(there, "data"))))
+				}
+				if what == "save" {
+					fewer(t, 20)
+				} else {
+					mend := failWrites(t, func(b []byte) int { return len(b) / 2 }, errFull)
+					if err := s.Put(randomDoc(r, 1)); !errors.Is(err, syscall.ENOSPC) {
+						t.Errorf("Put returns %v, want ENOSPC", err)
+					}
+					mend()
+				}
+				put(s, want, 30)
+				must(t, s.Close())
+				compare(t, open(t, "data", hnsw.Cosine), other, randomVector(r), 5, nil)
+				compare(t, open(t, mine, hnsw.Cosine), want, randomVector(r), 5, nil)
+			})
+		}
+	}
 }
 
 // A write needs one sync however many documents it has, and its bytes in the

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"io/fs"
 	"log/slog"
 	"math"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 )
@@ -133,12 +135,12 @@ func (s *Store) readHead(r io.Reader) (h head, end span, err error) {
 // load reads save and replays the logs after it. The older logs go last: if
 // the save is not theirs, they may be all that is left of some writes.
 func (s *Store) load() error {
-	os.Remove(s.path("save.tmp")) // of a save that a kill cut short
+	s.root.Remove("save.tmp") // of a save that a kill cut short
 	last := 0
 	if err := s.logs(func(n int) { last = max(last, n) }); err != nil {
 		return err
 	}
-	f, err := os.Open(s.path("save"))
+	f, err := s.open("save", os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return s.begin(last)
 	}
@@ -155,7 +157,7 @@ func (s *Store) load() error {
 		if err := s.replay(before, false); err != nil {
 			return err
 		}
-		before, s.head = s.logPath(s.head.Log), s.nextHead()
+		before, s.head = s.path(logName(s.head.Log)), s.nextHead()
 	}
 	if err := s.replay(before, true); err != nil {
 		return err
@@ -168,7 +170,7 @@ func (s *Store) load() error {
 // A kill between the two leaves log.1 with nothing but its head.
 func (s *Store) begin(last int) (err error) {
 	if last > 0 {
-		b, err := os.ReadFile(s.logPath(1))
+		b, err := s.root.ReadFile(logName(1))
 		if err != nil || last > 1 || size(b) == 0 || size(b) < len(b) {
 			return errMissing(s.path("save"))
 		}
@@ -222,9 +224,9 @@ func (s *Store) readSave(f *os.File) (err error) {
 
 // replay makes the writes of the log that s.head is the head of.
 func (s *Store) replay(before string, last bool) error {
-	f, err := os.Open(s.logPath(s.head.Log))
+	f, err := s.open(logName(s.head.Log), os.O_RDWR) // cut may shorten it
 	if errors.Is(err, os.ErrNotExist) {
-		return errMissing(s.logPath(s.head.Log))
+		return errMissing(s.path(logName(s.head.Log)))
 	}
 	if err != nil {
 		return err
@@ -238,6 +240,7 @@ func (s *Store) replay(before string, last bool) error {
 	if h != s.head {
 		return fmt.Errorf("%s does not follow %s: the files are of different moments: restore the backup into an empty directory", f.Name(), before)
 	}
+	kept := 0
 	for s.end = end; ; {
 		var rec record
 		b, err := decode(r, &rec)
@@ -245,7 +248,7 @@ func (s *Store) replay(before string, last bool) error {
 			return nil
 		}
 		if err == errDamaged && last {
-			return s.cut(f)
+			return s.cut(f, kept)
 		}
 		if err == nil {
 			err = s.apply(rec.Docs, rec.Deleted)
@@ -254,6 +257,7 @@ func (s *Store) replay(before string, last bool) error {
 			return fmt.Errorf("%s, byte %d: %w", f.Name(), s.end.Len, err)
 		}
 		s.end = s.end.add(b)
+		kept += len(rec.Docs) + len(rec.Deleted)
 	}
 }
 
@@ -261,7 +265,7 @@ func (s *Store) replay(before string, last bool) error {
 // early or in zeros, as a write does that a kill or a power cut stopped. For
 // anything else it returns an error. Zeros that something else wrote over
 // confirmed records up to the end of the file look the same.
-func (s *Store) cut(f *os.File) error {
+func (s *Store) cut(f *os.File, kept int) error {
 	at := s.end.Len
 	b, err := io.ReadAll(io.NewSectionReader(f, at, math.MaxInt64-at))
 	if err != nil {
@@ -273,36 +277,51 @@ func (s *Store) cut(f *os.File) error {
 	default:
 		return fmt.Errorf("%s, byte %d: %w, or cut the file at this byte, which keeps the writes before it and drops those after it", f.Name(), at, errDamaged)
 	}
-	if err := os.Truncate(f.Name(), at); err != nil {
+	if err := f.Truncate(at); err != nil {
 		return err
 	}
-	slog.Warn("store: the log ended in an incomplete record or in zeros, and what followed this byte is removed", "log", f.Name(), "byte", at, "removed_bytes", len(b))
+	slog.Warn("store: the log ended in an incomplete record or in zeros, and what followed this byte is removed", "log", f.Name(), "byte", at, "removed_bytes", len(b), "writes_kept", kept)
 	return nil
 }
 
 // logs calls do with the number of each log.
 func (s *Store) logs(do func(n int)) error {
-	files, err := os.ReadDir(s.dir)
+	files, err := fs.ReadDir(s.root.FS(), ".")
 	for _, f := range files {
 		number, ok := strings.CutPrefix(f.Name(), "log.")
 		if n, err := strconv.Atoi(number); ok && err == nil {
 			do(n)
 		}
 	}
-	return err
+	return s.at(err)
 }
 
 // removeLogs removes the logs before first, whose writes are in save.
 func (s *Store) removeLogs(first int) {
 	s.logs(func(n int) {
 		if n < first {
-			os.Remove(s.logPath(n))
+			s.root.Remove(logName(n))
 		}
 	})
 }
 
+func logName(n int) string { return "log." + strconv.Itoa(n) }
+
 func (s *Store) path(name string) string { return filepath.Join(s.dir, name) }
-func (s *Store) logPath(n int) string    { return s.path("log." + strconv.Itoa(n)) }
+
+// open opens a file of the directory.
+func (s *Store) open(name string, flag int) (*os.File, error) {
+	f, err := s.root.OpenFile(name, flag, 0o600)
+	return f, s.at(err)
+}
+
+// at adds the directory to an error of root, which names only the file.
+func (s *Store) at(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("in %s: %w", s.dir, err)
+}
 
 func (s *Store) nextHead() head {
 	return head{version, s.dim, s.metric, s.head.Log + 1, s.end}
@@ -313,7 +332,7 @@ func (s *Store) newLog() error {
 	h := s.nextHead()
 	b, err := encode(h)
 	if err == nil {
-		err = s.create(s.logPath(h.Log), func(f *os.File) error { _, err := f.Write(b); return err })
+		err = s.create(logName(h.Log), func(f *os.File) error { _, err := f.Write(b); return err })
 	}
 	if err == nil {
 		err = s.openLog(h.Log)
@@ -323,19 +342,37 @@ func (s *Store) newLog() error {
 		return nil
 	}
 	// The writes go on in the log before, which a new one that stays would not follow.
-	if left := errors.Join(os.Remove(s.logPath(h.Log)), syncDir(s.dir)); left != nil && !errors.Is(left, os.ErrNotExist) {
+	if left := errors.Join(s.at(s.root.Remove(logName(h.Log))), s.syncDir()); left != nil && !errors.Is(left, os.ErrNotExist) {
 		s.fail(left)
 	}
 	return err
 }
 
 func (s *Store) openLog(n int) error {
-	f, err := os.OpenFile(s.logPath(n), os.O_WRONLY|os.O_APPEND, 0)
+	f, err := s.open(logName(n), os.O_WRONLY)
 	if err == nil {
 		s.log.Close()
 		s.log = f
 	}
 	return err
+}
+
+// writeLog writes b to a log at the byte at, its end, and syncs it. Tests make
+// it fail.
+var writeLog = func(f *os.File, b []byte, at int64) error {
+	if _, err := f.WriteAt(b, at); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
+// full tells whether err says that the disk or a quota is full.
+func full(err error) bool {
+	codes := []syscall.Errno{syscall.ENOSPC, syscall.EDQUOT}
+	if runtime.GOOS == "windows" { // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED
+		codes = []syscall.Errno{39, 112, 1295}
+	}
+	return slices.ContainsFunc(codes, func(code syscall.Errno) bool { return errors.Is(err, code) })
 }
 
 func (s *Store) append(f *os.File, v any) error {
@@ -346,22 +383,23 @@ func (s *Store) append(f *os.File, v any) error {
 	return err
 }
 
-// create writes a file beside path and renames it once it is on the disk, so
-// that a kill leaves all of it or what was there before.
-func (s *Store) create(path string, write func(*os.File) error) error {
-	f, err := os.OpenFile(path+".tmp", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+// create writes a file under another name and renames it once it is on the
+// disk, so that a kill leaves all of it or what was there before.
+func (s *Store) create(name string, write func(*os.File) error) error {
+	f, err := s.open(name+".tmp", os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name()) // of a failure: it could fill the disk
+	defer s.root.Remove(name + ".tmp") // of a failure: it could fill the disk
 	if err := errors.Join(write(f), f.Sync(), f.Close()); err != nil {
 		return err
 	}
-	step("renames " + filepath.Base(path))
-	return errors.Join(os.Rename(f.Name(), path), syncDir(s.dir))
+	step("renames " + name)
+	return errors.Join(s.at(s.root.Rename(name+".tmp", name)), s.syncDir())
 }
 
-// step is called at each step of a save, for the test that kills the process there.
+// step is called at each step of a save and before a failed write is cut from
+// the log, for the test that kills the process there.
 var step = func(string) {}
 
 // save starts a new log and, in the background, writes the documents and the
@@ -389,7 +427,7 @@ func (s *Store) save() {
 	begin := sync.OnceFunc(func() { close(copied) })
 	s.saving = true
 	go func() {
-		err := s.create(s.path("save"), func(f *os.File) error {
+		err := s.create("save", func(f *os.File) error {
 			_, err := s.index.WriteTo(writerFunc(func(b []byte) (int, error) {
 				begin() // later writes do not change what WriteTo goes on to write
 				for ; len(records) > 0; records = records[1:] {
@@ -426,9 +464,9 @@ type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(b []byte) (int, error) { return f(b) }
 
-// syncDir puts the names of dir's files on the disk. Windows has no such call.
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
+// syncDir puts the names of the files on the disk. Windows has no such call.
+func (s *Store) syncDir() error {
+	d, err := s.open(".", os.O_RDONLY)
 	if err == nil && runtime.GOOS != "windows" {
 		err = d.Sync()
 	}

@@ -2,12 +2,14 @@ package store
 
 import (
 	"os"
+	"path/filepath"
 	"syscall"
 )
 
-// openLock makes a file and opens it so that nobody else can write to it,
-// until it is closed or the process ends.
-func openLock(path string) (*os.File, error) {
+// openLock makes the file lock and opens it so that nobody else can write to it,
+// until it is closed or the process ends. Root shares what it opens.
+func openLock(root *os.Root) (*os.File, error) {
+	path := filepath.Join(root.Name(), "lock")
 	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
