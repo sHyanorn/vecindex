@@ -41,6 +41,7 @@
 	XORQ AX, AX; \
 	CMPQ AX, R12; \
 	JGE  halves; \
+	PCALIGN $32; \
 blocks32: \
 	VMOVUPS (SI)(AX*4), Z4; \
 	TERM((DI)(AX*4), Z4); \
