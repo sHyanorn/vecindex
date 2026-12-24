@@ -6,13 +6,14 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ### Changed
 
-- Searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, Intel's from Ice Lake and AMD's from Zen 4 on, and graphs, files and hits stay the same to the bit. On one Xeon with AVX-512, over 297 to 800 MB of rows, 1.32 to 1.50 times as many queries ran in the same time as with 0.11.0, and with AVX2 alone 1.23 to 1.39 times. Over synthetic sets of 320 MB it was 1.34 to 1.52 times on AMD EPYC 9V74 and 9V45 (Zen 4 and 5), 1.07 to 1.35 on five Xeons, and 0.99 to 1.00 on EPYC 7763 (Zen 3), which has no AVX-512. Where the rows fit in a cache the speed stays, 0.97 to 1.07 times ([Xeon](bench-results/ann/avx512), [AMD and others](bench-results/ann/avx512-amd)). Two changes make this:
+- Searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, Intel's from Ice Lake and AMD's from Zen 4 on, and graphs, files and hits stay the same to the bit. On one Xeon with AVX-512, over 297 to 800 MB of rows, 1.32 to 1.50 times as many queries ran in the same time as with 0.11.0, and with AVX2 alone 1.23 to 1.39 times. Over synthetic sets of 320 MB it was 1.34 to 1.52 times on AMD EPYC 9V74 and 9V45 (Zen 4 and 5), 1.05 to 1.35 on five Xeons, and 0.99 to 1.00 on EPYC 7763 (Zen 3), which has no AVX-512. Where the rows fit in a cache the speed stays about the same, 0.93 to 1.07 times ([Xeon](bench-results/ann/avx512), [AMD and others](bench-results/ann/avx512-amd)). Two changes make this:
   - `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` run on AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on. Older CPUs with AVX-512 stay on AVX2. `GODEBUG=cpu.avx512f=off` turns it off (D045; c05246c, e78ea84)
   - `Dot32Rows` and `L2Sq32Rows` ask the memory for rows up to 6 KB before they need them, by the size of the data, where they asked for the next row only. For ids that follow each other they still ask for the next one only, and a `Mutable` counts the slots in use and not the free ones (D046; ee95286, 0964657, 7610c17, a085513, 6f6dd23, 5c12935)
 
 ### Known limits
 
 - `Dot32Rows` over all rows of 200 values in order is slower than in 0.11.0 on AMD EPYC 9V45 (Zen 5), at 0.80 times the speed over 100 MB and 0.86 over 320 MB. The cause is AVX-512, which `GODEBUG=cpu.avx512f=off` turns off. With 768 values it is 0.99 (D045)
+- Searches of small sets can be slower than in 0.11.0 on some Xeons, also by AVX-512. Over 5 MB they ran at 0.93 and 0.97 times the speed by L2 in two runs on an 8370C (Ice Lake), and at 0.97 by inner product in two on a 6973P-C (D045)
 - Since 0.11.1 `Open` of `store` fails if a file in the directory, such as `save`, is a symbolic link that leads out of it. 0.11.0 opened such a store, and the changelog of 0.11.1 does not say so. Move the file into the directory. The directory itself can be a link (D052)
 
 ## [0.11.1] - 2026-12-24
