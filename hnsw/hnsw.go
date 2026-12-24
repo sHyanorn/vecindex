@@ -107,6 +107,7 @@ type Index struct {
 // mutation breaks the algorithm on purpose, for tests that must catch it.
 type mutation struct {
 	lossy        bool // let a list give up the last link to a node, as up to v0.12.0
+	short        int  // if not 0, an insert may read only so many lists to keep nodes in reach, and at -1 none
 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
 	layer0M      bool // cap layer 0 at M links instead of 2M
 	frozenEntry  bool // never move the entry point
@@ -190,11 +191,13 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 					x.add(bucket, int32(i))
 				}
 				rows.Unlock()
-				if node >= 0 {
-					x.chain(s, node, int32(i))
-				} else {
-					x.insert(s, int32(i), x.m)
+				if node >= 0 && x.chain(s, node, int32(i)) {
+					continue
 				}
+				if node >= 0 { // on one goroutine only
+					x.add(bucket, int32(i))
+				}
+				x.insert(s, int32(i), x.m)
 			}
 		})
 	}
@@ -472,9 +475,14 @@ type searcher struct {
 	writer  bool      // a Mutable's insert, which reads the lists in place
 	gone    []int32   // the nodes that detour finds no link to
 	from    []int32   // the nodes that hold starts from
+	queue   []int32   // the nodes that spare goes through
+	left    int       // how many lists an insert may still read to keep nodes in reach
+	fresh   int32     // the node that is being inserted, or -1
 }
 
-func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+func (x *Index) newSearcher() *searcher {
+	return &searcher{visited: make([]uint16, x.n), fresh: -1}
+}
 
 func (s *searcher) nextEpoch() {
 	s.epoch++
@@ -627,6 +635,7 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
 	s.back = s.back[:0]
+	s.left, s.fresh = x.work(), i
 	for layer := min(level, top); layer >= 0; layer-- {
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
@@ -646,6 +655,12 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
 	}
+	keep := x.locks == nil && !x.mut.lossy
+	if keep && level > top && !x.hold(s, entry, s.back[len(s.back)-int(x.list(i, 0)[0]):], -1) {
+		// From an entry point the one before it must be reached, as all others
+		// are from that. No node leans on i's links before another links to it.
+		x.lead(s, i, entry)
+	}
 	// The selected nodes link to i only once i's lists on every layer are
 	// linked, so that a search that reaches i, beside an insert into a
 	// Mutable, goes on from it on the layers below. A layer's search reads
@@ -662,16 +677,10 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 			}
 		}
 	}
-	if x.locks == nil && !x.mut.lossy {
-		// Each of sel, the nodes that i links to on layer 0, can have kept
-		// nearer nodes than i. And from an entry point the one before it must be
-		// reached, as all others are from that.
-		if !slices.ContainsFunc(sel, func(e int32) bool { return slices.Contains(x.links(e), i) }) {
-			x.hold(s, i, sel, -1, x.efc)
-		}
-		if level > top {
-			x.hold(s, entry, sel, -1, x.efc)
-		}
+	// Each of sel, now the nodes that i links to on layer 0, can have kept
+	// others and not i.
+	if keep && !slices.ContainsFunc(sel, func(e int32) bool { return slices.Contains(x.links(e), i) }) && !x.hold(s, i, sel, -1) {
+		x.splice(s, sel[0], i)
 	}
 	if level > top && !x.mut.frozenEntry {
 		x.entry, x.top = i, level
@@ -683,8 +692,8 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 
 // connect adds links from e to the nodes in add on layer, skipping those
 // already linked. A list that would overflow selects again from its links
-// and the new ones with Algorithm 4, after detour has seen to the nodes that
-// it gives up. In a serial build a new node's list is
+// and the new ones with Algorithm 4, and stays as it is if detour cannot keep
+// the nodes that it would give up in reach. In a serial build a new node's list is
 // empty when it is connected; in a parallel build other nodes may have
 // linked to it already, and two nodes may select each other.
 func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
@@ -717,8 +726,9 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 
 // relink makes e's list on layer hold up to limit nodes that Algorithm 4
 // selects from its links and those in more. A link to a copy stays before
-// them and does not count.
-func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) {
+// them and does not count. If that would take a node out of reach, it changes
+// nothing and returns false.
+func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) bool {
 	l := x.list(e, layer)
 	nb, first := apart(l[1:1+l[0]], l[len(l)-1])
 	s.ov = s.ov[:0]
@@ -727,8 +737,8 @@ func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int)
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
-	if layer == 0 && x.locks == nil && !x.mut.lossy {
-		x.detour(s, e, nb)
+	if layer == 0 && x.locks == nil && !x.mut.lossy && !x.detour(s, e, nb) {
+		return false
 	}
 	k := 1
 	if first >= 0 {
@@ -741,6 +751,7 @@ func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int)
 		k++
 	}
 	x.shut(e)
+	return true
 }
 
 // open makes the version of a Mutable's node e odd before a change of its

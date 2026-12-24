@@ -246,70 +246,240 @@ func TestSameGraphWhereNoRowIsCutOff(t *testing.T) {
 	}
 }
 
-// Whatever is inserted, deleted, repaired, saved and grown, every node on layer
-// 0 reaches every other, on rows at random, equal, nearly equal and around one,
-// also where the lists are short and most of them full.
+// hardRows returns n rows of a kind that leaves an index many equal distances,
+// full lists or few links between its parts, and of two that do not. Where
+// rows are at one distance from each other Algorithm 4 rejects none, so that
+// every list fills up with the same few nodes.
+func hardRows(r *rand.Rand, kind, n int) (rows []float32, dim int) {
+	dim = 2 + r.IntN(40)
+	if kind < 3 {
+		dim = n
+	}
+	rows = make([]float32, n*dim)
+	for i := range n {
+		v := rows[i*dim:][:dim]
+		for j := range v {
+			switch kind {
+			case 3: // of two values
+				v[j] = float32(r.IntN(2))
+			case 4: // of three values
+				v[j] = float32(r.IntN(3) - 1)
+			case 5: // around one
+				v[j] = 5 + r.Float32()/1000
+			case 6:
+				v[j] = r.Float32()
+			case 10: // so large that distances overflow
+				v[j] = (r.Float32() - .5) * 1e20
+			case 11: // so small that they are all 0
+				v[j] = (r.Float32() - .5) * 1e-25
+			}
+		}
+		switch kind {
+		case 0: // one-hot
+			v[i] = 1
+		case 1: // orthogonal, of two lengths
+			v[i] = float32(1 + i%2)
+		case 2: // one-hot, some equal
+			v[r.IntN(dim)] = 1
+		case 7: // two ones
+			v[r.IntN(dim)], v[r.IntN(dim)] = 1, 1
+		case 8: // on a line
+			v[0] = float32(i)
+		case 9: // few points far from each other, many equal
+			v[0], v[dim-1] = float32(i%7), float32(i%5)*100
+		}
+		if !slices.ContainsFunc(v, func(x float32) bool { return x != 0 }) {
+			v[0] = 1 // Cosine takes no zeros
+		}
+	}
+	return rows, dim
+}
+
+const hardKinds = 12
+
+// hardMetric returns one of the metrics that take rows of the kind.
+func hardMetric(r *rand.Rand, kind int) Metric {
+	if kind < 10 {
+		return Metric(r.IntN(3))
+	}
+	return Metric(r.IntN(2)) // Cosine takes no row so long or so short
+}
+
+// Whatever is inserted, deleted, repaired, saved and grown, after each step
+// every node on layer 0 reaches every other, at any M and EfConstruction, also
+// where an insert cannot read enough lists to find a way or a link to spare.
 func TestLayer0StaysConnected(t *testing.T) {
-	cut := 0
-	for seed := range uint64(80) {
-		r := rand.New(rand.NewPCG(seed, 1))
-		dim, n, lossy := 1+r.IntN(6), 20+r.IntN(200), seed >= 60
-		cfg := Config{M: 2 + r.IntN(4), EfConstruction: 1 + r.IntN(40), Seed: seed, Workers: 1 + r.IntN(3), Metric: Metric(r.IntN(3))}
-		if seed%4 == 1 {
-			cfg.M++ // a node with copies has 2M-2 links, too few at M 2 (D054)
-		}
-		row := func() []float32 {
-			v := make([]float32, dim)
-			for j := range v {
-				v[j] = []float32{
-					2 * r.Float32(),
-					1 + float32(r.IntN(3))/1000,
-					float32(1+r.IntN(4)) + r.Float32()/10000,
-					5 + r.Float32()/1000,
-				}[seed%4]
-			}
-			return v
-		}
-		m, err := NewMutable(dim, n, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m.x.mut.lossy = lossy
-		var live []int32
-		for step := range int32(3 * n) {
-			switch p := r.IntN(100); {
-			case p < 65 || len(live) == 0:
-				if len(live) == m.Cap() {
-					err = m.Grow(m.Cap() + 10)
+	for part := range uint64(4) {
+		t.Run("", func(t *testing.T) {
+			t.Parallel()
+			for seed := part; seed < 120; seed += 4 {
+				r := rand.New(rand.NewPCG(seed, 9))
+				kind, n := int(seed/4)%hardKinds, 30+r.IntN(170)
+				rows, dim := hardRows(r, kind, n)
+				row := func(l int) []float32 { return rows[l*dim:][:dim] }
+				cfg := Config{M: 2 + r.IntN(8), EfConstruction: 1 + r.IntN(80), Seed: seed, Workers: 1 + r.IntN(3), Metric: hardMetric(r, kind)}
+				m, err := NewMutable(dim, n-5, cfg)
+				if err != nil {
+					t.Fatal(err)
 				}
-				err = errors.Join(err, m.Insert(step, row()))
-				live = append(live, step)
-			case p < 97:
-				i := r.IntN(len(live))
-				err = m.Delete(live[i])
-				live = slices.Delete(live, i, i+1)
-			case p < 99:
+				mut := mutation{short: []int{0, 0, -1, 1 + r.IntN(4*cfg.EfConstruction)}[r.IntN(4)]}
+				m.x.mut = mut
+				check := func(step string) {
+					if err != nil {
+						t.Fatal(err)
+					}
+					if m.Len() > 0 && !inGraphStronglyConnected(m) {
+						t.Fatalf("seed %d, rows of kind %d, %+v, %+v: after %s %d of %d rows are lost, or some do not lead to the others", seed, kind, cfg, mut, step, m.Unreachable(), m.Len())
+					}
+				}
+				for l := range n {
+					if l == n-5 {
+						err = m.Grow(n)
+					}
+					err = errors.Join(err, m.Insert(int32(l), row(l)))
+					check("an insert")
+				}
+				for round := range 6 {
+					some := r.Perm(n)[:1+r.IntN(n/3)]
+					for _, l := range some {
+						err = errors.Join(err, m.Delete(int32(l)))
+					}
+					check("deletes")
+					if round == 3 {
+						m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
+						check("a load")
+						m.x.mut = mut
+					}
+					for _, l := range some {
+						err = errors.Join(err, m.Insert(int32(l), row(l)))
+						check("an insert again")
+					}
+				}
 				m.Repair()
-			default:
-				m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
-				m.x.mut.lossy = lossy
+				check("a repair")
+				if err := m.Check(); err != nil {
+					t.Fatal(err)
+				}
+				for cfg.Workers = range 5 {
+					x, err := build(rows, dim, cfg, mut)
+					if err = errors.Join(err, x.Check()); err != nil || !x.StronglyConnected() {
+						t.Fatalf("seed %d, rows of kind %d, %+v, %+v: Build: %v, or some rows do not lead to the others", seed, kind, cfg, mut, err)
+					}
+				}
 			}
+		})
+	}
+}
+
+// One-hot rows, all at one distance, where deletes and inserts fill every list.
+// In the first version of D054 a list gave up the last way to a node here,
+// and no list had room to take it over: 102, 216 and 291 rows were lost. The
+// searches beside it are for the race detector.
+func TestFullLists(t *testing.T) {
+	for _, c := range []struct {
+		n, m, efc, rounds int
+		seed              uint64
+	}{{400, 8, 40, 3, 1}, {800, 16, 200, 3, 1}, {400, 4, 40, 8, 2}} {
+		t.Run(fmt.Sprintf("%d rows, M %d", c.n, c.m), func(t *testing.T) {
+			t.Parallel()
+			m, err := NewMutable(c.n, c.n, Config{M: c.m, EfConstruction: c.efc, Seed: c.seed, Metric: L2})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(live) > 0 && step%5 == 0 && !inGraphStronglyConnected(m) {
-				if !lossy {
-					t.Fatalf("seed %d, step %d, %+v: %d of %d rows are lost, or some do not lead to the others", seed, step, cfg, m.Unreachable(), len(live))
-				}
-				cut++
+			row := func(l int) []float32 {
+				v := make([]float32, c.n)
+				v[l] = 1
+				return v
 			}
-		}
-		if err := m.Check(); err != nil {
+			insert := func(l int) {
+				if err := m.Insert(int32(l), row(l)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for l := range c.n {
+				insert(l)
+			}
+			var done atomic.Bool
+			var searches sync.WaitGroup
+			searches.Go(func() {
+				for l := 0; !done.Load(); l++ {
+					m.Search(row(l%c.n), 10, 64, nil)
+				}
+			})
+			defer searches.Wait()
+			defer done.Store(true)
+			r := rand.New(rand.NewPCG(c.seed, 5))
+			for round := range c.rounds {
+				some := r.Perm(c.n)[:c.n/10]
+				for _, l := range some {
+					if err := m.Delete(int32(l)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for _, l := range some {
+					insert(l)
+				}
+				if !inGraphStronglyConnected(m) {
+					t.Fatalf("after round %d %d rows are lost", round+1, m.Unreachable())
+				}
+			}
+			full := 0
+			for i := range int32(c.n) {
+				if !m.x.room(i) {
+					full++
+				}
+			}
+			if full < c.n*9/10 {
+				t.Errorf("precondition: %d lists are full", full)
+			}
+		})
+	}
+}
+
+// In a graph of v0.12.0 or earlier that has lost rows, inserts take no other
+// out of reach, and Repair finds all.
+func TestInsertsIntoAnOldGraph(t *testing.T) {
+	lost := 0
+	for seed := range uint64(60) {
+		r := rand.New(rand.NewPCG(seed, 10))
+		kind := int(seed) % hardKinds
+		rows, dim := hardRows(r, kind, 160)
+		m, err := NewMutable(dim, 160, Config{M: 2 + r.IntN(3), EfConstruction: 1 + r.IntN(20), Seed: seed, Metric: hardMetric(r, kind)})
+		if err != nil {
 			t.Fatal(err)
 		}
+		m.SetRepairShare(0)
+		m.x.mut = mutation{lossy: true, short: []int{0, -1}[r.IntN(2)]}
+		var before []int32 // the labels in reach
+		for l := range int32(160) {
+			if l == 120 {
+				m.x.mut.lossy = false
+				lost += m.Unreachable()
+				tree := m.x.tree(m.x.links)
+				for k := range l {
+					if tree[m.slot[k]] >= 0 {
+						before = append(before, k)
+					}
+				}
+			}
+			if err := m.Insert(l, rows[int(l)*dim:][:dim]); err != nil {
+				t.Fatal(err)
+			}
+			if l >= 120 {
+				tree := m.x.tree(m.x.links)
+				for _, k := range before {
+					if tree[m.slot[k]] < 0 {
+						t.Fatalf("seed %d: the insert of row %d takes row %d out of reach", seed, l, k)
+					}
+				}
+			}
+		}
+		if m.Repair(); !inGraphStronglyConnected(m) || m.Unreachable() > 0 {
+			t.Fatalf("seed %d: after Repair %d rows are lost", seed, m.Unreachable())
+		}
 	}
-	if cut == 0 {
-		t.Error("precondition: with the links pruned as up to v0.12.0 every node reaches every other as well")
+	if lost < 100 {
+		t.Errorf("precondition: the old graphs have lost %d rows", lost)
 	}
 }
 
@@ -317,6 +487,7 @@ func TestLayer0StaysConnected(t *testing.T) {
 // at any moment: before each list that it changes, the links that are there
 // lead from the entry point to every row linked before.
 func TestLinksMoveBeforeTheyGo(t *testing.T) {
+	t.Parallel()
 	const n = 1800
 	data, _ := nearCopies(L2)
 	cfg := nearCfg
@@ -330,11 +501,9 @@ func TestLinksMoveBeforeTheyGo(t *testing.T) {
 		least, steps := n, 0
 		var l int
 		m.x.midWrite = func(int32, int) {
-			seen := make([]bool, n)
-			walk(seen, m.x.entry, m.x.links)
 			reached := 0
-			for _, ok := range seen[:l] {
-				if ok {
+			for _, from := range m.x.tree(m.x.links)[:l] {
+				if from >= 0 {
 					reached++
 				}
 			}
@@ -348,6 +517,63 @@ func TestLinksMoveBeforeTheyGo(t *testing.T) {
 		if steps < 5*n || (least == n) == lossy {
 			t.Errorf("lossy %v: over %d changes of a list, at the worst %d rows are out of reach", lossy, steps, n-least)
 		}
+	}
+}
+
+// So it is where most lists are full and give up links to spare: at any moment
+// every node linked before reaches every other, and a new one that has a link
+// to it keeps one.
+func TestFullListsTradeOneAtATime(t *testing.T) {
+	t.Parallel()
+	steps := 0
+	for seed := range uint64(40) {
+		r := rand.New(rand.NewPCG(seed, 11))
+		n := 40 + r.IntN(60)
+		rows, dim := hardRows(r, int(seed)%4, n)
+		cfg := Config{M: 2 + r.IntN(4), EfConstruction: 1 + r.IntN(30), Seed: seed, Metric: L2}
+		m, err := NewMutable(dim, n, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		linked := map[int]bool{} // the rows that every other reaches
+		var inserted int
+		m.x.midWrite = func(int32, int) {
+			steps++
+			tree, home := m.x.tree(m.x.links), m.x.tree(m.x.sources())
+			if i, ok := m.slot[int32(inserted)]; ok && tree[i] >= 0 {
+				linked[inserted] = true
+			}
+			for l := range linked {
+				if i := m.slot[int32(l)]; tree[i] < 0 || home[i] < 0 {
+					t.Fatalf("seed %d, %+v: row %d is out of reach, or the others from it", seed, cfg, l)
+				}
+			}
+		}
+		change := func(l int) {
+			inserted = l
+			if err := m.Insert(int32(l), rows[l*dim:][:dim]); err != nil {
+				t.Fatal(err)
+			}
+			linked[l] = true
+		}
+		for l := range n {
+			change(l)
+		}
+		for range 4 {
+			some := r.Perm(n)[:1+r.IntN(n/3)]
+			for _, l := range some {
+				delete(linked, l)
+				if err := m.Delete(int32(l)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, l := range some {
+				change(l)
+			}
+		}
+	}
+	if steps < 20000 {
+		t.Errorf("precondition: %d changes of a list", steps)
 	}
 }
 

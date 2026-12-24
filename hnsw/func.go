@@ -128,8 +128,5 @@ func (x *Index) StronglyConnected() bool {
 	if x.n == 0 {
 		return true
 	}
-	from, to := make([]bool, x.n), make([]bool, x.n)
-	walk(from, x.entry, x.links)
-	walk(to, x.entry, x.sources())
-	return !slices.Contains(from, false) && !slices.Contains(to, false)
+	return !slices.Contains(x.tree(x.links), -1) && !slices.Contains(x.tree(x.sources()), -1)
 }

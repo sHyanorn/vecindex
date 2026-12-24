@@ -337,11 +337,13 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	if m.beforeLink != nil {
 		m.beforeLink()
 	}
-	if node >= 0 {
-		x.chain(m.s, node, i)
-	} else {
-		x.insert(m.s, i, sel0)
+	if node >= 0 && x.chain(m.s, node, i) {
+		return nil
 	}
+	if node >= 0 {
+		x.add(bucket, i)
+	}
+	x.insert(m.s, i, sel0)
 	return nil
 }
 
