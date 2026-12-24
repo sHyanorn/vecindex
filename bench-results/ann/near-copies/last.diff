@@ -1,0 +1,90 @@
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 8725253..11309de 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -96,6 +96,7 @@ type Index struct {
+ 	// first ones. Insert raises it before it links the row, or publishes its
+ 	// slot, so that a search that has the row's slot finds it counted.
+ 	used atomic.Int64
++	in   []int32   // per node, how many links lead to it on layer 0; for builds on one goroutine
+ 	pool sync.Pool // *searcher
+ 	mut  mutation
+ 
+@@ -164,6 +165,9 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
+ 		return nil, err
+ 	}
+ 	x.pool.New = func() any { return x.newSearcher() }
++	if cfg.Workers <= 1 {
++		x.in = make([]int32, n)
++	}
+ 	if n == 0 {
+ 		return x, nil
+ 	}
+@@ -690,6 +694,9 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
+ 			if int(l[0]) < limit {
+ 				x.set(l, 1+int(l[0]), j)
+ 				x.set(l, 0, l[0]+1)
++				if layer == 0 && x.in != nil {
++					x.in[j]++
++				}
+ 			} else {
+ 				s.ids2 = append(s.ids2, j)
+ 			}
+@@ -711,6 +718,29 @@ func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
+ 	}
+ 	slices.SortFunc(s.ov, cmpItems)
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
++	if len(l) == 1+x.m0 && x.in != nil {
++		for _, j := range nb {
++			x.in[j]--
++		}
++		for _, c := range s.ov {
++			if x.in[c.id] > 0 || slices.Contains(s.ovSel, c) {
++				continue
++			}
++			if len(s.ovSel) < limit {
++				s.ovSel = append(s.ovSel, c)
++				continue
++			}
++			for k := len(s.ovSel) - 1; k >= 0; k-- { // the farthest that others link to gives way
++				if x.in[s.ovSel[k].id] > 0 {
++					s.ovSel[k] = c
++					break
++				}
++			}
++		}
++		for _, c := range s.ovSel {
++			x.in[c.id]++
++		}
++	}
+ 	k := 1
+ 	if first >= 0 {
+ 		k = 2
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index bca8395..1dc4f0d 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -99,6 +99,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
+ 	}
+ 	x.pool.New = func() any { return x.newSearcher() }
+ 	x.vers = make([]atomic.Uint32, capacity)
++	x.in = make([]int32, capacity)
+ 	s := x.newSearcher()
+ 	s.writer = true
+ 	return &Mutable{
+@@ -578,6 +579,15 @@ func (m *Mutable) repair() {
+ 	}
+ 	m.mu.Lock()
+ 	x.links0, x.upper, x.entry, x.top = g.links0, g.upper, g.entry, g.top
++	clear(x.in)
++	for i := range int32(x.n) {
++		if x.mark(i) != isCopy {
++			nb, _ := apart(x.list(i, 0)[1:1+x.list(i, 0)[0]], x.mark(i))
++			for _, j := range nb {
++				x.in[j]++
++			}
++		}
++	}
+ 	m.deleted, m.freed, m.free, m.ndel = deleted, freed, free, 0
+ 	m.mu.Unlock()
+ }
