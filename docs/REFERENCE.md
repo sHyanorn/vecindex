@@ -14,6 +14,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
+**New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
+
 **New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
 
 **New in v0.11.0:** package [store](#store). `WriteTo` of `Mutable` no longer copies the rows.

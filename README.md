@@ -25,7 +25,7 @@ In a module of yours (`go mod init`), with Go 1.26 or later:
 go get github.com/sHyanorn/vecindex/store@latest
 ```
 
-This page describes v0.11.1.
+This page describes v0.12.0.
 
 ## Search documents
 

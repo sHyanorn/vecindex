@@ -2,7 +2,9 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
-## [Unreleased]
+## [0.12.0] - 2026-12-31
+
+Changes since 0.11.1. The graphs, files and hits are those of 0.11.1 to the bit, and both versions open each other's files and stores.
 
 ### Changed
 
