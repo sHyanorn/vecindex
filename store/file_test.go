@@ -369,6 +369,25 @@ func TestDamage(t *testing.T) {
 	}
 }
 
+// Of a log that ends early, Open also counts the deletions that it keeps.
+func TestWritesKept(t *testing.T) {
+	dir, d := t.TempDir(), randomDoc(rand.New(rand.NewPCG(11, 11)), 1)
+	s := open(t, dir, hnsw.Cosine)
+	must(t, s.Put(d))
+	must(t, s.Delete(d.ID))
+	must(t, s.Put(d))
+	log, end := s.log.Name(), s.end.Len
+	must(t, abandon(s))
+	must(t, os.Truncate(log, end-1))
+	var out bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	must(t, abandon(open(t, dir, hnsw.Cosine)))
+	if !strings.Contains(out.String(), "writes_kept=2\n") {
+		t.Errorf("a Put and a Delete before a Put that was cut: %s", out.Bytes())
+	}
+}
+
 // A store that was never saved has a save all the same, so a lost log or save
 // is an error in it too. A directory with nothing but lock is a new store.
 func TestLostFile(t *testing.T) {
