@@ -1,0 +1,49 @@
+rows of any length	base	20000 rows	7322 lost, by Reachable 6899, the most by one search 7322	strongly connected: false	graph 754e1317de1b
+rows of any length	base	ef 10	recall 0.9974	264.6 distances	0 without a right hit
+rows of any length	base	ef 20	recall 0.9996	380.5 distances	0 without a right hit
+rows of any length	base	ef 40	recall 0.9996	533.1 distances	0 without a right hit
+rows of any length	base	ef 80	recall 1.0000	728.1 distances	0 without a right hit
+rows of any length	base	ef 160	recall 1.0000	1300.2 distances	0 without a right hit
+rows of any length	base	ef 320	recall 1.0000	2353.9 distances	0 without a right hit
+rows of any length	fill-prune	20000 rows	8003 lost, by Reachable 7562, the most by one search 8003	strongly connected: false	graph 4d8b8f5855d5
+rows of any length	fill-prune	ef 10	recall 0.9988	277.2 distances	0 without a right hit
+rows of any length	fill-prune	ef 20	recall 0.9998	400.8 distances	0 without a right hit
+rows of any length	fill-prune	ef 40	recall 0.9998	568.9 distances	0 without a right hit
+rows of any length	fill-prune	ef 80	recall 0.9998	752.2 distances	0 without a right hit
+rows of any length	fill-prune	ef 160	recall 1.0000	1258.1 distances	0 without a right hit
+rows of any length	fill-prune	ef 320	recall 1.0000	2365.8 distances	0 without a right hit
+rows of any length	fill-both	20000 rows	5692 lost, by Reachable 5440, the most by one search 5692	strongly connected: false	graph f03e4d4ab232
+rows of any length	fill-both	ef 10	recall 1.0000	240.1 distances	0 without a right hit
+rows of any length	fill-both	ef 20	recall 1.0000	301.0 distances	0 without a right hit
+rows of any length	fill-both	ef 40	recall 1.0000	411.6 distances	0 without a right hit
+rows of any length	fill-both	ef 80	recall 1.0000	537.3 distances	0 without a right hit
+rows of any length	fill-both	ef 160	recall 1.0000	736.7 distances	0 without a right hit
+rows of any length	fill-both	ef 320	recall 1.0000	1697.4 distances	0 without a right hit
+rows of any length	last	20000 rows	1201 lost, by Reachable 1135, the most by one search 1201	strongly connected: false	graph ce250158f46d
+rows of any length	last	ef 10	recall 0.6044	263.2 distances	1 without a right hit
+rows of any length	last	ef 20	recall 0.7366	393.8 distances	0 without a right hit
+rows of any length	last	ef 40	recall 0.8400	551.7 distances	0 without a right hit
+rows of any length	last	ef 80	recall 0.9162	811.5 distances	0 without a right hit
+rows of any length	last	ef 160	recall 0.9736	1443.3 distances	0 without a right hit
+rows of any length	last	ef 320	recall 0.9936	2624.4 distances	0 without a right hit
+rows of any length	after	20000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 28249d8b23be
+rows of any length	after	ef 10	recall 0.9974	346.3 distances	0 without a right hit
+rows of any length	after	ef 20	recall 0.9996	517.1 distances	0 without a right hit
+rows of any length	after	ef 40	recall 0.9996	678.4 distances	0 without a right hit
+rows of any length	after	ef 80	recall 0.9996	822.0 distances	0 without a right hit
+rows of any length	after	ef 160	recall 1.0000	1368.1 distances	0 without a right hit
+rows of any length	after	ef 320	recall 1.0000	2645.2 distances	0 without a right hit
+rows of any length	detour	20000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 7d53aede6111
+rows of any length	detour	ef 10	recall 0.9966	324.4 distances	0 without a right hit
+rows of any length	detour	ef 20	recall 0.9986	475.5 distances	0 without a right hit
+rows of any length	detour	ef 40	recall 0.9988	619.1 distances	0 without a right hit
+rows of any length	detour	ef 80	recall 0.9998	730.8 distances	0 without a right hit
+rows of any length	detour	ef 160	recall 0.9998	1089.8 distances	0 without a right hit
+rows of any length	detour	ef 320	recall 1.0000	2241.1 distances	0 without a right hit
+rows of any length	detour-near	20000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 8ab65d85c670
+rows of any length	detour-near	ef 10	recall 0.9972	316.3 distances	0 without a right hit
+rows of any length	detour-near	ef 20	recall 0.9990	459.2 distances	0 without a right hit
+rows of any length	detour-near	ef 40	recall 0.9996	601.1 distances	0 without a right hit
+rows of any length	detour-near	ef 80	recall 0.9996	716.3 distances	0 without a right hit
+rows of any length	detour-near	ef 160	recall 1.0000	1172.4 distances	0 without a right hit
+rows of any length	detour-near	ef 320	recall 1.0000	2342.0 distances	0 without a right hit

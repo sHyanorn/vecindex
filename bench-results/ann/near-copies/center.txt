@@ -1,0 +1,84 @@
+10,000 around one, l2, efConstruction 40	base	10000 rows	0.3 s
+10,000 around one, l2, efConstruction 40	base	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2db959b65286
+10,000 around one, l2, efConstruction 200	base	10000 rows	1.0 s
+10,000 around one, l2, efConstruction 200	base	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
+10,000 around one, ip, efConstruction 40	base	10000 rows	0.2 s
+10,000 around one, ip, efConstruction 40	base	10000 rows	9967 lost, by Reachable 9881, the most by one search 9967	strongly connected: false	graph 07c2acb72f16
+10,000 around one, ip, efConstruction 200	base	10000 rows	0.1 s
+10,000 around one, ip, efConstruction 200	base	10000 rows	9967 lost, by Reachable 9881, the most by one search 9967	strongly connected: false	graph 5f5634be02ba
+10,000 around one, cosine, efConstruction 40	base	10000 rows	0.4 s
+10,000 around one, cosine, efConstruction 40	base	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph dae51ca746c3
+10,000 around one, cosine, efConstruction 200	base	10000 rows	3.2 s
+10,000 around one, cosine, efConstruction 200	base	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0
+10,000 around one, ip, efConstruction 40	fill-prune	10000 rows	0.3 s
+10,000 around one, ip, efConstruction 40	fill-prune	10000 rows	9812 lost, by Reachable 9776, the most by one search 9812	strongly connected: false	graph fdd31cc5417e
+10,000 around one, ip, efConstruction 200	fill-prune	10000 rows	0.7 s
+10,000 around one, ip, efConstruction 200	fill-prune	10000 rows	9812 lost, by Reachable 9776, the most by one search 9812	strongly connected: false	graph 22519eba95b9
+10,000 around one, cosine, efConstruction 40	fill-prune	10000 rows	1.1 s
+10,000 around one, cosine, efConstruction 40	fill-prune	10000 rows	1 lost, by Reachable 1, the most by one search 1	strongly connected: false	graph ebe9999c802b
+10,000 around one, cosine, efConstruction 200	fill-prune	10000 rows	2.3 s
+10,000 around one, cosine, efConstruction 200	fill-prune	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 1d8ead0b918c
+10,000 around one, l2, efConstruction 40	fill-prune	10000 rows	0.6 s
+10,000 around one, l2, efConstruction 40	fill-prune	10000 rows	1 lost, by Reachable 1, the most by one search 1	strongly connected: false	graph b82dda5a6bed
+10,000 around one, l2, efConstruction 200	fill-prune	10000 rows	1.5 s
+10,000 around one, l2, efConstruction 200	fill-prune	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e5f1e60cc2f4
+10,000 around one, cosine, efConstruction 40	fill-both	10000 rows	1.7 s
+10,000 around one, cosine, efConstruction 40	fill-both	10000 rows	1 lost, by Reachable 1, the most by one search 1	strongly connected: false	graph f689ad82bc51
+10,000 around one, cosine, efConstruction 200	fill-both	10000 rows	3.2 s
+10,000 around one, cosine, efConstruction 200	fill-both	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph b8754c08bf74
+10,000 around one, l2, efConstruction 40	fill-both	10000 rows	1.3 s
+10,000 around one, l2, efConstruction 40	fill-both	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 1ee3407354d2
+10,000 around one, l2, efConstruction 200	fill-both	10000 rows	2.5 s
+10,000 around one, l2, efConstruction 200	fill-both	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph a29ca5701129
+10,000 around one, ip, efConstruction 40	fill-both	10000 rows	0.7 s
+10,000 around one, ip, efConstruction 40	fill-both	10000 rows	9581 lost, by Reachable 9520, the most by one search 9581	strongly connected: false	graph 44609245db3f
+10,000 around one, ip, efConstruction 200	fill-both	10000 rows	1.4 s
+10,000 around one, ip, efConstruction 200	fill-both	10000 rows	9581 lost, by Reachable 9520, the most by one search 9581	strongly connected: false	graph 8f5bf8b83338
+10,000 around one, l2, efConstruction 40	last	10000 rows	0.3 s
+10,000 around one, l2, efConstruction 40	last	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2db959b65286
+10,000 around one, l2, efConstruction 200	last	10000 rows	1.2 s
+10,000 around one, l2, efConstruction 200	last	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
+10,000 around one, ip, efConstruction 40	last	10000 rows	0.1 s
+10,000 around one, ip, efConstruction 40	last	10000 rows	9870 lost, by Reachable 9729, the most by one search 9870	strongly connected: false	graph 8edfdab10ea2
+10,000 around one, ip, efConstruction 200	last	10000 rows	0.3 s
+10,000 around one, ip, efConstruction 200	last	10000 rows	9870 lost, by Reachable 9729, the most by one search 9870	strongly connected: false	graph f69211c9c671
+10,000 around one, cosine, efConstruction 40	last	10000 rows	0.6 s
+10,000 around one, cosine, efConstruction 40	last	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph d6d7dbbfc5d9
+10,000 around one, cosine, efConstruction 200	last	10000 rows	1.8 s
+10,000 around one, cosine, efConstruction 200	last	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 50425d90ae41
+10,000 around one, cosine, efConstruction 40	after	10000 rows	0.7 s
+10,000 around one, cosine, efConstruction 40	after	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph dae51ca746c3
+10,000 around one, cosine, efConstruction 200	after	10000 rows	3.4 s
+10,000 around one, cosine, efConstruction 200	after	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0
+10,000 around one, l2, efConstruction 40	after	10000 rows	0.6 s
+10,000 around one, l2, efConstruction 40	after	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2db959b65286
+10,000 around one, l2, efConstruction 200	after	10000 rows	1.6 s
+10,000 around one, l2, efConstruction 200	after	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
+10,000 around one, ip, efConstruction 40	after	10000 rows	0.3 s
+10,000 around one, ip, efConstruction 40	after	10000 rows	8760 lost, by Reachable 8730, the most by one search 8760	strongly connected: false	graph 8898f286b880
+10,000 around one, ip, efConstruction 200	after	10000 rows	2.1 s
+10,000 around one, ip, efConstruction 200	after	10000 rows	3547 lost, by Reachable 3533, the most by one search 3547	strongly connected: false	graph c0a632b6b790
+10,000 around one, l2, efConstruction 40	detour	10000 rows	0.9 s
+10,000 around one, l2, efConstruction 40	detour	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 1f77ab98df94
+10,000 around one, l2, efConstruction 200	detour	10000 rows	3.9 s
+10,000 around one, l2, efConstruction 200	detour	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
+10,000 around one, ip, efConstruction 40	detour	10000 rows	0.6 s
+10,000 around one, ip, efConstruction 40	detour	10000 rows	6669 lost, by Reachable 6653, the most by one search 6669	strongly connected: false	graph f50efcebf9f4
+10,000 around one, ip, efConstruction 200	detour	10000 rows	3.5 s
+10,000 around one, ip, efConstruction 200	detour	10000 rows	163 lost, by Reachable 163, the most by one search 163	strongly connected: false	graph 13406ada211c
+10,000 around one, cosine, efConstruction 40	detour	10000 rows	1.2 s
+10,000 around one, cosine, efConstruction 40	detour	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph a557c346b37d
+10,000 around one, cosine, efConstruction 200	detour	10000 rows	7.4 s
+10,000 around one, cosine, efConstruction 200	detour	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0
+10,000 around one, l2, efConstruction 40	detour-near	10000 rows	0.9 s
+10,000 around one, l2, efConstruction 40	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2db959b65286
+10,000 around one, l2, efConstruction 200	detour-near	10000 rows	3.2 s
+10,000 around one, l2, efConstruction 200	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
+10,000 around one, ip, efConstruction 40	detour-near	10000 rows	1.4 s
+10,000 around one, ip, efConstruction 40	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2799e8a7d9aa
+10,000 around one, ip, efConstruction 200	detour-near	10000 rows	10.0 s
+10,000 around one, ip, efConstruction 200	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2da6e10e5251
+10,000 around one, cosine, efConstruction 40	detour-near	10000 rows	1.1 s
+10,000 around one, cosine, efConstruction 40	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph dae51ca746c3
+10,000 around one, cosine, efConstruction 200	detour-near	10000 rows	4.7 s
+10,000 around one, cosine, efConstruction 200	detour-near	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0

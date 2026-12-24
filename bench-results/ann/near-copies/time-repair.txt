@@ -1,0 +1,6 @@
+repair of sift	base	0.22 s, the median of 9
+repair of sift	detour-near	time over that of base: median 1.077, middle half 1.027 to 1.127, all 0.937 to 1.374, 9 rounds
+repair of glove	base	0.39 s, the median of 9
+repair of glove	detour-near	time over that of base: median 1.005, middle half 0.987 to 1.014, all 0.900 to 1.096, 9 rounds
+repair of titles	base	0.28 s, the median of 9
+repair of titles	detour-near	time over that of base: median 1.032, middle half 0.990 to 1.045, all 0.907 to 1.252, 9 rounds

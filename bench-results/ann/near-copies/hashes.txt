@@ -18,3 +18,7 @@ detour	TestCosineHashes	PASS
 detour	TestFirstVersionHashes	PASS
 detour	TestL2Hashes	FAIL
 detour	TestRepairStreamFiles	PASS
+detour-near	TestCosineHashes	PASS
+detour-near	TestFirstVersionHashes	PASS
+detour-near	TestL2Hashes	FAIL
+detour-near	TestRepairStreamFiles	PASS

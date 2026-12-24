@@ -1,0 +1,210 @@
+100 of each, moved by 0.001	base	29900 rows	1015 lost, by Reachable 956, the most by one search 1015	strongly connected: false	graph 45dc740b5d08
+100 of each, moved by 0.001	base	ef 100	1766 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	base	ef 1000	983 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	base	ef 100, a filter of 10046 rows with one of each group	91 of 1000 not found
+100 of each, moved by 0.001	base	ef 10	recall 0.8198	255.2 distances	11 without a right hit
+100 of each, moved by 0.001	base	ef 20	recall 0.9312	335.8 distances	8 without a right hit
+100 of each, moved by 0.001	base	ef 40	recall 0.9786	434.4 distances	4 without a right hit
+100 of each, moved by 0.001	base	ef 80	recall 0.9846	524.4 distances	4 without a right hit
+100 of each, moved by 0.001	base	ef 160	recall 0.9954	619.8 distances	0 without a right hit
+100 of each, moved by 0.001	base	ef 320	recall 0.9956	753.5 distances	0 without a right hit
+1000 of each, moved by 0.001	base	119900 rows	44360 lost, by Reachable 41763, the most by one search 44366	strongly connected: false	graph d6d177bff3bc
+1000 of each, moved by 0.001	base	ef 100	21610 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	base	ef 1000	21070 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	base	ef 100, a filter of 20000 rows with one of each group	439 of 1000 not found
+1000 of each, moved by 0.001	base	ef 10	recall 0.7398	273.2 distances	55 without a right hit
+1000 of each, moved by 0.001	base	ef 20	recall 0.8756	365.1 distances	32 without a right hit
+1000 of each, moved by 0.001	base	ef 40	recall 0.9458	473.6 distances	14 without a right hit
+1000 of each, moved by 0.001	base	ef 80	recall 0.9602	568.0 distances	10 without a right hit
+1000 of each, moved by 0.001	base	ef 160	recall 0.9630	654.5 distances	8 without a right hit
+1000 of each, moved by 0.001	base	ef 320	recall 0.9664	779.3 distances	7 without a right hit
+300 of each, moved by 0.001	base	49900 rows	9814 lost, by Reachable 9188, the most by one search 9815	strongly connected: false	graph 6d6de2489978
+300 of each, moved by 0.001	base	ef 100	10836 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	base	ef 1000	9306 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	base	ef 100, a filter of 10034 rows with one of each group	322 of 1000 not found
+300 of each, moved by 0.001	base	ef 10	recall 0.7800	251.8 distances	37 without a right hit
+300 of each, moved by 0.001	base	ef 20	recall 0.8904	331.3 distances	30 without a right hit
+300 of each, moved by 0.001	base	ef 40	recall 0.9472	432.5 distances	18 without a right hit
+300 of each, moved by 0.001	base	ef 80	recall 0.9702	528.9 distances	10 without a right hit
+300 of each, moved by 0.001	base	ef 160	recall 0.9850	624.0 distances	2 without a right hit
+300 of each, moved by 0.001	base	ef 320	recall 0.9876	749.6 distances	1 without a right hit
+100 of each, moved by 0.001	fill-prune	29900 rows	815 lost, by Reachable 765, the most by one search 815	strongly connected: false	graph 9ebee6197a5f
+100 of each, moved by 0.001	fill-prune	ef 100	1461 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	fill-prune	ef 1000	783 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	fill-prune	ef 100, a filter of 10046 rows with one of each group	65 of 1000 not found
+100 of each, moved by 0.001	fill-prune	ef 10	recall 0.8342	262.5 distances	14 without a right hit
+100 of each, moved by 0.001	fill-prune	ef 20	recall 0.9406	346.0 distances	7 without a right hit
+100 of each, moved by 0.001	fill-prune	ef 40	recall 0.9800	443.2 distances	4 without a right hit
+100 of each, moved by 0.001	fill-prune	ef 80	recall 0.9848	532.7 distances	4 without a right hit
+100 of each, moved by 0.001	fill-prune	ef 160	recall 0.9958	632.4 distances	0 without a right hit
+100 of each, moved by 0.001	fill-prune	ef 320	recall 0.9964	776.1 distances	0 without a right hit
+1000 of each, moved by 0.001	fill-prune	119900 rows	44190 lost, by Reachable 41602, the most by one search 44196	strongly connected: false	graph f14d0e7a803f
+1000 of each, moved by 0.001	fill-prune	ef 100	21606 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	fill-prune	ef 1000	21004 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	fill-prune	ef 100, a filter of 20000 rows with one of each group	436 of 1000 not found
+1000 of each, moved by 0.001	fill-prune	ef 10	recall 0.7476	282.8 distances	55 without a right hit
+1000 of each, moved by 0.001	fill-prune	ef 20	recall 0.8852	377.6 distances	29 without a right hit
+1000 of each, moved by 0.001	fill-prune	ef 40	recall 0.9488	483.3 distances	13 without a right hit
+1000 of each, moved by 0.001	fill-prune	ef 80	recall 0.9602	575.7 distances	10 without a right hit
+1000 of each, moved by 0.001	fill-prune	ef 160	recall 0.9630	664.6 distances	8 without a right hit
+1000 of each, moved by 0.001	fill-prune	ef 320	recall 0.9664	798.2 distances	7 without a right hit
+300 of each, moved by 0.001	fill-prune	49900 rows	9206 lost, by Reachable 8630, the most by one search 9207	strongly connected: false	graph 86470668b5cc
+300 of each, moved by 0.001	fill-prune	ef 100	10731 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	fill-prune	ef 1000	8721 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	fill-prune	ef 100, a filter of 10034 rows with one of each group	307 of 1000 not found
+300 of each, moved by 0.001	fill-prune	ef 10	recall 0.8018	260.0 distances	33 without a right hit
+300 of each, moved by 0.001	fill-prune	ef 20	recall 0.8992	340.5 distances	28 without a right hit
+300 of each, moved by 0.001	fill-prune	ef 40	recall 0.9474	439.9 distances	18 without a right hit
+300 of each, moved by 0.001	fill-prune	ef 80	recall 0.9680	535.9 distances	11 without a right hit
+300 of each, moved by 0.001	fill-prune	ef 160	recall 0.9850	636.5 distances	2 without a right hit
+300 of each, moved by 0.001	fill-prune	ef 320	recall 0.9876	772.2 distances	1 without a right hit
+100 of each, moved by 0.001	fill-both	29900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph cc9cbf7f052c
+100 of each, moved by 0.001	fill-both	ef 100	255 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	fill-both	ef 1000	0 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	fill-both	ef 100, a filter of 10046 rows with one of each group	0 of 1000 not found
+100 of each, moved by 0.001	fill-both	ef 10	recall 0.8496	303.8 distances	25 without a right hit
+100 of each, moved by 0.001	fill-both	ef 20	recall 0.9430	389.2 distances	15 without a right hit
+100 of each, moved by 0.001	fill-both	ef 40	recall 0.9756	472.8 distances	9 without a right hit
+100 of each, moved by 0.001	fill-both	ef 80	recall 0.9818	531.0 distances	7 without a right hit
+100 of each, moved by 0.001	fill-both	ef 160	recall 0.9920	585.8 distances	3 without a right hit
+100 of each, moved by 0.001	fill-both	ef 320	recall 0.9986	675.9 distances	0 without a right hit
+1000 of each, moved by 0.001	fill-both	119900 rows	8 lost, by Reachable 7, the most by one search 8	strongly connected: false	graph ed290a82bdcf
+1000 of each, moved by 0.001	fill-both	ef 100	1095 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	fill-both	ef 1000	494 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	fill-both	ef 100, a filter of 20000 rows with one of each group	0 of 1000 not found
+1000 of each, moved by 0.001	fill-both	ef 10	recall 0.7784	330.9 distances	51 without a right hit
+1000 of each, moved by 0.001	fill-both	ef 20	recall 0.8586	417.7 distances	44 without a right hit
+1000 of each, moved by 0.001	fill-both	ef 40	recall 0.9010	512.3 distances	33 without a right hit
+1000 of each, moved by 0.001	fill-both	ef 80	recall 0.9178	590.3 distances	26 without a right hit
+1000 of each, moved by 0.001	fill-both	ef 160	recall 0.9184	654.2 distances	25 without a right hit
+1000 of each, moved by 0.001	fill-both	ef 320	recall 0.9186	741.4 distances	25 without a right hit
+300 of each, moved by 0.001	fill-both	49900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph d39487addaca
+300 of each, moved by 0.001	fill-both	ef 100	515 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	fill-both	ef 1000	96 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	fill-both	ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	fill-both	ef 10	recall 0.8512	314.3 distances	22 without a right hit
+300 of each, moved by 0.001	fill-both	ef 20	recall 0.9368	397.0 distances	18 without a right hit
+300 of each, moved by 0.001	fill-both	ef 40	recall 0.9648	479.9 distances	14 without a right hit
+300 of each, moved by 0.001	fill-both	ef 80	recall 0.9716	539.6 distances	11 without a right hit
+300 of each, moved by 0.001	fill-both	ef 160	recall 0.9756	589.0 distances	9 without a right hit
+300 of each, moved by 0.001	fill-both	ef 320	recall 0.9856	682.5 distances	5 without a right hit
+100 of each, moved by 0.001	last	29900 rows	1009 lost, by Reachable 951, the most by one search 1009	strongly connected: false	graph a926ee5e9fc7
+100 of each, moved by 0.001	last	ef 100	1766 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	last	ef 1000	977 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	last	ef 100, a filter of 10046 rows with one of each group	91 of 1000 not found
+100 of each, moved by 0.001	last	ef 10	recall 0.8198	255.0 distances	11 without a right hit
+100 of each, moved by 0.001	last	ef 20	recall 0.9314	335.7 distances	8 without a right hit
+100 of each, moved by 0.001	last	ef 40	recall 0.9784	434.3 distances	4 without a right hit
+100 of each, moved by 0.001	last	ef 80	recall 0.9846	524.4 distances	4 without a right hit
+100 of each, moved by 0.001	last	ef 160	recall 0.9954	620.1 distances	0 without a right hit
+100 of each, moved by 0.001	last	ef 320	recall 0.9956	754.4 distances	0 without a right hit
+1000 of each, moved by 0.001	last	119900 rows	44356 lost, by Reachable 41762, the most by one search 44362	strongly connected: false	graph ea17ea6fa71d
+1000 of each, moved by 0.001	last	ef 100	21610 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	last	ef 1000	21070 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	last	ef 100, a filter of 20000 rows with one of each group	439 of 1000 not found
+1000 of each, moved by 0.001	last	ef 10	recall 0.7376	272.1 distances	56 without a right hit
+1000 of each, moved by 0.001	last	ef 20	recall 0.8756	364.4 distances	32 without a right hit
+1000 of each, moved by 0.001	last	ef 40	recall 0.9480	473.8 distances	13 without a right hit
+1000 of each, moved by 0.001	last	ef 80	recall 0.9604	567.3 distances	10 without a right hit
+1000 of each, moved by 0.001	last	ef 160	recall 0.9632	654.0 distances	8 without a right hit
+1000 of each, moved by 0.001	last	ef 320	recall 0.9666	779.4 distances	7 without a right hit
+300 of each, moved by 0.001	last	49900 rows	9803 lost, by Reachable 9176, the most by one search 9804	strongly connected: false	graph a46eae05b07f
+300 of each, moved by 0.001	last	ef 100	10837 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	last	ef 1000	9290 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	last	ef 100, a filter of 10034 rows with one of each group	319 of 1000 not found
+300 of each, moved by 0.001	last	ef 10	recall 0.7784	251.5 distances	38 without a right hit
+300 of each, moved by 0.001	last	ef 20	recall 0.8904	331.3 distances	30 without a right hit
+300 of each, moved by 0.001	last	ef 40	recall 0.9472	432.5 distances	18 without a right hit
+300 of each, moved by 0.001	last	ef 80	recall 0.9702	528.9 distances	10 without a right hit
+300 of each, moved by 0.001	last	ef 160	recall 0.9850	624.1 distances	2 without a right hit
+300 of each, moved by 0.001	last	ef 320	recall 0.9876	749.8 distances	1 without a right hit
+100 of each, moved by 0.001	after	29900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph ceca2b3f98d1
+100 of each, moved by 0.001	after	ef 100	862 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	after	ef 1000	17 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	after	ef 100, a filter of 10046 rows with one of each group	1 of 1000 not found
+100 of each, moved by 0.001	after	ef 10	recall 0.8190	254.9 distances	11 without a right hit
+100 of each, moved by 0.001	after	ef 20	recall 0.9296	335.2 distances	9 without a right hit
+100 of each, moved by 0.001	after	ef 40	recall 0.9788	434.2 distances	4 without a right hit
+100 of each, moved by 0.001	after	ef 80	recall 0.9850	523.5 distances	4 without a right hit
+100 of each, moved by 0.001	after	ef 160	recall 0.9954	618.6 distances	0 without a right hit
+100 of each, moved by 0.001	after	ef 320	recall 0.9964	753.0 distances	0 without a right hit
+1000 of each, moved by 0.001	after	119900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 819806ca2609
+1000 of each, moved by 0.001	after	ef 100	2530 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	after	ef 1000	239 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	after	ef 100, a filter of 20000 rows with one of each group	0 of 1000 not found
+1000 of each, moved by 0.001	after	ef 10	recall 0.7208	268.0 distances	66 without a right hit
+1000 of each, moved by 0.001	after	ef 20	recall 0.8646	364.1 distances	36 without a right hit
+1000 of each, moved by 0.001	after	ef 40	recall 0.9356	471.7 distances	19 without a right hit
+1000 of each, moved by 0.001	after	ef 80	recall 0.9590	570.6 distances	10 without a right hit
+1000 of each, moved by 0.001	after	ef 160	recall 0.9640	659.0 distances	7 without a right hit
+1000 of each, moved by 0.001	after	ef 320	recall 0.9670	783.1 distances	6 without a right hit
+300 of each, moved by 0.001	after	49900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 8e6d0b82a922
+300 of each, moved by 0.001	after	ef 100	2849 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	after	ef 1000	120 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	after	ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	after	ef 10	recall 0.7742	250.2 distances	41 without a right hit
+300 of each, moved by 0.001	after	ef 20	recall 0.8890	331.3 distances	31 without a right hit
+300 of each, moved by 0.001	after	ef 40	recall 0.9428	430.6 distances	21 without a right hit
+300 of each, moved by 0.001	after	ef 80	recall 0.9614	523.6 distances	15 without a right hit
+300 of each, moved by 0.001	after	ef 160	recall 0.9728	613.6 distances	10 without a right hit
+300 of each, moved by 0.001	after	ef 320	recall 0.9928	753.2 distances	1 without a right hit
+100 of each, moved by 0.001	detour	29900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph cad2c72668fe
+100 of each, moved by 0.001	detour	ef 100	852 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	detour	ef 1000	17 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	detour	ef 100, a filter of 10046 rows with one of each group	1 of 1000 not found
+100 of each, moved by 0.001	detour	ef 10	recall 0.8192	255.2 distances	11 without a right hit
+100 of each, moved by 0.001	detour	ef 20	recall 0.9316	336.2 distances	8 without a right hit
+100 of each, moved by 0.001	detour	ef 40	recall 0.9808	435.4 distances	3 without a right hit
+100 of each, moved by 0.001	detour	ef 80	recall 0.9870	524.9 distances	3 without a right hit
+100 of each, moved by 0.001	detour	ef 160	recall 0.9954	618.7 distances	0 without a right hit
+100 of each, moved by 0.001	detour	ef 320	recall 0.9964	753.3 distances	0 without a right hit
+1000 of each, moved by 0.001	detour	119900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph e8da0912645f
+1000 of each, moved by 0.001	detour	ef 100	2536 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	detour	ef 1000	242 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	detour	ef 100, a filter of 20000 rows with one of each group	0 of 1000 not found
+1000 of each, moved by 0.001	detour	ef 10	recall 0.7218	266.9 distances	65 without a right hit
+1000 of each, moved by 0.001	detour	ef 20	recall 0.8656	362.6 distances	36 without a right hit
+1000 of each, moved by 0.001	detour	ef 40	recall 0.9356	470.1 distances	19 without a right hit
+1000 of each, moved by 0.001	detour	ef 80	recall 0.9590	568.7 distances	10 without a right hit
+1000 of each, moved by 0.001	detour	ef 160	recall 0.9640	657.2 distances	7 without a right hit
+1000 of each, moved by 0.001	detour	ef 320	recall 0.9668	781.2 distances	6 without a right hit
+300 of each, moved by 0.001	detour	49900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph cb11bd3ef1ac
+300 of each, moved by 0.001	detour	ef 100	2828 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	detour	ef 1000	123 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	detour	ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	detour	ef 10	recall 0.7736	250.1 distances	41 without a right hit
+300 of each, moved by 0.001	detour	ef 20	recall 0.8890	331.3 distances	31 without a right hit
+300 of each, moved by 0.001	detour	ef 40	recall 0.9428	430.8 distances	21 without a right hit
+300 of each, moved by 0.001	detour	ef 80	recall 0.9614	523.7 distances	15 without a right hit
+300 of each, moved by 0.001	detour	ef 160	recall 0.9728	613.7 distances	10 without a right hit
+300 of each, moved by 0.001	detour	ef 320	recall 0.9928	753.3 distances	1 without a right hit
+100 of each, moved by 0.001	detour-near	29900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph a1cc64f77c46
+100 of each, moved by 0.001	detour-near	ef 100	828 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	detour-near	ef 1000	17 of 29900 rows not found by a search for themselves
+100 of each, moved by 0.001	detour-near	ef 100, a filter of 10046 rows with one of each group	1 of 1000 not found
+100 of each, moved by 0.001	detour-near	ef 10	recall 0.8204	256.2 distances	10 without a right hit
+100 of each, moved by 0.001	detour-near	ef 20	recall 0.9316	336.5 distances	8 without a right hit
+100 of each, moved by 0.001	detour-near	ef 40	recall 0.9790	434.9 distances	4 without a right hit
+100 of each, moved by 0.001	detour-near	ef 80	recall 0.9872	525.3 distances	3 without a right hit
+100 of each, moved by 0.001	detour-near	ef 160	recall 0.9956	619.5 distances	0 without a right hit
+100 of each, moved by 0.001	detour-near	ef 320	recall 0.9966	754.1 distances	0 without a right hit
+1000 of each, moved by 0.001	detour-near	119900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 7291b6fb4e8c
+1000 of each, moved by 0.001	detour-near	ef 100	926 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	detour-near	ef 1000	229 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	detour-near	ef 100, a filter of 20000 rows with one of each group	0 of 1000 not found
+1000 of each, moved by 0.001	detour-near	ef 10	recall 0.7168	266.6 distances	68 without a right hit
+1000 of each, moved by 0.001	detour-near	ef 20	recall 0.8660	364.0 distances	36 without a right hit
+1000 of each, moved by 0.001	detour-near	ef 40	recall 0.9354	471.7 distances	19 without a right hit
+1000 of each, moved by 0.001	detour-near	ef 80	recall 0.9592	570.4 distances	10 without a right hit
+1000 of each, moved by 0.001	detour-near	ef 160	recall 0.9644	658.8 distances	7 without a right hit
+1000 of each, moved by 0.001	detour-near	ef 320	recall 0.9672	783.2 distances	6 without a right hit
+300 of each, moved by 0.001	detour-near	49900 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph c9cd70da1f8e
+300 of each, moved by 0.001	detour-near	ef 100	2372 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	detour-near	ef 1000	122 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	detour-near	ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	detour-near	ef 10	recall 0.7770	250.7 distances	40 without a right hit
+300 of each, moved by 0.001	detour-near	ef 20	recall 0.8892	331.1 distances	31 without a right hit
+300 of each, moved by 0.001	detour-near	ef 40	recall 0.9428	430.8 distances	21 without a right hit
+300 of each, moved by 0.001	detour-near	ef 80	recall 0.9614	523.8 distances	15 without a right hit
+300 of each, moved by 0.001	detour-near	ef 160	recall 0.9708	613.0 distances	11 without a right hit
+300 of each, moved by 0.001	detour-near	ef 320	recall 0.9930	754.1 distances	1 without a right hit

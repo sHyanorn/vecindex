@@ -1,0 +1,18 @@
+sift	base	3.34 s, the median of 58
+sift	detour-near	time over that of base: median 0.997, middle half 0.908 to 1.088, all 0.736 to 1.402, 55 rounds
+sift	detour	time over that of base: median 2.202, middle half 2.017 to 3.002, all 2.017 to 3.002, 3 rounds
+yandex	base	4.98 s, the median of 58
+yandex	detour-near	time over that of base: median 1.016, middle half 0.941 to 1.092, all 0.726 to 1.336, 55 rounds
+yandex	detour	time over that of base: median 4.347, middle half 4.242 to 4.827, all 4.242 to 4.827, 3 rounds
+glove	base	4.80 s, the median of 58
+glove	detour-near	time over that of base: median 1.059, middle half 1.001 to 1.143, all 0.775 to 1.267, 55 rounds
+glove	detour	time over that of base: median 4.935, middle half 4.404 to 5.075, all 4.404 to 5.075, 3 rounds
+nytimes	base	7.90 s, the median of 18
+nytimes	detour-near	time over that of base: median 0.957, middle half 0.913 to 1.014, all 0.860 to 1.302, 15 rounds
+nytimes	detour	time over that of base: median 3.701, middle half 3.607 to 4.202, all 3.607 to 4.202, 3 rounds
+titles	base	4.66 s, the median of 18
+titles	detour-near	time over that of base: median 1.056, middle half 0.970 to 1.153, all 0.912 to 1.217, 15 rounds
+titles	detour	time over that of base: median 2.175, middle half 1.960 to 2.411, all 1.960 to 2.411, 3 rounds
+300 of each, moved by 0.001	base	5.21 s, the median of 18
+300 of each, moved by 0.001	detour-near	time over that of base: median 1.165, middle half 1.105 to 1.212, all 1.048 to 1.439, 15 rounds
+300 of each, moved by 0.001	detour	time over that of base: median 1.586, middle half 1.345 to 1.741, all 1.345 to 1.741, 3 rounds

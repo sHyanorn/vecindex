@@ -1,0 +1,185 @@
+
+Rows lost after a build on one goroutine
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| no groups, 20,000 rows | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| 10 of each, moved by 0.001, 20,900 rows | 5 | 7 | 0 | 0 | 0 | 0 | 0 |
+| 100 of each, moved by 0.001, 29,900 rows | 1,009 | 815 | 0 | 7 | 0 | 0 | 0 |
+| 1000 of each, moved by 0.001, 119,900 rows | 44,350 | 44,168 | 8 | 42,490 | 0 | 0 | 0 |
+| 300 of each, moved by 0.0001, 49,900 rows | 9,798 | 9,200 | 0 | 6,994 | 0 | 0 | 0 |
+| 300 of each, moved by 0.001, 49,900 rows | 9,793 | 9,209 | 0 | 7,009 | 0 | 0 | 0 |
+| 300 of each, moved by 0.01, 49,900 rows | 9,652 | 9,066 | 0 | 6,773 | 0 | 0 | 0 |
+| 300 of each, moved by 0.1, 49,900 rows | 7,935 | 7,443 | 0 | 4,567 | 0 | 0 | 0 |
+| 300 of each, moved by 1e-06, 49,900 rows | 8,525 | 8,090 | 0 | 5,234 | 0 | 0 | 0 |
+| 34 of each, moved by 0.001, 23,300 rows | 10 | 9 | 0 | 0 | 0 | 0 | 0 |
+
+Of 1,000 searches for the one row of a group that a filter takes, at `ef` 100, those that miss it
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 10 of each, moved by 0.001, 20,900 rows | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 100 of each, moved by 0.001, 29,900 rows | 91 | 65 | 0 | 1 | 1 | 0 | 0 |
+| 1000 of each, moved by 0.001, 119,900 rows | 439 | 435 | 0 | 544 | 0 | 0 | 0 |
+| 300 of each, moved by 0.0001, 49,900 rows | 321 | 306 | 0 | 325 | 0 | 0 | 0 |
+| 300 of each, moved by 0.001, 49,900 rows | 320 | 307 | 0 | 333 | 0 | 0 | 0 |
+| 300 of each, moved by 0.01, 49,900 rows | 302 | 298 | 0 | 298 | 0 | 0 | 0 |
+| 300 of each, moved by 0.1, 49,900 rows | 255 | 252 | 0 | 219 | 0 | 0 | 0 |
+| 300 of each, moved by 1e-06, 49,900 rows | 283 | 278 | 0 | 223 | 0 | 0 | 0 |
+| 34 of each, moved by 0.001, 23,300 rows | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Rows that a search for themselves does not return among 10 at `ef` 100
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| no groups, 20,000 rows | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| 10 of each, moved by 0.001, 20,900 rows | 5 | 7 | 0 | 1 | 1 | 1 | 1 |
+| 100 of each, moved by 0.001, 29,900 rows | 1,766 | 1,461 | 254 | 1,214 | 868 | 660 | 839 |
+| 1000 of each, moved by 0.001, 119,900 rows | 21,621 | 21,609 | 1,094 | 28,528 | 2,516 | 3,376 | 3,647 |
+| 300 of each, moved by 0.0001, 49,900 rows | 10,832 | 10,737 | 481 | 12,567 | 2,813 | 1,921 | 2,448 |
+| 300 of each, moved by 0.001, 49,900 rows | 10,833 | 10,732 | 528 | 12,640 | 2,814 | 1,899 | 2,449 |
+| 300 of each, moved by 0.01, 49,900 rows | 10,778 | 10,648 | 682 | 11,838 | 2,816 | 1,950 | 2,537 |
+| 300 of each, moved by 0.1, 49,900 rows | 10,526 | 10,369 | 438 | 11,047 | 4,424 | 3,052 | 3,774 |
+| 300 of each, moved by 1e-06, 49,900 rows | 10,530 | 10,602 | 590 | 10,740 | 4,044 | 2,648 | 3,438 |
+| 34 of each, moved by 0.001, 23,300 rows | 21 | 17 | 3 | 13 | 12 | 7 | 12 |
+
+Rows lost in a `Mutable` after 10 rounds that delete a tenth and insert it again
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 300 of each, moved by 0.001 | 21,588 | 20,688 | 738 | 16,815 | 2,411 | 0 | 0 |
+
+Searches of 1,000 with the filter that miss, after those rounds
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 300 of each, moved by 0.001 | 668 | 656 | 22 | 529 | 79 | 2 | 1 |
+
+Rows lost after a build on 4 goroutines
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 100 of each, moved by 0.001, 29,900 rows | 1,015 | 815 | 0 | 1,009 | 0 | 0 | 0 |
+| 1000 of each, moved by 0.001, 119,900 rows | 44,360 | 44,190 | 8 | 44,356 | 0 | 0 | 0 |
+| 300 of each, moved by 0.001, 49,900 rows | 9,814 | 9,206 | 0 | 9,803 | 0 | 0 | 0 |
+
+Searches of 1,000 with the filter that miss, after a build on 4 goroutines
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 100 of each, moved by 0.001, 29,900 rows | 91 | 65 | 0 | 91 | 1 | 1 | 1 |
+| 1000 of each, moved by 0.001, 119,900 rows | 439 | 436 | 0 | 439 | 0 | 0 | 0 |
+| 300 of each, moved by 0.001, 49,900 rows | 322 | 307 | 0 | 319 | 0 | 0 | 0 |
+
+Rows lost in a `Mutable` into which 4 goroutines inserted beside searches
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 300 of each, moved by 0.001 | 9,778 | 9,242 | 0 | 7,100 | 9,867 | 0 | 0 |
+
+Rows lost
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| 10,000 around one, l2, efConstruction 40, 10,000 rows | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| 10,000 around one, l2, efConstruction 200, 10,000 rows | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10,000 around one, ip, efConstruction 40, 10,000 rows | 9,967 | 9,812 | 9,581 | 9,870 | 8,760 | 6,669 | 0 |
+| 10,000 around one, ip, efConstruction 200, 10,000 rows | 9,967 | 9,812 | 9,581 | 9,870 | 3,547 | 163 | 0 |
+| 10,000 around one, cosine, efConstruction 40, 10,000 rows | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 10,000 around one, cosine, efConstruction 200, 10,000 rows | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Rows lost by inner product
+
+| Set | 711660e | `fill-prune` | `fill-both` | `last` | `after` | `detour` | `detour-near` |
+|---|---|---|---|---|---|---|---|
+| rows of any length, 20,000 rows | 7,322 | 8,003 | 5,692 | 1,201 | 0 | 0 | 0 |
+
+Rows lost of 100,000
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | 0 | 0 | 0 | 0 |
+| glove, 100,000 rows | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 0 |  |  | 0 |
+| yandex, 100,000 rows | 0 | 0 |  | 0 |
+| titles, 100,000 rows | 32 |  |  | 0 |
+
+Rows of 50,000 that a search for themselves with a filter of a fifth misses, less those behind ten equal ones
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | 1 | 1 | 1 | 1 |
+| glove, 100,000 rows | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 1 |  |  | 1 |
+| yandex, 100,000 rows | 0 | 0 |  | 0 |
+| titles, 100,000 rows | 143 |  |  | 125 |
+
+  of these behind ten equal ones
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | 0 | 0 | 0 | 0 |
+| glove, 100,000 rows | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 0 |  |  | 0 |
+| yandex, 100,000 rows | 0 | 0 |  | 0 |
+| titles, 100,000 rows | 120 |  |  | 120 |
+
+Rows of 50,000 that a search for themselves at `ef` 100 misses
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | 2 | 2 | 2 | 2 |
+| glove, 100,000 rows | 92 | 90 | 92 | 92 |
+| nytimes, 100,000 rows | 118 |  |  | 118 |
+| yandex, 100,000 rows | 2 | 2 |  | 2 |
+| titles, 100,000 rows | 570 |  |  | 551 |
+
+  of these behind ten equal ones
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | 0 | 0 | 0 | 0 |
+| glove, 100,000 rows | 0 | 0 | 0 | 0 |
+| nytimes, 100,000 rows | 74 |  |  | 74 |
+| yandex, 100,000 rows | 0 | 0 |  | 0 |
+| titles, 100,000 rows | 448 |  |  | 448 |
+
+The start of the SHA-256 of the graph
+
+| Set | 711660e | `last` | `after` | `detour-near` |
+|---|---|---|---|---|
+| sift, 100,000 rows | e88925da5e63 | 2d9aa6a33e20 | e88925da5e63 | e88925da5e63 |
+| glove, 100,000 rows | 77f2aa4ad7c6 | 546b58b93d6d | 77f2aa4ad7c6 | 77f2aa4ad7c6 |
+| nytimes, 100,000 rows | b9ac767dceb1 |  |  | b9ac767dceb1 |
+| yandex, 100,000 rows | 69aabb8dcb61 | 69aabb8dcb61 |  | 69aabb8dcb61 |
+| titles, 100,000 rows | 995332be20dd |  |  | 3de8ef6f90da |
+
+Time of a build on one goroutine over that of 711660e, median
+
+| Set | 711660e | `detour` | `detour-near` |
+|---|---|---|---|
+| sift |  | 2.202 | 1.005 |
+| glove |  | 4.935 | 0.994 |
+| yandex |  | 4.347 | 1.007 |
+| titles |  | 2.175 | 0.983 |
+| 300 of each, moved by 0.001 |  | 1.586 | 1.191 |
+| nytimes |  | 3.701 | 0.988 |
+
+Time of a build on 4 goroutines over that of 711660e, median
+
+| Set | 711660e | `detour-near` |
+|---|---|---|
+| sift |  | 1.000 |
+| glove |  | 1.010 |
+| yandex |  | 1.013 |
+| nytimes |  | 1.002 |
+| titles |  | 1.010 |
+| 300 of each, moved by 0.001 |  | 1.097 |
+
+Time of a repair over that of 711660e, median
+
+| Set | 711660e | `detour-near` |
+|---|---|---|
+| repair of sift |  | 1.077 |
+| repair of glove |  | 1.005 |
+| repair of titles |  | 1.032 |

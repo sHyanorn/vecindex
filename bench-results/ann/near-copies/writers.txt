@@ -1,0 +1,14 @@
+300 of each, moved by 0.001	base	Mutable, 4 goroutines insert beside 194022 searches	9778 lost, by Unreachable 9161, the most by one search 9779
+300 of each, moved by 0.001	base	Mutable, ef 100, a filter of 10034 rows with one of each group	318 of 1000 not found
+300 of each, moved by 0.001	fill-prune	Mutable, 4 goroutines insert beside 187784 searches	9242 lost, by Unreachable 8691, the most by one search 9242
+300 of each, moved by 0.001	fill-prune	Mutable, ef 100, a filter of 10034 rows with one of each group	305 of 1000 not found
+300 of each, moved by 0.001	fill-both	Mutable, 4 goroutines insert beside 234085 searches	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	fill-both	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	last	Mutable, 4 goroutines insert beside 193636 searches	7100 lost, by Unreachable 6569, the most by one search 49866
+300 of each, moved by 0.001	last	Mutable, ef 100, a filter of 10034 rows with one of each group	325 of 1000 not found
+300 of each, moved by 0.001	after	Mutable, 4 goroutines insert beside 189399 searches	9867 lost, by Unreachable 9239, the most by one search 9868
+300 of each, moved by 0.001	after	Mutable, ef 100, a filter of 10034 rows with one of each group	324 of 1000 not found
+300 of each, moved by 0.001	detour	Mutable, 4 goroutines insert beside 384222 searches	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	detour-near	Mutable, 4 goroutines insert beside 204379 searches	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found

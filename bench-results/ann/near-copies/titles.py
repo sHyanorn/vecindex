@@ -55,4 +55,4 @@ for at in 0.95, 0.98:  # neighbors by the cosine, of a sample
     sizes[at] = np.concatenate([((rows[i : i + 200] @ rows.T) >= at).sum(1) - 1 for i in range(0, 10000, 200)])
 print(f"{len(titles)} English titles, {len(set(titles))} different; of the 100,000 taken {len(set(texts[:100000]))} titles and {len(np.unique(rows, axis=0))} vectors are different")
 for at, n in sizes.items():
-    print(f"of the first 10,000 rows {(n >= 32).mean():.1%} have 32 or more others at a cosine of {at} or above and {(n >= 100).mean():.1%} have 100 or more")
+    print(f"of a sample of 10,000 rows {(n >= 32).mean():.1%} have 32 or more others at a cosine of {at} or above and {(n >= 100).mean():.1%} have 100 or more")
