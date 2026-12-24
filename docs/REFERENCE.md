@@ -14,6 +14,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
+**New after v0.12.0, in no release yet:** no row is lost, also among many [nearly equal ones](#rows-never-found).
+
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
 **New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
@@ -148,15 +150,18 @@ One of the equal rows stands in the graph for all, and the others, its copies, a
 
 **v0.9.0 reads the files of this version**, with nearly the recall of this one. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place. `Repair` makes the chains again, and a save keeps them.
 
-**Nearly equal rows are not copies**, such as one text with two dates. A large group of them fills the places of `ef` with its rows, and hides rows of its own from every search, a quarter to a third of the rows in groups of 300. hnswlib 0.8.0 does the same. To find the other rows, let `ef` be larger than the largest group. To find each row of a group, index one row for it and keep the others beside, or score all rows with `vec`.
+**Nearly equal rows are not copies**, such as one text with two dates or one product in ten sizes ([near-copies](../bench-results/ann/near-copies)).
+
+- **A filter that takes one row of a group finds it**, as where each belongs to another customer. In v0.12.0 and earlier, 26% to 32% of such searches missed it in groups of 300.
+- **Without a filter a group larger than `ef` fills its places.** A search can then miss the rows beside the group, and some of its own. At `ef` 100, 2,449 of 49,900 rows were not found by a search for themselves, where 100 groups had 300 rows each, against 10,833 in v0.12.0. And since more of a group is found, more of it takes places: recall@10 of other queries there was 0.977 at `ef` 160, against 0.985. Let `ef` be larger than the largest group, or index one row for the group and keep the others beside.
 
 ## Rows never found
 
-Pruning can remove every link to a node, and then no search through the graph returns it, whatever `ef`. `Reachable` marks the nodes that some search can return, and `Unreachable` counts the live labels that none can. Use them as a check after a build:
+From M 3 on this version loses none: from wherever a search starts, links lead to every row (D054). In v0.12.0 and earlier pruning could remove every link to a row, and then no search through the graph returned it, whatever `ef`. hnswlib and faiss prune in the same way.
 
-- **A few in 10,000** are common.
-- **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 7,011 were lost by inner product.
-- **None** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
+- **An index of v0.12.0 or earlier** lacks these rows until you mend it. They are a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. For a `Mutable` call `Repair` and save it. For an `Index` call `Build` and save it. A [store](#store) mends itself at its next repair, once a tenth of its documents have been deleted or replaced.
+- **`Reachable`** marks the nodes that some search can return, and **`Unreachable`** counts the live labels that none can. They tell whether an index needs this.
+- **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`. By `InnerProduct` a short row is seldom among the best, also for itself.
 
 `SearchFiltered` finds lost rows too while it [scores the allowed rows one by one](#searchfiltered).
 
@@ -230,7 +235,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot it selects up to 2M neighbors on layer 0, where `Build` selects M (D021). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
 - `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` runs a [repair](#repairs).
 - `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair.
-- `Repair()` runs a repair at once. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
+- `Repair()` runs a repair at once. It also links the rows that an index of v0.12.0 or earlier [has lost](#rows-never-found). An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
 - `Search(q, k, ef, skip)` returns labels, and `skip` is given labels. Hits that tie go to the lower slot, which can hold the later insert once a repair has freed slots.
 - `SearchFiltered(q, k, ef, allowed)` takes labels and leaves out those not live. Its [limit](#searchfiltered) counts the nodes in the graph, live and deleted, and labels that are not live count toward it.
 - `Vector(label)` returns a copy of a live label's row as it was inserted. A deleted or unknown label is an error, as in `Delete`.
@@ -270,7 +275,7 @@ A repair relinks the neighbors of the deleted nodes and frees their slots, which
 - The `Delete` that starts it holds all writes until it ends: 3.4 to 3.8 s with `Workers` unset and 1.0 to 1.2 s with 4, for the same result, on 100,000 rows of 384 values on a 4-core 2.3 GHz Xeon under a load of 0.9 ([mutable-load](../bench-results/ann/mutable-load)).
 - Its swap holds searches and saves under 1 µs, in ten repairs at the share 0.1 on 100,000 synthetic rows of 100 values at M 16 (D026).
 - The swap waits for the searches that run when it starts, and new searches wait behind it. The longest search during a repair took 32 to 84 ms with two goroutines searching, against 20 to 48 ms outside repairs, on a 4-core machine under a load of 15 to 28 ([repair-wait](../bench-results/ann/repair-wait)).
-- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16.
+- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16, and at its end takes up to as much again to look for rows cut off.
 
 What deletes and inserts in freed slots do to recall is under [Measured](#measured).
 
@@ -332,9 +337,10 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 ## What stays the same to the bit
 
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
-- The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035).
+- The `L2` files and hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The second also pins an `L2` graph as v0.12.0 and earlier built it, which only the tests still build, and today's (D054).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
+- After v0.12.0 a graph over rows of which v0.12.0 cut one off, if only for a time, differs from that of v0.12.0 (D054). Otherwise it is the same, to the byte on the first 100,000 rows of sift, glove, nytimes and yandex. A repair of v0.12.0 often cut rows off. So a `Mutable` with deletes mostly has another graph now, with nearly the same recall: over the runbook of `ci-stream.tsv` 0.9883 in the mean at `ef` 40, where it was 0.9884.
 
 CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 

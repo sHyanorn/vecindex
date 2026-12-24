@@ -182,7 +182,8 @@ Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 - A query with a NaN or infinite value is not refused: its hits score NaN or infinite. Under `Cosine` the hits of a query of zeros score NaN too.
 - `Build` and `Insert` refuse a row with a NaN or infinite value.
 - Equal rows, such as templates, empty texts or rows loaded twice, are all found and hide no others, however many there are. An index that v0.9.0 or earlier built can miss rows if one occurs more than `M` times. If it does or you do not know, [repair or rebuild it, and save it](docs/REFERENCE.md#equal-rows).
-- Some rows are never found, because pruning can remove every link to a node: a few in 10,000 in most sets, many of a large group of [nearly equal rows](docs/REFERENCE.md#equal-rows), and by `InnerProduct` many rows much shorter than the others. `Reachable` and `Unreachable` [count them](docs/REFERENCE.md#rows-never-found).
+- An index that v0.12.0 or earlier built can lack rows that no search finds, many of a large group of nearly equal ones. [Repair or rebuild it, and save it](docs/REFERENCE.md#rows-never-found).
+- A group of [nearly equal rows](docs/REFERENCE.md#equal-rows) larger than `ef` can keep a search from the rows beside it, and from some of its own.
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
 
