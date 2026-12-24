@@ -13,11 +13,13 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"x/lib/hnsw"
@@ -578,8 +580,8 @@ func center() {
 	}
 }
 
-// timed prints the seconds that a build of the set takes; time.sh lets the
-// versions take turns.
+// timed prints the seconds that a build of the set takes, on one goroutine those
+// of the CPU; time.sh lets the versions take turns.
 func timed() {
 	s := synthetic(1, 0)
 	if *dir != "" {
@@ -588,9 +590,21 @@ func timed() {
 	} else if *only != "" {
 		s = synthetic(300, 1e-3)
 	}
-	t := time.Now()
+	runtime.GC()
+	start, t := cpu(), time.Now()
 	must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: *workers, Metric: s.metric}))
-	s.print("build\t%.3f", time.Since(t).Seconds())
+	took := time.Since(t)
+	if *workers == 1 {
+		took = cpu() - start
+	}
+	s.print("build\t%.3f", took.Seconds())
+}
+
+// cpu returns the time that the process has had a CPU.
+func cpu() time.Duration {
+	var u syscall.Rusage
+	check(syscall.Getrusage(syscall.RUSAGE_SELF, &u))
+	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
 }
 
 func main() {

@@ -1,21 +1,64 @@
-# Rows nearly equal (D053)
+# Rows nearly equal (D053, D054)
 
-What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixes the rule that chooses between the changes.
+What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.**
 
-- `groups.txt`: the groups of [copies](../copies) near.txt, and larger ones. `real.txt`: 100,000 rows each of five sets, of which `titles` are product titles with many variants. `churn.txt`: ten rounds of deletes and inserts in a `Mutable`.
-- `why.txt`: which rule removed the last link to each lost row, on graphs from 60 rows up. `trace.diff` makes the library tell.
-- A row is lost if none of 20 searches with `ef` at the number of rows returns it. A hit is right if it scores no lower than the tenth best row to the bit, so a near copy of a right row does not count.
-- `seeds.txt`: 711660e with three seeds on the five sets, which shows how far recall moves by chance.
-- `lengths.txt`: rows of any length by inner product. `center.txt`: 10,000 rows around one. `parallel.txt` and `writers.txt`: several goroutines. `hashes.txt`: which pinned graphs a change leaves as they are.
-- The files named after a change, `*.diff`, are against 711660e. That of `detour` holds its tests too.
+| Change | Lost rows of the groups, after a build and after ten rounds of deletes and inserts | With a filter | Recall | Time | `hash_test.go` |
+|---|---|---|---|---|---|
+| `fill-prune` | no: 7,443 to 44,168 in groups of 300 and more, and 20,688 | no | no | | no |
+| `fill-both` | no: 0 to 8, but 738 after the rounds | yes | no | | no |
+| `last` | no: up to 42,490, and 16,815 | no | yes | | yes |
+| `after` | no: 0, but 2,411 after the rounds | no: 1 of 1,000 | yes | | yes |
+| `detour` | yes: 0 and 0 | yes | | no: 2.2 to 4.9 times | yes |
+| `detour-near` | yes: 0 and 0 | yes | yes | yes: 0.99 to 1.01 times, 1.19 on the groups | yes |
+
+An empty place was not judged, since the change fails on another point. [tables.md](tables.md) has all counts; `tables.py` makes it from the files here.
+
+The times are medians of 55 builds in turns on sift, glove and yandex, and of 15 on the other sets (`time.txt`). `time-first.txt` and `time-4-first.txt` are of `detour-near` before its final form (D053).
+
+## Why rows are lost
+
+`why.txt` follows every link on layer 0 of graphs from 60 rows up, with `trace.diff` in the library. In 100 groups of 300, made by moving one row by a thousandth of the distance to the next, 8,279 rows are lost, 8,095 of them in groups.
+
+- All were inserted after the row in the middle of their group but for 3. That row is the nearest to all others, and it keeps them from linking to each other. They link to 4.9 rows on average.
+- 8,067 of them have no link to them. For 3,494 the last one went because the list was full of nearer rows, mostly the list of the row in the middle. For 4,573 it went because a neighbor that the list kept is closer to them. Algorithm 4 takes for granted that this neighbor leads to them, and nothing makes sure.
+- 2,268 got no link that stayed from their own insert. The others lost the last one to a later insert.
+- 28 have links, all from rows that are lost themselves.
+
+## How it is counted
+
+- **Lost** is a row that none of 20 searches with `ef` at the number of rows returns. The count does not use `Reachable`, whose own count stands beside it in the files.
+- **Right** is a hit that scores no lower than the tenth best row, to the bit. So a near copy of a right row does not count.
+- **With a filter** a search for a row runs with a filter that takes this row, one of each other group, and rows in no group, more than `SearchFiltered` scores one by one. Ten rounds take ten other rows of each group.
+- **Missed by a search for itself** leaves out a row if ten others that are equal to it were returned.
+- The distances of a search are counted by `SearchFunc`, which returns what `Search` does.
+
+## The sets
+
+- `groups.txt`: the sets of [copies](../copies) near.txt, and groups of 1,000. `churn.txt`: ten rounds in a `Mutable` that delete a tenth and insert it again. `parallel.txt` and `writers.txt`: builds and inserts on 4 goroutines. `center.txt`: 10,000 rows around one. `lengths.txt`: rows of any length by inner product.
+- `real.txt`: the first 100,000 rows of sift by L2, of glove and nytimes by InnerProduct, and of yandex by Cosine ([the sets](../../../docs/BENCHMARKS.md#data)), and 100,000 product titles by Cosine. `seeds.txt`: 711660e on them with three seeds. Another seed moves recall at the same number of distances by up to 0.007 downward and 0.017 upward.
+- The titles are the English ones of Amazon Berkeley Objects (Amazon.com, CC BY 4.0, https://amazon-berkeley-objects.s3.amazonaws.com/index.html), embedded by `titles.py`: phone cases in many colors for many phones, shoes and sofas in many variants. Of the 100,000 titles 95,029 are different. Of a sample of 10,000 rows, 7.2% have 32 or more others at a cosine of 0.95 or above, and 1.1% at 0.98 (`titles.txt`).
+- `recall.txt`: recall less that of 711660e at the same number of distances. Beside groups `detour-near` is up to 0.007 lower, and up to 0.011 beside groups of 1,000: the rows of the group that are found again take places among the `ef` results.
+- `hashes.txt`: which of the pinned graphs each change leaves as they are. `files.txt`: 711660e and `detour-near` open each other's files with the same hits.
 
 ## Several goroutines
 
 D053's rule says nothing of builds on several goroutines, which most users run. These lines were fixed on 2026-12-24 after the first counts of `fill-prune` on the groups had been seen, and after tests of `detour` that build on 4 goroutines had passed, but before anything below was measured. They do not take part in the rule.
 
-- A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done.
-- A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups.
+- A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done. `detour-near` loses none.
+- A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups. `detour-near` takes 1.00 to 1.01 times as long, and 1.10 on the groups (`time-4.txt`).
 
 ## Commands
 
-`prepare.sh` builds the program with a version of the library, `run.sh` runs it, and `compare.py` compares recall at the same number of distances. `titles.py` names the files of the titles.
+On 2026-12-24, on a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 15 GB, Linux 6.18.44-fc-v5705, go1.27.5. The counts after builds on one goroutine are the same each time. The counts and the times were not taken in one go: `prepare.sh` was run again when `main.go` got a further measurement, and each version gave the same graphs before and after.
+
+```bash
+cd bench-results/ann/near-copies
+./prepare.sh base 711660e
+for v in fill-prune fill-both last after detour detour-near; do ./prepare.sh $v 711660e $v.diff; done
+./run.sh SETS base fill-prune fill-both last after detour detour-near   # SETS from bench/py/convert.py and titles.py
+./time.sh SETS                                                          # with nothing else running
+./hashes.sh
+./files.sh base detour-near
+./prepare.sh trace 711660e trace.diff && ./near-trace.bin -single 19900 -size 300 -groups 100
+python3 tables.py > tables.md
+```

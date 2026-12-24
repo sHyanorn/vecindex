@@ -1,0 +1,10 @@
+100 of each, moved by 0.001	base	wrote an Index	hits f81984c78cce
+100 of each, moved by 0.001	base	wrote a Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	detour-near	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	detour-near	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	detour-near	called its Repair	0 lost
+100 of each, moved by 0.001	detour-near	wrote an Index	hits 5a20d2553f2e
+100 of each, moved by 0.001	detour-near	wrote a Mutable	0 lost, hits 8a70a95be2f9
+100 of each, moved by 0.001	base	opened the Index	hits 5a20d2553f2e
+100 of each, moved by 0.001	base	opened the Mutable	0 lost, hits 8a70a95be2f9
+100 of each, moved by 0.001	base	called its Repair	9 lost

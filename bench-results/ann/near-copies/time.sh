@@ -1,39 +1,74 @@
 #!/bin/bash
-# time.sh SETS VERSION...: builds the first 20,000 rows of each set, and the
-# groups, with each version in turns on one goroutine, 9 rounds with another
-# version first in each. A set has a CPU to itself. Run it with nothing else
-# running. Prints the time of each version over that of the first.
+# time.sh SETS: times versions in turns, with another one first in each round.
+# Run it with nothing else running.
+#   time.txt         builds on one goroutine of the first 20,000 rows of each set
+#                    and of 49,900 rows in groups, three sets at once, by the
+#                    time of the CPU: 55 rounds on the sets that may take 1.05
+#                    times as long at most, 15 on the others, and 3 with detour
+#   time-4.txt       the same builds on 4 goroutines, one after the other
+#   time-repair.txt  repairs of the first 50,000 rows of a set, of which a tenth
+#                    is deleted, on 4 goroutines
 cd "$(dirname "$0")"
 sets=$1
-shift
-versions=("$@")
-turns() { # turns CPU ARGUMENT...
-	for round in 0 1 2 3 4 5 6 7 8; do
+turns() { # turns ROUNDS "VERSION..." PROGRAM ARGUMENT...
+	local versions round i v
+	read -ra versions <<< "$2"
+	for ((round = 0; round < $1; round++)); do
 		for i in "${!versions[@]}"; do
 			v=${versions[(i + round) % ${#versions[@]}]}
-			taskset -c "$1" "./near-$v.bin" -name "$v" "${@:2}" timed 2> /dev/null
+			$pin "./near-$v.bin" -name "$v" "${@:3}" 2> /dev/null
 		done
 	done
 }
-{
-	turns 0 -dir "$sets/sift" -metric l2 -rows 20000 &
-	turns 1 -dir "$sets/glove" -metric ip -rows 20000 &
-	turns 2 -dir "$sets/yandex" -metric cosine -rows 20000 &
-	(turns 3 -dir "$sets/titles" -metric cosine -rows 20000; turns 3 -only groups) &
-	wait
-} > parts/time.txt
-python3 - "${versions[@]}" > time.txt <<'P'
+each() { # each ROUNDS "VERSION..." WORKERS SET...
+	local s
+	for s in "${@:4}"; do
+		if [ "$s" = groups ]; then turns "$1" "$2" -workers "$3" -only groups timed; else
+			turns "$1" "$2" -workers "$3" -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 20000 timed
+		fi
+	done
+}
+ratios() { # ratios FILE OUT
+	python3 - "$1" > "$2" <<'P'
 import statistics
 import sys
 
 times = {}
-for line in open("parts/time.txt", encoding="utf-8"):
+for line in open(sys.argv[1], encoding="utf-8"):
     name, version, _, seconds = line.rstrip("\n").split("\t")
-    times.setdefault(name, {}).setdefault(version, []).append(float(seconds))
-first, *others = sys.argv[1:]
-for name, t in sorted(times.items()):
-    print(name, first, f"build, median of {len(t[first])}: {statistics.median(t[first]):.2f} s", sep="\t")
-    for v in others:
-        r = sorted(a / b for a, b in zip(t[v], t[first]))
-        print(name, v, f"time over that of {first}: median {statistics.median(r):.3f}, from {r[0]:.3f} to {r[-1]:.3f}", sep="\t")
+    times.setdefault(name, []).append((version, float(seconds)))
+for name, t in times.items():
+    ratios = {}
+    for (v, a), (w, b) in zip(t[::2], t[1::2]):  # a round is base and another
+        (v, a, b) = (w, b, a) if v == "base" else (v, a, b)
+        ratios.setdefault(v, []).append(a / b)
+    base = [s for v, s in t if v == "base"]
+    print(name, "base", f"{statistics.median(base):.2f} s, the median of {len(base)}", sep="\t")
+    for v, r in ratios.items():
+        r.sort()
+        n = len(r)
+        print(name, v, f"time over that of base: median {statistics.median(r):.3f}, middle half {r[n // 4]:.3f} to {r[n - 1 - n // 4]:.3f}, all {r[0]:.3f} to {r[-1]:.3f}, {n} rounds", sep="\t")
 P
+}
+three() { # three FILE ROUNDS "VERSION..." SET SET SET
+	[ ! -s "parts/$1.tsv" ] || return
+	for i in 0 1 2; do (pin="taskset -c $i" each "$2" "$3" 1 "${@:4+i:1}") & done > "parts/$1.tmp"
+	wait
+	mv "parts/$1.tmp" "parts/$1.tsv"
+}
+three time-55 55 "base detour-near" sift:l2 glove:ip yandex:cosine
+three time-15 15 "base detour-near" nytimes:ip titles:cosine groups
+three time-detour 3 "base detour" sift:l2 glove:ip yandex:cosine
+pin=
+if [ ! -s parts/time-4.tsv ]; then
+	each 15 "base detour-near" 4 sift:l2 glove:ip yandex:cosine nytimes:ip titles:cosine groups > parts/time-4.tmp && mv parts/time-4.tmp parts/time-4.tsv
+fi
+if [ ! -s parts/time-repair.tsv ]; then
+	for s in sift:l2 glove:ip titles:cosine; do
+		[ -s "parts/${s%:*}" ] || ./near-base.bin -workers 4 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 50000 -file "parts/${s%:*}" pending 2> /dev/null
+		turns 9 "base detour-near" -file "parts/${s%:*}" repairs
+	done > parts/time-repair.tmp && mv parts/time-repair.tmp parts/time-repair.tsv
+fi
+cat parts/time-55.tsv parts/time-15.tsv parts/time-detour.tsv > parts/time-all.tsv
+ratios parts/time-all.tsv time.txt
+for t in time-4 time-repair; do ratios parts/$t.tsv $t.txt; done

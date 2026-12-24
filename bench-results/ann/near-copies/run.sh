@@ -29,5 +29,6 @@ for v in "$@"; do
 done >> parts/list
 xargs -P 4 -L 1 bash -c 'one "$@"' _ < parts/list
 for m in groups churn lengths parallel writers center real; do
-	for v in "$@"; do ls parts/$m-$v[-.]*txt parts/$m-$v.txt 2> /dev/null; done | awk '!seen[$0]++' | xargs cat > "$m.txt"
+	for v in "$@"; do ls parts/$m-$v.txt parts/$m-$v-[0-9]*.txt parts/$m-$v-{sift,glove,nytimes,yandex,titles}.txt 2> /dev/null; done | xargs -r cat > "$m.txt"
 done
+for m in real groups lengths; do python3 compare.py "$m.txt" base; done > recall.txt

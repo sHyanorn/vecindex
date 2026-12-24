@@ -4,3 +4,39 @@
 300 of each, moved by 0.001	base	Mutable, 7 rounds	18499 lost, by Unreachable 17361, the most by one search 18501
 300 of each, moved by 0.001	base	Mutable, 10 rounds	21588 lost, by Unreachable 20264, the most by one search 21589
 300 of each, moved by 0.001	base	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	668 of 1000 not found
+300 of each, moved by 0.001	fill-prune	Mutable, 0 rounds	9209 lost, by Unreachable 8634, the most by one search 9210
+300 of each, moved by 0.001	fill-prune	Mutable, 1 rounds	11187 lost, by Unreachable 10475, the most by one search 11188
+300 of each, moved by 0.001	fill-prune	Mutable, 4 rounds	14991 lost, by Unreachable 14099, the most by one search 14991
+300 of each, moved by 0.001	fill-prune	Mutable, 7 rounds	17973 lost, by Unreachable 16874, the most by one search 17974
+300 of each, moved by 0.001	fill-prune	Mutable, 10 rounds	20688 lost, by Unreachable 19414, the most by one search 20688
+300 of each, moved by 0.001	fill-prune	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	656 of 1000 not found
+300 of each, moved by 0.001	fill-both	Mutable, 0 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	fill-both	Mutable, 1 rounds	114 lost, by Unreachable 111, the most by one search 114
+300 of each, moved by 0.001	fill-both	Mutable, 4 rounds	515 lost, by Unreachable 485, the most by one search 515
+300 of each, moved by 0.001	fill-both	Mutable, 7 rounds	666 lost, by Unreachable 639, the most by one search 666
+300 of each, moved by 0.001	fill-both	Mutable, 10 rounds	738 lost, by Unreachable 703, the most by one search 738
+300 of each, moved by 0.001	fill-both	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	22 of 1000 not found
+300 of each, moved by 0.001	last	Mutable, 0 rounds	7009 lost, by Unreachable 6488, the most by one search 7009
+300 of each, moved by 0.001	last	Mutable, 1 rounds	8508 lost, by Unreachable 7922, the most by one search 8509
+300 of each, moved by 0.001	last	Mutable, 4 rounds	11725 lost, by Unreachable 10898, the most by one search 11725
+300 of each, moved by 0.001	last	Mutable, 7 rounds	14214 lost, by Unreachable 13256, the most by one search 14215
+300 of each, moved by 0.001	last	Mutable, 10 rounds	16815 lost, by Unreachable 15681, the most by one search 16816
+300 of each, moved by 0.001	last	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	529 of 1000 not found
+300 of each, moved by 0.001	after	Mutable, 0 rounds	9793 lost, by Unreachable 9168, the most by one search 9794
+300 of each, moved by 0.001	after	Mutable, 1 rounds	2542 lost, by Unreachable 2369, the most by one search 2542
+300 of each, moved by 0.001	after	Mutable, 4 rounds	2504 lost, by Unreachable 2324, the most by one search 2504
+300 of each, moved by 0.001	after	Mutable, 7 rounds	2543 lost, by Unreachable 2395, the most by one search 2543
+300 of each, moved by 0.001	after	Mutable, 10 rounds	2411 lost, by Unreachable 2274, the most by one search 2411
+300 of each, moved by 0.001	after	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	79 of 1000 not found
+300 of each, moved by 0.001	detour	Mutable, 0 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, 1 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, 4 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, 7 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, 10 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	2 of 1000 not found
+300 of each, moved by 0.001	detour-near	Mutable, 0 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 1 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 4 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 7 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 10 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	1 of 1000 not found
