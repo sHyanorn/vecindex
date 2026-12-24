@@ -26,7 +26,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 Package `store` keeps documents in a directory: a string ID, a text, fields and a vector each (D039). It holds a `Mutable` with `M` 16 and efConstruction 200. The README has [an example](../README.md#search-documents).
 
-- `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it.
+- `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it. The store keeps to this directory if it is moved, or if dir is relative and the process changes its own (D052). Messages go on naming the path that it had.
 - `Put(docs...)` writes documents, each in place of the one with its ID. All of one call are on the disk after one sync, or none. A document is replaced as a whole, so with a new text goes the vector of that text. An empty ID, an ID given twice and a vector that the store does not take are errors that name the document, and nothing is written. The store copies the fields and the vector.
 - `Delete(ids...)` removes documents, with one sync. An ID that the store does not have is no error.
 - `Get(id)` returns a copy of a document, and false if there is none.

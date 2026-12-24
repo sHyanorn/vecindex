@@ -63,12 +63,12 @@ func child(dir, round, kill string) error {
 		}
 	}
 	n, part, write := 0, len(round), writeLog
-	writeLog = func(f *os.File, b []byte) error {
+	writeLog = func(f *os.File, b []byte, at int64) error {
 		if n++; n%30 > 0 {
-			return write(f, b)
+			return write(f, b, at)
 		}
 		part++
-		f.Write(b[:part%3*len(b)/2])
+		f.WriteAt(b[:part%3*len(b)/2], at)
 		return errFull(f)
 	}
 	s, err := Open(dir, dim, hnsw.Cosine)
@@ -246,7 +246,7 @@ func files(t *testing.T) (dir string, want map[string]Doc, last Doc) {
 // abandon leaves the files of a store as a kill would.
 func abandon(s *Store) error {
 	s.err = errClosed
-	return errors.Join(s.log.Close(), s.lock.Close())
+	return errors.Join(s.log.Close(), s.lock.Close(), s.root.Close())
 }
 
 // A changed byte anywhere in save or a log, and a file that is cut, missing or
@@ -689,8 +689,8 @@ func failWrites(t *testing.T, n func(b []byte) int, fail func(f *os.File) error)
 	old := writeLog
 	mend = func() { writeLog = old }
 	t.Cleanup(mend)
-	writeLog = func(f *os.File, b []byte) error {
-		f.Write(b[:n(b)])
+	writeLog = func(f *os.File, b []byte, at int64) error {
+		f.WriteAt(b[:n(b)], at)
 		return fail(f)
 	}
 	return mend
@@ -764,6 +764,62 @@ func TestLogFails(t *testing.T) {
 		compare(t, s, want, refused.Vector, 5, nil)
 		s.Close() // the log may be closed already
 		compare(t, open(t, s.dir, hnsw.Cosine), want, refused.Vector, 5, nil)
+	}
+}
+
+// A store keeps to the directory that it opened when its path comes to name
+// another one, because the directory was moved and a store put in its place, or
+// because the path is relative and the process changed its own directory. Then
+// neither a write that finds the disk full nor a save changes the other store.
+func TestAnotherDirectory(t *testing.T) {
+	r := rand.New(rand.NewPCG(19, 19))
+	put := func(s *Store, want map[string]Doc, n int) {
+		for range n {
+			d := randomDoc(r, 1<<30)
+			must(t, s.Put(d))
+			want[d.ID] = d
+		}
+	}
+	for _, how := range []string{"moved", "chdir"} {
+		for _, what := range []string{"full disk", "save"} {
+			t.Run(how+", "+what, func(t *testing.T) {
+				here, there := t.TempDir(), t.TempDir()
+				want, other := map[string]Doc{}, map[string]Doc{}
+				s := open(t, filepath.Join(there, "data"), hnsw.Cosine)
+				put(s, other, 50)
+				must(t, abandon(s))
+				t.Chdir(here)
+				s = open(t, "data", hnsw.Cosine)
+				put(s, want, 5)
+				mine := filepath.Join(here, "data")
+				if how == "chdir" {
+					t.Chdir(there)
+				} else {
+					mine = filepath.Join(here, "moved")
+					err := os.Rename("data", mine)
+					if (err == nil) == (runtime.GOOS == "windows") {
+						t.Fatalf("the directory of an open store was moved: %v", err)
+					}
+					if err != nil {
+						t.Skip("Windows moves no directory with open files")
+					}
+					must(t, os.CopyFS("data", os.DirFS(filepath.Join(there, "data"))))
+				}
+				if what == "save" {
+					fewer(t, 20)
+				} else {
+					mend := failWrites(t, func(b []byte) int { return len(b) / 2 }, errFull)
+					if err := s.Put(randomDoc(r, 1)); !errors.Is(err, syscall.ENOSPC) {
+						t.Errorf("Put returns %v, want ENOSPC", err)
+					}
+					mend()
+				}
+				put(s, want, 30)
+				must(t, s.Close())
+				compare(t, open(t, "data", hnsw.Cosine), other, randomVector(r), 5, nil)
+				compare(t, open(t, mine, hnsw.Cosine), want, randomVector(r), 5, nil)
+			})
+		}
 	}
 }
 

@@ -414,3 +414,14 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: `TestCopyWhileWriting` copies the files in random order while writes and saves run. Of 2,400 copies in 40 runs 881 opened and had every write confirmed before, `Open` refused 1,406, and 113 opened without a file that was gone, two of these without confirmed writes. With `cp -r` 278 copies of 4,000 documents opened during writes. With 0.1 s between the files of 1,000 documents 15 of 106 copies were good, `Open` alone refused 39 and `cp` failed for 52
 - Alternatives: a method that writes a backup, which nobody asked for while `cp` does; a rule by which `Open` notices that the newest log is missing (D040)
 - Limits: while saves end more often than a copy, none is good. A tool that lists a file only when it comes to it can miss one that was removed. `cp` does not sync. On Windows a save cannot replace a file that is being copied and may fail, which loses nothing
+
+## D052 A store reaches its files through the directory that it opened
+- Date: 2026-12-24
+- Problem: each step found its file by a path. If that came to name another directory while the store was open, a save went there, replaced its `save` and removed its logs, and a cut of the log (D050) cut the other log. With v0.11.0 a store opened as `data` got 10 documents, the process changed to a directory with another `data`, and 1,500 more followed. The 50 documents there were gone, all 1,510 were in their place, and 1,000 were left in the store's own directory. A directory that was moved, with a restored backup put in its place, gave the same
+- Decision:
+  1. `Open` opens the directory with `os.OpenRoot`, and each file is opened, renamed and removed through that. Only Windows opens `lock` by its path, right after it, since `os.Root` lets others write to what it opens
+  2. A log is written, from the end of its last confirmed write, and cut through one handle. It is no longer opened for appending, as Windows does not cut a file that is
+  3. Messages name the absolute path that the directory had when it was opened
+- Tests: `TestAnotherDirectory` moves the directory or changes that of the process, then fills the disk or saves, and compares the documents of both stores. By paths each of the four fails. Windows moves no directory with open files, which the test requires before it skips the two
+- Alternatives: `filepath.Abs` in `Open` and `os.SameFile` before a cut. A save after a move would still replace the other store, and a check before each step leaves a moment between the two
+- Limits: a symbolic link among the files that leads out of the directory is an error. If the directory is deleted, writes go on into a log without a name and are lost, as before. The next save fails and is reported
