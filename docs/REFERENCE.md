@@ -309,7 +309,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 ## vec
 
-- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go and in AVX2 and FMA assembly they equal that definition to the bit.
+- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go, in AVX2 and FMA assembly and, but for `Dot`, in AVX-512 assembly they equal that definition to the bit. So the hits and files do not depend on the CPU. The fastest form that the CPU and the operating system allow is chosen when the program starts (D045).
 - `Dot32Rows` and `L2Sq32Rows` equal `Dot32` and `L2Sq32` on every row.
 - `Normalize` scales rows to unit length in place.
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.
@@ -323,7 +323,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 
-CI runs these tests on amd64, with and without AVX2, and on arm64.
+CI runs these tests on amd64, with AVX-512 where the machine has it, with AVX2 and without either, and on arm64.
 
 ## Measured
 
@@ -350,6 +350,7 @@ Each ran once per machine. The runs used the code before D021's amendment of 202
 
 ```bash
 go test -race -timeout 30m ./...
+GODEBUG=cpu.avx512f=off go test ./...   # vec's AVX2 assembly in place of AVX-512
 GODEBUG=cpu.avx2=off go test ./...   # vec's Go kernels in place of the amd64 assembly
 go test -run '^$' -bench . -benchmem ./vec
 test -z "$(gofmt -l .)" && go vet ./...
