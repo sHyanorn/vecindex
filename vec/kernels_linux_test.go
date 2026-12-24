@@ -42,3 +42,41 @@ func TestKernelsStayInside(t *testing.T) {
 		}
 	}
 }
+
+// The row kernels ask for rows ahead of the one they compute, and read the
+// ids for it. They must not read past the last id, whatever a row's size,
+// nor write past the last sum.
+func TestRowKernelsStayInside(t *testing.T) {
+	const most = 40
+	ids, out := beforeGuard[int32](t, most), beforeGuard[float32](t, most)
+	for _, n := range []int{1, 7, 8, 100, 768, 1536, 3000} { // up to all 40 rows ahead, and down to one
+		q, data := make([]float32, n), make([]float32, 3*n)
+		for i := range q {
+			q[i], data[i], data[n+i], data[2*n+i] = 1, 1, 2, 3
+		}
+		for count := range most + 1 {
+			ids, out := ids[most-count:], out[most-count:]
+			for k := range ids {
+				ids[k] = int32(k % 3)
+			}
+			for name, rows := range rowImplementations() {
+				clear(out)
+				rows(q, data, ids, out)
+				for k, s := range out {
+					if want := float32(n * (k%3 + 1)); s != want {
+						t.Fatalf("%s, %d ids of rows of %d values: sum %d is %v, want %v", name, count, n, k, s, want)
+					}
+				}
+			}
+			for name, rows := range l2RowImplementations() {
+				clear(out)
+				rows(q, data, ids, out)
+				for k, s := range out {
+					if want := float32(n * (k % 3) * (k % 3)); s != want {
+						t.Fatalf("%s by L2, %d ids of rows of %d values: sum %d is %v, want %v", name, count, n, k, s, want)
+					}
+				}
+			}
+		}
+	}
+}

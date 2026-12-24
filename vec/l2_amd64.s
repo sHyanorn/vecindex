@@ -1,4 +1,5 @@
 #include "textflag.h"
+#include "rows_amd64.h"
 
 // func l2Sq32AVX2(a, b []float32) float32
 // dot32AVX2 with a subtraction before each product: Y0 to Y3 hold the 32
@@ -76,50 +77,29 @@ done:
 
 // func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32)
 // dot32RowsAVX2 with l2Sq32AVX2's instructions in place of dot32AVX2's:
-// out[k] = l2Sq32AVX2(q, row ids[k] of data), rows of len(q) values, each
-// row prefetched while the one before it is computed (D016). L2Sq32Rows has
-// checked the ids and len(out). Registers as in dot32RowsAVX2.
+// out[k] = l2Sq32AVX2(q, row ids[k] of data), rows of len(q) values.
+// L2Sq32Rows has checked the ids and len(out). Registers as in dot32RowsAVX2.
 TEXT ·l2Sq32RowsAVX2(SB), NOSPLIT, $0-96
 	MOVQ q_base+0(FP), SI
 	MOVQ q_len+8(FP), CX
 	MOVQ data_base+24(FP), R8
-	MOVQ ids_base+48(FP), R9
-	MOVQ ids_len+56(FP), R10
+	MOVQ ids_base+48(FP), R10
+	MOVQ ids_len+56(FP), R13
 	MOVQ out_base+72(FP), R11
-	TESTQ R10, R10
-	JZ   rowsret
+	LEAQ (R10)(R13*4), R13
+	CMPQ R10, R13
+	JGE  rowsret
 	MOVQ CX, R12
 	SHLQ $2, R12
-	MOVLQSX (R9), DI
-	IMULQ R12, DI
-	ADDQ R8, DI
-	ADDQ $4, R9
-	XORQ BX, BX
-
-first:
-	PREFETCHT0 (DI)(BX*1)
-	ADDQ $64, BX
-	CMPQ BX, R12
-	JLT  first
-	PREFETCHT0 -1(DI)(R12*1)
+	MOVQ R10, R9
+	FETCHFIRST(R12, BX, DX, R13)
 
 row:
-	DECQ R10
-	JZ   dist
-	MOVLQSX (R9), R13
-	IMULQ R12, R13
-	ADDQ R8, R13
-	ADDQ $4, R9
-	XORQ BX, BX
-
-next:
-	PREFETCHT0 (R13)(BX*1)
-	ADDQ $64, BX
-	CMPQ BX, R12
-	JLT  next
-	PREFETCHT0 -1(R13)(R12*1)
-
-dist:
+	FETCHNEXT(R12, BX, R13)
+	MOVLQSX (R10), DI
+	ADDQ $4, R10
+	IMULQ R12, DI
+	ADDQ R8, DI
 	VXORPS Y0, Y0, Y0
 	VXORPS Y1, Y1, Y1
 	VXORPS Y2, Y2, Y2
@@ -184,12 +164,8 @@ rsingles:
 rstore:
 	VMOVSS X0, (R11)
 	ADDQ $4, R11
-	TESTQ R10, R10
-	JZ   rowsdone
-	MOVQ R13, DI
-	JMP  row
-
-rowsdone:
+	CMPQ R10, R13
+	JLT  row
 	VZEROUPPER
 
 rowsret:
