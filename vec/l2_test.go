@@ -114,10 +114,10 @@ func FuzzL2Sq32(f *testing.F) {
 func l2RowImplementations() map[string]rowsFunc {
 	m := map[string]rowsFunc{"L2Sq32Rows": L2Sq32Rows, "Go": l2Sq32RowsGo}
 	if useAVX2 {
-		m["AVX2"] = l2Sq32RowsAVX2
+		addRows(m, "AVX2", l2Sq32RowsAVX2)
 	}
 	if useAVX512 {
-		m["AVX512"] = l2Sq32RowsAVX512
+		addRows(m, "AVX512", l2Sq32RowsAVX512)
 	}
 	return m
 }

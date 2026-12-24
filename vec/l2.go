@@ -74,11 +74,11 @@ func L2Sq32Rows(q, data []float32, ids []int32, out []float32) {
 		}
 	}
 	if useAVX512 {
-		l2Sq32RowsAVX512(q, data, ids, out)
+		l2Sq32RowsAVX512(q, data, ids, out, rowsAhead(data))
 		return
 	}
 	if useAVX2 {
-		l2Sq32RowsAVX2(q, data, ids, out)
+		l2Sq32RowsAVX2(q, data, ids, out, rowsAhead(data))
 		return
 	}
 	l2Sq32RowsGo(q, data, ids, out)

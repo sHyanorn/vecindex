@@ -75,11 +75,11 @@ done:
 	MOVSS X0, ret+48(FP)
 	RET
 
-// func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32)
+// func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int)
 // dot32RowsAVX2 with l2Sq32AVX2's instructions in place of dot32AVX2's:
 // out[k] = l2Sq32AVX2(q, row ids[k] of data), rows of len(q) values.
 // L2Sq32Rows has checked the ids and len(out). Registers as in dot32RowsAVX2.
-TEXT ·l2Sq32RowsAVX2(SB), NOSPLIT, $0-96
+TEXT ·l2Sq32RowsAVX2(SB), NOSPLIT, $0-104
 	MOVQ q_base+0(FP), SI
 	MOVQ q_len+8(FP), CX
 	MOVQ data_base+24(FP), R8

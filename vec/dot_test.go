@@ -263,15 +263,21 @@ func FuzzDot32(f *testing.F) {
 
 type rowsFunc = func(q, data []float32, ids []int32, out []float32)
 
+// addRows adds an assembly loop to m, asking for rows near ahead and far.
+func addRows(m map[string]rowsFunc, name string, f func(q, data []float32, ids []int32, out []float32, ahead int)) {
+	m[name+" near"] = func(q, data []float32, ids []int32, out []float32) { f(q, data, ids, out, nearAhead) }
+	m[name+" far"] = func(q, data []float32, ids []int32, out []float32) { f(q, data, ids, out, farAhead) }
+}
+
 // rowImplementations are Dot32Rows, its Go loop and its assembly, where the
 // CPU runs it; GODEBUG=cpu.avx2=off turns the assembly off.
 func rowImplementations() map[string]rowsFunc {
 	m := map[string]rowsFunc{"Dot32Rows": Dot32Rows, "Go": dot32RowsGo}
 	if useAVX2 {
-		m["AVX2"] = dot32RowsAVX2
+		addRows(m, "AVX2", dot32RowsAVX2)
 	}
 	if useAVX512 {
-		m["AVX512"] = dot32RowsAVX512
+		addRows(m, "AVX512", dot32RowsAVX512)
 	}
 	return m
 }

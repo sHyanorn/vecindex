@@ -23,7 +23,7 @@ func dot32AVX2(a, b []float32) float32
 // needed; Dot32Rows has checked its arguments.
 //
 //go:noescape
-func dot32RowsAVX2(q, data []float32, ids []int32, out []float32)
+func dot32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int)
 
 // dotInt8AVX2 is dotInt8Go in AVX2; len(v) == len(c).
 //
@@ -39,7 +39,7 @@ func l2Sq32AVX2(a, b []float32) float32
 // is needed; L2Sq32Rows has checked its arguments.
 //
 //go:noescape
-func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32)
+func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int)
 
 // The kernels of avx512_amd64.s return what those above do, to the bit.
 
@@ -47,7 +47,7 @@ func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32)
 func dot32AVX512(a, b []float32) float32
 
 //go:noescape
-func dot32RowsAVX512(q, data []float32, ids []int32, out []float32)
+func dot32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int)
 
 //go:noescape
 func dotInt8AVX512(c []int8, v []int16) int32
@@ -56,4 +56,4 @@ func dotInt8AVX512(c []int8, v []int16) int32
 func l2Sq32AVX512(a, b []float32) float32
 
 //go:noescape
-func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32)
+func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int)

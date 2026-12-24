@@ -8,20 +8,28 @@ func dotAVX2(a, b []float32) float64 { return dotGo(a, b) }
 
 func dot32AVX2(a, b []float32) float32 { return dot32Go(a, b) }
 
-func dot32RowsAVX2(q, data []float32, ids []int32, out []float32) { dot32RowsGo(q, data, ids, out) }
+func dot32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int) {
+	dot32RowsGo(q, data, ids, out)
+}
 
 func dotInt8AVX2(c []int8, v []int16) int32 { return dotInt8Go(c, v) }
 
 func l2Sq32AVX2(a, b []float32) float32 { return l2Sq32Go(a, b) }
 
-func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32) { l2Sq32RowsGo(q, data, ids, out) }
+func l2Sq32RowsAVX2(q, data []float32, ids []int32, out []float32, ahead int) {
+	l2Sq32RowsGo(q, data, ids, out)
+}
 
 func dot32AVX512(a, b []float32) float32 { return dot32Go(a, b) }
 
-func dot32RowsAVX512(q, data []float32, ids []int32, out []float32) { dot32RowsGo(q, data, ids, out) }
+func dot32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int) {
+	dot32RowsGo(q, data, ids, out)
+}
 
 func dotInt8AVX512(c []int8, v []int16) int32 { return dotInt8Go(c, v) }
 
 func l2Sq32AVX512(a, b []float32) float32 { return l2Sq32Go(a, b) }
 
-func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32) { l2Sq32RowsGo(q, data, ids, out) }
+func l2Sq32RowsAVX512(q, data []float32, ids []int32, out []float32, ahead int) {
+	l2Sq32RowsGo(q, data, ids, out)
+}
