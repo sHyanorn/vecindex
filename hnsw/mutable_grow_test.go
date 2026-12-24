@@ -149,8 +149,8 @@ func TestMutableGrowWithMarks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if m.Deleted() != 20 || len(m.free) != 10 || m.used != small {
-			t.Fatalf("%s: %d deleted, %d freed, %d used", c.name, m.Deleted(), len(m.free), m.used)
+		if m.Deleted() != 20 || len(m.free) != 10 || m.used() != small {
+			t.Fatalf("%s: %d deleted, %d freed, %d used", c.name, m.Deleted(), len(m.free), m.used())
 		}
 		if err := m.Grow(large); err != nil {
 			t.Fatalf("%s: %v", c.name, err)

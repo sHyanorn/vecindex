@@ -529,6 +529,84 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 	}
 }
 
+// A search gives vec the rows of the slots in use, whatever the capacity,
+// since vec chooses by their size how far ahead it asks for rows (D046). It
+// counts them after it has read its links: an insert that runs between a
+// search's start and its first list puts a row behind those in use before,
+// and the search finds that row.
+func TestSearchReadsOnlySlotsInUse(t *testing.T) {
+	const n, dim = 600, 8
+	cfg := Config{M: 6, EfConstruction: 32, Seed: 1}
+	all := hashVectors(n+1, dim)
+	q := all[n*dim:]
+	inUse := func(name string, m *Mutable, want int) {
+		t.Helper()
+		if got := len(m.x.usedRows()); got != want*dim {
+			t.Errorf("%s: a search gives vec %d values, %d slots of %d are in use", name, got, want, dim)
+		}
+	}
+	m, err := NewMutable(dim, 10*n, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inUse("empty", m, 0)
+	for i := range int32(n) {
+		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inUse("after the inserts", m, n)
+	if lv, top := int(m.x.levels[n]), m.x.top; lv > top {
+		t.Fatalf("slot %d has level %d, above the top level %d", n, lv, top)
+	}
+	inserted := false
+	m.x.midRead = func(int32, int) {
+		if !inserted {
+			inserted = true
+			err = m.Insert(n, q)
+		}
+	}
+	hits := m.Search(q, 10, 40, nil)
+	m.x.midRead = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !inserted || hits[0].ID != n {
+		t.Errorf("a search with an insert of its query amid it returned %v, want label %d first", hits, n)
+	}
+	inUse("after one more", m, n+1)
+	if err := m.Delete(7); err != nil {
+		t.Fatal(err)
+	}
+	m.Repair()
+	inUse("with a freed slot", m, n+1)
+	if err := m.Insert(7, all[7*dim:8*dim]); err != nil {
+		t.Fatal(err)
+	}
+	inUse("after an insert into it", m, n+1)
+	if err := m.Grow(20 * n); err != nil {
+		t.Fatal(err)
+	}
+	inUse("grown", m, n+1)
+	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inUse("loaded", loaded, n+1)
+	x, err := Build(all, dim, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(x.usedRows()); got != len(all) {
+		t.Errorf("Build: a search gives vec %d values of %d", got, len(all))
+	}
+	from, err := NewMutableFrom(x, 10*n, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inUse("from an Index", from, n+1)
+}
+
 // Inserts of a row of level 1 and of one of level 2 or more, each parked on
 // every layer above 0 once it has linked to the row every node that links
 // to it on that layer: a search for the row, its label skipped, returns k

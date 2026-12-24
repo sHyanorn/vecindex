@@ -428,8 +428,8 @@ func smallSaved(t testing.TB) []byte {
 	}
 	m.SetRepairShare(0.2)
 	s.run(t, 520, []*Mutable{m}, nil)
-	if m.Deleted() == 0 || len(m.free) == 0 || m.used == m.Cap() {
-		t.Fatalf("%d deleted, %d freed, %d of %d slots used", m.Deleted(), len(m.free), m.used, m.Cap())
+	if m.Deleted() == 0 || len(m.free) == 0 || m.used() == m.Cap() {
+		t.Fatalf("%d deleted, %d freed, %d of %d slots used", m.Deleted(), len(m.free), m.used(), m.Cap())
 	}
 	return saveMutable(t, m)
 }
