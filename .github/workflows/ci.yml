@@ -44,10 +44,13 @@ jobs:
       - name: Tests without AVX2
         if: runner.arch == 'X64'
         run: GODEBUG=cpu.avx2=off go test ./...
-      # And AVX2's on a machine with AVX-512, whose tests above took that.
-      - name: Hash tests without AVX-512
+      # And AVX2's on a machine with AVX-512, whose tests above took that:
+      # vec's kernels, and the hashes of the graphs, files and hits.
+      - name: Kernels and hashes without AVX-512
         if: runner.arch == 'X64'
-        run: GODEBUG=cpu.avx512f=off go test -run Hash ./hnsw
+        run: |
+          GODEBUG=cpu.avx512f=off go test ./vec
+          GODEBUG=cpu.avx512f=off go test -run Hash ./hnsw
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
 
