@@ -167,6 +167,8 @@ row:
 	VXORPS Y3, Y3, Y3
 	XORQ AX, AX
 
+	PCALIGN $32
+
 rblocks32:
 	LEAQ 32(AX), DX
 	CMPQ DX, CX
