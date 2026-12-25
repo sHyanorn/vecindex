@@ -17,6 +17,7 @@ An empty place was not judged, since the candidate fails on another point. Lines
 - `groups.txt`, `churn.txt`, `parallel.txt`, `writers.txt`, `center.txt` and `real.txt`: the sets of D053, as in [near-copies](../near-copies), whose `main.go` measures here too.
 - `apart.txt`: 3,000 one-hot rows, all at one distance. `uneven.txt`: the sets of point 2, over ten seeds.
 - `time.txt`: builds, repairs and searches in turns. `slowest.txt` and `onehot.txt`: the longest single `Insert`, five runs of each version. Those of `onehot.txt` were in turns, as D055 asks. Those of `slowest.txt` were not: the two versions ran at once, each on two CPUs of its own. `open.txt`: how long it takes to open 1,000,000 rows, and 499,000 of which every sixth is lost.
+- `pauses.txt`, not there yet: the same inserts ten times by each version in turns, to tell what an insert costs from what stops it. It was made after point 4 was broken, and does not take the place of the rule.
 - `files.txt`: v0.11.1, 711660e and the ring write the same bytes for the same rows and changes, and open each other's files.
 - `churn-second.txt` and `uneven-first.txt`: where the first two versions of the ring broke the rule (D056).
 - `published.txt`: the two graphs of S4 in [BENCHMARKS.md](../../../docs/BENCHMARKS.md) whose lists do not lead to every row.
@@ -40,6 +41,7 @@ cd ../ring
 ./run.sh SETS base detour-mended detour-split ring  # SETS as for near-copies/run.sh; two hours
 ./files.sh && ./placing.sh && ./twice.sh && python3 mutants.py > mutants.txt
 ./time.sh SETS DIR                                  # with nothing else running; two hours
+./pauses.sh                                         # the same
 ./published.sh SETS DIR
 python3 tables.py > tables.md
 ```

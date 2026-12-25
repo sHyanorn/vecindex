@@ -17,7 +17,7 @@ Changes since 0.12.0. The graphs and files are those of 0.12.0 to the byte, what
 
 - Searches of an index that lacked rows return other hits, since they come to these too. Beside groups of 300 nearly equal rows a search for something else finds up to 0.012 less at the same number of distances, as the rows of the group take places. Hits and speed of an index that lacked none stay the same (D056)
 - An `Insert` into an index whose links do not lead to every row takes longer, since it searches a place on the ring, and so does a repair. How much is not measured yet. A `Mutable` takes 4 bytes more a slot, and an `Index` whose links do not suffice 4 bytes more a row (D056)
-- `ReadMutable`, `Read` and `View` make the ring, since no file holds it. How long that takes is not measured yet (D056)
+- `ReadMutable`, `Read` and `View` make the ring, since no file holds it. For 1,000,000 rows of sift `View` takes 0.8 s, where it was 0.3 to 0.4 s, and `ReadMutable` 1.7 to 1.8 s, where it was 1.2 s. For 499,000 rows of which 0.12.0 loses every sixth both take 2.4 to 2.9 s, where they were 0.1 s and 0.4 s (D056)
 - A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
 - `Reachable` and `StronglyConnected` tell what searches come to along the ring as well, so they mark all nodes and return true for every index that this version builds or reads (D056)
 
