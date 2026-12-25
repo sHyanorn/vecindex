@@ -1,0 +1,47 @@
+Times in ms. What an insert costs is the least of its times over the runs. The last three columns are about the line of point 4 of D055, that the longest `Insert` takes at most twice as long by the median of five runs. They say how often five runs of the second version would break it over five of the first, over all ways to take them from the runs here.
+
+| Input | runs | 711660e: the insert in the middle costs | `ring` | over it | 711660e: the longest costs | `ring`: the longest costs | over it | 711660e: the longest of a run, the median | `ring` | over it | 711660e over itself | `ring` over itself | `ring` over 711660e |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 400 one-hot rows, M 8, efConstruction 40 | 10 | 0.036 | 0.051 | 1.42 | 0.071 | 0.097 | 1.36 | 0.17 | 0.21 | 1.20 | 8% | 12% | 9% |
+| 800 one-hot rows, M 16, efConstruction 200 | 10 | 0.429 | 0.487 | 1.14 | 0.984 | 1.193 | 1.21 | 1.77 | 2.05 | 1.16 | 0% | 0% | 0% |
+| 400 one-hot rows, M 4, efConstruction 40 | 10 | 0.009 | 0.022 | 2.41 | 0.019 | 0.037 | 1.90 | 0.20 | 0.33 | 1.64 | 0% | 0% | 24% |
+| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 10 | 0.334 | 0.356 | 1.07 | 0.497 | 0.551 | 1.11 | 0.75 | 0.74 | 0.99 | 0% | 2% | 2% |
+| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 10 | 0.802 | 1.014 | 1.26 | 1.039 | 1.158 | 1.11 | 1.67 | 2.23 | 1.34 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 10 | 1.363 | 2.314 | 1.70 | 1.934 | 3.211 | 1.66 | 3.82 | 5.12 | 1.34 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 10 | 2.785 | 4.058 | 1.46 | 4.124 | 5.324 | 1.29 | 7.43 | 8.07 | 1.09 | 0% | 0% | 0% |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.151 | 0.156 | 1.03 | 0.344 | 0.348 | 1.01 | 0.81 | 0.86 | 1.07 | 6% | 2% | 0% |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.264 | 0.292 | 1.11 | 0.498 | 0.607 | 1.22 | 1.28 | 1.48 | 1.16 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 10 | 0.286 | 0.348 | 1.22 | 0.648 | 0.638 | 0.98 | 1.68 | 1.50 | 0.89 | 2% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.474 | 0.549 | 1.16 | 0.955 | 1.092 | 1.14 | 1.95 | 1.77 | 0.91 | 0% | 0% | 0% |
+| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 10 | 0.006 | 0.011 | 1.78 | 0.028 | 0.036 | 1.29 | 0.12 | 0.08 | 0.65 | 19% | 8% | 4% |
+| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 10 | 0.007 | 0.011 | 1.58 | 0.036 | 0.040 | 1.11 | 0.12 | 0.19 | 1.62 | 6% | 0% | 15% |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 10 | 0.060 | 0.075 | 1.25 | 0.237 | 0.308 | 1.30 | 0.61 | 1.77 | 2.92 | 8% | 19% | 75% |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 10 | 0.067 | 0.086 | 1.27 | 0.294 | 0.345 | 1.17 | 1.01 | 0.63 | 0.62 | 0% | 0% | 0% |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.122 | 0.162 | 1.33 | 0.310 | 0.324 | 1.05 | 0.78 | 0.86 | 1.10 | 0% | 0% | 1% |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.173 | 0.237 | 1.37 | 0.416 | 0.468 | 1.12 | 1.04 | 0.91 | 0.88 | 0% | 0% | 0% |
+| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 10 | 2.453 | 2.533 | 1.03 | 2.843 | 3.024 | 1.06 | 5.32 | 5.20 | 0.98 | 0% | 0% | 0% |
+| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 10 | 5.354 | 5.151 | 0.96 | 6.833 | 7.066 | 1.03 | 12.27 | 13.66 | 1.11 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 10 | 10.438 | 11.811 | 1.13 | 13.917 | 17.148 | 1.23 | 26.33 | 32.40 | 1.23 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 10 | 20.972 | 23.557 | 1.12 | 28.206 | 28.981 | 1.03 | 54.10 | 55.79 | 1.03 | 0% | 0% | 0% |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.327 | 0.362 | 1.11 | 0.756 | 0.835 | 1.10 | 2.31 | 1.65 | 0.71 | 8% | 8% | 2% |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.646 | 0.689 | 1.07 | 1.231 | 1.291 | 1.05 | 2.82 | 3.04 | 1.08 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 10 | 1.151 | 1.276 | 1.11 | 1.915 | 2.348 | 1.23 | 4.88 | 6.74 | 1.38 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 10 | 2.454 | 2.583 | 1.05 | 4.025 | 4.072 | 1.01 | 8.65 | 9.94 | 1.15 | 0% | 0% | 0% |
+| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 10 | 0.026 | 0.031 | 1.19 | 0.055 | 0.060 | 1.08 | 0.24 | 0.29 | 1.17 | 19% | 17% | 11% |
+| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 10 | 0.020 | 0.026 | 1.35 | 0.067 | 0.068 | 1.02 | 0.34 | 0.26 | 0.77 | 8% | 0% | 0% |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 10 | 0.180 | 0.202 | 1.12 | 0.510 | 0.593 | 1.16 | 2.10 | 2.50 | 1.19 | 17% | 0% | 9% |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 10 | 0.190 | 0.212 | 1.12 | 0.581 | 0.661 | 1.14 | 2.11 | 1.47 | 0.70 | 19% | 0% | 0% |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.307 | 0.308 | 1.01 | 0.750 | 0.734 | 0.98 | 2.52 | 1.54 | 0.61 | 12% | 12% | 4% |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.444 | 0.491 | 1.11 | 1.081 | 0.997 | 0.92 | 2.21 | 2.04 | 0.92 | 0% | 0% | 0% |
+
+So on at least one of the 31 inputs, if they are independent, 711660e would break the line over itself in 76% of all cases, `ring` over itself in 58%, and `ring` over 711660e in 89%.
+
+D057: the longest insert of the ring costs 0.92 to 1.90 times 711660e's, more than twice on 0 of 31 inputs. The longest insert of a run, by the median of the runs, takes 1.058 times as long in the geometric mean over the inputs, where 1.25 is the limit. It holds.
+
+How near that is, which D057 does not judge. By any five of the runs, the same five of both versions, the longest insert of the ring costs more than twice as much:
+
+- 400 one-hot rows, M 4, efConstruction 40: in 44% of all ways to take five, 1.99 times in the median
+
+By the five runs in turns on draw 0, those of `slowest.txt` and `onehot.txt`, it does so on:
+
+- 400 one-hot rows, M 4, efConstruction 40: 0.041 for 0.017, 2.39 times
