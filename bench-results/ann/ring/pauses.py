@@ -1,11 +1,12 @@
-# pauses.py: see pauses.sh. Prints a table of Markdown.
+# pauses.py [DIR]: see pauses.sh. Prints a table of Markdown from DIR, or parts.
 import collections
 import glob
 import itertools
 import statistics
+import sys
 
 runs = collections.defaultdict(lambda: collections.defaultdict(list))
-for f in sorted(glob.glob("parts/each-*.txt")):
+for f in sorted(glob.glob(f"{sys.argv[1] if len(sys.argv) > 1 else 'parts'}/each-*.txt")):
     for line in open(f, encoding="utf-8"):
         what, v, times = line.rstrip("\n").split("\t")
         runs[what][v].append([int(t) for t in times.split()])
@@ -27,6 +28,7 @@ print("Times in ms. What an insert costs is the least of its times over the runs
 print()
 print("| Input | runs | 711660e: the insert in the middle costs | `ring` | over it | 711660e: the longest costs | `ring`: the longest costs | over it | 711660e: the longest of a run, the median | `ring` | over it | 711660e over itself | `ring` over itself | `ring` over 711660e |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+none = [1, 1, 1]
 for what, versions in runs.items():
     cells = {}
     for v, r in versions.items():
@@ -35,4 +37,8 @@ for what, versions in runs.items():
         cells[v] = max(least), [max(x) / 1e6 for x in r], statistics.median(least)
     (b, bl, bh), (r, rl, rh) = cells["base"], cells["ring"]
     bm, rm = statistics.median(bl), statistics.median(rl)
-    print(f"| {what} | {len(bl)} | {bh:.3f} | {rh:.3f} | {rh / bh:.2f} | {b:.3f} | {r:.3f} | {r / b:.2f}{' ✗' if r > 2 * b else ''} | {bm:.2f} | {rm:.2f} | {rm / bm:.2f}{' ✗' if rm > 2 * bm else ''} | {broken(bl, bl):.0%} | {broken(rl, rl):.0%} | {broken(bl, rl):.0%} |")
+    line = broken(bl, bl), broken(rl, rl), broken(bl, rl)
+    none = [n * (1 - p) for n, p in zip(none, line)]
+    print(f"| {what} | {len(bl)} | {bh:.3f} | {rh:.3f} | {rh / bh:.2f} | {b:.3f} | {r:.3f} | {r / b:.2f}{' ✗' if r > 2 * b else ''} | {bm:.2f} | {rm:.2f} | {rm / bm:.2f}{' ✗' if rm > 2 * bm else ''} | {line[0]:.0%} | {line[1]:.0%} | {line[2]:.0%} |")
+print()
+print(f"So on at least one of the {len(runs)} inputs, if they are independent, 711660e would break the line over itself in {1 - none[0]:.0%} of all cases, `ring` over itself in {1 - none[1]:.0%}, and `ring` over 711660e in {1 - none[2]:.0%}.")
