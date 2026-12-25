@@ -1,0 +1,24 @@
+300 of each, moved by 0.001	ring, draw 1	Mutable, 10 rounds, ef 100	3733 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 1	Mutable, 10 rounds, ef 100, a filter of 10004 rows with one of each group	1 of 1000 not found
+300 of each, moved by 0.001	ring, draw 2	Mutable, 10 rounds, ef 100	3557 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 2	Mutable, 10 rounds, ef 100, a filter of 10118 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 3	Mutable, 10 rounds, ef 100	3333 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 3	Mutable, 10 rounds, ef 100, a filter of 10058 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 4	Mutable, 10 rounds, ef 100	3609 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 4	Mutable, 10 rounds, ef 100, a filter of 10020 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 5	Mutable, 10 rounds, ef 100	3808 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 5	Mutable, 10 rounds, ef 100, a filter of 10062 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 6	Mutable, 10 rounds, ef 100	3567 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 6	Mutable, 10 rounds, ef 100, a filter of 10107 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 7	Mutable, 10 rounds, ef 100	3224 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 7	Mutable, 10 rounds, ef 100, a filter of 10068 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 8	Mutable, 10 rounds, ef 100	3669 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 8	Mutable, 10 rounds, ef 100, a filter of 10153 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 9	Mutable, 10 rounds, ef 100	3882 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 9	Mutable, 10 rounds, ef 100, a filter of 10122 rows with one of each group	2 of 1000 not found
+300 of each, moved by 0.001	ring, draw 10	Mutable, 10 rounds, ef 100	3410 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 10	Mutable, 10 rounds, ef 100, a filter of 10054 rows with one of each group	1 of 1000 not found
+300 of each, moved by 0.001	ring, draw 11	Mutable, 10 rounds, ef 100	3288 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 11	Mutable, 10 rounds, ef 100, a filter of 10074 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring, draw 12	Mutable, 10 rounds, ef 100	3416 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring, draw 12	Mutable, 10 rounds, ef 100, a filter of 10068 rows with one of each group	1 of 1000 not found

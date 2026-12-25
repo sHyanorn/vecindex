@@ -2,57 +2,57 @@ The least of 10 runs of each version in turns. Opening takes the ring so much lo
 
 | Input | rows | lost by the lists | `View`, 711660e | the ring, more a row | `NewMutableFrom`, 711660e | the ring, more a row | `ReadMutable`, 711660e | the ring, more a row | `Repair` of a tenth, 711660e | the ring | over it | a row |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 0 |  |  |  |  | 11.18 ms | 0.14 µs | 110.91 ms | 126.05 ms | 1.14 | 6.30 µs |
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 20,000 | 0 | 1.66 ms | 0.12 µs | 2.77 ms | -0.00 µs | 10.41 ms | 0.12 µs | 89.66 ms | 94.82 ms | 1.06 | 4.74 µs |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 0 |  |  |  |  | 15.07 ms | 0.18 µs | 484.10 ms | 490.11 ms | 1.01 | 24.51 µs |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 20,000 | 0 | 2.43 ms | 0.19 µs | 3.82 ms | -0.02 µs | 14.29 ms | 0.17 µs | 360.11 ms | 354.72 ms | 0.99 | 17.74 µs |
-| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 20,000 | 19,929 |  |  |  |  | 6.15 ms | 0.08 µs | 1.54 ms | 2.70 ms | 1.76 | 0.14 µs |
-| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 20,000 | 19,911 | 0.66 ms | 0.06 µs | 1.70 ms | -0.00 µs | 5.56 ms | 0.07 µs | 1.62 ms | 2.28 ms | 1.41 | 0.11 µs |
-| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 20,000 | 19,887 |  |  |  |  | 7.90 ms | 0.06 µs | 2.52 ms | 3.89 ms | 1.54 | 0.19 µs |
-| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 20,000 | 19,808 | 0.77 ms | 0.08 µs | 2.29 ms | 0.01 µs | 7.36 ms | 0.08 µs | 2.12 ms | 2.99 ms | 1.41 | 0.15 µs |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 49,900 | 15,005 |  |  |  |  | 26.56 ms | 1.37 µs | 56.69 ms | 120.50 ms | 2.13 | 2.41 µs |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 49,900 | 10,192 | 3.62 ms | 0.98 µs | 7.37 ms | -0.00 µs | 25.03 ms | 0.99 µs | 61.20 ms | 107.06 ms | 1.75 | 2.15 µs |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 49,900 | 11,415 |  |  |  |  | 29.39 ms | 1.05 µs | 99.76 ms | 146.87 ms | 1.47 | 2.94 µs |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 49,900 | 5,357 | 5.20 ms | 2.33 µs | 9.03 ms | 0.02 µs | 30.56 ms | 2.45 µs | 99.00 ms | 138.67 ms | 1.40 | 2.78 µs |
-| 300 of each, ten times | 499,000 | 89,924 | 51.96 ms | 1.01 µs | 102.86 ms | 0.00 µs | 320.47 ms | 1.04 µs | 653.61 ms | 1136.32 ms | 1.74 | 2.28 µs |
-| 400 one-hot rows, M 4, efConstruction 40 | 400 | 381 |  |  |  |  | 0.61 ms | 1.57 µs | 0.45 ms | 1.08 ms | 2.40 | 2.70 µs |
-| 400 one-hot rows, M 8, efConstruction 40 | 400 | 368 |  |  |  |  | 0.66 ms | 1.66 µs | 0.81 ms | 1.43 ms | 1.78 | 3.58 µs |
-| 800 one-hot rows, M 16, efConstruction 200 | 800 | 749 |  |  |  |  | 2.55 ms | 1.72 µs | 6.11 ms | 7.25 ms | 1.19 | 9.07 µs |
-| around-100000-128 | 100,000 | 93,865 | 9.06 ms | 2.65 µs | 22.57 ms | 0.02 µs | 74.33 ms | 2.48 µs | 105.82 ms | 405.82 ms | 3.83 | 4.06 µs |
-| lengths-500000-16 | 500,000 | 409,295 | 34.85 ms | 0.20 µs | 72.44 ms | -0.01 µs | 195.29 ms | 0.24 µs | 225.10 ms | 287.32 ms | 1.28 | 0.57 µs |
-| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 3,000 | 2,941 |  |  |  |  | 34.25 ms | 2.20 µs | 85.08 ms | 92.44 ms | 1.09 | 30.81 µs |
-| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 3,000 | 2,941 | 2.56 ms | 3.18 µs | 9.69 ms | -0.64 µs | 31.15 ms | 1.34 µs | 95.66 ms | 104.61 ms | 1.09 | 34.87 µs |
-| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 3,000 | 2,902 |  |  |  |  | 33.88 ms | 1.32 µs | 287.50 ms | 303.29 ms | 1.05 | 101.10 µs |
-| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 3,000 | 2,902 | 2.84 ms | 3.35 µs | 8.51 ms | 0.25 µs | 32.50 ms | 1.31 µs | 292.62 ms | 308.14 ms | 1.05 | 102.71 µs |
-| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 800 | 749 |  |  |  |  | 2.57 ms | 1.76 µs | 5.56 ms | 6.82 ms | 1.23 | 8.53 µs |
-| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 800 | 749 | 0.16 ms | 1.61 µs | 0.51 ms | 0.12 µs | 2.25 ms | 1.56 µs | 5.60 ms | 6.92 ms | 1.23 | 8.65 µs |
-| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 800 | 714 |  |  |  |  | 2.44 ms | 1.56 µs | 18.62 ms | 19.77 ms | 1.06 | 24.71 µs |
-| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 800 | 714 | 0.20 ms | 1.49 µs | 0.56 ms | 0.09 µs | 2.35 ms | 1.22 µs | 19.21 ms | 20.55 ms | 1.07 | 25.68 µs |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 110 |  |  |  |  | 10.23 ms | 0.64 µs | 64.40 ms | 72.74 ms | 1.13 | 3.64 µs |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 20,000 | 23 | 1.55 ms | 0.30 µs | 2.82 ms | -0.03 µs | 9.78 ms | 0.33 µs | 60.05 ms | 67.62 ms | 1.13 | 3.38 µs |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 12 |  |  |  |  | 13.90 ms | 0.33 µs | 212.14 ms | 220.78 ms | 1.04 | 11.04 µs |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 20,000 | 0 | 2.16 ms | 0.18 µs | 3.45 ms | 0.01 µs | 13.81 ms | 0.18 µs | 183.27 ms | 188.15 ms | 1.03 | 9.41 µs |
-| sift | 1,000,000 | 0 | 258.75 ms | 0.46 µs | 305.86 ms | -0.01 µs | 1095.52 ms | 0.44 µs | 4765.77 ms | 5343.85 ms | 1.12 | 5.34 µs |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 11,121 |  |  |  |  | 26.23 ms | 2.46 µs | 86.29 ms | 125.96 ms | 1.46 | 6.30 µs |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 20,000 | 6,463 | 2.77 ms | 2.35 µs | 5.35 ms | 0.06 µs | 24.11 ms | 2.20 µs | 63.34 ms | 80.34 ms | 1.27 | 4.02 µs |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 5,807 |  |  |  |  | 26.39 ms | 2.97 µs | 310.72 ms | 354.74 ms | 1.14 | 17.74 µs |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 20,000 | 847 | 4.07 ms | 1.22 µs | 6.15 ms | 0.02 µs | 26.72 ms | 1.06 µs | 256.02 ms | 283.96 ms | 1.11 | 14.20 µs |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 0 |  |  |  |  | 12.13 ms | 0.20 µs | 126.61 ms | 126.16 ms | 1.00 | 6.31 µs |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 20,000 | 0 | 1.76 ms | 0.13 µs | 2.88 ms | 0.00 µs | 10.80 ms | 0.13 µs | 97.23 ms | 99.90 ms | 1.03 | 4.99 µs |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 0 |  |  |  |  | 15.75 ms | 0.21 µs | 511.66 ms | 532.09 ms | 1.04 | 26.60 µs |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 20,000 | 0 | 2.51 ms | 0.22 µs | 3.56 ms | 0.02 µs | 15.89 ms | 0.22 µs | 386.25 ms | 377.02 ms | 0.98 | 18.85 µs |
+| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 20,000 | 19,929 |  |  |  |  | 7.53 ms | 0.08 µs | 2.35 ms | 2.79 ms | 1.19 | 0.14 µs |
+| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 20,000 | 19,911 | 0.67 ms | 0.07 µs | 1.68 ms | -0.00 µs | 6.22 ms | 0.06 µs | 1.79 ms | 2.38 ms | 1.33 | 0.12 µs |
+| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 20,000 | 19,887 |  |  |  |  | 8.29 ms | 0.09 µs | 2.45 ms | 4.18 ms | 1.70 | 0.21 µs |
+| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 20,000 | 19,808 | 0.70 ms | 0.11 µs | 2.45 ms | -0.00 µs | 9.45 ms | 0.05 µs | 2.14 ms | 2.95 ms | 1.38 | 0.15 µs |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 49,900 | 15,005 |  |  |  |  | 27.63 ms | 1.23 µs | 61.78 ms | 120.37 ms | 1.95 | 2.41 µs |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 49,900 | 10,192 | 4.36 ms | 1.08 µs | 8.31 ms | -0.00 µs | 30.34 ms | 1.05 µs | 64.33 ms | 123.04 ms | 1.91 | 2.47 µs |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 49,900 | 11,415 |  |  |  |  | 34.02 ms | 1.04 µs | 107.66 ms | 155.76 ms | 1.45 | 3.12 µs |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 49,900 | 5,357 | 5.34 ms | 2.58 µs | 10.04 ms | 0.01 µs | 31.82 ms | 2.66 µs | 110.31 ms | 143.23 ms | 1.30 | 2.87 µs |
+| 300 of each, ten times | 499,000 | 89,924 | 53.99 ms | 1.07 µs | 105.63 ms | 0.01 µs | 343.54 ms | 1.28 µs | 695.33 ms | 1205.68 ms | 1.73 | 2.42 µs |
+| 400 one-hot rows, M 4, efConstruction 40 | 400 | 381 |  |  |  |  | 0.68 ms | 1.66 µs | 0.47 ms | 1.11 ms | 2.35 | 2.77 µs |
+| 400 one-hot rows, M 8, efConstruction 40 | 400 | 368 |  |  |  |  | 0.77 ms | 1.56 µs | 0.91 ms | 1.58 ms | 1.73 | 3.94 µs |
+| 800 one-hot rows, M 16, efConstruction 200 | 800 | 749 |  |  |  |  | 2.73 ms | 1.77 µs | 6.69 ms | 7.70 ms | 1.15 | 9.62 µs |
+| around-100000-128 | 100,000 | 93,865 | 9.13 ms | 2.80 µs | 25.27 ms | 0.02 µs | 74.22 ms | 2.78 µs | 111.53 ms | 411.65 ms | 3.69 | 4.12 µs |
+| lengths-500000-16 | 500,000 | 409,295 | 39.93 ms | 0.23 µs | 72.82 ms | -0.00 µs | 212.99 ms | 0.23 µs | 252.07 ms | 289.28 ms | 1.15 | 0.58 µs |
+| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 3,000 | 2,941 |  |  |  |  | 36.74 ms | 3.56 µs | 99.73 ms | 100.85 ms | 1.01 | 33.62 µs |
+| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 3,000 | 2,941 | 2.93 ms | 3.31 µs | 11.10 ms | -0.62 µs | 33.84 ms | 1.89 µs | 97.43 ms | 107.18 ms | 1.10 | 35.73 µs |
+| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 3,000 | 2,902 |  |  |  |  | 34.25 ms | 0.85 µs | 329.09 ms | 324.63 ms | 0.99 | 108.21 µs |
+| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 3,000 | 2,902 | 2.85 ms | 4.02 µs | 11.36 ms | -0.67 µs | 33.36 ms | 2.49 µs | 322.07 ms | 329.96 ms | 1.02 | 109.99 µs |
+| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 800 | 749 |  |  |  |  | 3.35 ms | 1.31 µs | 5.70 ms | 6.88 ms | 1.21 | 8.60 µs |
+| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 800 | 749 | 0.18 ms | 1.70 µs | 0.65 ms | -0.18 µs | 2.42 ms | 1.73 µs | 5.81 ms | 7.21 ms | 1.24 | 9.01 µs |
+| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 800 | 714 |  |  |  |  | 2.79 ms | 1.54 µs | 19.01 ms | 20.21 ms | 1.06 | 25.26 µs |
+| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 800 | 714 | 0.25 ms | 1.66 µs | 0.64 ms | 0.03 µs | 2.96 ms | 1.23 µs | 20.15 ms | 21.59 ms | 1.07 | 26.99 µs |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 110 |  |  |  |  | 11.23 ms | 0.61 µs | 71.56 ms | 78.30 ms | 1.09 | 3.92 µs |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 20,000 | 23 | 1.57 ms | 0.29 µs | 2.68 ms | -0.02 µs | 11.20 ms | 0.26 µs | 63.20 ms | 68.34 ms | 1.08 | 3.42 µs |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 12 |  |  |  |  | 14.66 ms | 0.40 µs | 219.92 ms | 226.54 ms | 1.03 | 11.33 µs |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 20,000 | 0 | 2.30 ms | 0.21 µs | 3.72 ms | 0.01 µs | 15.41 ms | 0.23 µs | 188.90 ms | 202.73 ms | 1.07 | 10.14 µs |
+| sift | 1,000,000 | 0 | 259.77 ms | 0.48 µs | 300.60 ms | 0.01 µs | 1111.98 ms | 0.56 µs | 5049.64 ms | 5456.00 ms | 1.08 | 5.46 µs |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 20,000 | 11,121 |  |  |  |  | 27.25 ms | 3.13 µs | 93.65 ms | 149.63 ms | 1.60 | 7.48 µs |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 20,000 | 6,463 | 3.11 ms | 2.53 µs | 5.94 ms | 0.10 µs | 25.62 ms | 2.61 µs | 65.19 ms | 87.00 ms | 1.33 | 4.35 µs |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 20,000 | 5,807 |  |  |  |  | 29.73 ms | 3.17 µs | 332.32 ms | 373.94 ms | 1.13 | 18.70 µs |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 20,000 | 847 | 4.44 ms | 1.31 µs | 6.05 ms | 0.05 µs | 30.46 ms | 1.39 µs | 276.64 ms | 307.59 ms | 1.11 | 15.38 µs |
 
 Searches of 1,000 queries over 100,000 rows: the least time of each query in 15 passes, in the mean. The line is 1.05 times. The last column is the same measurement with 711660e in the place of the ring.
 
 | Set | 711660e | the ring over it | 711660e over itself |
 |---|---|---|---|
-| glove, ef 160 | 158.0 µs | 0.991 | 0.986 |
-| glove, ef 40 | 32.7 µs | 0.999 | 0.972 |
-| random-100000-128, ef 160 | 217.8 µs | 1.021 | 0.997 |
-| random-100000-128, ef 40 | 40.0 µs | 1.028 | 0.996 |
-| random-100000-64, ef 160 | 126.8 µs | 1.020 | 0.995 |
-| random-100000-64, ef 40 | 30.3 µs | 1.017 | 1.001 |
-| sift, ef 160 | 111.1 µs | 1.011 | 0.998 |
-| sift, ef 40 | 25.5 µs | 1.018 | 1.002 |
-| titles, ef 160 | 166.3 µs | 1.013 | 0.995 |
-| titles, ef 40 | 32.4 µs | 1.025 | 0.997 |
+| glove, ef 160 | 154.0 µs | 1.004 | 0.989 |
+| glove, ef 40 | 35.2 µs | 1.014 | 0.979 |
+| random-100000-128, ef 160 | 234.3 µs | 1.019 | 0.989 |
+| random-100000-128, ef 40 | 44.7 µs | 1.028 | 0.997 |
+| random-100000-64, ef 160 | 137.1 µs | 1.023 | 0.996 |
+| random-100000-64, ef 40 | 34.2 µs | 1.019 | 0.999 |
+| sift, ef 160 | 112.4 µs | 1.007 | 0.996 |
+| sift, ef 40 | 26.7 µs | 1.014 | 1.003 |
+| titles, ef 160 | 178.6 µs | 1.015 | 0.997 |
+| titles, ef 40 | 35.6 µs | 1.017 | 0.994 |
 
-D058, line 1: opening takes at most 0.46 µs a row longer where the lists suffice, and 3.35 µs elsewhere. It holds.
+D058, line 1: opening takes at most 0.56 µs a row longer where the lists suffice, and 4.02 µs elsewhere. It holds.
 D058, line 2: a search takes at most 1.028 times as long. It holds.
-D058, line 3: a repair takes at most 3.83 times as long, and where that is more than twice at most 4.06 µs a row. It holds.
+D058, line 3: a repair takes at most 3.69 times as long, and where that is more than twice at most 4.12 µs a row. It holds.
