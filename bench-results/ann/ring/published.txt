@@ -1,0 +1,76 @@
+glove	base	1183514 rows	2 lost by the count of this version	graph 81fd542f67d5
+glove	base	ef 10	recall 0.4816	502.5 distances	1987 without a right hit
+glove	base	ef 20	recall 0.6083	756.8 distances	995 without a right hit
+glove	base	ef 40	recall 0.7134	1190.1 distances	418 without a right hit
+glove	base	ef 80	recall 0.7961	1976.7 distances	118 without a right hit
+glove	base	ef 120	recall 0.8345	2717.6 distances	47 without a right hit
+glove	base	ef 200	recall 0.8749	4131.9 distances	15 without a right hit
+glove	base	ef 400	recall 0.9208	7470.6 distances	2 without a right hit
+glove	base	ef 600	recall 0.9417	10646.9 distances	0 without a right hit
+glove	base	ef 800	recall 0.9532	13715.4 distances	0 without a right hit
+glove	base	ef 10	hits 6411503a199e
+glove	base	ef 20	hits cfbb1e110f8d
+glove	base	ef 40	hits a7b35e7d9f77
+glove	base	ef 80	hits 604193aacdc2
+glove	base	ef 120	hits 7df0abb04527
+glove	base	ef 200	hits 7abfc3324fd5
+glove	base	ef 400	hits c3aa0a0efe27
+glove	base	ef 600	hits 95797e09c993
+glove	base	ef 800	hits a0a0566cc630
+glove	ring	1183514 rows	0 lost by the count of this version	graph 81fd542f67d5
+glove	ring	ef 10	recall 0.4832	507.7 distances	1971 without a right hit
+glove	ring	ef 20	recall 0.6104	764.9 distances	983 without a right hit
+glove	ring	ef 40	recall 0.7149	1203.2 distances	409 without a right hit
+glove	ring	ef 80	recall 0.7968	1999.9 distances	119 without a right hit
+glove	ring	ef 120	recall 0.8357	2751.4 distances	43 without a right hit
+glove	ring	ef 200	recall 0.8758	4184.7 distances	13 without a right hit
+glove	ring	ef 400	recall 0.9215	7572.3 distances	2 without a right hit
+glove	ring	ef 600	recall 0.9424	10795.2 distances	1 without a right hit
+glove	ring	ef 800	recall 0.9538	13911.0 distances	0 without a right hit
+glove	ring	ef 10	hits 69e087de6083
+glove	ring	ef 20	hits 5f48e0ddb1a5
+glove	ring	ef 40	hits dfea9609b281
+glove	ring	ef 80	hits 869b70cc4112
+glove	ring	ef 120	hits 0965b436e5db
+glove	ring	ef 200	hits 4f2b24bc20b7
+glove	ring	ef 400	hits 64b478b3f249
+glove	ring	ef 600	hits 52e163db1cba
+glove	ring	ef 800	hits 1d22b1694352
+nytimes	base	289761 rows	4 lost by the count of this version	graph fee06be589bc
+nytimes	base	ef 10	recall 0.6441	441.3 distances	2419 without a right hit
+nytimes	base	ef 20	recall 0.7608	676.7 distances	1307 without a right hit
+nytimes	base	ef 40	recall 0.8422	1085.2 distances	560 without a right hit
+nytimes	base	ef 80	recall 0.8914	1818.3 distances	155 without a right hit
+nytimes	base	ef 120	recall 0.9099	2517.7 distances	66 without a right hit
+nytimes	base	ef 200	recall 0.9288	3902.3 distances	16 without a right hit
+nytimes	base	ef 400	recall 0.9512	7365.2 distances	3 without a right hit
+nytimes	base	ef 600	recall 0.9635	10820.6 distances	1 without a right hit
+nytimes	base	ef 800	recall 0.9719	14244.1 distances	0 without a right hit
+nytimes	base	ef 10	hits 28daa263fe96
+nytimes	base	ef 20	hits 94464a7e6bbe
+nytimes	base	ef 40	hits 582ec5073cf2
+nytimes	base	ef 80	hits 231a06ff69c9
+nytimes	base	ef 120	hits d5e9d75b81ca
+nytimes	base	ef 200	hits d724594cda00
+nytimes	base	ef 400	hits 4469da40b60a
+nytimes	base	ef 600	hits 13439c56f1cb
+nytimes	base	ef 800	hits 3a6fd85f12b3
+nytimes	ring	289761 rows	0 lost by the count of this version	graph fee06be589bc
+nytimes	ring	ef 10	recall 0.6452	445.2 distances	2414 without a right hit
+nytimes	ring	ef 20	recall 0.7619	683.6 distances	1297 without a right hit
+nytimes	ring	ef 40	recall 0.8437	1096.5 distances	547 without a right hit
+nytimes	ring	ef 80	recall 0.8923	1838.3 distances	151 without a right hit
+nytimes	ring	ef 120	recall 0.9106	2545.2 distances	66 without a right hit
+nytimes	ring	ef 200	recall 0.9293	3948.3 distances	18 without a right hit
+nytimes	ring	ef 400	recall 0.9514	7459.3 distances	3 without a right hit
+nytimes	ring	ef 600	recall 0.9637	10966.0 distances	1 without a right hit
+nytimes	ring	ef 800	recall 0.9721	14440.0 distances	0 without a right hit
+nytimes	ring	ef 10	hits 1d3ef7ef2b95
+nytimes	ring	ef 20	hits 21e590e7dc08
+nytimes	ring	ef 40	hits b4a9d8b3f657
+nytimes	ring	ef 80	hits 5b83874b0e69
+nytimes	ring	ef 120	hits 3a5f768a62fd
+nytimes	ring	ef 200	hits 7d9fd3a6d794
+nytimes	ring	ef 400	hits cf591065c14c
+nytimes	ring	ef 600	hits 618003b3d58f
+nytimes	ring	ef 800	hits 8caf2191294d

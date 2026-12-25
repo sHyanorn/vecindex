@@ -2,10 +2,12 @@
 # placing.sh: the first ways to place a node on the ring, on draws 1 of the groups
 # and seeds 11 to 13 of uneven, which the tables do not use. placing-1.diff to
 # placing-3.diff are the library of the time against 711660e. The last lines compare
-# 2111796 with the ring as it is. Writes placing.txt.
+# 2111796 and an insert that looks for a place from the nearest node (placing-4.diff)
+# with the ring as it is. Writes placing.txt.
 cd "$(dirname "$0")/../near-copies"
 for n in 1 2 3; do ./prepare.sh placing-$n 711660e ../ring/placing-$n.diff; done
 ./prepare.sh second 2111796
+./prepare.sh placing-4 ffefa31 ../ring/placing-4.diff
 one() { # one WAY BINARY "VARIABLES" ARGUMENT...
 	env $3 "./near-$2.bin" -name "$1" "${@:4}" 2> /dev/null
 }
@@ -17,7 +19,8 @@ groups="-draw 1 -only 300-0.001 -ef 20"
 	one "found by a search along lists and ring" placing-2 "WALK=1" $groups groups
 	one base base "" $groups groups
 	one base base "" -only lengths-64 -seeds 11,12,13 uneven
-	one "each step taken" placing-3 "" -only lengths-64 -seeds 11,12,13 uneven
+	one each-step-taken placing-3 "" -only lengths-64 -seeds 11,12,13 uneven
 	one 2111796 second "" -draw 1 churn
+	one from-the-nearest placing-4 "" -draw 1 churn
 	one ring ring "" -draw 1 churn
 } | grep -E 'ef 100	|lengths' > ../ring/placing.txt

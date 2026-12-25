@@ -1,0 +1,47 @@
+Search does not go along the ring	TestEveryNodeStaysInReach, TestFilesFindTheRowsThatListsLose, TestL2Hashes, TestNoRowIsLost, TestNoRowIsLostBesideSearches, TestOpenFindsLostDocuments, TestRingHasAnEnd, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+a search does not begin again if an insert cuts a row off meanwhile	TestSearchOverAnInsert
+SearchFunc does not go along the ring	TestEveryNodeStaysInReach, TestRingHasAnEnd, TestStronglyConnected
+steps without a mark are never taken	TestEveryNodeStaysInReach, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+steps without a mark are always taken	TestEveryNodeStaysInReach, TestRingCostsLittle, TestRowsOnTheRingAreFound
+a search does not go on along ties	TestEveryNodeStaysInReach, TestRingHasAnEnd, TestRowsOnTheRingAreFound
+it goes on without end	TestEveryNodeStaysInReach, TestRingHasAnEnd
+Reachable does not follow the ring	TestEveryNodeStaysInReach, TestL2Hashes, TestStronglyConnected
+every row is wanted	TestRingCostsLittle
+none is by InnerProduct	TestRowsOnTheRingAreFound
+a place does not count the node after	TestL2Hashes, TestRingCostsLittle, TestRowsOnTheRingAreFound
+places are not spread over ties	TestRingHasAnEnd, TestRowsOnTheRingAreFound
+the ring's distances by InnerProduct are not Euclidean	TestRowsOnTheRingAreFound
+a place is searched with ef 8	TestFilesFindTheRowsThatListsLose, TestL2Hashes, TestRingCostsLittle, TestRowsOnTheRingAreFound
+a place is searched with ef 400	TestL2Hashes, TestRowsOnTheRingAreFound
+a place is searched along the lists alone	TestRowsOnTheRingAreFound
+and so go the searches of inserts, along the ring	TestL2Hashes
+a node can come behind one that is not on the ring	TestEveryNodeStaysInReach, TestL2Hashes, TestReachWhileAnInsertRuns, TestRingOverNaN
+a build marks no step to rows that the lists lead to	TestL2Hashes, TestOpenFindsLostDocuments
+a repair marks them too	TestRingCostsLittle, TestRowsOnTheRingAreFound
+a repair makes the ring anew	TestRepairKeepsPlaces
+a repair does not keep the places that searches chose	TestRepairKeepsPlaces
+nor those of rows that are not wanted	TestRepairKeepsPlaces
+it keeps the marks of rows that the lists lead to again	TestRowsOnTheRingAreFound
+it keeps all places	TestRepairFindsPlaces, TestRowsOnTheRingAreFound
+a search for a place starts at the entry point	TestL2Hashes
+an insert starts at the nearest node	NONE
+walk puts nodes behind the one it came from	TestL2Hashes, TestOpenFindsLostDocuments
+walk does not look for ways back	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns, TestStronglyConnected, TestWalk
+Check does not look at the lists	TestCheckFindsRing, TestStronglyConnected
+Check does not look at the ring	TestCheckFindsRing
+inserts do not look at the links they drop	TestEveryNodeStaysInReach, TestL2Hashes, TestListsAloneWhereTheySuffice, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+nor chain	TestEveryNodeStaysInReach
+cut is set after the lists have changed	TestReachWhileAnInsertRuns
+the short test does not see the links of kept neighbors	TestListsAloneWhereTheySuffice
+it does not step back	TestListsAloneWhereTheySuffice
+it steps back through the node that drops the link	TestEveryNodeStaysInReach, TestL2Hashes, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+each alarm is taken for false	TestEveryNodeStaysInReach, TestL2Hashes, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+each alarm is taken for true	TestListsAloneWhereTheySuffice
+nobody asks for a link to a new node	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns, TestRingHasAnEnd, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+a new node comes on the ring before it leads on	NONE
+Grow forgets the ring	TestEveryNodeStaysInReach, TestNoRowIsLost
+Grow forgets cut	TestEveryNodeStaysInReach
+a repair forgets cut	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns
+ReadMutable makes no ring	TestOpenFindsLostDocuments, a panic or the time limit
+Read and View make none	TestEveryNodeStaysInReach, TestRingOverNaN
+Build makes none	TestEveryNodeStaysInReach, TestL2Hashes, TestNoRowIsLost, TestRowsOnTheRingAreFound, TestStronglyConnected
