@@ -1,6 +1,6 @@
 # Rows nearly equal (D053, D054)
 
-What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.** It was added after the first five had been measured, and judged by the same rule.
+What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.** It was added after the first five had been measured, and judged by the same rule. All its figures here are of its second version. The first one, `detour-near-first`, lost rows that are [at one distance](#rows-at-one-distance).
 
 | Change | Lost rows of the groups, after a build and after ten rounds of deletes and inserts | With a filter | Recall | Time | `hash_test.go` |
 |---|---|---|---|---|---|
@@ -9,11 +9,11 @@ What groups of nearly equal rows do to an index, and which change keeps their ro
 | `last` | no: up to 42,490, and 16,815 | no | yes | | yes |
 | `after` | no: 0, but 2,411 after the rounds | no: 1 of 1,000 | yes | | yes |
 | `detour` | yes: 0 and 0 | yes | | no: 2.2 to 4.9 times | yes |
-| `detour-near` | yes: 0 and 0 | yes | yes | yes: 0.99 to 1.01 times, 1.19 on the groups | yes |
+| `detour-near` | yes: 0 and 0 | yes | yes | yes: 0.99 to 1.04 times, 1.20 on the groups | yes |
 
 An empty place was not judged, since the change fails on another point. [tables.md](tables.md) has all counts; `tables.py` makes it from the files here.
 
-The times are medians of 55 builds in turns on sift, glove and yandex, and of 15 on the other sets (`time.txt`). `time-first.txt` and `time-4-first.txt` are of `detour-near` before its final form (D053).
+The times are medians of 55 builds in turns on sift, glove and yandex, of 15 on the other sets (`time.txt`), and of 45 repairs (`time-repair.txt`). `time-first.txt` and `time-4-first.txt` are of `detour-near` before its final form (D053).
 
 ## Why rows are lost
 
@@ -23,6 +23,22 @@ The times are medians of 55 builds in turns on sift, glove and yandex, and of 15
 - 8,067 of them have no link to them. For 3,494 the last one went because the list was full of nearer rows, mostly the list of the row in the middle. For 4,573 it went because a neighbor that the list kept is closer to them. Algorithm 4 takes for granted that this neighbor leads to them, and nothing makes sure.
 - 2,268 got no link that stayed from their own insert. The others lost the last one to a later insert.
 - 28 have links, all from rows that are lost themselves.
+
+## Rows at one distance
+
+One-hot rows are all at one distance from each other. Algorithm 4 then rejects no node, every list fills up with the same few nodes, and no list has room for another link. `slowest.txt` inserts such rows and others into a `Mutable`, deletes a tenth five times and inserts it again, and times each `Insert`. [tables.md](tables.md) has all of it.
+
+| One-hot rows, M 16, efConstruction 200 | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| 800 rows, ten rounds: lost at the most | 750 | 216 | 0 |
+| the longest `Insert` | 3.2 ms | 557 ms | 8.1 ms |
+| 3,000 rows, five rounds: lost | 2,943 | 0 | 0 |
+| the longest `Insert` | 14 ms | 22 ms | 53 ms |
+| the median one | 4.7 ms | 4.8 ms | 12 ms |
+
+The first two lines are from `onehot.txt`, the others from `slowest.txt`. Which rows are lost hangs on the order of the deletes. 711660e also loses 11,250 of 20,000 rows that have two 1s among 256 values.
+
+`onehot.txt` has the three cases of `TestFullLists` in `hnsw/reach_test.go`. In the test `detour-near-first` lost 102 of 400 rows at M 8 after round 2, 216 of 800 at M 16 after round 3 and 291 of 400 at M 4 after round 7.
 
 ## How it is counted
 
@@ -46,7 +62,7 @@ The times are medians of 55 builds in turns on sift, glove and yandex, and of 15
 D053's rule says nothing of builds on several goroutines, which most users run. These lines were fixed on 2026-12-24 after the first counts of `fill-prune` on the groups had been seen, and after tests of `detour` that build on 4 goroutines had passed, but before anything below was measured. They do not take part in the rule.
 
 - A build on 4 goroutines loses at most 4 in 10,000 rows of the groups, and so does a `Mutable` into which 4 goroutines insert while 2 search, counted when they are done. `detour-near` loses none. With the filter 1 of 1,000 searches missed its row beside groups of 100, and none beside larger ones.
-- A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups. `detour-near` takes 1.00 to 1.01 times as long, and 1.10 on the groups (`time-4.txt`).
+- A build on 4 goroutines takes at most 1.05 times as long as with 711660e on sift, glove and yandex, and at most 1.25 times on the titles and the groups. `detour-near` takes 0.95 to 1.01 times as long, and 1.11 on the groups (`time-4.txt`).
 
 ## Commands
 
@@ -57,6 +73,7 @@ cd bench-results/ann/near-copies
 ./prepare.sh base 711660e
 for v in fill-prune fill-both last after detour detour-near; do ./prepare.sh $v 711660e $v.diff; done
 ./run.sh SETS base fill-prune fill-both last after detour detour-near   # SETS from bench/py/convert.py and titles.py
+./prepare.sh detour-near-first 711660e detour-near-first.diff
 ./time.sh SETS                                                          # with nothing else running
 ./hashes.sh
 ./full.sh SETS                                                          # two hours

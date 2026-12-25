@@ -1,12 +1,12 @@
-sift	base	0.81 s, the median of 15
-sift	detour-near	time over that of base: median 1.000, middle half 0.976 to 1.046, all 0.923 to 1.171, 15 rounds
-glove	base	1.18 s, the median of 15
-glove	detour-near	time over that of base: median 1.010, middle half 0.982 to 1.061, all 0.814 to 1.092, 15 rounds
-yandex	base	1.23 s, the median of 15
-yandex	detour-near	time over that of base: median 1.013, middle half 0.952 to 1.047, all 0.837 to 1.068, 15 rounds
-nytimes	base	2.08 s, the median of 15
-nytimes	detour-near	time over that of base: median 1.002, middle half 0.963 to 1.031, all 0.944 to 1.089, 15 rounds
-titles	base	1.29 s, the median of 15
-titles	detour-near	time over that of base: median 1.010, middle half 0.982 to 1.052, all 0.949 to 1.108, 15 rounds
-300 of each, moved by 0.001	base	1.63 s, the median of 15
-300 of each, moved by 0.001	detour-near	time over that of base: median 1.097, middle half 1.075 to 1.163, all 0.901 to 1.205, 15 rounds
+sift	base	0.89 s, the median of 15
+sift	detour-near	time over that of base: median 1.007, middle half 0.950 to 1.023, all 0.911 to 1.101, 15 rounds
+glove	base	1.27 s, the median of 15
+glove	detour-near	time over that of base: median 1.006, middle half 0.967 to 1.036, all 0.908 to 1.076, 15 rounds
+yandex	base	1.35 s, the median of 15
+yandex	detour-near	time over that of base: median 0.953, middle half 0.915 to 1.022, all 0.899 to 1.123, 15 rounds
+nytimes	base	2.16 s, the median of 15
+nytimes	detour-near	time over that of base: median 1.029, middle half 1.015 to 1.054, all 0.881 to 1.075, 15 rounds
+titles	base	1.33 s, the median of 15
+titles	detour-near	time over that of base: median 1.006, middle half 0.993 to 1.058, all 0.971 to 1.113, 15 rounds
+300 of each, moved by 0.001	base	1.69 s, the median of 15
+300 of each, moved by 0.001	detour-near	time over that of base: median 1.106, middle half 1.088 to 1.172, all 1.048 to 1.257, 15 rounds

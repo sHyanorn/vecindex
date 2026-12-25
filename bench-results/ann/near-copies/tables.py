@@ -2,7 +2,7 @@
 import os
 import re
 
-ORDER = ["base", "fill-prune", "fill-both", "last", "after", "detour", "detour-near"]
+ORDER = ["base", "fill-prune", "fill-both", "last", "after", "detour", "detour-near-first", "detour-near"]
 
 
 def read(name):
@@ -57,3 +57,7 @@ table("The start of the SHA-256 of the graph", "real.txt", r"graph (\w+)")
 table("Time of a build on one goroutine over that of 711660e, median", "time.txt", r"median ([\d.]+)")
 table("Time of a build on 4 goroutines over that of 711660e, median", "time-4.txt", r"median ([\d.]+)")
 table("Time of a repair over that of 711660e, median", "time-repair.txt", r"median ([\d.]+)")
+for of in ("M 16, efConstruction 200", "M 32, efConstruction 500"):
+    table(f"The longest `Insert` in five rounds that delete a tenth and insert it again, µs, {of}", "slowest.txt", rf"{of}, in 5 rounds .*the longest (\d+)")
+    table(f"The median one, {of}", "slowest.txt", rf"{of}, in 5 rounds .*median (\d+)")
+    table(f"Rows lost after them, {of}", "slowest.txt", rf"{of}, in 5 rounds .*?(\d+) lost")

@@ -1,0 +1,9 @@
+400 one-hot rows, M 8, efConstruction 40	base	372 lost at the most, after round 0	the longest Insert 0.8 ms
+800 one-hot rows, M 16, efConstruction 200	base	750 lost at the most, after round 0	the longest Insert 3.2 ms
+400 one-hot rows, M 4, efConstruction 40	base	382 lost at the most, after round 0	the longest Insert 0.9 ms
+400 one-hot rows, M 8, efConstruction 40	detour-near-first	102 lost at the most, after round 2	the longest Insert 13.8 ms
+800 one-hot rows, M 16, efConstruction 200	detour-near-first	216 lost at the most, after round 3	the longest Insert 557.2 ms
+400 one-hot rows, M 4, efConstruction 40	detour-near-first	341 lost at the most, after round 10	the longest Insert 0.9 ms
+400 one-hot rows, M 8, efConstruction 40	detour-near	0 lost at the most, after round 0	the longest Insert 1.5 ms
+800 one-hot rows, M 16, efConstruction 200	detour-near	0 lost at the most, after round 0	the longest Insert 8.1 ms
+400 one-hot rows, M 4, efConstruction 40	detour-near	0 lost at the most, after round 0	the longest Insert 0.4 ms

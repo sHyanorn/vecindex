@@ -8,6 +8,10 @@
 #   time-4.txt       the same builds on 4 goroutines, one after the other
 #   time-repair.txt  repairs of the first 50,000 rows of a set, of which a tenth
 #                    is deleted, on 4 goroutines
+#   slowest.txt      every Insert into a Mutable on rows of which many are at one
+#                    distance, and on others, one version after the other
+#   onehot.txt       the longest Insert and the rows lost on the rows of
+#                    TestFullLists
 cd "$(dirname "$0")"
 sets=$1
 turns() { # turns ROUNDS "VERSION..." PROGRAM ARGUMENT...
@@ -66,9 +70,16 @@ fi
 if [ ! -s parts/time-repair.tsv ]; then
 	for s in sift:l2 glove:ip titles:cosine; do
 		[ -s "parts/${s%:*}" ] || ./near-base.bin -workers 4 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 50000 -file "parts/${s%:*}" pending 2> /dev/null
-		turns 9 "base detour-near" -file "parts/${s%:*}" repairs
+		turns 45 "base detour-near" -file "parts/${s%:*}" repairs
 	done > parts/time-repair.tmp && mv parts/time-repair.tmp parts/time-repair.tsv
 fi
+for c in "16 200 base" "16 200 detour-near-first" "16 200 detour-near" "32 500 base" "32 500 detour-near"; do
+	read -r m efc v <<< "$c"
+	o=parts/slowest-$v-$m.txt
+	[ -s "$o" ] || { "./near-$v.bin" -name "$v" -m "$m" -efc "$efc" slowest 2> /dev/null > "$o.part" && mv "$o.part" "$o"; }
+done
+cat parts/slowest-{base,detour-near-first,detour-near}-16.txt parts/slowest-{base,detour-near}-32.txt > slowest.txt
+for v in base detour-near-first detour-near; do ./near-$v.bin -name $v onehot; done > onehot.txt
 cat parts/time-55.tsv parts/time-15.tsv parts/time-detour.tsv > parts/time-all.tsv
 ratios parts/time-all.tsv time.txt
 for t in time-4 time-repair; do ratios parts/$t.tsv $t.txt; done
