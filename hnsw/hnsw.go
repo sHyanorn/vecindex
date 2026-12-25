@@ -81,6 +81,9 @@ type Index struct {
 	metric Metric
 	inv    []float32 // for Cosine, per row the inverse of its length
 
+	next []int32     // per node on layer 0 the one after it on the ring, by follower; nil where an Index needs none
+	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
+
 	locks   []sync.Mutex // per node, during a parallel build only
 	global  sync.Mutex   // during a parallel build: guards entry and top
 	rows    *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
@@ -106,8 +109,6 @@ type Index struct {
 
 // mutation breaks the algorithm on purpose, for tests that must catch it.
 type mutation struct {
-	lossy        bool // let a list give up the last link to a node, as up to v0.12.0
-	short        int  // if not 0, an insert may read only so many lists to keep nodes in reach, and at -1 none
 	simpleSelect bool // keep the nearest candidates instead of Algorithm 4
 	layer0M      bool // cap layer 0 at M links instead of 2M
 	frozenEntry  bool // never move the entry point
@@ -191,21 +192,17 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 					x.add(bucket, int32(i))
 				}
 				rows.Unlock()
-				if node >= 0 && x.chain(s, node, int32(i)) {
-					continue
+				if node >= 0 {
+					x.chain(s, node, int32(i))
+				} else {
+					x.insert(s, int32(i), x.m)
 				}
-				if node >= 0 { // on one goroutine only
-					x.add(bucket, int32(i))
-				}
-				x.insert(s, int32(i), x.m)
 			}
 		})
 	}
 	wg.Wait()
 	x.locks, x.rows = nil, nil
-	if workers > 1 && !mut.lossy {
-		x.join(x.newSearcher(), func(int32) bool { return true })
-	}
+	x.threadAll()
 	return x, nil
 }
 
@@ -473,16 +470,13 @@ type searcher struct {
 	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
 	q       []float32 // for Cosine, the query scaled by unit
 	writer  bool      // a Mutable's insert, which reads the lists in place
-	gone    []int32   // the nodes that detour finds no link to
-	from    []int32   // the nodes that hold starts from
-	queue   []int32   // the nodes that spare goes through
-	left    int       // how many lists an insert may still read to keep nodes in reach
-	fresh   int32     // the node that is being inserted, or -1
+	ring    bool      // whether the search goes along the ring
+	near    []item    // the nodes that place chooses from
+	whole   bool      // whether the lists led from each node to every other when the insert began
+	gone    []link    // the links it dropped with no way round found yet
 }
 
-func (x *Index) newSearcher() *searcher {
-	return &searcher{visited: make([]uint16, x.n), fresh: -1}
-}
+func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
 
 func (s *searcher) nextEpoch() {
 	s.epoch++
@@ -500,6 +494,9 @@ func (s *searcher) nextEpoch() {
 // An expanded node's unvisited neighbors get their distances in one call
 // and are then admitted in list order, as one at a time would be. For a node
 // that skip leaves out stands the first of its copies that it does not (D036).
+// With s.ring the next node on the ring follows them, and those after it while
+// they tie with the farthest result, up to ef: where many rows are at one
+// distance, one at a time would not find them.
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
 	s.cand, s.res = s.cand[:0], s.res[:0]
@@ -556,15 +553,30 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		if len(s.cand) > 0 {
 			prefetch(x.list(s.cand[0].id, layer))
 		}
-		for k, dot := range x.dots(s, q, s.next) {
-			if d := -dot; len(s.res) < ef || d < bound {
-				it := item{d, s.next[k]}
-				s.cand = pushNear(s.cand, it)
-				keep(it)
-				if len(s.res) > 0 {
-					bound = s.res[0].d
+		for j, n := c.id, 0; ; n++ {
+			tie := false
+			for k, dot := range x.dots(s, q, s.next) {
+				d := -dot
+				if len(s.res) < ef || d < bound {
+					it := item{d, s.next[k]}
+					s.cand = pushNear(s.cand, it)
+					keep(it)
+					if len(s.res) > 0 {
+						bound = s.res[0].d
+					}
+				} else {
+					tie = d == bound
 				}
 			}
+			if !s.ring || n > 0 && !tie || n == ef {
+				break
+			}
+			v := atomic.LoadInt32(&x.next[j])
+			if j = max(v, ^v); v >= 0 && len(s.res) == ef || visited[j] == epoch {
+				break
+			}
+			visited[j] = epoch
+			s.next = append(s.next[:0], j)
 		}
 	}
 }
@@ -616,8 +628,8 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 
 // insert is Algorithm 1 for node i. It selects up to sel0 neighbors on
 // layer 0 and up to M above. sel0 is M, except for a row that a Mutable
-// inserts into a freed slot, where it is 2M (D021). But for a parallel build
-// it leaves layer 0 strongly connected if it was (D054).
+// inserts into a freed slot, where it is 2M (D021). In a Mutable it also puts i
+// on the ring and keeps cut up to date.
 func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	q := x.unit(s, x.vec(i))
 	level := int(x.levels[i])
@@ -635,8 +647,11 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
 	s.back = s.back[:0]
-	s.left, s.fresh = x.work(), i
+	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
 	for layer := min(level, top); layer >= 0; layer-- {
+		if layer == 0 && x.cut.Load() {
+			x.place(s, i, q, s.eps[0].id)
+		}
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
@@ -654,34 +669,28 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		x.connect(s, i, layer, s.ids)
 		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
-	}
-	keep := x.locks == nil && !x.mut.lossy
-	if keep && level > top && !x.hold(s, entry, s.back[len(s.back)-int(x.list(i, 0)[0]):], -1) {
-		// From an entry point the one before it must be reached, as all others
-		// are from that. No node leans on i's links before another links to it.
-		x.lead(s, i, entry)
+		if layer == 0 && x.next != nil && !x.cut.Load() {
+			x.enter(i, s.w[0].id, false)
+		}
 	}
 	// The selected nodes link to i only once i's lists on every layer are
 	// linked, so that a search that reaches i, beside an insert into a
 	// Mutable, goes on from it on the layers below. A layer's search reads
 	// only that layer's lists, so the graph is the one that linking them
 	// layer by layer gives.
-	var sel []int32
+	linked := false
 	for layer, k := min(level, top), 0; layer >= 0; layer-- {
-		sel = s.back[k+1 : k+1+int(s.back[k])]
+		sel := s.back[k+1 : k+1+int(s.back[k])]
 		k += 1 + len(sel)
 		for _, e := range sel {
 			x.connect(s, e, layer, []int32{i})
 			if x.linked != nil {
 				x.linked(e, layer)
 			}
+			linked = linked || s.whole && layer == 0 && slices.Contains(x.links(s, e), i)
 		}
 	}
-	// Each of sel, now the nodes that i links to on layer 0, can have kept
-	// others and not i.
-	if keep && !slices.ContainsFunc(sel, func(e int32) bool { return slices.Contains(x.links(e), i) }) && !x.hold(s, i, sel, -1) {
-		x.splice(s, sel[0], i)
-	}
+	x.settle(s, linked)
 	if level > top && !x.mut.frozenEntry {
 		x.entry, x.top = i, level
 	}
@@ -692,14 +701,20 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 
 // connect adds links from e to the nodes in add on layer, skipping those
 // already linked. A list that would overflow selects again from its links
-// and the new ones with Algorithm 4, and stays as it is if detour cannot keep
-// the nodes that it would give up in reach. In a serial build a new node's list is
+// and the new ones with Algorithm 4. In a serial build a new node's list is
 // empty when it is connected; in a parallel build other nodes may have
 // linked to it already, and two nodes may select each other.
 func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	if x.locks != nil {
 		x.locks[e].Lock()
 		defer x.locks[e].Unlock()
+	}
+	if x.vers != nil {
+		x.vers[e].Add(1)
+		defer x.vers[e].Add(1)
+		if x.midWrite != nil {
+			x.midWrite(e, layer)
+		}
 	}
 	l := x.list(e, layer)
 	limit, copies := x.capacity(layer), 0
@@ -709,26 +724,23 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 	s.ids2 = s.ids2[:0]
 	for _, j := range add {
 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
-			s.ids2 = append(s.ids2, j)
+			if int(l[0]) < limit {
+				x.set(l, 1+int(l[0]), j)
+				x.set(l, 0, l[0]+1)
+			} else {
+				s.ids2 = append(s.ids2, j)
+			}
 		}
 	}
-	if int(l[0])+len(s.ids2) > limit {
+	if len(s.ids2) > 0 {
 		x.relink(s, e, layer, s.ids2, limit-copies)
-		return
 	}
-	x.open(e, layer)
-	for _, j := range s.ids2 {
-		x.set(l, 1+int(l[0]), j)
-		x.set(l, 0, l[0]+1)
-	}
-	x.shut(e)
 }
 
 // relink makes e's list on layer hold up to limit nodes that Algorithm 4
 // selects from its links and those in more. A link to a copy stays before
-// them and does not count. If that would take a node out of reach, it changes
-// nothing and returns false.
-func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) bool {
+// them and does not count.
+func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) {
 	l := x.list(e, layer)
 	nb, first := apart(l[1:1+l[0]], l[len(l)-1])
 	s.ov = s.ov[:0]
@@ -737,37 +749,17 @@ func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int)
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
-	if layer == 0 && x.locks == nil && !x.mut.lossy && !x.detour(s, e, nb) {
-		return false
+	if s.whole && layer == 0 {
+		x.drops(s, e, nb)
 	}
 	k := 1
 	if first >= 0 {
 		k = 2
 	}
-	x.open(e, layer)
 	x.set(l, 0, int32(k-1+len(s.ovSel)))
 	for _, it := range s.ovSel {
 		x.set(l, k, it.id)
 		k++
-	}
-	x.shut(e)
-	return true
-}
-
-// open makes the version of a Mutable's node e odd before a change of its
-// list on layer, and shut even after it.
-func (x *Index) open(e int32, layer int) {
-	if x.vers != nil {
-		x.vers[e].Add(1)
-		if x.midWrite != nil {
-			x.midWrite(e, layer)
-		}
-	}
-}
-
-func (x *Index) shut(e int32) {
-	if x.vers != nil {
-		x.vers[e].Add(1)
 	}
 }
 
@@ -810,8 +802,17 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit 
 // Check verifies the graph's invariants: list sizes and offsets, links to
 // existing nodes on layers they live on, no self or repeated links, the
 // entry point on the top layer, and that a node marked as a copy of an equal
-// row is in that row's chain and linked to from nowhere else (D036).
+// row is in that row's chain and linked to from nowhere else (D036). It also
+// verifies that searches can come from each node to every other (D056).
 func (x *Index) Check() error {
+	if err := x.check(); err != nil || x.n == 0 {
+		return err
+	}
+	return x.checkRing(func(int32) bool { return true })
+}
+
+// check is Check without the ring, which a graph just read does not have yet.
+func (x *Index) check() error {
 	if len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the node count")
 	}
@@ -860,13 +861,12 @@ func (x *Index) Check() error {
 	return x.checkCopies()
 }
 
-// Reachable marks the nodes that some search can return: those reached by
-// links from the entry point down through the layers, as a descent goes. No
-// query and no ef finds a node that is not marked, so the unmarked nodes are
-// the rows the index has lost. Build leaves none (D054). An index that v0.12.0
-// or earlier built can have some, as those of hnswlib and faiss, whose pruning
-// can remove every link to a node. Reachable does not say how well a search
-// finds the others: that is the recall on your own queries.
+// Reachable marks the nodes that some search can return: those that searches
+// come to from the entry point down through the layers, as a descent goes. No
+// query and no ef finds a node that is not marked, so the unmarked nodes are the
+// rows the index has lost. There are none (D056). In v0.12.0 and earlier, as in
+// hnswlib and faiss, pruning can remove every link to a node. Reachable does not
+// say how well a search finds them: that is the recall on your own queries.
 func (x *Index) Reachable() []bool {
 	seen := make([]bool, x.n)
 	if x.n == 0 {
@@ -877,7 +877,11 @@ func (x *Index) Reachable() []bool {
 	for layer := x.top; layer >= 0; layer-- {
 		for h := 0; h < len(queue); h++ {
 			l := x.list(queue[h], layer)
-			for _, j := range l[1 : 1+l[0]] {
+			nb := l[1 : 1+l[0]]
+			if layer == 0 && x.cut.Load() {
+				nb = append(slices.Clone(nb), x.follower(queue[h]))
+			}
+			for _, j := range nb {
 				if !seen[j] {
 					seen[j] = true
 					queue = append(queue, j)

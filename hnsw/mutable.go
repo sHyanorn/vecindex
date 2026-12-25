@@ -99,6 +99,10 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 	}
 	x.pool.New = func() any { return x.newSearcher() }
 	x.vers = make([]atomic.Uint32, capacity)
+	x.next = make([]int32, capacity)
+	for i := range x.next {
+		x.next[i] = int32(i)
+	}
 	s := x.newSearcher()
 	s.writer = true
 	return &Mutable{
@@ -159,6 +163,7 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 		m.label[i] = i
 		m.slot[i] = i
 	}
+	y.thread(m.s, nil, m.inGraph)
 	return m, nil
 }
 
@@ -208,6 +213,8 @@ func (m *Mutable) Grow(capacity int) error {
 	y.entry, y.top, y.mut = x.entry, x.top, x.mut
 	y.chained.Store(x.chained.Load())
 	y.used.Store(x.used.Load())
+	copy(y.next, x.next)
+	y.cut.Store(x.cut.Load())
 	copy(g.label, m.label)
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
@@ -242,9 +249,7 @@ func (m *Mutable) SetRepairShare(share float64) {
 // Searches and the methods that read labels and rows run while Insert
 // takes the slot and links the row: they find the label once its row is
 // copied, and may or may not reach its node through the graph until Insert
-// returns, each list as it was before or after the insert changed it. An insert
-// takes no other row out of reach (D054), but a search beside it can miss one
-// whose links it moves from a list not read yet to one read before. The
+// returns, each list as it was before or after the insert changed it. The
 // first row and a row whose level is above the graph's top level become
 // the entry point, and searches wait while Insert links them. A save,
 // Check and Unreachable wait for the whole insert.
@@ -337,13 +342,11 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 	if m.beforeLink != nil {
 		m.beforeLink()
 	}
-	if node >= 0 && x.chain(m.s, node, i) {
-		return nil
-	}
 	if node >= 0 {
-		x.add(bucket, i)
+		x.chain(m.s, node, i)
+	} else {
+		x.insert(m.s, i, sel0)
 	}
-	x.insert(m.s, i, sel0)
 	return nil
 }
 
@@ -420,12 +423,13 @@ func (m *Mutable) Delete(label int32) error {
 	return nil
 }
 
-// Repair removes the deleted nodes from the graph now (D021), and links the
-// rows that an index of v0.12.0 or earlier has lost, also where none is deleted
-// (D054). In an index that v0.9.0 or earlier built, where equal rows link to
-// each other and can hide others, it instead inserts every row into a new graph
-// (D036): searches run on the old one meanwhile, writes wait, and it takes the
-// memory of the index a second time.
+// Repair removes the deleted nodes from the graph now (D021), and finds places on
+// the ring for the rows that the lists do not lead to any more, also where none is
+// deleted, so that searches with a small ef find them (D056). In an index
+// that v0.9.0 or earlier built, where equal rows link to each other and can
+// hide others, it instead inserts every row into a new graph (D036): searches
+// run on the old one meanwhile, writes wait, and it takes the memory of the
+// index a second time.
 func (m *Mutable) Repair() {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
@@ -476,15 +480,18 @@ func (m *Mutable) tangled() bool {
 // graph as it stands and written into a copy of the link arrays, so the
 // result does not depend on the workers. The deleted nodes' lists are
 // cleared and their slots freed in copies too, and a deleted entry point
-// gives way to the lowest live slot of the highest level. Then join links the
-// nodes that this, or an earlier version, has cut off. The caller holds
+// gives way to the lowest live slot of the highest level. The ring is made over
+// the nodes left, and tells whether searches go along it (D056). The caller holds
 // wmu, so the graph does not change meanwhile, and searches and saves run
 // on it; repair takes mu only to swap the copies in, so a search or a save
 // sees the graph before the repair or after it, never a mix of the two.
 func (m *Mutable) repair() {
+	if m.ndel == 0 && !m.x.cut.Load() {
+		return
+	}
 	x := m.x
-	g := &Index{dim: x.dim, n: x.n, data: x.data, m: x.m, m0: x.m0, efc: x.efc, levels: x.levels, upperOff: x.upperOff,
-		links0: slices.Clone(x.links0), upper: slices.Clone(x.upper), metric: x.metric, inv: x.inv, mut: x.mut}
+	g := &Index{dim: x.dim, n: x.n, data: x.data, m: x.m, m0: x.m0, levels: x.levels, upperOff: x.upperOff,
+		links0: slices.Clone(x.links0), upper: slices.Clone(x.upper), metric: x.metric, inv: x.inv}
 	g.chained.Store(x.chained.Load())
 	var wg sync.WaitGroup
 	for w := range m.workers {
@@ -577,15 +584,14 @@ func (m *Mutable) repair() {
 		}
 		g.top = max(g.top, 0)
 	}
-	if len(m.slot) > 0 && !x.mut.lossy {
-		g.join(m.s, func(i int32) bool { return int(i) < m.used() && !freed[i] })
-	}
+	g.thread(m.s, x.next, func(i int32) bool { return int(i) < m.used() && !freed[i] })
 	deleted := make([]bool, x.n)
 	if m.beforeWrite != nil {
 		m.beforeWrite()
 	}
 	m.mu.Lock()
-	x.links0, x.upper, x.entry, x.top = g.links0, g.upper, g.entry, g.top
+	x.links0, x.upper, x.entry, x.top, x.next = g.links0, g.upper, g.entry, g.top, g.next
+	x.cut.Store(g.cut.Load())
 	m.deleted, m.freed, m.free, m.ndel = deleted, freed, free, 0
 	m.mu.Unlock()
 }
@@ -627,6 +633,9 @@ func (m *Mutable) Len() int {
 	defer m.mu.RUnlock()
 	return m.live()
 }
+
+// inGraph reports whether slot i holds a node, live or deleted, or a copy.
+func (m *Mutable) inGraph(i int32) bool { return int(i) < m.used() && !m.freed[i] }
 
 // used returns the number of slots that hold or held a row; the caller holds
 // wmu or lmu.
@@ -693,9 +702,7 @@ func (m *Mutable) Metric() Metric {
 
 // Unreachable returns the number of live labels that no search through the
 // graph can return, whatever the query and ef: those Index.Reachable would
-// not mark. There are none but in an index that v0.12.0 or earlier built, until
-// a repair links them. SearchFiltered finds them while it scores its labels one
-// by one. It waits for an insert.
+// not mark. There are none (D056). It waits for an insert.
 func (m *Mutable) Unreachable() int {
 	m.lmu.RLock()
 	defer m.lmu.RUnlock()
@@ -720,12 +727,22 @@ func (m *Mutable) Unreachable() int {
 // graph's top level; that the free list holds the freed slots; and that
 // the live labels map one to one to the used slots neither deleted nor
 // freed; and that no deleted node has copies or is one (D036). It waits for
-// an insert, and verifies that no node's version is left odd.
+// an insert, and verifies that no node's version is left odd, and that searches
+// can come from each node to every other (D056).
 func (m *Mutable) Check() error {
 	m.lmu.RLock()
 	defer m.lmu.RUnlock()
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	if err := m.check(); err != nil {
+		return err
+	}
+	return m.x.checkRing(m.inGraph)
+}
+
+// check is Check without the ring, which an index just read does not have yet.
+// The caller holds lmu and mu, or alone has m.
+func (m *Mutable) check() error {
 	x := m.x
 	if m.used() < 0 || m.used() > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
 		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.vers) != x.n {
@@ -760,7 +777,7 @@ func (m *Mutable) Check() error {
 			g.entry++
 		}
 	}
-	if err := g.Check(); err != nil {
+	if err := g.check(); err != nil {
 		return err
 	}
 	for i := int32(m.used()); int(i) < x.n; i++ {
@@ -839,9 +856,11 @@ func (m *Mutable) usedGraph() *Index {
 			break
 		}
 	}
-	return &Index{
+	g := &Index{
 		dim: x.dim, n: m.used(), data: x.data[:m.used()*x.dim], m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels[:m.used()], links0: x.links0[:m.used()*(1+x.m0)], upperOff: x.upperOff[:m.used()], upper: x.upper[:end],
-		entry: x.entry, top: x.top,
+		entry: x.entry, top: x.top, next: x.next,
 	}
+	g.cut.Store(x.cut.Load())
+	return g
 }

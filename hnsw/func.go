@@ -2,7 +2,7 @@ package hnsw
 
 import (
 	"math"
-	"slices"
+	"sync/atomic"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -37,6 +37,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
+	s.ring = x.cut.Load()
 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
 	if x.chained.Load() {
 		x.addCopies(s, dist, ef, ef, skip)
@@ -102,31 +103,42 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 		}
 		s.cand = popNear(s.cand)
 		nb, _ := x.neighbors(s, c.id, layer)
-		for _, j := range nb {
-			if s.visited[j] == s.epoch {
-				continue
-			}
-			s.visited[j] = s.epoch
-			if d := dist(j); len(s.res) < ef || d < bound {
-				it := item{d, j}
-				s.cand = pushNear(s.cand, it)
-				keep(it)
-				if len(s.res) > 0 {
-					bound = s.res[0].d
+		for last, n := c.id, 0; ; n++ {
+			tie := false
+			for _, j := range nb {
+				if s.visited[j] == s.epoch {
+					continue
+				}
+				s.visited[j] = s.epoch
+				d := dist(j)
+				if len(s.res) < ef || d < bound {
+					it := item{d, j}
+					s.cand = pushNear(s.cand, it)
+					keep(it)
+					if len(s.res) > 0 {
+						bound = s.res[0].d
+					}
+				} else {
+					tie = d == bound
 				}
 			}
+			if !s.ring || n > 0 && !tie || n == ef {
+				break
+			}
+			v := atomic.LoadInt32(&x.next[last])
+			if last = max(v, ^v); v >= 0 && len(s.res) == ef {
+				break
+			}
+			nb = append(s.nb[:0], last)
 		}
 	}
 }
 
-// StronglyConnected reports whether every node reaches every other node on
-// layer 0: the entry point reaches every node, and every node reaches the
-// entry point. Then a layer-0 search from any start can reach every node.
-// Reachable does not say this: a node it marks may be found from some of the
-// nodes where a descent can end and not from the others.
+// StronglyConnected reports whether a layer-0 search from any node can reach
+// every node, by the lists alone or along the ring as well (D056). It is true for
+// every index that this version builds or reads. Reachable does not say this: a
+// node it marks may be found from some of the nodes where a descent can end and
+// not from the others.
 func (x *Index) StronglyConnected() bool {
-	if x.n == 0 {
-		return true
-	}
-	return !slices.Contains(x.tree(x.links), -1) && !slices.Contains(x.tree(x.sources()), -1)
+	return x.n == 0 || x.checkRing(func(int32) bool { return true }) == nil
 }

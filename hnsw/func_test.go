@@ -147,7 +147,7 @@ func TestSearchFuncReturnsAllAtEfN(t *testing.T) {
 
 // handGraph is a graph of four nodes in which the entry point 0 reaches
 // every node on layer 0, but node 1, where a descent can end, reaches only
-// itself and node 3.
+// itself and node 3. It has no ring.
 func handGraph(t *testing.T) *Index {
 	t.Helper()
 	x := &Index{dim: 1, n: 4, data: []float32{0, 1, 2, 3}, m: 2, m0: 4, efc: 2, levels: []uint8{1, 1, 0, 0}}
@@ -166,7 +166,7 @@ func handGraph(t *testing.T) *Index {
 	set(2, 0, 0)
 	set(3, 0, 1)
 	x.entry, x.top = 0, 1
-	if err := x.Check(); err != nil {
+	if err := x.check(); err != nil {
 		t.Fatal(err)
 	}
 	return x
@@ -186,21 +186,36 @@ func TestStronglyConnected(t *testing.T) {
 	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != 2 || got[0].ID != 1 || got[1].ID != 3 {
 		t.Fatalf("hand graph at ef = n: %v, want nodes 1 and 3", got)
 	}
+	if x.Check() == nil {
+		t.Error("hand graph: Check finds nothing")
+	}
+	x.threadAll()
+	if err := x.Check(); err != nil || !x.cut.Load() || !x.StronglyConnected() {
+		t.Fatalf("hand graph with a ring: %v", err)
+	}
+	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
+		t.Fatalf("hand graph with a ring at ef = n: %v, want all 4 nodes", got)
+	}
 	set := func(i int32, links ...int32) { l := x.list(i, 0); l[0] = int32(copy(l[1:], links)) }
 	set(1, 3, 0)
+	if x.threadAll(); x.next != nil {
+		t.Error("hand graph with 1 -> 0: its lists suffice, and it has a ring")
+	}
 	if !x.StronglyConnected() {
 		t.Fatal("hand graph with 1 -> 0: not strongly connected")
 	}
 	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
 		t.Fatalf("hand graph with 1 -> 0 at ef = n: %v, want all 4 nodes", got)
 	}
-	// Built as up to v0.12.0 tight loses rows, now it does not (D054).
-	for _, lossy := range []bool{true, false} {
-		ix := mustBuild(t, tight, tightCfg, mutation{lossy: lossy})
-		if all := reachable(ix) == ix.n; all == lossy || ix.StronglyConnected() != all {
-			t.Fatalf("tight, lossy %v: every node reachable %v, strongly connected %v", lossy, all, ix.StronglyConnected())
-		}
+	tight := mustBuild(t, tight, tightCfg, mutation{})
+	if reachable(tight) != tight.n || !tight.StronglyConnected() {
+		t.Fatal("tight: some nodes are unreachable")
 	}
+	byLists(tight, func() {
+		if reachable(tight) == tight.n || tight.StronglyConnected() {
+			t.Fatal("precondition: the lists alone lead to every node of tight")
+		}
+	})
 	empty, err := Build(nil, 3, Config{M: 4, EfConstruction: 8})
 	if err != nil || !empty.StronglyConnected() || empty.SearchFunc(func(int32) float32 { return 0 }, 5, nil) != nil {
 		t.Fatalf("empty graph: %v", err)

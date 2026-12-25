@@ -168,11 +168,12 @@ func headerInRange(head []int64) bool {
 
 // ready checks the graph and makes it searchable.
 func (x *Index) ready() (*Index, error) {
-	if err := x.Check(); err != nil {
+	if err := x.check(); err != nil {
 		return nil, err
 	}
 	x.seeCopies()
 	x.pool.New = func() any { return x.newSearcher() }
+	x.threadAll()
 	return x, nil
 }
 
@@ -530,7 +531,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err := x.invert(m.used()); err != nil {
 		return nil, err
 	}
-	err = m.Check()
+	err = m.check()
 	if err != nil {
 		// v0.9.0 may have changed a graph with chains of copies, or made a copy
 		// its entry point: without the marks the graph is one of its own (D036).
@@ -541,12 +542,13 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 				l[x.m0] = max(0, l[x.m0])
 			}
 		}
-		err = m.Check()
+		err = m.check()
 	}
 	if err != nil {
 		return nil, err
 	}
 	x.seeCopies()
+	x.thread(m.s, nil, m.inGraph)
 	return m, nil
 }
 

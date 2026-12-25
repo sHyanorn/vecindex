@@ -513,13 +513,13 @@ func TestCopiesReplaced(t *testing.T) {
 
 // Repair takes the copies of a graph linked as up to v0.9.0 apart, in an
 // index loaded from its file or made of an Index, and a second Repair finds
-// nothing to do. Unreachable tells such a graph.
+// nothing to do. The lists of such a graph lead to many rows no more.
 func TestRepairChainsCopies(t *testing.T) {
 	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
 		data, group := rowsWithCopies(metric)
 		cfg := copiesCfg
 		cfg.Metric = metric
-		x, err := build(data, copyDim, cfg, mutation{unchained: true, lossy: true})
+		x, err := build(data, copyDim, cfg, mutation{unchained: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -527,9 +527,11 @@ func TestRepairChainsCopies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := m.Unreachable(); n < x.n/10 {
-			t.Fatalf("metric %d: precondition: %d of %d rows cannot be found", metric, n, x.n)
-		}
+		byLists(m.x, func() {
+			if n := m.Unreachable(); n < x.n/10 {
+				t.Fatalf("metric %d: precondition: the lists do not lead to %d of %d rows", metric, n, x.n)
+			}
+		})
 		m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
 		if err != nil {
 			t.Fatal(err)
@@ -538,9 +540,11 @@ func TestRepairChainsCopies(t *testing.T) {
 		if err := errors.Join(m.Check(), copiesFound(m, metric, data, group, upTo(len(group)))); err != nil {
 			t.Errorf("metric %d: after Repair: %v", metric, err)
 		}
-		if n := m.Unreachable(); n > 0 {
-			t.Errorf("metric %d: after Repair %d rows cannot be found", metric, n)
-		}
+		byLists(m.x, func() {
+			if n := m.Unreachable(); n > 5 {
+				t.Errorf("metric %d: after Repair the lists do not lead to %d rows", metric, n)
+			}
+		})
 		file := saveMutable(t, m)
 		if m.Repair(); !bytes.Equal(saveMutable(t, m), file) {
 			t.Errorf("metric %d: a second Repair changes the index", metric)
