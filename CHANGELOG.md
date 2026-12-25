@@ -10,14 +10,14 @@ Changes since 0.12.0. The graphs and files are those of 0.12.0 to the byte, what
 
 ### Fixed
 
-- Every row is found. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was at most a few in 10,000. Of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, it was 7,935 to 9,798, and after ten rounds that deleted a tenth of the rows and inserted them again 21,588. By `InnerProduct` rows much shorter than the others were lost, 7,322 of 20,000 whose lengths span a factor of 10, and of 3,000 one-hot rows `L2` lost 2,943. Now all nodes are on a ring beside the graph, along which searches go where its links may not lead to every row (D053 to D056; 32a778c, 36e8f78, 2111796, 6925df0, ffefa31)
+- Every row is found. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was at most a few in 10,000. Of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, it was 7,935 to 9,798, and after ten rounds that deleted a tenth of the rows and inserted them again 21,588. By `InnerProduct` rows much shorter than the others were lost, 7,322 of 20,000 whose lengths span a factor of 10, and of 3,000 one-hot rows `L2` lost 2,943. Now all nodes are on a ring beside the graph, along which searches go where its links may not lead to every row (D053 to D056; 32a778c, 36e8f78, 2111796, 6925df0, ffefa31, b1694db)
 - With a filter that takes one row of each group of nearly equal ones, as where each belongs to another customer, 26% to 32% of the searches for such a row missed it. Now 1 of 1,000 does at the worst (D056)
 
 ### Changed
 
 - Searches of an index that lacked rows return other hits, since they come to these too. Beside groups of 300 nearly equal rows a search for something else finds up to 0.012 less at the same number of distances, as the rows of the group take places. Hits and speed of an index that lacked none stay the same (D056)
 - An `Insert` into an index whose links do not lead to every row takes longer, since it searches a place on the ring, and so does a repair. How much is not measured yet. A `Mutable` takes 4 bytes more a slot, and an `Index` whose links do not suffice 4 bytes more a row (D056)
-- `ReadMutable`, `Read` and `View` make the ring, since no file holds it. For 1,000,000 rows of sift `View` takes 0.8 s, where it was 0.3 to 0.4 s, and `ReadMutable` 1.7 to 1.8 s, where it was 1.2 s. For 499,000 rows of which 0.12.0 loses every sixth both take 2.4 to 2.9 s, where they were 0.1 s and 0.4 s (D056)
+- `ReadMutable`, `Read` and `View` make the ring, since no file holds it. For 1,000,000 rows of sift `View` takes 0.8 s, where it was 0.3 s, and `ReadMutable` 1.7 s, where it was 1.1 to 1.2 s. For 499,000 rows of which 0.12.0 loses every sixth both take 2.0 to 2.4 s, where they were 0.1 s and 0.3 s (D056)
 - A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
 - `Reachable` and `StronglyConnected` tell what searches come to along the ring as well, so they mark all nodes and return true for every index that this version builds or reads (D056)
 

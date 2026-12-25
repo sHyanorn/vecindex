@@ -42,9 +42,9 @@ Point 3, on the groups moved by 0.001, the titles and the one-hot rows.
 | 300 of each, moved by 0.1, 49,900 rows, after a build | 10,526 | 3,774 | 3,774 | 3,671 |
 | 300 of each, moved by 1e-06, 49,900 rows, after a build | 10,530 | 3,438 | 3,438 | 3,292 |
 | 34 of each, moved by 0.001, 23,300 rows, after a build | 21 | 12 | 12 | 1 |
-| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 116 |
-| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 3,855 |
-| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,306 |
+| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 119 |
+| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 3,836 |
+| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,195 |
 | 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 0 rounds | 10,833 | 2,449 | 2,449 | 2,691 |
 | 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 10 rounds | 21,963 ✗ | 3,571 | 3,571 | 3,651 |
 | one-hot, 3,000 rows, a `Mutable` after 0 rounds | 2,944 ✗ | 1,633 | 1,633 | 175 |
@@ -270,66 +270,66 @@ Builds are on one goroutine unless they say otherwise. Point 4 sets the limits.
 
 |  | 711660e | `ring`'s over it, the median | middle half | limit |
 |---|---|---|---|---|
-| sift | 2.37 s | 1.009 | 0.958 to 1.127 | 1.05 |
-| glove | 3.56 s | 1.027 | 0.930 to 1.087 | 1.05 |
-| yandex | 3.86 s | 0.987 | 0.942 to 1.066 | 1.05 |
-| titles | 4.60 s | 0.956 | 0.834 to 1.184 | 1.25 |
-| 300 of each, moved by 0.001 | 4.82 s | 0.929 | 0.807 to 1.147 | 1.25 |
-| nytimes | 7.20 s | 1.006 | 0.930 to 1.097 |  |
-| 10,000 around one, ip, efConstruction 200 | 0.10 s | 1.472 | 1.343 to 1.719 |  |
-| rows of any length | 2.00 s | 1.038 | 0.835 to 1.194 |  |
-| sift on 4 goroutines | 0.80 s | 1.021 | 0.958 to 1.088 |  |
-| glove on 4 goroutines | 1.11 s | 1.035 | 1.002 to 1.085 |  |
-| titles on 4 goroutines | 1.23 s | 1.030 | 0.875 to 1.067 |  |
-| 300 of each, moved by 0.001 on 4 goroutines | 1.31 s | 1.206 | 1.147 to 1.265 |  |
-| repair of sift | 0.17 s | 1.087 | 1.053 to 1.147 |  |
-| repair of glove | 0.32 s | 1.034 | 1.015 to 1.095 |  |
-| repair of titles | 0.21 s | 1.039 | 1.013 to 1.048 |  |
-| repair of sift-1M | 6.64 s | 1.104 | 1.045 to 1.152 |  |
-| searches of sift, ef 40 | 63.53 µs a query | 1.023 | 0.921 to 1.182 |  |
-| searches of sift, ef 160 | 202.12 µs a query | 0.981 | 0.865 to 1.088 |  |
-| searches of glove, ef 40 | 71.09 µs a query | 1.050 | 0.914 to 1.139 |  |
-| searches of glove, ef 160 | 228.45 µs a query | 1.044 | 0.971 to 1.089 |  |
-| searches of titles, ef 40 | 108.46 µs a query | 1.039 | 0.915 to 1.251 |  |
-| searches of titles, ef 160 | 305.51 µs a query | 1.113 | 1.032 to 1.178 |  |
+| sift | 2.51 s | 1.027 | 0.932 to 1.087 | 1.05 |
+| yandex | 4.03 s | 1.016 | 0.931 to 1.105 | 1.05 |
+| glove | 4.01 s | 1.011 | 0.875 to 1.136 | 1.05 |
+| 300 of each, moved by 0.001 | 4.52 s | 1.091 | 0.928 to 1.124 | 1.25 |
+| titles | 4.36 s | 1.035 | 0.972 to 1.069 | 1.25 |
+| nytimes | 7.12 s | 1.019 | 0.941 to 1.058 |  |
+| 10,000 around one, ip, efConstruction 200 | 0.10 s | 1.451 | 1.255 to 1.532 |  |
+| rows of any length | 2.05 s | 1.034 | 0.948 to 1.187 |  |
+| sift on 4 goroutines | 0.76 s | 1.030 | 0.958 to 1.141 |  |
+| glove on 4 goroutines | 1.06 s | 1.002 | 0.976 to 1.034 |  |
+| titles on 4 goroutines | 1.18 s | 0.997 | 0.919 to 1.018 |  |
+| 300 of each, moved by 0.001 on 4 goroutines | 1.42 s | 1.158 | 1.129 to 1.204 |  |
+| repair of sift | 0.19 s | 1.056 | 1.020 to 1.058 |  |
+| repair of glove | 0.33 s | 0.979 | 0.966 to 1.036 |  |
+| repair of titles | 0.20 s | 1.005 | 0.959 to 1.116 |  |
+| repair of sift-1M | 5.78 s | 1.055 | 1.016 to 1.166 |  |
+| searches of sift, ef 40 | 50.95 µs a query | 0.986 | 0.950 to 1.066 |  |
+| searches of sift, ef 160 | 166.49 µs a query | 1.006 | 0.899 to 1.040 |  |
+| searches of glove, ef 40 | 63.99 µs a query | 1.031 | 0.943 to 1.105 |  |
+| searches of glove, ef 160 | 202.99 µs a query | 1.055 | 1.003 to 1.091 |  |
+| searches of titles, ef 40 | 81.36 µs a query | 1.031 | 0.945 to 1.106 |  |
+| searches of titles, ef 160 | 231.44 µs a query | 1.062 | 0.972 to 1.114 |  |
 
-## The longest single `Insert` in ms, the median of five runs
+## The longest single `Insert` in ms, the median of five runs in turns
 
-Point 4: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.
+Point 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.
 
 | Input | 711660e | `ring` | over it | 711660e, all inserts | `ring`, all inserts |
 |---|---|---|---|---|---|
-| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 2.07 | 3.58 | 1.73 | median 584 µs, 99% 944 µs, 750 lost | median 586 µs, 99% 1172 µs, 0 lost |
-| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 2.14 | 4.11 | 1.92 | median 938 µs, 99% 1613 µs, 750 lost | median 1256 µs, 99% 2205 µs, 0 lost |
-| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 7.44 | 11.98 | 1.61 | median 1973 µs, 99% 3984 µs, 2943 lost | median 3339 µs, 99% 6183 µs, 0 lost |
-| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 14.17 | 15.61 | 1.10 | median 4598 µs, 99% 8706 µs, 2943 lost | median 5918 µs, 99% 9244 µs, 0 lost |
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 5.26 | 5.79 | 1.10 | median 254 µs, 99% 580 µs, 0 lost | median 257 µs, 99% 608 µs, 0 lost |
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 4.63 | 6.27 | 1.35 | median 475 µs, 99% 895 µs, 0 lost | median 527 µs, 99% 998 µs, 0 lost |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 6.03 | 7.08 | 1.17 | median 433 µs, 99% 915 µs, 7953 lost | median 532 µs, 99% 1061 µs, 0 lost |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 5.20 | 6.51 | 1.25 | median 719 µs, 99% 1416 µs, 11250 lost | median 830 µs, 99% 1545 µs, 0 lost |
-| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 1.03 | 1.73 | 1.68 | median 11 µs, 99% 35 µs, 19930 lost | median 12 µs, 99% 34 µs, 0 lost |
-| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 0.15 | 0.32 ✗ | 2.16 | median 14 µs, 99% 47 µs, 19931 lost | median 19 µs, 99% 54 µs, 0 lost |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 7.32 | 3.09 | 0.42 | median 93 µs, 99% 279 µs, 9168 lost | median 118 µs, 99% 314 µs, 0 lost |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 3.74 | 3.56 | 0.95 | median 105 µs, 99% 312 µs, 14648 lost | median 125 µs, 99% 338 µs, 0 lost |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 3.92 | 3.25 | 0.83 | median 214 µs, 99% 485 µs, 17 lost | median 231 µs, 99% 520 µs, 0 lost |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 5.39 | 3.60 | 0.67 | median 331 µs, 99% 645 µs, 99 lost | median 332 µs, 99% 676 µs, 0 lost |
-| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 8.00 | 8.78 | 1.10 | median 3758 µs, 99% 6599 µs, 706 lost | median 4412 µs, 99% 6847 µs, 0 lost |
-| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 17.09 | 17.50 | 1.02 | median 8633 µs, 99% 12421 µs, 706 lost | median 7443 µs, 99% 13077 µs, 0 lost |
-| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 37.90 | 42.17 | 1.11 | median 17548 µs, 99% 25740 µs, 2904 lost | median 18365 µs, 99% 27871 µs, 0 lost |
-| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 57.25 | 71.29 | 1.25 | median 37155 µs, 99% 50034 µs, 2904 lost | median 36169 µs, 99% 52307 µs, 0 lost |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 4.65 | 5.42 | 1.16 | median 508 µs, 99% 1082 µs, 0 lost | median 586 µs, 99% 1085 µs, 0 lost |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 5.93 | 6.81 | 1.15 | median 1161 µs, 99% 1977 µs, 0 lost | median 1064 µs, 99% 2020 µs, 0 lost |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 8.19 | 11.95 | 1.46 | median 1952 µs, 99% 3702 µs, 2552 lost | median 2055 µs, 99% 4104 µs, 0 lost |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 20.00 | 12.77 | 0.64 | median 3701 µs, 99% 7141 µs, 6012 lost | median 3750 µs, 99% 6823 µs, 0 lost |
-| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 0.52 | 2.16 ✗ | 4.13 | median 40 µs, 99% 92 µs, 19847 lost | median 29 µs, 99% 74 µs, 0 lost |
-| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 0.47 | 1.66 ✗ | 3.53 | median 36 µs, 99% 83 µs, 19880 lost | median 28 µs, 99% 89 µs, 0 lost |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 6.78 | 3.49 | 0.51 | median 271 µs, 99% 613 µs, 4750 lost | median 290 µs, 99% 625 µs, 0 lost |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 5.41 | 3.88 | 0.72 | median 305 µs, 99% 737 µs, 11025 lost | median 305 µs, 99% 712 µs, 0 lost |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 5.22 | 5.67 | 1.09 | median 429 µs, 99% 902 µs, 1 lost | median 513 µs, 99% 1040 µs, 0 lost |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 4.02 | 3.75 | 0.93 | median 736 µs, 99% 1333 µs, 13 lost | median 740 µs, 99% 1442 µs, 0 lost |
-| 400 one-hot rows, M 8, efConstruction 40 | 0.30 | 2.00 ✗ | 6.67 | 372 lost at the most, after round 0 | 0 lost at the most, after round 0 |
-| 800 one-hot rows, M 16, efConstruction 200 | 3.60 | 3.40 | 0.94 | 750 lost at the most, after round 0 | 0 lost at the most, after round 0 |
-| 400 one-hot rows, M 4, efConstruction 40 | 0.20 | 0.30 | 1.50 | 382 lost at the most, after round 0 | 0 lost at the most, after round 0 |
+| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 0.69 | 0.66 | 0.96 | median 343 µs, 99% 555 µs, 750 lost | median 373 µs, 99% 522 µs, 0 lost |
+| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 1.78 | 1.74 | 0.98 | median 898 µs, 99% 1592 µs, 750 lost | median 1084 µs, 99% 1555 µs, 0 lost |
+| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 3.30 | 5.40 | 1.64 | median 1840 µs, 99% 2600 µs, 2943 lost | median 2627 µs, 99% 3969 µs, 0 lost |
+| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 6.50 | 6.87 | 1.06 | median 3657 µs, 99% 5174 µs, 2943 lost | median 5186 µs, 99% 5895 µs, 0 lost |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 1.25 | 0.64 | 0.51 | median 185 µs, 99% 408 µs, 0 lost | median 179 µs, 99% 322 µs, 0 lost |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 1.08 | 1.13 | 1.05 | median 381 µs, 99% 726 µs, 0 lost | median 382 µs, 99% 584 µs, 0 lost |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 1.49 | 1.50 | 1.01 | median 327 µs, 99% 613 µs, 7953 lost | median 382 µs, 99% 720 µs, 0 lost |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 1.68 | 1.99 | 1.19 | median 575 µs, 99% 951 µs, 11250 lost | median 645 µs, 99% 955 µs, 0 lost |
+| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 0.06 | 0.15 ✗ | 2.61 | median 6 µs, 99% 16 µs, 19930 lost | median 12 µs, 99% 27 µs, 0 lost |
+| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 0.10 | 0.11 | 1.09 | median 11 µs, 99% 34 µs, 19931 lost | median 13 µs, 99% 30 µs, 0 lost |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 0.62 | 0.93 | 1.51 | median 69 µs, 99% 186 µs, 9168 lost | median 89 µs, 99% 221 µs, 0 lost |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 0.60 | 0.64 | 1.06 | median 77 µs, 99% 213 µs, 14648 lost | median 101 µs, 99% 238 µs, 0 lost |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 0.72 | 0.90 | 1.25 | median 154 µs, 99% 374 µs, 17 lost | median 261 µs, 99% 533 µs, 0 lost |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 0.74 | 1.19 | 1.61 | median 231 µs, 99% 495 µs, 99 lost | median 267 µs, 99% 642 µs, 0 lost |
+| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 4.51 | 3.79 | 0.84 | median 3367 µs, 99% 3811 µs, 706 lost | median 3306 µs, 99% 3470 µs, 0 lost |
+| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 10.94 | 11.62 | 1.06 | median 6771 µs, 99% 10637 µs, 706 lost | median 7021 µs, 99% 11006 µs, 0 lost |
+| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 20.87 | 28.12 | 1.35 | median 12998 µs, 99% 18789 µs, 2904 lost | median 13825 µs, 99% 19787 µs, 0 lost |
+| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 47.99 | 50.48 | 1.05 | median 28820 µs, 99% 44484 µs, 2904 lost | median 27190 µs, 99% 45389 µs, 0 lost |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 1.41 | 2.39 | 1.70 | median 442 µs, 99% 754 µs, 0 lost | median 397 µs, 99% 795 µs, 0 lost |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 2.43 | 2.77 | 1.14 | median 802 µs, 99% 1255 µs, 0 lost | median 864 µs, 99% 1416 µs, 0 lost |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 3.70 | 4.72 | 1.28 | median 1340 µs, 99% 2271 µs, 2552 lost | median 1484 µs, 99% 3140 µs, 0 lost |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 6.34 | 7.26 | 1.15 | median 2601 µs, 99% 4520 µs, 6012 lost | median 3043 µs, 99% 5654 µs, 0 lost |
+| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 0.27 | 0.17 | 0.62 | median 23 µs, 99% 48 µs, 19847 lost | median 23 µs, 99% 63 µs, 0 lost |
+| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 0.40 | 0.22 | 0.55 | median 25 µs, 99% 70 µs, 19880 lost | median 35 µs, 99% 94 µs, 0 lost |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 1.24 | 1.57 | 1.27 | median 228 µs, 99% 466 µs, 4750 lost | median 244 µs, 99% 485 µs, 0 lost |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 1.31 | 1.41 | 1.08 | median 237 µs, 99% 527 µs, 11025 lost | median 266 µs, 99% 565 µs, 0 lost |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 1.04 | 1.80 | 1.73 | median 342 µs, 99% 605 µs, 1 lost | median 374 µs, 99% 1044 µs, 0 lost |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 2.15 | 2.09 | 0.97 | median 551 µs, 99% 991 µs, 13 lost | median 656 µs, 99% 1242 µs, 0 lost |
+| 400 one-hot rows, M 8, efConstruction 40 | 0.46 | 0.17 | 0.37 | 372 lost at the most, after round 0 | 0 lost at the most, after round 0 |
+| 800 one-hot rows, M 16, efConstruction 200 | 2.00 | 1.67 | 0.83 | 750 lost at the most, after round 0 | 0 lost at the most, after round 0 |
+| 400 one-hot rows, M 4, efConstruction 40 | 0.20 | 0.23 | 1.15 | 382 lost at the most, after round 0 | 0 lost at the most, after round 0 |
 
 ## Rows lost after opening a `Mutable` of v0.11.1
 
@@ -341,7 +341,9 @@ Point 5: none, with nothing called after `ReadMutable`.
 
 ## The points that each candidate breaks
 
+By D055 as it was written.
+
 - 711660e: 1 (D053, 1), 1 (D053, 2) or 3, 3, 5
 - `detour-mended`: 2, 5
 - `detour-split`: 5
-- `ring`: 4
+- `ring`: 4, the longest `Insert`

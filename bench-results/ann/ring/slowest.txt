@@ -1,0 +1,56 @@
+one-hot, 800 rows, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 605, 655, 692, 728, 922 µs	Insert: median 343 µs, 99% 555 µs, 750 lost
+one-hot, 800 rows, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 630, 659, 663, 738, 1047 µs	Insert: median 373 µs, 99% 522 µs, 0 lost
+one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 1410, 1570, 1777, 1892, 2831 µs	Insert: median 898 µs, 99% 1592 µs, 750 lost
+one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 1631, 1724, 1736, 1902, 1934 µs	Insert: median 1084 µs, 99% 1555 µs, 0 lost
+one-hot, 3,000 rows, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 2696, 2937, 3300, 3304, 5408 µs	Insert: median 1840 µs, 99% 2600 µs, 2943 lost
+one-hot, 3,000 rows, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 4448, 5001, 5403, 5952, 9887 µs	Insert: median 2627 µs, 99% 3969 µs, 0 lost
+one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 5905, 6208, 6504, 7127, 7622 µs	Insert: median 3657 µs, 99% 5174 µs, 2943 lost
+one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 6063, 6671, 6873, 6918, 9424 µs	Insert: median 5186 µs, 99% 5895 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 656, 1037, 1252, 1687, 2243 µs	Insert: median 185 µs, 99% 408 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 559, 582, 635, 830, 1520 µs	Insert: median 179 µs, 99% 322 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 809, 1039, 1077, 1605, 2499 µs	Insert: median 381 µs, 99% 726 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 814, 944, 1130, 1664, 7782 µs	Insert: median 382 µs, 99% 584 µs, 0 lost
+two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 1026, 1437, 1485, 2293, 2578 µs	Insert: median 327 µs, 99% 613 µs, 7953 lost
+two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 1092, 1502, 1504, 2739, 3752 µs	Insert: median 382 µs, 99% 720 µs, 0 lost
+two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 1175, 1245, 1676, 1711, 2066 µs	Insert: median 575 µs, 99% 951 µs, 11250 lost
+two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 1419, 1887, 1987, 3365, 4677 µs	Insert: median 645 µs, 99% 955 µs, 0 lost
+20,000 around one, by inner product, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 48, 54, 59, 228, 2743 µs	Insert: median 6 µs, 99% 16 µs, 19930 lost
+20,000 around one, by inner product, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 74, 134, 154, 264, 294 µs	Insert: median 12 µs, 99% 27 µs, 0 lost
+20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 66, 92, 102, 176, 310 µs	Insert: median 11 µs, 99% 34 µs, 19931 lost
+20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 62, 67, 111, 157, 191 µs	Insert: median 13 µs, 99% 30 µs, 0 lost
+300 of each, moved by 0.001, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 485, 568, 616, 735, 1173 µs	Insert: median 69 µs, 99% 186 µs, 9168 lost
+300 of each, moved by 0.001, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 594, 630, 930, 2158, 2603 µs	Insert: median 89 µs, 99% 221 µs, 0 lost
+300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 442, 591, 604, 1878, 2871 µs	Insert: median 77 µs, 99% 213 µs, 14648 lost
+300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 541, 576, 643, 779, 9852 µs	Insert: median 101 µs, 99% 238 µs, 0 lost
+random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills	base	the longest of 5 runs 449, 593, 718, 1571, 33544 µs	Insert: median 154 µs, 99% 374 µs, 17 lost
+random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills	ring	the longest of 5 runs 552, 590, 900, 1262, 1446 µs	Insert: median 261 µs, 99% 533 µs, 0 lost
+random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds	base	the longest of 5 runs 643, 663, 738, 2579, 8598 µs	Insert: median 231 µs, 99% 495 µs, 99 lost
+random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds	ring	the longest of 5 runs 756, 918, 1188, 2093, 2154 µs	Insert: median 267 µs, 99% 642 µs, 0 lost
+one-hot, 800 rows, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 3678, 4370, 4513, 4844, 5465 µs	Insert: median 3367 µs, 99% 3811 µs, 706 lost
+one-hot, 800 rows, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 3248, 3306, 3793, 5302, 6549 µs	Insert: median 3306 µs, 99% 3470 µs, 0 lost
+one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 9298, 10470, 10944, 11782, 12122 µs	Insert: median 6771 µs, 99% 10637 µs, 706 lost
+one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 7460, 10733, 11618, 12462, 13550 µs	Insert: median 7021 µs, 99% 11006 µs, 0 lost
+one-hot, 3,000 rows, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 18889, 18919, 20867, 24314, 25765 µs	Insert: median 12998 µs, 99% 18789 µs, 2904 lost
+one-hot, 3,000 rows, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 22756, 27374, 28125, 33067, 49062 µs	Insert: median 13825 µs, 99% 19787 µs, 0 lost
+one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 40983, 41834, 47987, 51533, 56077 µs	Insert: median 28820 µs, 99% 44484 µs, 2904 lost
+one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 40338, 45553, 50476, 52680, 64226 µs	Insert: median 27190 µs, 99% 45389 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 928, 1284, 1408, 2759, 2794 µs	Insert: median 442 µs, 99% 754 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 1338, 1831, 2394, 2975, 3501 µs	Insert: median 397 µs, 99% 795 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 1636, 1678, 2431, 2569, 2887 µs	Insert: median 802 µs, 99% 1255 µs, 0 lost
+0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 1514, 2265, 2775, 6727, 7007 µs	Insert: median 864 µs, 99% 1416 µs, 0 lost
+two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 2808, 3533, 3696, 4084, 5396 µs	Insert: median 1340 µs, 99% 2271 µs, 2552 lost
+two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 3478, 4046, 4723, 5356, 7092 µs	Insert: median 1484 µs, 99% 3140 µs, 0 lost
+two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 5966, 6126, 6343, 8202, 10831 µs	Insert: median 2601 µs, 99% 4520 µs, 6012 lost
+two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 5612, 6863, 7265, 9593, 13464 µs	Insert: median 3043 µs, 99% 5654 µs, 0 lost
+20,000 around one, by inner product, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 74, 226, 272, 350, 509 µs	Insert: median 23 µs, 99% 48 µs, 19847 lost
+20,000 around one, by inner product, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 61, 106, 168, 170, 260 µs	Insert: median 23 µs, 99% 63 µs, 0 lost
+20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 152, 337, 401, 861, 2782 µs	Insert: median 25 µs, 99% 70 µs, 19880 lost
+20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 151, 219, 220, 225, 2090 µs	Insert: median 35 µs, 99% 94 µs, 0 lost
+300 of each, moved by 0.001, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 729, 861, 1238, 1416, 1695 µs	Insert: median 228 µs, 99% 466 µs, 4750 lost
+300 of each, moved by 0.001, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 761, 1180, 1570, 2321, 3354 µs	Insert: median 244 µs, 99% 485 µs, 0 lost
+300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 647, 867, 1310, 1978, 2075 µs	Insert: median 237 µs, 99% 527 µs, 11025 lost
+300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 714, 914, 1409, 3922, 4087 µs	Insert: median 266 µs, 99% 565 µs, 0 lost
+random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills	base	the longest of 5 runs 778, 957, 1039, 1045, 3369 µs	Insert: median 342 µs, 99% 605 µs, 1 lost
+random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills	ring	the longest of 5 runs 1262, 1313, 1796, 1825, 3008 µs	Insert: median 374 µs, 99% 1044 µs, 0 lost
+random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds	base	the longest of 5 runs 1060, 1098, 2149, 2623, 3598 µs	Insert: median 551 µs, 99% 991 µs, 13 lost
+random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds	ring	the longest of 5 runs 1206, 1330, 2090, 2485, 2733 µs	Insert: median 656 µs, 99% 1242 µs, 0 lost
