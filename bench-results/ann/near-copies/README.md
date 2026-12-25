@@ -13,7 +13,7 @@ What groups of nearly equal rows do to an index, and which change keeps their ro
 
 An empty place was not judged, since the change fails on another point. [tables.md](tables.md) has all counts; `tables.py` makes it from the files here.
 
-The times are medians of 55 builds in turns on sift, glove and yandex, of 15 on the other sets (`time.txt`), and of 45 repairs (`time-repair.txt`). `time-first.txt` and `time-4-first.txt` are of `detour-near` before its final form (D053).
+The times are medians of 55 builds in turns on sift, glove and yandex, of 15 on the other sets (`time.txt`), and of 45 repairs of 50,000 rows and 5 of the million of sift (`time-repair.txt`). `time.txt` also has 10,000 rows around one by inner product, which take 22 times as long: 711660e loses 9,967 of them, and a search in what is left is short. `time-first.txt` and `time-4-first.txt` are of `detour-near` before its final form (D053).
 
 ## Why rows are lost
 
