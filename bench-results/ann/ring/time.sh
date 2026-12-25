@@ -9,8 +9,7 @@
 #                 of 10. Builds on 4 goroutines and searches of 100,000 rows, 15
 #                 rounds each, and repairs of 50,000, 25 of each version, and of the
 #                 million of sift, 5
-#   slowest.txt   every Insert into a Mutable, five runs of each version, the two at
-#                 once on two CPUs each
+#   slowest.txt   every Insert into a Mutable, five runs of each version in turns
 #   onehot.txt    the same on the rows of TestFullLists of D054
 #   open.txt      View and ReadMutable of 1,000,000 rows of sift and of 499,000 in
 #                 groups, in files that 711660e wrote
@@ -60,16 +59,7 @@ searches() {
 	done
 }
 once time-search.tsv searches
-for c in "16 200" "32 500"; do
-	read -r m efc <<< "$c"
-	for run in 1 2 3 4 5; do
-		once "slowest-base-$m-$run.txt" taskset -c 0,1 $near-base.bin -name base -m "$m" -efc "$efc" slowest 2> /dev/null &
-		once "slowest-ring-$m-$run.txt" taskset -c 2,3 $near-ring.bin -name ring -m "$m" -efc "$efc" slowest 2> /dev/null
-		wait
-	done
-done
-onehot() { turns 5 onehot; }
-once onehot.txt onehot
+./pauses.sh 5
 opens() {
 	$near-base.bin -workers 4 -dir "$sets/sift" -metric l2 -file "$dir/sift" saved 2> /dev/null >&2
 	turns 2 -dir "$sets/sift" -metric l2 -file "$dir/sift" opens

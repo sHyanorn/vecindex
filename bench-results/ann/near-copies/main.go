@@ -728,7 +728,7 @@ func oneHot() {
 				most, at = n, round+1
 			}
 		}
-		s.print("%d lost at the most, after round %d\tthe longest Insert %.1f ms", most, at, slices.Max(took).Seconds()*1000)
+		s.print("%d lost at the most, after round %d\tthe longest Insert %.2f ms", most, at, slices.Max(took).Seconds()*1000)
 		s.note("", took)
 	}
 }

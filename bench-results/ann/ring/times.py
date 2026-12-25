@@ -41,7 +41,7 @@ def main():
             r, n = sorted(x["ring"] / x["base"] for x in p), len(p)
             unit = "µs a query" if what.startswith("searches") else "s"
             print(what, f"711660e {statistics.median(x['base'] for x in p):.2f} {unit}", f"the ring's time over it: median {statistics.median(r):.3f}, middle half {r[n // 4]:.3f} to {r[n - 1 - n // 4]:.3f}, all {r[0]:.3f} to {r[-1]:.3f}, {n} rounds", sep="\t", file=out)
-    for name, pattern, runs in ("slowest.txt", r"the longest (\d+) µs", sorted(glob.glob("parts/slowest-*.txt"))), ("onehot.txt", r"the longest Insert ([\d.]+) ms", glob.glob("parts/onehot.txt")):
+    for name, pattern, runs in ("slowest.txt", r"the longest (\d+) µs", sorted(glob.glob("parts/slowest-*-[1-5].txt"))), ("onehot.txt", r"the longest Insert ([\d.]+) ms", sorted(glob.glob("parts/onehot-*-[1-5].txt"))):
         with open(name, "w", encoding="utf-8") as out:
             for what, versions in longest(pattern, runs).items():
                 for v, r in versions.items():
