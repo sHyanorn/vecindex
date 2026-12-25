@@ -2,7 +2,7 @@
 
 The figures of v0.11.0 are under [S4](#s4-v0110-on-two-rented-servers), on two rented servers beside hnswlib and v0.4.0, with L2. What comes before it is older.
 
-Since v0.12.0 no row is lost to pruning (D054). That changes two of S4's eight graphs, those of glove and nytimes at M 16, by the 2 and 4 rows that they lacked. Their recall is the same within 0.00002 at each `ef` ([points.txt](../bench-results/ann/near-copies/points.txt)), and their speed was not timed again.
+After v0.12.0 no row is lost to pruning (D054). That changes two of S4's eight graphs, those of glove and nytimes at M 16, by the 2 and 4 rows that they lacked. Their recall is the same within 0.00002 at each `ef` ([points.txt](../bench-results/ann/near-copies/points.txt)), and their speed was not timed again.
 
 Recall@10 against queries per second for vecindex's HNSW graph on two ann-benchmarks datasets and one VIBE dataset, on one thread of one laptop, beside hnswlib, faiss's HNSW and coder/hnsw timed in the same slot. This protocol was committed before the first timed pass; a change to it after that pass is recorded in docs/DECISIONS.md with its reason. `annbench report` generates, from the records in `bench-results/ann/`, the per-dataset tables and the "QPS at recall" tables under "Slot A" and "Slot B" of Results and, under S3's "Report over both slots", those tables, "Builds" and one table per change, and so under S4's "Every point"; CI requires this file to hold them as it writes them. The other tables (slots, valid passes, points by number of valid passes, batch passes) are typed from the records and the reports' text. The tool is the nested module `bench/` (D012).
 
