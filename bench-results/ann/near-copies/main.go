@@ -41,7 +41,7 @@ var (
 	seed    = flag.Uint64("seed", 1, "seed of the build")
 	workers = flag.Int("workers", 1, "goroutines of the build")
 	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
-	at      = flag.String("file", "", "pending and repairs: the file of the Mutable; saved, viewed and queries: the files without their endings")
+	at      = flag.String("file", "", "pending and repairs: the file of the Mutable; saved and viewed: the files without their endings")
 	only    = flag.String("only", "", "groups and uneven: only the set of this name")
 	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
 	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
@@ -977,7 +977,8 @@ func drawn() *set {
 }
 
 // saved writes an Index and a Mutable of large to the files -file.index and
-// -file.mutable, or for costs to -keep.
+// -file.mutable, and the rows and then the queries to -file.rows for pair, or for
+// costs to -keep.
 func saved() {
 	s := large()
 	x := s.build()
@@ -992,6 +993,13 @@ func saved() {
 	check(f.Close())
 	f = must(os.Create(*at + ".mutable"))
 	must(y.WriteTo(f))
+	check(f.Close())
+	if *dir != "" {
+		s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	}
+	f = must(os.Create(*at + ".rows"))
+	check(binary.Write(f, binary.LittleEndian, s.rows))
+	check(binary.Write(f, binary.LittleEndian, s.queries))
 	check(f.Close())
 }
 
@@ -1031,37 +1039,6 @@ func selves() {
 	for _, f := range strings.Split(*efs, ",") {
 		miss, _, of := s.missed(x, must(strconv.Atoi(f)), 1)
 		s.print("ef %s\t%d of %d rows not found by a search for themselves", f, miss, of)
-	}
-}
-
-// queries prints for each ef what each query of large takes over the Index of saved,
-// one after the other, in ns, after a pass that is not timed.
-func queries() {
-	s := large()
-	if *dir != "" {
-		s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
-	}
-	x := must(hnsw.View(must(os.ReadFile(*at+".index")), s.rows, s.dim))
-	for _, f := range strings.Split(*efs, ",") {
-		ef := must(strconv.Atoi(f))
-		took := make([]time.Duration, s.nq())
-		for range 2 {
-			for i := range took {
-				t := time.Now()
-				x.Search(s.q(i), k, ef, nil)
-				took[i] = time.Since(t)
-			}
-		}
-		scored := 0
-		for i := range took {
-			scored += x.Scored(s.q(i), k, ef)
-		}
-		log.Printf("%s, ef %d, %s: %.1f rows scored in the mean", s.name, ef, *name, float64(scored)/float64(len(took)))
-		fmt.Printf("%s, ef %d\t%s", s.name, ef, *name)
-		for _, t := range took {
-			fmt.Printf("\t%d", t)
-		}
-		fmt.Println()
 	}
 }
 
@@ -1133,7 +1110,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs, "queries": queries}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}

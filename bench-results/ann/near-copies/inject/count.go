@@ -31,15 +31,3 @@ func (m *Mutable) Count(q []float32, k, ef int) ([]vec.Hit, int) {
 func (x *Index) Copy() (*Mutable, error) {
 	return NewMutableFrom(x, x.n, Config{M: x.m, EfConstruction: x.efc, Metric: x.metric})
 }
-
-// Scored returns how many rows a Search on layer 0 without a filter scores.
-func (x *Index) Scored(q []float32, k, ef int) (n int) {
-	s := x.newSearcher()
-	x.search(s, x.unit(s, q), k, ef, nil)
-	for _, e := range s.visited {
-		if e == s.epoch {
-			n++
-		}
-	}
-	return n
-}

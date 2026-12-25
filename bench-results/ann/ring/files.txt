@@ -3,7 +3,7 @@
 100 of each, moved by 0.001	base	wrote an Index	hits f81984c78cce
 100 of each, moved by 0.001	base	wrote a Mutable	1271 lost, hits 574e335c52e2
 100 of each, moved by 0.001	ring	wrote an Index	hits 55c2ec0ca7f5
-100 of each, moved by 0.001	ring	wrote a Mutable	0 lost, hits 4f652a1bddd0
+100 of each, moved by 0.001	ring	wrote a Mutable	0 lost, hits a3b4f789915e
 the index of v0.11.1 and of the ring are the same bytes
 the mutable of v0.11.1 and of the ring are the same bytes
 the index of base and of the ring are the same bytes

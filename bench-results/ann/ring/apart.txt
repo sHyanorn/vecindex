@@ -5,4 +5,4 @@ one-hot, 3,000 rows	detour-mended	10 rounds, ef 100	1544 of 3000 rows not found 
 one-hot, 3,000 rows	detour-split	0 rounds, ef 100	1633 of 3000 rows not found by a search for themselves, 0 lost
 one-hot, 3,000 rows	detour-split	10 rounds, ef 100	1544 of 3000 rows not found by a search for themselves, 0 lost
 one-hot, 3,000 rows	ring	0 rounds, ef 100	175 of 3000 rows not found by a search for themselves, 0 lost
-one-hot, 3,000 rows	ring	10 rounds, ef 100	79 of 3000 rows not found by a search for themselves, 0 lost
+one-hot, 3,000 rows	ring	10 rounds, ef 100	105 of 3000 rows not found by a search for themselves, 0 lost

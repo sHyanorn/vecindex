@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../near-copies"
 for n in 1 2 3; do ./prepare.sh placing-$n 711660e ../ring/placing-$n.diff; done
 ./prepare.sh second 2111796
 ./prepare.sh placing-4 b1694db ../ring/placing-4.diff
-./prepare.sh placing-5 7214873 ../ring/placing-5.diff
+./prepare.sh placing-5 bb69d7e ../ring/placing-5.diff
 one() { # one WAY BINARY "VARIABLES" ARGUMENT...
 	env $3 "./near-$2.bin" -name "$1" "${@:4}" 2> /dev/null
 }
