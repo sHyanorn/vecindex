@@ -41,11 +41,11 @@ func (x *Index) links(s *searcher, i int32) []int32 {
 // onRing reports whether node i is on the ring.
 func (x *Index) onRing(i int32) bool { return x.next[i] != i || i == x.entry }
 
-// worth reports whether searches that come past node e should look at node i. By
-// InnerProduct they should if i is nearer to e than the origin is: a row much
-// shorter than e, or in another direction, is not among their best.
-func (x *Index) worth(e, i int32) bool {
-	return x.metric != InnerProduct || 2*x.between(e, i) <= x.between(e, e)
+// wanted reports whether searches that come past the node before i should look at i.
+// By InnerProduct they should unless i links to a row that scores higher for i than
+// i does itself: such a row, short or among longer ones, is the best of few searches.
+func (x *Index) wanted(s *searcher, i int32) bool {
+	return x.metric != InnerProduct || !slices.ContainsFunc(x.links(s, i), func(r int32) bool { return x.between(i, r) < x.between(i, i) })
 }
 
 // place puts node i on the ring where a search for its row, q, from node ep along
@@ -53,6 +53,7 @@ func (x *Index) worth(e, i int32) bool {
 // for one from which a marked step leads the distance to the node after it counts
 // too, since i takes that one's place. By InnerProduct distances on the ring are
 // Euclidean, since a long row is the nearest to most and every search comes past it.
+// The step to i is marked if it is wanted.
 func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 	s.ring = true
 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
@@ -81,7 +82,7 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 			e, least = p, way
 		}
 	}
-	x.enter(i, e, x.worth(e, i))
+	x.enter(i, e, x.wanted(s, i))
 }
 
 // enter puts node i on the ring behind node e.
@@ -95,8 +96,8 @@ func (x *Index) enter(i, e int32, mark bool) {
 
 // thread makes the ring over the nodes that in names, and sets cut. From the ring
 // old it takes the nodes that the lists lead to, and those of the others that have
-// the place that a search chose or that are worth none. Without old walk makes a
-// ring of the first. The nodes left are placed.
+// the place that a search chose or are not wanted. Without old walk makes a ring of
+// the first. The nodes left are placed.
 func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	x.next = make([]int32, x.n)
 	for i := range x.next {
@@ -113,7 +114,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 		if i = max(v, ^v); i == x.entry {
 			break
 		}
-		if in(i) && (low[i] >= 0 || chosen || !x.worth(last, i)) {
+		if in(i) && (low[i] >= 0 || chosen || !x.wanted(s, i)) {
 			x.enter(i, last, low[i] < 0 && chosen)
 			last = i
 		}
@@ -135,7 +136,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	for i := range int32(x.n) {
 		// Some that the lists lead to are missed where the nearest node does not link
 		// to them. Marks at each repair would be in the way of the places chosen later.
-		if j := x.next[i]; old == nil && !whole && j >= 0 && j != i && x.worth(i, j) && !slices.Contains(x.links(s, i), j) {
+		if j := x.next[i]; old == nil && !whole && j >= 0 && j != i && x.wanted(s, j) && !slices.Contains(x.links(s, i), j) {
 			x.next[i] = ^j
 		}
 	}

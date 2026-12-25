@@ -648,9 +648,6 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	s.back = s.back[:0]
 	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
 	for layer := min(level, top); layer >= 0; layer-- {
-		if layer == 0 && x.cut.Load() {
-			x.place(s, i, q, s.eps[0].id)
-		}
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
@@ -668,8 +665,12 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		x.connect(s, i, layer, s.ids)
 		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
-		if layer == 0 && x.next != nil && !x.cut.Load() {
-			x.enter(i, s.w[0].id, false)
+		if layer == 0 && x.next != nil {
+			if x.cut.Load() {
+				x.place(s, i, q, s.w[0].id)
+			} else {
+				x.enter(i, s.w[0].id, false)
+			}
 		}
 	}
 	// The selected nodes link to i only once i's lists on every layer are

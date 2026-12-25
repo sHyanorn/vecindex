@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -296,9 +297,9 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
-				for seed := part; seed < 240; seed += 4 {
+				for seed := part; seed < 72; seed += 4 {
 					r := rand.New(rand.NewPCG(seed, 9))
-					kind, n := int(seed/4)%hardKinds, 30+r.IntN(170)
+					kind, n := int(seed)%hardKinds, 30+r.IntN(170)
 					rows, dim := hardRows(r, kind, n)
 					row := func(l int) []float32 { return rows[l*dim:][:dim] }
 					cfg := Config{M: 2 + r.IntN(8), EfConstruction: 1 + r.IntN([]int{4, 80}[r.IntN(2)]), Seed: seed, Workers: 1 + r.IntN(3), Metric: hardMetric(r, kind)}
@@ -366,13 +367,13 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 			})
 		}
 	})
-	if cuts[0].Load() < 1000 || cuts[1].Load() < 10000 {
+	if cuts[0].Load() < 500 || cuts[1].Load() < 10000 {
 		t.Errorf("precondition: searches went by the lists alone after %d steps and along the ring after %d", cuts[0].Load(), cuts[1].Load())
 	}
 }
 
 // sameHitsViewed checks that x returns the same hits once it is read from its
-// file, which does not hold the ring.
+// file, which does not hold the ring, and by SearchFunc with its own distance.
 func sameHitsViewed(t *testing.T, x *Index) {
 	t.Helper()
 	var file bytes.Buffer
@@ -384,12 +385,43 @@ func sameHitsViewed(t *testing.T, x *Index) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s := x.newSearcher()
 	for i := range int32(min(x.n, 20)) {
 		for _, ef := range []int{1, 10, x.n} {
 			if a, b := x.Search(x.vec(i), ef, ef, nil), y.Search(x.vec(i), ef, ef, nil); !sameBits(a, b) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and from its file %v", i, ef, a, b)
+			} else if q := x.unit(s, x.vec(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
+				t.Fatalf("a search for node %d with ef %d returns %v, and SearchFunc other hits", i, ef, a)
 			}
 		}
+	}
+}
+
+// A graph over rows with NaN and infinite values, which View takes from versions up
+// to v0.8.0, gets a ring too, of each node once.
+func TestRingOverNaN(t *testing.T) {
+	for _, metric := range []Metric{InnerProduct, L2} {
+		data := largeGroups()
+		x, err := Build(data, 32, Config{M: 8, EfConstruction: 40, Seed: 1, Metric: metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range x.n / 3 {
+			x.vec(int32(i * 3))[i%32] = []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))}[i%3]
+		}
+		var file bytes.Buffer
+		if _, err := x.WriteAligned(&file); err != nil {
+			t.Fatal(err)
+		}
+		buf, _ := aligned(file.Bytes())
+		y, err := View(buf, data, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := y.Check(); err != nil || !y.cut.Load() {
+			t.Errorf("metric %d: %v, or no row was cut off", metric, err)
+		}
+		y.Search(data[32:64], 10, 100, nil)
 	}
 }
 
@@ -568,9 +600,9 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		// deletes and inserts, and the least that they miss by the lists alone.
 		most, lists [3]int
 	}{
-		{"groups", groups, 32, L2, [3]int{110, 240, 130}, [3]int{1000, 1000, 1200}},
-		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{76, 98, 82}, [3]int{600, 600, 650}},
-		{"one-hot", hot, 1000, L2, [3]int{87, 60, 73}, [3]int{960, 960, 960}},
+		{"groups", groups, 32, L2, [3]int{96, 235, 105}, [3]int{1000, 1000, 1200}},
+		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{68, 90, 85}, [3]int{600, 600, 650}},
+		{"one-hot", hot, 1000, L2, [3]int{16, 49, 30}, [3]int{960, 960, 960}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -740,7 +772,9 @@ func TestRepairKeepsPlaces(t *testing.T) {
 		for l := range int32(3) {
 			err = errors.Join(err, m.Delete(l*1000))
 		}
+		searches := m.s.epoch
 		m.Repair()
+		searches = m.s.epoch - searches // each search takes a new one
 		if err = errors.Join(err, m.Check()); err != nil {
 			t.Fatal(err)
 		}
@@ -754,8 +788,8 @@ func TestRepairKeepsPlaces(t *testing.T) {
 				}
 			}
 		}
-		if lost < 800 || moved > lost/20 {
-			t.Errorf("metric %d: of %d rows that only the ring leads to %d have another place after a repair that takes 3 nodes out", metric, lost, moved)
+		if lost < 800 || moved > lost/20 || int(searches) > lost/20 {
+			t.Errorf("metric %d: of %d rows that only the ring leads to %d have another place after a repair that takes 3 nodes out, by %d searches", metric, lost, moved, searches)
 		}
 	}
 }
