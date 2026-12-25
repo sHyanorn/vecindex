@@ -493,6 +493,57 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 	}
 }
 
+// A search that began while the lists sufficed finds each row that an insert cuts
+// off meanwhile.
+func TestSearchOverAnInsert(t *testing.T) {
+	over := 0
+	for seed := range uint64(120) {
+		r := rand.New(rand.NewPCG(seed, 12))
+		const n = 60
+		kind := int(seed) % hardKinds
+		rows, dim := hardRows(r, kind, n)
+		grown := func(k int) *Mutable { // to k rows, or if k is 0 to the first without which the lists suffice
+			m, err := NewMutable(dim, n, Config{M: 2 + int(seed%3), EfConstruction: 20, Seed: seed, Metric: hardMetric(rand.New(rand.NewPCG(seed, 1)), kind)})
+			for l := 0; l < n && (k == 0 && !m.x.cut.Load() || l < k); l++ {
+				err = errors.Join(err, m.Insert(int32(l), rows[l*dim:][:dim]))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m
+		}
+		m := grown(0)
+		old := m.Len() - 1
+		if !m.x.cut.Load() || int(m.x.levels[old]) == m.x.top { // the insert of a new top node waits for searches
+			continue
+		}
+		for when := range old {
+			m, calls := grown(old), 0
+			hits := m.Search(rows[:dim], n, n, func(int32) bool {
+				if calls++; calls == when+1 {
+					if err := m.Insert(int32(old), rows[old*dim:][:dim]); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return false
+			})
+			found := 0
+			for _, h := range hits {
+				if int(h.ID) < old {
+					found++
+				}
+			}
+			if over++; found < old {
+				t.Errorf("seed %d, rows of kind %d: a search during which row %d comes, at its result %d, finds %d of the %d rows before", seed, kind, old, when, found, old)
+				break
+			}
+		}
+	}
+	if over < 500 {
+		t.Errorf("precondition: %d searches", over)
+	}
+}
+
 // walk tells which nodes the lists of random graphs lead to and whether all lead
 // back, as allLead does.
 func TestWalk(t *testing.T) {
