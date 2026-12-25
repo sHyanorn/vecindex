@@ -651,9 +651,9 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		// deletes and inserts, and the least that they miss by the lists alone.
 		most, lists [3]int
 	}{
-		{"groups", groups, 32, L2, [3]int{118, 235, 105}, [3]int{1000, 1000, 1200}},
-		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{68, 105, 85}, [3]int{600, 600, 650}},
-		{"one-hot", hot, 1000, L2, [3]int{16, 49, 30}, [3]int{960, 960, 960}},
+		{"groups", groups, 32, L2, [3]int{96, 270, 120}, [3]int{1000, 1000, 1200}},
+		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{76, 118, 103}, [3]int{600, 600, 650}},
+		{"one-hot", hot, 1000, L2, [3]int{16, 59, 30}, [3]int{960, 960, 960}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -1046,8 +1046,9 @@ func TestLoadsSearchLittle(t *testing.T) {
 	}
 }
 
-// Behind a node of another group a row would be missed even by a search with a filter
-// that leaves no other row of its group.
+// A search with a filter that leaves no other row of its group finds each row that only
+// the ring leads to. After a load it would miss those behind a node of another group,
+// and after inserts those that these have cut off, which have no mark.
 func TestLostRowsStayInTheirGroup(t *testing.T) {
 	const plain, groups, size, dim = 4000, 6, 700, 64
 	const n = plain + groups*size
@@ -1071,25 +1072,34 @@ func TestLostRowsStayInTheirGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	low, _ := x.walk(x.newSearcher(), false)
-	var lost []int32
-	miss := 0
+	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
 	for i := range int32(n) {
-		if low[i] >= 0 || group[i] < 0 {
-			continue
-		}
-		lost = append(lost, i)
-		hits := x.Search(x.vec(i), 1, 100, func(j int32) bool { return j != i && group[j] == group[i] })
-		if len(hits) != 1 || hits[0].ID != i {
-			miss++
-		}
+		err = errors.Join(err, m.Insert(i, rows[int(i)*dim:][:dim]))
 	}
-	if len(lost) < n/5 || miss > 0 {
-		t.Errorf("of %d rows that only the ring leads to %d are missed by a search with a filter", len(lost), miss)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// One long chain of a group would hide hundreds of a search without one.
-	if miss := own(x, rows, dim, lost); miss > 60 {
-		t.Errorf("of %d rows %d are missed by a search without a filter", len(lost), miss)
+	for name, ix := range map[string]searchable{"a build": x, "inserts": m} {
+		var lost []int32
+		low, _ := x.walk(x.newSearcher(), false) // the lists are the same
+		miss := 0
+		for i := range int32(n) {
+			if low[i] >= 0 || group[i] < 0 {
+				continue
+			}
+			lost = append(lost, i)
+			hits := ix.Search(x.vec(i), 1, 100, func(j int32) bool { return j != i && group[j] == group[i] })
+			if len(hits) != 1 || hits[0].ID != i {
+				miss++
+			}
+		}
+		if len(lost) < n/5 || miss > 0 {
+			t.Errorf("after %s, of %d rows that only the ring leads to %d are missed by a search with a filter", name, len(lost), miss)
+		}
+		// One long chain of a group would hide hundreds of a search without one.
+		if miss := own(ix, rows, dim, lost); ix == x && miss > 60 {
+			t.Errorf("after %s, of %d rows %d are missed by a search without a filter", name, len(lost), miss)
+		}
 	}
 }
 

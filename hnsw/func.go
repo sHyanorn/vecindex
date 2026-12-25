@@ -2,6 +2,7 @@ package hnsw
 
 import (
 	"math"
+	"sync/atomic"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -68,7 +69,7 @@ func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from
 // searchLayerFunc is searchLayer with dist for x.dist(q, ·).
 func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res = s.cand[:0], s.res[:0]
+	s.cand, s.res, s.at = s.cand[:0], s.res[:0], -1
 	keep := func(it item) {
 		if skip != nil && skip(it.id) {
 			if !x.chained.Load() {
@@ -102,39 +103,33 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 		}
 		s.cand = popNear(s.cand)
 		nb, _ := x.neighbors(s, c.id, layer)
-		last := int32(-1)
-		if s.ring {
-			if last = x.step(c.id, len(s.res) < ef); last >= 0 {
-				s.next = append(append(s.next[:0], nb...), last)
-				nb = s.next
-			}
-		}
-		for steps := 1; ; steps++ {
-			tie := false
+		last, d := int32(-1), float32(0)
+		for first := true; ; first = false {
 			for _, j := range nb {
-				if tie = false; s.visited[j] == s.epoch {
+				if s.visited[j] == s.epoch {
 					continue
 				}
 				s.visited[j] = s.epoch
-				d := dist(j)
-				if len(s.res) < ef || d < bound {
+				if d = dist(j); len(s.res) < ef || d < bound {
 					it := item{d, j}
 					s.cand = pushNear(s.cand, it)
 					keep(it)
 					if len(s.res) > 0 {
 						bound = s.res[0].d
 					}
-				} else {
-					tie = d == bound
 				}
 			}
-			if last < 0 || !tie || steps == ef {
+			if first && s.ring {
+				if v := atomic.LoadInt32(&x.next[c.id]); v < 0 && s.visited[^v] != s.epoch {
+					last, s.steps = ^v, 0
+					nb = append(s.nb[:0], last)
+					continue
+				}
+			}
+			if last = x.onward(s, c.id, last, d, ef, first && skip != nil); last < 0 {
 				break
 			}
-			if last = x.step(last, len(s.res) < ef); last < 0 {
-				break
-			}
-			nb = append(nb[:0], last)
+			nb = append(s.nb[:0], last)
 		}
 	}
 }

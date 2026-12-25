@@ -38,15 +38,40 @@ func (x *Index) follower(i int32) int32 {
 	return max(v, ^v)
 }
 
-// step returns the node after i on the ring if a search takes the step to it, else -1:
-// always if it is marked, and otherwise only if short, while the search has fewer
-// than ef results.
-func (x *Index) step(i int32, short bool) int32 {
-	v := atomic.LoadInt32(&x.next[i])
-	if v >= 0 && !short {
+// onward returns the node on the ring that a search scores next, or -1. That is
+//   - the one after last, by up to ef marked steps, while last, at distance d, ties
+//     with the farthest result and is not that itself: where many rows are at one
+//     distance, one at a time would not find them
+//   - with first, for a search with a filter, the one after node i that it expands
+//     if it has fewer than ef results: rows that inserts have cut off have no marks
+//   - the first that a search has not visited if it has no candidates left and fewer
+//     than ef results, so that it comes to every row
+func (x *Index) onward(s *searcher, i, last int32, d float32, ef int, first bool) int32 {
+	full := len(s.res) == ef
+	switch {
+	case !s.ring:
 		return -1
+	case last >= 0 && full && d == s.res[0].d && last != s.res[0].id && s.steps < ef:
+		s.steps++
+		if v := atomic.LoadInt32(&x.next[last]); v < 0 && s.visited[^v] != s.epoch {
+			return ^v
+		}
+	case last < 0 && first && !full:
+		if j := x.follower(i); s.visited[j] != s.epoch {
+			return j
+		}
 	}
-	return max(v, ^v)
+	for !full && len(s.cand) == 0 {
+		if s.at < 0 {
+			s.at = x.entry
+		} else if s.at = x.follower(s.at); s.at == x.entry {
+			break
+		}
+		if s.visited[s.at] != s.epoch {
+			return s.at
+		}
+	}
+	return -1
 }
 
 // links returns node i's links on layer 0, but for those of a chain.
@@ -264,12 +289,13 @@ func (x *Index) nearestFree(i int32, free, low []int32, limit float32, most int)
 	return at, long, n
 }
 
-// markBeside marks steps to nodes that the lists lead to where they lead to hardly
-// any others: where the nearest neighbor of a node is also that of one with at most
-// one link to it. Searches miss many of these too if the node before does not link
-// to them. Marks at each repair would be in the way of the places chosen later.
+// markBeside marks steps to nodes that the lists lead to where they hardly lead to
+// others: where of the nodes with the same nearest neighbor two or more, and a
+// sixteenth, have at most one link to them. Searches miss many of these too if the
+// node before does not link to them. Marks at each repair would be in the way of the
+// places chosen later.
 func (x *Index) markBeside(s *searcher, low []int32) {
-	in, beside := make([]uint8, x.n), make([]bool, x.n)
+	in, few, all := make([]uint8, x.n), make([]int32, x.n), make([]int32, x.n)
 	for i := range int32(x.n) {
 		if low[i] >= 0 {
 			for _, j := range x.links(s, i) {
@@ -278,8 +304,11 @@ func (x *Index) markBeside(s *searcher, low []int32) {
 		}
 	}
 	for i := range int32(x.n) {
-		if nb := x.links(s, i); in[i] < 2 && len(nb) > 0 {
-			beside[nb[0]] = true
+		if nb := x.links(s, i); len(nb) > 0 {
+			all[nb[0]]++
+			if in[i] < 2 {
+				few[nb[0]]++
+			}
 		}
 	}
 	for i := range int32(x.n) {
@@ -287,7 +316,7 @@ func (x *Index) markBeside(s *searcher, low []int32) {
 		if j < 0 || j == i || !x.wanted(s, j) {
 			continue
 		}
-		if nb := x.links(s, j); len(nb) > 0 && beside[nb[0]] && !slices.Contains(x.links(s, i), j) {
+		if nb := x.links(s, j); len(nb) > 0 && few[nb[0]] > max(1, all[nb[0]]/16) && !slices.Contains(x.links(s, i), j) {
 			x.next[i] = ^j
 		}
 	}
