@@ -47,7 +47,7 @@ def main():
                 for v, r in versions.items():
                     med = sorted(r)[len(r) // 2]
                     rest = re.sub(r", the longest.*?(, \d+ lost)?$", r"\1", med[1].rstrip("\n").split("\t")[-1]) if name == "slowest-second.txt" else med[1].split("\t")[2]
-                    print(what, v, f"the longest of {len(r)} runs {', '.join(f'{x:g}' for x, _ in sorted(r))} {'µs' if name == 'slowest.txt' else 'ms'}", rest, sep="\t", file=out)
+                    print(what, v, f"the longest of {len(r)} runs {', '.join(f'{x:g}' for x, _ in sorted(r))} {'µs' if name == 'slowest-second.txt' else 'ms'}", rest, sep="\t", file=out)
 
 
 def judge(name, table):
