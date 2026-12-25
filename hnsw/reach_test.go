@@ -1046,6 +1046,67 @@ func TestLoadsSearchLittle(t *testing.T) {
 	}
 }
 
+// Behind a node of another group a row would be missed even by a search with a filter
+// that leaves no other row of its group.
+func TestLostRowsStayInTheirGroup(t *testing.T) {
+	const plain, groups, size, dim = 4000, 6, 700, 64
+	const n = plain + groups*size
+	data := hashVectors(n, dim)
+	for i := plain; i < n; i++ {
+		for j := range dim {
+			data[i*dim+j] = data[(i-plain)/size*dim+j] + 1e-3*data[i*dim+j]
+		}
+	}
+	order := rand.New(rand.NewPCG(1, 1)).Perm(n)
+	rows, group := make([]float32, n*dim), make([]int, n)
+	for at, i := range order {
+		copy(rows[at*dim:], data[i*dim:][:dim])
+		if group[at] = -1 - i; i >= plain {
+			group[at] = (i - plain) / size
+		} else if i < groups {
+			group[at] = i
+		}
+	}
+	x, err := Build(rows, dim, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	low, _ := x.walk(x.newSearcher(), false)
+	var lost []int32
+	miss := 0
+	for i := range int32(n) {
+		if low[i] >= 0 || group[i] < 0 {
+			continue
+		}
+		lost = append(lost, i)
+		hits := x.Search(x.vec(i), 1, 100, func(j int32) bool { return j != i && group[j] == group[i] })
+		if len(hits) != 1 || hits[0].ID != i {
+			miss++
+		}
+	}
+	if len(lost) < n/5 || miss > 0 {
+		t.Errorf("of %d rows that only the ring leads to %d are missed by a search with a filter", len(lost), miss)
+	}
+	// One long chain of a group would hide hundreds of a search without one.
+	if miss := own(x, rows, dim, lost); miss > 60 {
+		t.Errorf("of %d rows %d are missed by a search without a filter", len(lost), miss)
+	}
+}
+
+// A long chain of rows that only the ring leads to does not make a place expensive.
+func TestLongChainsCostLittle(t *testing.T) {
+	const n = 1000
+	x := &Index{n: n, dim: 1, data: make([]float32, n), metric: L2}
+	low := make([]int32, n)
+	for i := range int32(n) {
+		x.data[i], low[i] = 1, ^(i - 1)
+	}
+	low[0] = 0
+	if at, long, k := x.nearestFree(0, []int32{n - 1, n - 2, 3}, low, 1, 20); at != 2 || long || k > 14 {
+		t.Errorf("place %d, long: %v, by %d distances", at, long, k)
+	}
+}
+
 // NewMutableFrom takes the ring of an Index as it is, or makes one in any order if
 // the lists suffice, and searches no places.
 func TestNewMutableFromTakesTheRing(t *testing.T) {

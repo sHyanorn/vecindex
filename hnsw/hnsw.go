@@ -495,9 +495,9 @@ func (s *searcher) nextEpoch() {
 // An expanded node's unvisited neighbors get their distances in one call
 // and are then admitted in list order, as one at a time would be. For a node
 // that skip leaves out stands the first of its copies that it does not (D036).
-// With s.ring the next node on the ring follows them, and those after it while
-// they tie with the farthest result, up to ef: where many rows are at one
-// distance, one at a time would not find them.
+// With s.ring the next node on the ring gets its distance last in that call, and
+// those after it follow while they tie with the farthest result, up to ef: where many
+// rows are at one distance, one at a time would not find them.
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
 	s.cand, s.res = s.cand[:0], s.res[:0]

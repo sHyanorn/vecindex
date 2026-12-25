@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-TESTS = "TestEveryNode|TestReachWhile|TestSearchOver|TestWalk|TestRowsOn|TestRing|TestListsAlone|TestRepairKeeps|TestRepairFinds|TestFilesFind|TestNoRowIsLost|TestCheckFindsRing|TestInsertsFind|TestLoadsSearch|TestNewMutableFrom|TestFewLost|TestL2Hashes|TestStronglyConnected|TestReachableIs|TestMutableInsertsEqualBuild|TestFirstVersionHashes"
+TESTS = "TestEveryNode|TestReachWhile|TestSearchOver|TestWalk|TestRowsOn|TestRing|TestListsAlone|TestRepairKeeps|TestRepairFinds|TestFilesFind|TestNoRowIsLost|TestCheckFindsRing|TestInsertsFind|TestLoadsSearch|TestNewMutableFrom|TestFewLost|TestLostRowsStay|TestLongChains|TestL2Hashes|TestStronglyConnected|TestReachableIs|TestMutableInsertsEqualBuild|TestFirstVersionHashes"
 MUTANTS = [  # name, file, text, what takes its place
     ("Search does not go along the ring", "hnsw.go", "		if s.ring {\n			if last = x.step(c.id, len(s.res) < ef); last >= 0 && visited", "		if false {\n			if last = x.step(c.id, len(s.res) < ef); last >= 0 && visited"),
     ("a search does not begin again if an insert cuts a row off meanwhile", "filter.go", "if s.ring || !x.cut.Load() {", "if true {"),
@@ -35,12 +35,14 @@ MUTANTS = [  # name, file, text, what takes its place
     ("it marks them everywhere", "ring.go", "beside[nb[0]] && !slices", "!slices"),
     ("a load searches a place for each row that the lists lose", "ring.go", "each < took {", "false {"),
     ("also for those that are not wanted", "ring.go", "		if x.wanted(s, i) {\n			lost", "		if true {\n			lost"),
-    ("it searches also when it has spent its effort", "ring.go", "if least <= near || left < 0 {", "if least <= near {"),
-    ("any place is near enough", "ring.go", "if least <= near || left < 0 {", "if least <= near || least > near || left < 0 {"),
-    ("nodes come in the order of their numbers", "ring.go", "cmp.Or(cmp.Compare(pos[a.from], pos[b.from]), cmp.Compare(a.to, b.to))", "cmp.Compare(a.to, b.to)"),
-    ("the nodes before in a chain do not count", "ring.go", "x.far(i, p)); low[p] >= 0 {", "x.far(i, p)); true {"),
-    ("a chain can be of any length", "ring.go", "if n == 4 {", "if false {"),
-    ("a place that is taken stays among the free ones", "ring.go", "low[i], free[at] = ^free[at], i", "low[i] = ^free[at]"),
+    ("it searches also when it has spent its effort", "ring.go", "at >= 0 && !long || left < 0 {", "at >= 0 && !long {"),
+    ("any place is near enough", "ring.go", "			limit := near\n			if first > 0 {", "			limit := float32(math.Inf(1))\n			if false {"),
+    ("so is one that is only near for the last search", "ring.go", "limit = min(near, 4*near*x.far(i, e)/first)", "_ = first"),
+    ("nodes come in the order of their numbers", "ring.go", "cmp.Or(cmp.Compare(pos[a], pos[b]), cmp.Compare(a, b))", "cmp.Compare(a, b)"),
+    ("the nodes before in a chain do not count", "ring.go", "low[p] >= 0 || chain == 5 {", "low[p] >= 0 || chain == 1 {"),
+    ("a chain can be of any length", "ring.go", "low[p] >= 0 || chain == 5 {", "low[p] >= 0 || chain == 1e9 {"),
+    ("a long chain is taken before a search", "ring.go", "at >= 0 && !long || left < 0 {", "at >= 0 && (long || at >= 0) || left < 0 {"),
+    ("a place that is taken stays among the free ones", "ring.go", "e, free[at] = free[at], i", "e = free[at]"),
     ("NewMutableFrom does not take the ring", "mutable.go", "		copy(y.next, x.next)\n		return m, nil\n", "		y.thread(m.s, nil, m.inGraph)\n		return m, nil\n"),
     ("nor cut", "mutable.go", "	if y.cut.Store(x.cut.Load()); x.next != nil {", "	if x.next != nil {"),
     ("without a ring it makes none", "mutable.go", "			y.enter(i, last, false)\n", "			_ = last\n"),
@@ -50,7 +52,7 @@ MUTANTS = [  # name, file, text, what takes its place
     ("nor those of rows that are not wanted", "ring.go", "|| chosen || !x.wanted(s, i)", "|| chosen"),
     ("it keeps the marks of rows that the lists lead to again", "ring.go", "chosen && low[i] < 0", "chosen"),
     ("it keeps all places", "ring.go", "low[i] >= 0 || chosen || !x.wanted(s, i)", "true"),
-    ("a search for a place starts at the entry point", "ring.go", "			e = nb[k]\n		}\n		if x.wanted", "			_ = k\n		}\n		if x.wanted"),
+    ("a search for a place starts at the entry point", "ring.go", "x.place(s, i, x.unit(s, x.vec(i)), e)", "x.place(s, i, x.unit(s, x.vec(i)), x.entry)"),
     ("an insert starts at the nearest node", "hnsw.go", "x.place(s, i, q, ep)", "_ = ep\n				x.place(s, i, q, s.w[0].id)"),
     ("walk puts nodes behind the one it came from", "ring.go", "					e = nb[k]\n", "					_ = k\n"),
     ("walk does not look for ways back", "ring.go", "back = back && (first < low[i] || i == x.entry)", "_ = first"),

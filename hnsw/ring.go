@@ -149,7 +149,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 			last = i
 		}
 	}
-	var lost []link
+	var lost []int32
 	for i := range int32(x.n) {
 		if low[i] >= 0 || !in(i) || x.mark(i) == isCopy {
 			continue
@@ -158,14 +158,10 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 		if x.onRing(i) {
 			continue
 		}
-		e, nb := x.entry, x.links(s, i)
-		if k := slices.IndexFunc(nb, x.onRing); k >= 0 {
-			e = nb[k]
-		}
 		if x.wanted(s, i) {
-			lost = append(lost, link{e, i})
+			lost = append(lost, i)
 		} else {
-			x.enter(i, e, false)
+			x.enter(i, x.beside(s, i), false)
 		}
 	}
 	if len(lost) > 0 {
@@ -177,14 +173,24 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	x.cut.Store(!whole)
 }
 
-// placeAll puts the nodes that lost names on the ring, each with the first of its own
-// neighbors that is there already. Where many are lost a search for each would take
-// most of a load. So where effort is too little for that, a node takes one of the
-// places that the last search came past and that are free: the nearest, where behind
-// others that only the ring leads to the farthest of them counts, since a search has
-// to come past all. If none is as near as the 32nd that the search found, a node gets
-// a search of its own while there is effort left.
-func (x *Index) placeAll(s *searcher, lost []link, low []int32) {
+// beside returns the first of node i's neighbors on the ring, mostly the nearest, or
+// the entry point if there is none.
+func (x *Index) beside(s *searcher, i int32) int32 {
+	nb := x.links(s, i)
+	if k := slices.IndexFunc(nb, x.onRing); k >= 0 {
+		return nb[k]
+	}
+	return x.entry
+}
+
+// placeAll puts the nodes that lost names on the ring. Where many are lost a search
+// for each would take most of a load. So where effort is too little for that, a node
+// takes one of the places that the last search came past and that are free, if it is
+// near enough: as near as the 32nd that the search found, and up to four times as far
+// if both are measured by the distance of the node to its own neighbor, or it could
+// end up beside a group of near copies. If there is none it gets a search of its own
+// while there is effort left, and goes behind its neighbor then.
+func (x *Index) placeAll(s *searcher, lost, low []int32) {
 	pos, last, on := make([]int32, x.n), x.entry, int32(1)
 	for i := x.follower(last); i != x.entry; i, on = x.follower(i), on+1 {
 		if pos[i] = on; low[i] < 0 {
@@ -192,49 +198,70 @@ func (x *Index) placeAll(s *searcher, lost []link, low []int32) {
 		}
 		last = i
 	}
+	for _, i := range lost {
+		pos[i] = pos[x.beside(s, i)]
+	}
 	// Nodes with near neighbors come one after the other.
-	slices.SortFunc(lost, func(a, b link) int {
-		return cmp.Or(cmp.Compare(pos[a.from], pos[b.from]), cmp.Compare(a.to, b.to))
-	})
+	slices.SortFunc(lost, func(a, b int32) int { return cmp.Or(cmp.Compare(pos[a], pos[b]), cmp.Compare(a, b)) })
 	each := effort * (1 + float64(on)/float64(len(lost))) // for each of them
 	row := float64(x.dim + 24)                            // for a distance
-	left, took, near := 0., 0., float32(0)
+	left, took, first, near := 0., 0., float32(0), float32(0)
 	var free []int32
 	s.scored = []int32{}
-	for _, l := range lost {
-		i := l.to
+	for _, i := range lost {
+		e := x.beside(s, i)
 		if left += each; each < took {
-			at, least, stop := int(i)%len(free), float32(math.Inf(1)), left-each/2
-			for h, k := 0, at; h == 0 || h < len(free) && left > stop; h, k = h+1, (k+1)%len(free) {
-				way := float32(0)
-				for p, n := free[k], 0; way < least; p, n = ^low[p], n+1 {
-					left -= row
-					if way = max(way, x.far(i, p)); low[p] >= 0 {
-						break
-					}
-					if n == 4 { // too long a chain
-						way = float32(math.Inf(1))
-					}
-				}
-				if way < least {
-					at, least = k, way
-				}
+			limit := near
+			if first > 0 {
+				limit = min(near, 4*near*x.far(i, e)/first)
 			}
-			if least <= near || left < 0 {
-				x.enter(i, free[at], true)
-				low[i], free[at] = ^free[at], i
+			at, long, n := x.nearestFree(i, free, low, limit, int(each/2/row))
+			if left -= float64(n+1) * row; at >= 0 && !long || left < 0 {
+				if at >= 0 {
+					e, free[at] = free[at], i
+				}
+				x.enter(i, e, true)
+				low[i] = ^e
 				continue
 			}
 		}
 		s.scored = s.scored[:0]
-		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), l.from)
-		took = searchEffort + float64(len(s.scored))*row
+		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), e)
+		took = searchEffort + float64(len(s.scored)+placeEf)*row
 		left -= took
 		s.w = sortedNear(s.w, s.res)
-		near = x.far(i, s.w[min(32, len(s.w))-1].id)
+		first, near = x.far(i, e), x.far(i, s.w[min(32, len(s.w))-1].id)
 		free = append(slices.DeleteFunc(append(free[:0], s.scored...), func(p int32) bool { return !x.onRing(p) || x.next[p] < 0 }), i)
 	}
 	s.scored = nil
+}
+
+// nearestFree returns which of the places behind the nodes in free is the nearest to
+// node i and at most limit away, or -1, by n distances, up to most or a few more.
+// Behind nodes that only the ring leads to the farthest of the last five counts,
+// since a search has to come past them. If there are more of them the place is long,
+// and taken only if there is no other: one node that a search misses hides all after.
+func (x *Index) nearestFree(i int32, free, low []int32, limit float32, most int) (at int, long bool, n int) {
+	at = -1
+	for h := 0; h < len(free) && n <= most; h++ {
+		k, way := (int(i)+h)%len(free), float32(0)
+		p := free[k]
+		for chain := 1; ; chain++ {
+			n++
+			if way = max(way, x.far(i, p)); !(way <= limit) || low[p] >= 0 || chain == 5 {
+				break
+			}
+			p = ^low[p]
+		}
+		switch {
+		case !(way <= limit):
+		case low[p] >= 0:
+			at, long, limit = k, false, way
+		case at < 0:
+			at, long = k, true
+		}
+	}
+	return at, long, n
 }
 
 // markBeside marks steps to nodes that the lists lead to where they lead to hardly

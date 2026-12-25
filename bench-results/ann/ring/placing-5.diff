@@ -1,0 +1,11 @@
+--- a/hnsw/ring.go
++++ b/hnsw/ring.go
+@@ -226,7 +226,7 @@
+ 			}
+ 		}
+ 		s.scored = s.scored[:0]
+-		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), e)
++		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), x.entry)
+ 		took = searchEffort + float64(len(s.scored)+placeEf)*row
+ 		left -= took
+ 		s.w = sortedNear(s.w, s.res)
