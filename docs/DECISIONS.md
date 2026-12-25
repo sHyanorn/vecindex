@@ -623,3 +623,27 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - A search beside an insert can miss a row whose link moves from a list that it reads later to one that it has read. The next one finds it
   - In an index that v0.12.0 or earlier built, a row equal to a lost one is a copy of it and is not found either, until `Repair`
   - An insert takes longest where every list is full. On 3,000 one-hot rows of 3,000 values the longest took 53 ms at M 16 and `EfConstruction` 200, against 14 ms with 711660e, which loses 2,943 of them, and the median 12 ms against 4.7. At M 32 and 500 the longest took 145 ms against 74. On the five sets of `slowest.txt` that are not one-hot it was at most 14 ms at M 16 and 29 ms at M 32
+
+## D055 The rule that chooses how all rows stay in reach
+- Date: 2026-12-25
+- Question: D054 loses no row, but by `InnerProduct` recall falls where rows differ in length: lists give up links to rows that many queries want for links to short ones. The sets of D053 have no such rows. This entry fixes how the change that takes its place is chosen, before any two candidates are compared. The outcome is D056
+- Candidates, each against 711660e:
+  1. `ring`: the graph stays as 711660e makes it, and beside it each node on layer 0 has a next one, 4 bytes a row, all on one ring. Where the lists alone may not lead from each node to every other, a search that expands a node also looks at the next one
+  2. `detour-mended`: a027ef5, where `hold` no longer writes a link twice
+  3. `detour-split`: the same for `L2` and `Cosine`, and 711660e's pruning for `InnerProduct`
+  4. 711660e as it is
+- A candidate passes if all of this holds:
+  1. Points 1, 2, 3 and 6 of D053 as they stand, on its sets
+  2. By `InnerProduct` recall@10 at `ef` 10 to 320 is nowhere more than 0.005 below 711660e's at the same number of distances, in the mean over ten seeds, after a build and after 3 and 10 rounds that each delete a tenth and insert it again. The sets have 30,000 rows and 1,000 queries: rows of 16, 32 and 64 values that differ in length, exp(N(0, 1)/2) times draws of N(0, 1), and rows of 64 values around one row, moved by 0.15 or 0.3 of its size. With 0.3 the line is 0.01
+  3. Of the rows that 711660e misses and a027ef5 finds by a search for themselves at `ef` 100, it finds nine tenths, or misses no more than 2 in 1,000 of all rows beyond a027ef5 if that is more. This holds on groups of 100, 300 and 1,000 after a build, on groups of 300 after ten rounds, on the titles, and on 3,000 one-hot rows after a build and after ten rounds. With a filter that takes one row of each group, at most 2 more of 1,000 searches than with a027ef5 miss after the ten rounds and after builds on 4 goroutines
+  4. A build on one goroutine takes at most 1.05 times as long on sift, glove and yandex, and 1.25 times on the titles and the groups, as in D053. The longest single `Insert` on the inputs of `slowest.txt` and `onehot.txt` takes at most twice as long, by the median of five runs in turns
+  5. At most 4 bytes more a row. The file formats stay, and 711660e opens the new files. An index and a store of v0.11.1 that lost rows find them all once they are opened. How much longer it takes to open 1,000,000 rows is told
+- Of those that pass, the one with the fewest lines in hnsw/ without tests
+- The lines of 2 come from 711660e alone ([ring](../bench-results/ann/ring), `noise.txt`): with another draw of the levels over the same rows, queries and deletes its recall moves by up to 0.0055 for a seed and 0.0026 in the mean over ten, but on the rows moved by 0.3 by up to 0.0103 and 0.0053
+- Rows that `InnerProduct` loses are counted on the sets of 2 and decide nothing, or `detour-split` could not pass: most of them are short and among the best of few queries
+- How a node gets its place on the ring, and how far a search goes along it, is chosen before the tables on other draws of the groups than theirs, by the rows found by a search for themselves
+- Known holes of the ring, before it was measured:
+  - Reached is not found. A node shows one more node when a search expands it, so rows strung behind one hub are found one after the other, and a search with full results ends before. Among rows at one distance none is nearer than the last result, so none is followed
+  - Inserts do not look at the ring, so that the graph stays 711660e's to the byte. So the lists go on losing rows, two thirds of them after ten rounds on some sets of 2, and the ring alone leads to these
+  - Between two walks over the graph an insert has to tell whether the lists still suffice. The short test of D054 raises 32 false alarms in 15,000 inserts of sift, each refuted by a search
+  - A ring made anew from the lists at a load is not the one that inserts have made. So the hits of an index that has lost links can differ before a save and after a load, though both find every row at an `ef` that is large enough. A ring in the file would keep them, but 711660e refuses a file with more in it
