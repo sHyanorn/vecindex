@@ -816,7 +816,8 @@ func before(x *Index) []int32 {
 }
 
 // A repair keeps the places that searches chose for rows that only the ring leads to,
-// but beside the nodes it takes out.
+// but beside the nodes it takes out. It marks no step to others: with these, searches
+// for themselves missed twice as many rows after ten rounds in groups of 300.
 func TestRepairKeepsPlaces(t *testing.T) {
 	data := largeGroups()
 	m, err := NewMutable(32, len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
@@ -835,6 +836,9 @@ func TestRepairKeepsPlaces(t *testing.T) {
 	after, _ := m.x.walk(m.s, false)
 	kept, moved := 0, 0
 	for i, e := range before(m.x) {
+		if after[i] >= 0 && m.x.next[e] < 0 {
+			t.Fatalf("the repair marks the step to row %d, which the lists lead to", i)
+		}
 		if low[i] >= 0 || after[i] >= 0 || !m.inGraph(int32(i)) || next[old[i]] >= 0 { // the last if inserts cut it off
 			continue
 		}

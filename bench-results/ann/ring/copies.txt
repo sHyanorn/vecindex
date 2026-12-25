@@ -1,0 +1,6 @@
+copies-10001-384	base	ef 100	9817 of 10001 rows not found by a search for themselves
+copies-10001-384	base	ef 2000	9817 of 10001 rows not found by a search for themselves
+copies-10001-384	base	ef 10001	9817 of 10001 rows not found by a search for themselves
+copies-10001-384	ring	ef 100	9617 of 10001 rows not found by a search for themselves
+copies-10001-384	ring	ef 2000	7808 of 10001 rows not found by a search for themselves
+copies-10001-384	ring	ef 10001	0 of 10001 rows not found by a search for themselves

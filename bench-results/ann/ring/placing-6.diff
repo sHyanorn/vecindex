@@ -1,0 +1,11 @@
+--- a/hnsw/ring.go
++++ b/hnsw/ring.go
+@@ -171,7 +171,7 @@
+ 	if len(lost) > 0 {
+ 		x.placeAll(s, lost, low)
+ 	}
+-	if old == nil && !whole {
++	if !whole {
+ 		x.markBeside(s, low)
+ 	}
+ 	x.cut.Store(!whole)
