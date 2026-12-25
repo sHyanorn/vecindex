@@ -474,6 +474,8 @@ type searcher struct {
 	whole   bool      // whether the lists led from each node to every other when the insert began
 	gone    []link    // the links it dropped with no way round found yet
 	scored  []int32   // the rows scored, if not nil
+	steps   int       // the steps along the ring after the one from the node expanded
+	at      int32     // the node on the ring up to which all are visited, or -1
 	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
@@ -495,12 +497,11 @@ func (s *searcher) nextEpoch() {
 // An expanded node's unvisited neighbors get their distances in one call
 // and are then admitted in list order, as one at a time would be. For a node
 // that skip leaves out stands the first of its copies that it does not (D036).
-// With s.ring the next node on the ring gets its distance last in that call, and
-// those after it follow while they tie with the farthest result, up to ef: where many
-// rows are at one distance, one at a time would not find them.
+// With s.ring the next node on the ring follows them if the step to it is marked, or
+// with skip while there are fewer than ef results. See onward for more steps.
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res = s.cand[:0], s.res[:0]
+	s.cand, s.res, s.at = s.cand[:0], s.res[:0], -1
 	keep := func(it item) {
 		if skip != nil && skip(it.id) {
 			if !x.chained.Load() {
@@ -550,9 +551,8 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		}
 		last := int32(-1)
 		if s.ring {
-			if last = x.step(c.id, len(s.res) < ef); last >= 0 && visited[last] == epoch {
-				last = -1
-			} else if last >= 0 {
+			if v := atomic.LoadInt32(&x.next[c.id]); v < 0 && visited[^v] != epoch {
+				last, s.steps = ^v, 0
 				visited[last] = epoch
 				next[n] = last
 				n++
@@ -567,29 +567,28 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 				prefetch(x.next[s.cand[0].id:][:1])
 			}
 		}
-		for steps := 1; ; steps++ {
-			tie := false
-			if s.scored != nil {
-				s.scored = append(s.scored, s.next...)
-			}
+		for first := skip != nil; ; first = false {
 			for k, dot := range x.dots(s, q, s.next) {
-				d := -dot
-				if len(s.res) < ef || d < bound {
+				if d := -dot; len(s.res) < ef || d < bound {
 					it := item{d, s.next[k]}
-					tie = false
 					s.cand = pushNear(s.cand, it)
 					keep(it)
 					if len(s.res) > 0 {
 						bound = s.res[0].d
 					}
-				} else {
-					tie = d == bound
 				}
 			}
-			if last < 0 || !tie || steps == ef {
+			if s.scored != nil {
+				s.scored = append(s.scored, s.next...)
+			}
+			if last < 0 && len(s.cand) > 0 && (!first || len(s.res) == ef) {
 				break
 			}
-			if last = x.step(last, len(s.res) < ef); last < 0 || visited[last] == epoch {
+			d := float32(0)
+			if last >= 0 {
+				d = -s.dots[len(s.next)-1]
+			}
+			if last = x.onward(s, c.id, last, d, ef, first); last < 0 {
 				break
 			}
 			visited[last] = epoch
