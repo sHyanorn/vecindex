@@ -21,6 +21,7 @@ An empty place was not judged, since the candidate fails on another point. Lines
 - `churn-second.txt` and `uneven-first.txt`: where the first two versions of the ring broke the rule (D056).
 - `published.txt`: the two graphs of S4 in [BENCHMARKS.md](../../../docs/BENCHMARKS.md) whose lists do not lead to every row.
 - `placing.txt`: ways to place a row on the ring that were tried, on draws that the tables do not use.
+- `twice.txt`: how often a027ef5 writes a link twice, and `detour-mended` does not.
 - `mutants.txt`: each part of the ring taken out once, and the tests that fail then. None fails for two: the order of the two writes that put a node on the ring, which a search would have to read between, and where an insert starts to look for a place, which shows only at the size of `placing.txt`.
 - `oldstore/` wrote the store of v0.11.1 in `store/testdata`.
 
@@ -37,7 +38,7 @@ cd bench-results/ann/near-copies
 cd ../ring
 ./noise.sh                                          # before D055
 ./run.sh SETS base detour-mended detour-split ring  # SETS as for near-copies/run.sh; two hours
-./files.sh && ./placing.sh && python3 mutants.py > mutants.txt
+./files.sh && ./placing.sh && ./twice.sh && python3 mutants.py > mutants.txt
 ./time.sh SETS DIR                                  # with nothing else running; two hours
 ./published.sh SETS DIR
 python3 tables.py > tables.md

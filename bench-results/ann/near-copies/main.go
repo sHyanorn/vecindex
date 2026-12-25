@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"flag"
@@ -788,6 +789,46 @@ func repairs() {
 	fmt.Printf("repair of %s\t%s\tbuild\t%.3f\n", filepath.Base(*at), *name, took[2])
 }
 
+// twice counts the indexes of 200 one-hot rows that Check refuses after a round of
+// deletes and inserts, and those of them whose file ReadMutable does.
+func twice() {
+	const n = 200
+	s := &set{name: "one-hot, 200 rows", dim: n, metric: hnsw.L2, rows: make([]float32, n*n)}
+	for i := range n {
+		s.row(i)[i] = 1
+	}
+	for _, m := range []int{2, 3, 4} {
+		for _, c := range []int{1, 2, 3, 4, 8, 12, 15, 16, 20} {
+			bad, refused, all := 0, 0, 0
+			for sd := range uint64(60) {
+				for _, part := range []int{10, 3, 1} {
+					x := must(hnsw.NewMutable(n, n, hnsw.Config{M: m, EfConstruction: c, Seed: sd, Metric: s.metric}))
+					for i := range n {
+						check(x.Insert(int32(i), s.row(i)))
+					}
+					some := randv2.New(randv2.NewPCG(sd, 13)).Perm(n)[:n/part]
+					for _, i := range some {
+						check(x.Delete(int32(i)))
+					}
+					for _, i := range some {
+						check(x.Insert(int32(i), s.row(i)))
+					}
+					all++
+					if x.Check() != nil {
+						bad++
+						var file bytes.Buffer
+						must(x.WriteTo(&file))
+						if _, err := hnsw.ReadMutable(&file, 1); err != nil {
+							refused++
+						}
+					}
+				}
+			}
+			s.print("M %d, efConstruction %d\tCheck fails for %d of %d, and ReadMutable refuses %d", m, c, bad, all, refused)
+		}
+	}
+}
+
 // large returns all rows of -dir, or 499,000 in 1,000 groups of 300 and 199,000
 // rows beside them, moved from a few thousand as synthetic's.
 func large() *set {
@@ -967,7 +1008,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "speed": speed, "viewed": viewed, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "speed": speed, "viewed": viewed, "timed": timed, "twice": twice}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
