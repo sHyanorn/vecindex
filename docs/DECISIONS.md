@@ -580,12 +580,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D054 A list gives up a link only if its node can still be reached
 - Date: 2026-12-24
-- Taken back by D056 on 2026-12-25, before any release. It loses no row, but a second reader found that
-  - by `InnerProduct` recall falls where rows differ in length, since lists give up links that many queries need for links to short rows that few want: on the sets of D055 by up to 0.23 at the same number of distances, and by up to 0.47 where all lie around one
-  - `hold` can write a link twice where `EfConstruction` is below 16. `Check` then fails and `ReadMutable` refuses the file (mended in `detour-mended`)
-  - 8 below leaves two equal nodes on one layer, for which each `Repair` builds the whole index anew
-  - an old `store` had no way to get lost documents back: nothing repaired it before a tenth had been replaced, and it has no `Repair` of its own
-- What follows is as it was decided
+- Not adopted: D056 took its place before any release. The note at the end says why
 - Decision: `detour-near` of D053, in its second version.
   1. When a list on layer 0 is pruned, each node that it drops must still be reached from there. Most often a kept neighbor links to it, or a few steps back from it, along links that go both ways, meet a kept neighbor or one that such a neighbor links to. Otherwise a search for its row starts from the kept neighbors and ends as soon as it comes past the node. If it does not, and the steps back do not meet a node that it came past either, the nearest node found whose list has room links to it. If all are full, the first with room along their links does. If none has room, one gives up a link to a node that it still reaches a few steps on by others. The new link is there before the old one goes
   2. If none of this finds a place, the list stays as it is, and the link that was to come in is left out
@@ -629,6 +624,11 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - A search beside an insert can miss a row whose link moves from a list that it reads later to one that it has read. The next one finds it
   - In an index that v0.12.0 or earlier built, a row equal to a lost one is a copy of it and is not found either, until `Repair`
   - An insert takes longest where every list is full. On 3,000 one-hot rows of 3,000 values the longest took 53 ms at M 16 and `EfConstruction` 200, against 14 ms with 711660e, which loses 2,943 of them, and the median 12 ms against 4.7. At M 32 and 500 the longest took 145 ms against 74. On the five sets of `slowest.txt` that are not one-hot it was at most 14 ms at M 16 and 29 ms at M 32
+- Amended 2026-12-25: not adopted, and in no release. D055 chose again, and D056 took its place. The code, a027ef5, loses no row, but a second reader found that
+  - By `InnerProduct` recall falls where rows differ in length, since lists give up links that many queries need for links to short rows that few want: on the sets of D055 by up to 0.23 at the same number of distances, and by up to 0.47 where all lie around one ([tables.md](../bench-results/ann/ring/tables.md))
+  - `hold` can write a link twice where `EfConstruction` is below 16. `Check` then fails and `ReadMutable` refuses the file. It is rare: 4 of 4,860 indexes of 200 one-hot rows, all at M 3 and `EfConstruction` 1 to 4 ([twice.txt](../bench-results/ann/ring/twice.txt)). The last loop of `hold` tries 64 nodes, but only the first 4 times `EfConstruction` have been asked for a link to the row, and `trade` does not ask. With that question in the loop, as in `detour-mended`, none of the 4,860 has it
+  - 8 leaves two equal nodes on one layer, for which each `Repair` builds the whole index anew
+  - An old `store` had no way to get lost documents back: nothing repaired it before a tenth had been replaced, and it has no `Repair` of its own
 
 ## D055 The rule that chooses how all rows stay in reach
 - Date: 2026-12-25
