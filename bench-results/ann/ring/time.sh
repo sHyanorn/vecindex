@@ -6,13 +6,8 @@
 #                 55 rounds on the sets that may take 1.05 times as long at most, 15
 #                 on the others, also on two where 711660e loses most rows by inner
 #                 product: 10,000 around one, and 20,000 whose lengths span a factor
-#                 of 10. Builds on 4 goroutines and searches of 100,000 rows, 15
-#                 rounds each, and repairs of 50,000, 25 of each version, and of the
+#                 of 10. Builds on 4 goroutines, 15 rounds, and repairs of 50,000, 25 of each version, and of the
 #                 million of sift, 5
-#   slowest.txt   every Insert into a Mutable, five runs of each version in turns
-#   onehot.txt    the same on the rows of TestFullLists of D054
-#   open.txt      View and ReadMutable of 1,000,000 rows of sift and of 499,000 in
-#                 groups, in files that 711660e wrote
 cd "$(dirname "$0")"
 sets=$1 dir=$2
 near=../near-copies/near
@@ -53,20 +48,5 @@ million() {
 	turns 5 -file "$dir/pending" repairs | sed "s/pending/sift-1M/"
 }
 once time-million.tsv million
-searches() {
-	for s in sift:l2 glove:ip titles:cosine; do
-		$near-base.bin -workers 4 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 100000 -file "$dir/speed" saved 2> /dev/null >&2
-		pin="taskset -c 1" turns 15 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 100000 -queries 1000 -ef 40,160 -file "$dir/speed" speed
-	done
-}
-once time-search.tsv searches
-./pauses.sh 5 0
-opens() {
-	$near-base.bin -workers 4 -dir "$sets/sift" -metric l2 -file "$dir/sift" saved 2> /dev/null >&2
-	turns 2 -dir "$sets/sift" -metric l2 -file "$dir/sift" opens
-	$near-base.bin -workers 4 -file "$dir/groups" saved 2> /dev/null >&2
-	turns 2 -file "$dir/groups" opens
-}
-once open.txt opens
-./load.sh "after the last load of a file"
+./load.sh "after the repairs"
 python3 times.py

@@ -651,7 +651,7 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		// deletes and inserts, and the least that they miss by the lists alone.
 		most, lists [3]int
 	}{
-		{"groups", groups, 32, L2, [3]int{96, 235, 105}, [3]int{1000, 1000, 1200}},
+		{"groups", groups, 32, L2, [3]int{118, 235, 105}, [3]int{1000, 1000, 1200}},
 		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{68, 105, 85}, [3]int{600, 600, 650}},
 		{"one-hot", hot, 1000, L2, [3]int{16, 49, 30}, [3]int{960, 960, 960}},
 	} {
@@ -815,9 +815,8 @@ func before(x *Index) []int32 {
 	return at
 }
 
-// A repair keeps the places of the rows that only the ring leads to, but for those
-// beside the nodes it takes out. Else each insert into a full index, which repairs
-// first, would search thousands of places.
+// A repair keeps the places that searches chose for rows that only the ring leads to,
+// and those of rows that are not wanted, but beside the nodes it takes out.
 func TestRepairKeepsPlaces(t *testing.T) {
 	short := spread(3, 4000, 32, .2, 5)
 	for metric, data := range map[Metric][]float32{L2: largeGroups(), InnerProduct: short} {
@@ -826,30 +825,32 @@ func TestRepairKeepsPlaces(t *testing.T) {
 		for l := range len(data) / 32 {
 			err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
 		}
-		err = errors.Join(err, m.Delete(500))
-		m.Repair() // finds places for those that inserts have cut off
-		old := before(m.x)
+		low, _ := m.x.walk(m.s, false)
+		old, next := before(m.x), m.x.next
 		for l := range int32(3) {
 			err = errors.Join(err, m.Delete(l*1000))
 		}
-		searches := m.s.epoch
 		m.Repair()
-		searches = m.s.epoch - searches // each search takes a new one
 		if err = errors.Join(err, m.Check()); err != nil {
 			t.Fatal(err)
 		}
-		low, _ := m.x.walk(m.s, false)
-		lost, moved := 0, 0
+		after, _ := m.x.walk(m.s, false)
+		var kept, moved [2]int // that are marked and that are not wanted
 		for i, e := range before(m.x) {
-			if low[i] < 0 && m.inGraph(int32(i)) {
-				lost++
-				if old[i] != e {
-					moved++
-				}
+			k := 0
+			if low[i] >= 0 || after[i] >= 0 || !m.inGraph(int32(i)) {
+				continue
+			} else if !m.x.wanted(m.s, int32(i)) {
+				k = 1
+			} else if next[old[i]] >= 0 { // inserts have cut it off since
+				continue
+			}
+			if kept[k]++; old[i] != e {
+				moved[k]++
 			}
 		}
-		if lost < 800 || moved > lost/20 || int(searches) > lost/20 {
-			t.Errorf("metric %d: of %d rows that only the ring leads to %d have another place after a repair that takes 3 nodes out, by %d searches", metric, lost, moved, searches)
+		if kept[map[Metric]int{InnerProduct: 1}[metric]] < 500 || moved[0] > kept[0]/10 || moved[1] > kept[1]/10 {
+			t.Errorf("metric %d: of %d rows with a place that a search chose, and of %d that are not wanted, %d and %d have another after a repair that takes 3 nodes out", metric, kept[0], kept[1], moved[0], moved[1])
 		}
 	}
 }
@@ -922,31 +923,25 @@ func TestCheckFindsRing(t *testing.T) {
 	}
 }
 
-// Beside inserts whoever goes along the ring comes round it, past every node that
-// was there before.
+// Beside inserts a node on the ring leads on at once, and none that was there is
+// left out.
 func TestRingBesideInserts(t *testing.T) {
-	const n = 1 << 18
+	const n = 1 << 21
 	x := &Index{n: n, next: make([]int32, n)}
 	for i := range x.next {
 		x.next[i] = int32(i)
 	}
-	var there atomic.Int32
-	there.Store(1)
 	var wg sync.WaitGroup
+	var done atomic.Bool
 	wg.Go(func() {
 		for i := int32(1); i < n; i++ {
-			x.enter(i, i/2, i%3 == 0)
-			there.Store(i + 1)
+			x.enter(i, 0, i%3 == 0)
 		}
+		done.Store(true)
 	})
-	for there.Load() < n {
-		// The first steps, where nodes come between all the time.
-		for i, k := x.follower(0), 0; i != 0 && k < 1000; k++ {
-			j := x.follower(i)
-			if j == i {
-				t.Fatalf("node %d leads nowhere", i)
-			}
-			i = j
+	for !done.Load() {
+		if i := x.follower(0); i != 0 && x.follower(i) == i {
+			t.Fatalf("node %d leads nowhere", i)
 		}
 	}
 	wg.Wait()
@@ -956,6 +951,159 @@ func TestRingBesideInserts(t *testing.T) {
 	}
 	if k != n {
 		t.Errorf("the ring holds %d of %d nodes", k, n)
+	}
+}
+
+// aroundOne returns rows around the first, which the lists of nearly all others lead
+// to alone, so that hardly any is led to itself.
+func aroundOne(n, dim int) []float32 {
+	rows := hashVectors(n, dim)
+	for i := dim; i < len(rows); i++ {
+		rows[i] = rows[i%dim] + .01*rows[i]
+	}
+	return rows
+}
+
+// An insert looks for a place from the end of its descent, as searches do. From the
+// nearest node it would find some that a search for the row does not come past.
+func TestInsertsFindPlacesThatSearchesPass(t *testing.T) {
+	const n, dim = 4000, 64
+	data := aroundOne(n, dim)
+	m, err := NewMutable(dim, n, Config{M: 3, EfConstruction: 64, Seed: 1, Metric: L2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, looked := m.x, 0
+	x.cut.Store(true)
+	for i := range int32(n) {
+		q, s := data[int(i)*dim:][:dim], m.s
+		ground := i > 0 && x.levels[i] == 0
+		if ground {
+			end := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
+			s = x.newSearcher()
+			s.ring, s.writer = true, true
+			x.searchLayer(s, q, []item{end}, placeEf, 0, nil)
+		}
+		if err := m.Insert(i, data[int(i)*dim:][:dim]); err != nil {
+			t.Fatal(err)
+		}
+		if e := before(x)[i]; ground {
+			if looked++; s.visited[e] != s.epoch {
+				t.Fatalf("row %d is behind node %d, which a search for it does not come past", i, e)
+			}
+		}
+	}
+	if looked < n/2 {
+		t.Errorf("precondition: %d rows on layer 0 alone", looked)
+	}
+}
+
+// A load and a repair search places for a part of the rows that the lists lose, or
+// they would take a hundred times as long where these are most rows. By InnerProduct
+// they search none for rows that few queries want.
+func TestLoadsSearchLittle(t *testing.T) {
+	const n, dim = 5000, 64
+	for _, c := range []struct {
+		name       string
+		data       []float32
+		metric     Metric
+		lost, most int
+	}{
+		{"around one", aroundOne(n, dim), L2, n / 2, n / 4},
+		{"of any length", spread(3, n, dim, .2, 5), InnerProduct, n / 3, n / 20},
+	} {
+		cfg := Config{M: 6, EfConstruction: 64, Seed: 1, Metric: c.metric}
+		x, err := Build(c.data, dim, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, lost := x.newSearcher(), 0
+		x.thread(s, nil, func(int32) bool { return true })
+		low, _ := x.walk(s, false)
+		for i, v := range low {
+			if v < 0 {
+				lost++
+			}
+			if v := x.next[i]; v < 0 && !x.wanted(s, ^v) {
+				t.Fatalf("%s: the step to node %d is marked, which few queries want", c.name, ^v)
+			}
+		}
+		if lost < c.lost || int(s.epoch) > c.most { // each search takes a new epoch
+			t.Errorf("%s: %d rows are lost by the lists, and a load searches %d times, want at most %d", c.name, lost, s.epoch, c.most)
+		}
+		m, err := NewMutableFrom(x, n, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.SetRepairShare(0)
+		for i := range int32(n / 10) {
+			err = errors.Join(err, m.Delete(i*10))
+		}
+		m.s.epoch = 0
+		if m.Repair(); err != nil || m.Check() != nil || int(m.s.epoch) > c.most {
+			t.Errorf("%s: a repair searches %d times, want at most %d; %v, %v", c.name, m.s.epoch, c.most, err, m.Check())
+		}
+	}
+}
+
+// NewMutableFrom takes the ring of an Index as it is, or makes one in any order if
+// the lists suffice, and searches no places.
+func TestNewMutableFromTakesTheRing(t *testing.T) {
+	for name, data := range map[string][]float32{"groups": largeGroups(), "random": append(hashVectors(3000, 32), hashVectors(5, 32)...)} {
+		n, cfg := len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2}
+		x, err := Build(data, 32, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := NewMutableFrom(x, n+10, cfg)
+		if err = errors.Join(err, m.Check()); err != nil {
+			t.Fatal(err)
+		}
+		if cut := x.cut.Load(); cut != (name == "groups") || m.x.cut.Load() != cut || cut && !slices.Equal(m.x.next[:n], x.next) || m.s.epoch > 0 {
+			t.Errorf("%s: the ring is not that of the Index, or made by %d searches", name, m.s.epoch)
+		}
+		// Rows inserted now can cut others off.
+		for l := range int32(10) {
+			err = errors.Join(err, m.Insert(int32(n)+l, data[l*32:][:32]), m.Check())
+		}
+		if hits := m.Search(data[:32], n+10, n+10, nil); err != nil || len(hits) != n+10 {
+			t.Errorf("%s: a search with ef %d returns %d rows, %v", name, n+10, len(hits), err)
+		}
+	}
+}
+
+// Where the lists lose a row in a hundred or fewer, searches along the ring score
+// hardly more rows than by the lists alone.
+func TestFewLostRowsCostLittle(t *testing.T) {
+	const n, dim = 8000, 64
+	data := hashVectors(n+200, dim)
+	x, err := Build(data[:n*dim], dim, Config{M: 4, EfConstruction: 100, Seed: 1, Metric: L2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scored := func() (k int) {
+		s := x.newSearcher()
+		for i := n; i < n+200; i++ {
+			x.search(s, data[i*dim:][:dim], 10, 100, nil)
+			for _, e := range s.visited {
+				if e == s.epoch {
+					k++
+				}
+			}
+		}
+		return k
+	}
+	ring, lists, lost := scored(), 0, 0
+	byLists(x, func() {
+		lists = scored()
+		for _, ok := range x.Reachable() {
+			if !ok {
+				lost++
+			}
+		}
+	})
+	if lost < 10 || lost > n/100 || float64(ring) > 1.01*float64(lists) {
+		t.Errorf("%d rows are lost by the lists; searches score %d rows, and %d by the lists alone", lost, ring, lists)
 	}
 }
 

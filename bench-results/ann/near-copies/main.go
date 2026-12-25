@@ -41,11 +41,12 @@ var (
 	seed    = flag.Uint64("seed", 1, "seed of the build")
 	workers = flag.Int("workers", 1, "goroutines of the build")
 	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
-	at      = flag.String("file", "", "pending and repairs: the file of the Mutable; saved and opens: the files without their endings")
+	at      = flag.String("file", "", "pending and repairs: the file of the Mutable; saved, viewed and queries: the files without their endings")
 	only    = flag.String("only", "", "groups and uneven: only the set of this name")
 	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
 	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
 	each    = flag.String("each", "", "slowest and onehot: a file that gets the time of every insert in ns, in their order")
+	keep    = flag.String("keep", "", "slowest, onehot and saved: a directory that gets the files for costs")
 	draw    = flag.Int64("draw", 0, "groups, churn, slowest and onehot: another draw of the rows, and for the last two of the order, the levels and the deletes too")
 )
 
@@ -644,6 +645,11 @@ func slowest() {
 			us := func(d time.Duration) float64 { return float64(d.Nanoseconds()) / 1000 }
 			s.print("M %d, efConstruction %d, %s\tInsert: median %.0f µs, 99%% %.0f µs, the longest %.0f µs, %d lost", *m, *efc, when, us(took[len(took)/2]), us(took[len(took)*99/100]), us(took[len(took)-1]), x.Unreachable())
 			took = took[:0]
+			var y *hnsw.Index
+			if *keep != "" && when == "while it fills" {
+				y = must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed + 100*uint64(*draw), Metric: s.metric}))
+			}
+			s.save(fmt.Sprintf("%s, M %d, efConstruction %d, %s", s.name, *m, *efc, when), x, y)
 		}
 		for i := range s.n() {
 			insert(i)
@@ -736,8 +742,62 @@ func oneHot() {
 				most, at = n, round+1
 			}
 		}
+		s.save(s.name, x, nil)
 		s.print("%d lost at the most, after round %d\tthe longest Insert %.2f ms", most, at, slices.Max(took).Seconds()*1000)
 		s.note("", took)
+	}
+}
+
+// save writes y to -keep under the name what, and x, the Index of the same graph, if
+// there is one, with the rows.
+func (s *set) save(what string, y *hnsw.Mutable, x *hnsw.Index) {
+	if *keep == "" {
+		return
+	}
+	write := func(end string, to func(f *os.File) error) {
+		f := must(os.Create(filepath.Join(*keep, what+end)))
+		check(to(f))
+		check(f.Close())
+	}
+	write(".mutable", func(f *os.File) error { _, err := y.WriteTo(f); return err })
+	if x != nil {
+		write(".index", func(f *os.File) error { _, err := x.WriteAligned(f); return err })
+		write(".rows", func(f *os.File) error { return binary.Write(f, binary.LittleEndian, s.rows) })
+	}
+}
+
+// costs times on each input in -keep, in the order of their names, View,
+// NewMutableFrom of its Index, ReadMutable, and Repair once every tenth label is
+// deleted, once each, in ns. A time of 0 is of what the input has no file for.
+func costs() {
+	for _, f := range must(filepath.Glob(filepath.Join(*keep, *only+"*.mutable"))) {
+		what := strings.TrimSuffix(f, ".mutable")
+		var view, from time.Duration
+		clock := func(f func()) time.Duration {
+			runtime.GC()
+			t := time.Now()
+			f()
+			return time.Since(t)
+		}
+		var y *hnsw.Mutable
+		read := clock(func() { y = must(hnsw.ReadMutable(must(os.Open(f)), 4)) })
+		n, lost := y.Len(), y.Unreachable()
+		if buf, err := os.ReadFile(what + ".index"); err == nil {
+			b := must(os.ReadFile(what + ".rows"))
+			rows := make([]float32, len(b)/4)
+			must(binary.Decode(b, binary.LittleEndian, rows))
+			var x *hnsw.Index
+			view = clock(func() { x = must(hnsw.View(buf, rows, y.Dim())) })
+			from = clock(func() { must(x.Copy()) })
+		}
+		y.SetRepairShare(0)
+		for i, l := range y.Labels() {
+			if i%10 == 0 {
+				check(y.Delete(l))
+			}
+		}
+		repair := clock(y.Repair)
+		fmt.Printf("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", filepath.Base(what), *name, n, lost, view, from, read, repair)
 	}
 }
 
@@ -882,26 +942,31 @@ func large() *set {
 
 // drawn returns the set that -only names, as KIND-ROWS-DIM, with 1,000 queries drawn
 // as the rows are: random rows by L2, lengths, rows that differ in length by
-// InnerProduct as those of uneven, or around, rows around the first by L2.
+// InnerProduct as those of uneven, around, rows around the first by L2, or copies,
+// near copies of the first by Cosine.
 func drawn() *set {
 	f := strings.Split(*only, "-")
 	n, dim := must(strconv.Atoi(f[1])), must(strconv.Atoi(f[2]))
 	r := randv2.New(randv2.NewPCG(uint64(*draw), 31))
 	s := &set{name: *only, dim: dim, metric: hnsw.L2, rows: make([]float32, 0, (n+1000)*dim)}
-	if f[0] == "lengths" {
+	switch f[0] {
+	case "lengths":
 		s.metric = hnsw.InnerProduct
+	case "copies":
+		s.metric = hnsw.Cosine
 	}
+	near := f[0] == "around" || f[0] == "copies"
 	for i := range n + 1000 {
 		a := 1.0
 		switch {
 		case f[0] == "lengths":
 			a = math.Exp(r.NormFloat64() / 2)
-		case f[0] == "around" && i > 0:
+		case near && i > 0:
 			a = .001
 		}
 		for j := range dim {
 			v := float32(a * r.NormFloat64())
-			if f[0] == "around" && i > 0 {
+			if near && i > 0 {
 				v += s.rows[j]
 			}
 			s.rows = append(s.rows, v)
@@ -912,16 +977,21 @@ func drawn() *set {
 }
 
 // saved writes an Index and a Mutable of large to the files -file.index and
-// -file.mutable, and opens times View and ReadMutable of them, 5 times each.
+// -file.mutable, or for costs to -keep.
 func saved() {
 	s := large()
 	x := s.build()
 	s.print("%d rows\t%d lost by the count of this version", s.n(), s.n()-reached(x))
+	y := must(x.Copy())
+	if *keep != "" {
+		s.save(s.name, y, x)
+		return
+	}
 	f := must(os.Create(*at + ".index"))
 	must(x.WriteAligned(f))
 	check(f.Close())
 	f = must(os.Create(*at + ".mutable"))
-	must(must(hnsw.NewMutableFrom(x, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric})).WriteTo(f))
+	must(y.WriteTo(f))
 	check(f.Close())
 }
 
@@ -932,30 +1002,6 @@ func reached(x *hnsw.Index) (n int) {
 		}
 	}
 	return n
-}
-
-func opens() {
-	s := large()
-	buf := must(os.ReadFile(*at + ".index"))
-	var view, read []float64
-	var lost int
-	for range 5 {
-		runtime.GC()
-		t := time.Now()
-		x := must(hnsw.View(buf, s.rows, s.dim))
-		view = append(view, time.Since(t).Seconds())
-		lost = s.n() - reached(x)
-		runtime.GC()
-		t = time.Now()
-		y := must(hnsw.ReadMutable(must(os.Open(*at+".mutable")), 4))
-		read = append(read, time.Since(t).Seconds())
-		if y.Unreachable() != lost {
-			log.Fatal("the Mutable has lost others than the Index")
-		}
-	}
-	slices.Sort(view)
-	slices.Sort(read)
-	s.print("%d rows, %d lost\tView %.2f s (%.2f to %.2f)\tReadMutable %.2f s (%.2f to %.2f)", s.n(), lost, view[2], view[0], view[4], read[2], read[0], read[4])
 }
 
 // viewed prints the recall of the queries of -dir over the Index of saved, and the
@@ -977,25 +1023,45 @@ func viewed() {
 	}
 }
 
-// speed times the queries of -dir, one after the other, over the Index of saved:
-// the median of 5 passes at each ef.
-func speed() {
+// selves counts for each ef the rows of an Index of large that a search for
+// themselves misses.
+func selves() {
 	s := large()
-	s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	x := s.build()
+	for _, f := range strings.Split(*efs, ",") {
+		miss, _, of := s.missed(x, must(strconv.Atoi(f)), 1)
+		s.print("ef %s\t%d of %d rows not found by a search for themselves", f, miss, of)
+	}
+}
+
+// queries prints for each ef what each query of large takes over the Index of saved,
+// one after the other, in ns, after a pass that is not timed.
+func queries() {
+	s := large()
+	if *dir != "" {
+		s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	}
 	x := must(hnsw.View(must(os.ReadFile(*at+".index")), s.rows, s.dim))
 	for _, f := range strings.Split(*efs, ",") {
 		ef := must(strconv.Atoi(f))
-		var took []float64
-		for range 6 {
-			t := time.Now()
-			for i := range s.nq() {
+		took := make([]time.Duration, s.nq())
+		for range 2 {
+			for i := range took {
+				t := time.Now()
 				x.Search(s.q(i), k, ef, nil)
+				took[i] = time.Since(t)
 			}
-			took = append(took, time.Since(t).Seconds()/float64(s.nq())*1e6)
 		}
-		took = took[1:]
-		slices.Sort(took)
-		fmt.Printf("searches of %s, ef %d\t%s\tbuild\t%.3f\n", s.name, ef, *name, took[2])
+		scored := 0
+		for i := range took {
+			scored += x.Scored(s.q(i), k, ef)
+		}
+		log.Printf("%s, ef %d, %s: %.1f rows scored in the mean", s.name, ef, *name, float64(scored)/float64(len(took)))
+		fmt.Printf("%s, ef %d\t%s", s.name, ef, *name)
+		for _, t := range took {
+			fmt.Printf("\t%d", t)
+		}
+		fmt.Println()
 	}
 }
 
@@ -1067,7 +1133,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "speed": speed, "viewed": viewed, "timed": timed, "twice": twice}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs, "queries": queries}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}

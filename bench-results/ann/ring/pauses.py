@@ -1,4 +1,5 @@
-# pauses.py [DIR]: see pauses.sh. Prints a table of Markdown from DIR, or parts.
+# pauses.py [DIR [DIR]]: see pauses.sh. Prints a table of Markdown from the first DIR,
+# or parts, and with a second how near its runs come to the line.
 import collections
 import glob
 import itertools
@@ -65,9 +66,10 @@ for what, v in runs.items():
     fives = [longest([v["ring"][j] for j in i]) / longest([v["base"][j] for j in i]) for i in itertools.combinations(range(len(v["base"])), 5)]
     if max(fives) > 2:
         print(f"- {what}: in {sum(f > 2 for f in fives) / len(fives):.0%} of all ways to take five, {statistics.median(fives):.2f} times in the median")
-print()
-print("By the five runs in turns on draw 0, those of `slowest.txt` and `onehot.txt`, it does so on:")
-print()
-for what, v in read("parts/draw-0").items():
-    if longest(v["ring"]) > 2 * longest(v["base"]):
-        print(f"- {what}: {longest(v['ring']):.3f} for {longest(v['base']):.3f}, {longest(v['ring']) / longest(v['base']):.2f} times")
+if len(sys.argv) > 2:  # five runs on another draw
+    print()
+    print("By the five runs in turns on draw 0, those of `slowest-second.txt` and `onehot-second.txt`, it does so on:")
+    print()
+    for what, v in read(sys.argv[2]).items():
+        if longest(v["ring"]) > 2 * longest(v["base"]):
+            print(f"- {what}: {longest(v['ring']):.3f} for {longest(v['base']):.3f}, {longest(v['ring']) / longest(v['base']):.2f} times")

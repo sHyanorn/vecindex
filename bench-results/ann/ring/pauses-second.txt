@@ -42,6 +42,6 @@ How near that is, which D057 does not judge. By any five of the runs, the same f
 
 - 400 one-hot rows, M 4, efConstruction 40: in 44% of all ways to take five, 1.99 times in the median
 
-By the five runs in turns on draw 0, those of `slowest.txt` and `onehot.txt`, it does so on:
+By the five runs in turns on draw 0, those of `slowest-second.txt` and `onehot-second.txt`, it does so on:
 
 - 400 one-hot rows, M 4, efConstruction 40: 0.041 for 0.017, 2.39 times

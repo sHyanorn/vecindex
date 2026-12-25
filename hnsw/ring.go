@@ -1,6 +1,7 @@
 package hnsw
 
 import (
+	"cmp"
 	"errors"
 	"math"
 	"slices"
@@ -26,9 +27,25 @@ import (
 // larger one finds places that only searches with a large ef come past.
 const placeEf = 64
 
+// effort bounds what a load or a repair spends on places for each row of the index,
+// in values of rows that it reads for a distance: about 3 µs. searchEffort is what a
+// search takes besides its distances.
+const effort, searchEffort = 1 << 14, 1200 * placeEf
+
 // follower returns the node after i on the ring. One that is not on it is its own.
 func (x *Index) follower(i int32) int32 {
 	v := atomic.LoadInt32(&x.next[i])
+	return max(v, ^v)
+}
+
+// step returns the node after i on the ring if a search takes the step to it, else -1:
+// always if it is marked, and otherwise only if short, while the search has fewer
+// than ef results.
+func (x *Index) step(i int32, short bool) int32 {
+	v := atomic.LoadInt32(&x.next[i])
+	if v >= 0 && !short {
+		return -1
+	}
 	return max(v, ^v)
 }
 
@@ -45,7 +62,11 @@ func (x *Index) onRing(i int32) bool { return x.next[i] != i || i == x.entry }
 // By InnerProduct they should unless i links to a row that scores higher for i than
 // i does itself: such a row, short or among longer ones, is the best of few searches.
 func (x *Index) wanted(s *searcher, i int32) bool {
-	return x.metric != InnerProduct || !slices.ContainsFunc(x.links(s, i), func(r int32) bool { return x.between(i, r) < x.between(i, i) })
+	if x.metric != InnerProduct {
+		return true
+	}
+	own := x.between(i, i)
+	return !slices.ContainsFunc(x.links(s, i), func(r int32) bool { return x.between(i, r) < own })
 }
 
 // place puts node i on the ring where a search for its row, q, from node ep along
@@ -55,20 +76,11 @@ func (x *Index) wanted(s *searcher, i int32) bool {
 // as searches do: from the nearest node it finds places that they do not come past.
 // By InnerProduct distances on the ring are Euclidean, since a long row is the
 // nearest to most and every search comes past it. The step to i is marked if it is
-// wanted.
-func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
+// wanted. It returns the node before i.
+func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
 	s.ring = true
 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
 	s.ring = false
-	far := func(j int32) float32 {
-		switch x.metric {
-		case InnerProduct:
-			return vec.L2Sq32(x.vec(i), x.vec(j))
-		case Cosine:
-			return 1 + float32(x.between(i, j)) // not fused with its product (D004)
-		}
-		return x.between(i, j)
-	}
 	e, least := x.entry, float32(math.Inf(1))
 	for h := range s.res {
 		// Where all rows are at one distance i spreads them over the ring.
@@ -78,16 +90,28 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 			continue
 		}
 		if x.metric != L2 {
-			way = far(p)
+			way = x.far(i, p)
 		}
 		if n := x.next[p]; n < 0 {
-			way += far(^n)
+			way += x.far(i, ^n)
 		}
 		if way < least {
 			e, least = p, way
 		}
 	}
 	x.enter(i, e, x.wanted(s, i))
+	return e
+}
+
+// far returns the distance of nodes i and j on the ring.
+func (x *Index) far(i, j int32) float32 {
+	switch x.metric {
+	case InnerProduct:
+		return vec.L2Sq32(x.vec(i), x.vec(j))
+	case Cosine:
+		return 1 + float32(x.between(i, j)) // not fused with its product (D004)
+	}
+	return x.between(i, j)
 }
 
 // enter puts node i on the ring behind node e.
@@ -102,7 +126,8 @@ func (x *Index) enter(i, e int32, mark bool) {
 // thread makes the ring over the nodes that in names, and sets cut. From the ring
 // old it takes the nodes that the lists lead to, and those of the others that have
 // the place that a search chose or are not wanted. Without old, walk makes a ring of
-// the first. The nodes left are placed.
+// the first. Of the nodes left the wanted get places, and the others go behind one of
+// their neighbors.
 func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	x.next = make([]int32, x.n)
 	for i := range x.next {
@@ -124,6 +149,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 			last = i
 		}
 	}
+	var lost []link
 	for i := range int32(x.n) {
 		if low[i] >= 0 || !in(i) || x.mark(i) == isCopy {
 			continue
@@ -132,20 +158,112 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 		if x.onRing(i) {
 			continue
 		}
-		ep, nb := x.entry, x.links(s, i)
+		e, nb := x.entry, x.links(s, i)
 		if k := slices.IndexFunc(nb, x.onRing); k >= 0 {
-			ep = nb[k]
+			e = nb[k]
 		}
-		x.place(s, i, x.unit(s, x.vec(i)), ep)
+		if x.wanted(s, i) {
+			lost = append(lost, link{e, i})
+		} else {
+			x.enter(i, e, false)
+		}
+	}
+	if len(lost) > 0 {
+		x.placeAll(s, lost, low)
+	}
+	if old == nil && !whole {
+		x.markBeside(s, low)
+	}
+	x.cut.Store(!whole)
+}
+
+// placeAll puts the nodes that lost names on the ring, each with the first of its own
+// neighbors that is there already. Where many are lost a search for each would take
+// most of a load. So where effort is too little for that, a node takes one of the
+// places that the last search came past and that are free: the nearest, where behind
+// others that only the ring leads to the farthest of them counts, since a search has
+// to come past all. If none is as near as the 32nd that the search found, a node gets
+// a search of its own while there is effort left.
+func (x *Index) placeAll(s *searcher, lost []link, low []int32) {
+	pos, last, on := make([]int32, x.n), x.entry, int32(1)
+	for i := x.follower(last); i != x.entry; i, on = x.follower(i), on+1 {
+		if pos[i] = on; low[i] < 0 {
+			low[i] = ^last // the node before, for one that only the ring leads to
+		}
+		last = i
+	}
+	// Nodes with near neighbors come one after the other.
+	slices.SortFunc(lost, func(a, b link) int {
+		return cmp.Or(cmp.Compare(pos[a.from], pos[b.from]), cmp.Compare(a.to, b.to))
+	})
+	each := effort * (1 + float64(on)/float64(len(lost))) // for each of them
+	row := float64(x.dim + 24)                            // for a distance
+	left, took, near := 0., 0., float32(0)
+	var free []int32
+	s.scored = []int32{}
+	for _, l := range lost {
+		i := l.to
+		if left += each; each < took {
+			at, least, stop := int(i)%len(free), float32(math.Inf(1)), left-each/2
+			for h, k := 0, at; h == 0 || h < len(free) && left > stop; h, k = h+1, (k+1)%len(free) {
+				way := float32(0)
+				for p, n := free[k], 0; way < least; p, n = ^low[p], n+1 {
+					left -= row
+					if way = max(way, x.far(i, p)); low[p] >= 0 {
+						break
+					}
+					if n == 4 { // too long a chain
+						way = float32(math.Inf(1))
+					}
+				}
+				if way < least {
+					at, least = k, way
+				}
+			}
+			if least <= near || left < 0 {
+				x.enter(i, free[at], true)
+				low[i], free[at] = ^free[at], i
+				continue
+			}
+		}
+		s.scored = s.scored[:0]
+		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), l.from)
+		took = searchEffort + float64(len(s.scored))*row
+		left -= took
+		s.w = sortedNear(s.w, s.res)
+		near = x.far(i, s.w[min(32, len(s.w))-1].id)
+		free = append(slices.DeleteFunc(append(free[:0], s.scored...), func(p int32) bool { return !x.onRing(p) || x.next[p] < 0 }), i)
+	}
+	s.scored = nil
+}
+
+// markBeside marks steps to nodes that the lists lead to where they lead to hardly
+// any others: where the nearest neighbor of a node is also that of one with at most
+// one link to it. Searches miss many of these too if the node before does not link
+// to them. Marks at each repair would be in the way of the places chosen later.
+func (x *Index) markBeside(s *searcher, low []int32) {
+	in, beside := make([]uint8, x.n), make([]bool, x.n)
+	for i := range int32(x.n) {
+		if low[i] >= 0 {
+			for _, j := range x.links(s, i) {
+				in[j] = min(in[j]+1, 2)
+			}
+		}
 	}
 	for i := range int32(x.n) {
-		// Some that the lists lead to are missed where the nearest node does not link
-		// to them. Marks at each repair would be in the way of the places chosen later.
-		if j := x.next[i]; old == nil && !whole && j >= 0 && j != i && x.wanted(s, j) && !slices.Contains(x.links(s, i), j) {
+		if nb := x.links(s, i); in[i] < 2 && len(nb) > 0 {
+			beside[nb[0]] = true
+		}
+	}
+	for i := range int32(x.n) {
+		j := x.next[i]
+		if j < 0 || j == i || !x.wanted(s, j) {
+			continue
+		}
+		if nb := x.links(s, j); len(nb) > 0 && beside[nb[0]] && !slices.Contains(x.links(s, i), j) {
 			x.next[i] = ^j
 		}
 	}
-	x.cut.Store(!whole)
 }
 
 // threadAll is thread for an Index, which keeps no ring if its lists suffice.

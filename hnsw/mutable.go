@@ -163,7 +163,16 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 		m.label[i] = i
 		m.slot[i] = i
 	}
-	y.thread(m.s, nil, m.inGraph)
+	if y.cut.Store(x.cut.Load()); x.next != nil {
+		copy(y.next, x.next)
+		return m, nil
+	}
+	for i, last := int32(0), x.entry; int(i) < x.n; i++ { // in any order, since the lists suffice
+		if i != x.entry && x.mark(i) != isCopy {
+			y.enter(i, last, false)
+			last = i
+		}
+	}
 	return m, nil
 }
 

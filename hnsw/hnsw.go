@@ -473,6 +473,7 @@ type searcher struct {
 	ring    bool      // whether the search goes along the ring
 	whole   bool      // whether the lists led from each node to every other when the insert began
 	gone    []link    // the links it dropped with no way round found yet
+	scored  []int32   // the rows scored, if not nil
 	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
@@ -536,7 +537,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		// the unvisited ones: no branch per neighbor to mispredict, so the
 		// loads of a list's marks can all be in flight at once (D017).
 		nb, _ := x.neighbors(s, c.id, layer)
-		next := slices.Grow(s.next[:0], len(nb))[:len(nb)]
+		next := slices.Grow(s.next[:0], len(nb)+1)[:len(nb)+1]
 		visited, epoch, n := s.visited, s.epoch, 0
 		for _, j := range nb {
 			unseen := 0
@@ -547,18 +548,35 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			next[n] = j
 			n += unseen
 		}
+		last := int32(-1)
+		if s.ring {
+			if last = x.step(c.id, len(s.res) < ef); last >= 0 && visited[last] == epoch {
+				last = -1
+			} else if last >= 0 {
+				visited[last] = epoch
+				next[n] = last
+				n++
+			}
+		}
 		s.next = next[:n]
 		// The nearest candidate left is the likely next expansion: its list
 		// loads while the distances below are computed (hnswlib's search).
 		if len(s.cand) > 0 {
 			prefetch(x.list(s.cand[0].id, layer))
+			if s.ring {
+				prefetch(x.next[s.cand[0].id:][:1])
+			}
 		}
-		for j, n := c.id, 0; ; n++ {
+		for steps := 1; ; steps++ {
 			tie := false
+			if s.scored != nil {
+				s.scored = append(s.scored, s.next...)
+			}
 			for k, dot := range x.dots(s, q, s.next) {
 				d := -dot
 				if len(s.res) < ef || d < bound {
 					it := item{d, s.next[k]}
+					tie = false
 					s.cand = pushNear(s.cand, it)
 					keep(it)
 					if len(s.res) > 0 {
@@ -568,15 +586,14 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 					tie = d == bound
 				}
 			}
-			if !s.ring || n > 0 && !tie || n == ef {
+			if last < 0 || !tie || steps == ef {
 				break
 			}
-			v := atomic.LoadInt32(&x.next[j])
-			if j = max(v, ^v); v >= 0 && len(s.res) == ef || visited[j] == epoch {
+			if last = x.step(last, len(s.res) < ef); last < 0 || visited[last] == epoch {
 				break
 			}
-			visited[j] = epoch
-			s.next = append(s.next[:0], j)
+			visited[last] = epoch
+			s.next = append(s.next[:0], last)
 		}
 	}
 }
