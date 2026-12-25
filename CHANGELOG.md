@@ -4,20 +4,22 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
-Changes since 0.12.0. A graph over rows of which 0.12.0 cut none off is the same to the byte, and both versions open each other's files.
+Changes since 0.12.0. The graphs and files are those of 0.12.0 to the byte, whatever the rows are, and both versions open each other's files and stores.
 
-**What to do.** Old files open as they are, but an index that 0.12.0 or earlier built can lack rows that no search finds. For a `Mutable` call `Repair` once and save it. For an `Index` call `Build` and save it. A `store` mends itself once about a tenth of its documents have been deleted or put again with another vector. Documents put again with the vector they had do not count. To mend one now, put every document that `All` returns into a new store.
+**What to do.** Nothing. An index or a store that 0.12.0 or earlier built can lack rows that no search finds, and finds them once this version opens it. If you called `Repair` or built an index again for that alone, you need not any more.
 
 ### Fixed
 
-- No row is lost any more. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was at most a few in 10,000. Of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, it was 7,935 to 9,798, and after ten rounds that deleted a tenth of the rows and inserted them again 21,588. With a filter that takes one row of each group, as where each belongs to another customer, 26% to 32% of the searches for such a row missed it. By `InnerProduct` it was worst: 9,967 of 10,000 rows that are all nearly equal, and 7,322 of 20,000 whose lengths span a factor of 10, where it lost the short ones. Of 3,000 one-hot rows `L2` lost 2,943. Now none is lost, and those searches miss at most 1 row of 1,000 (D053, D054; d135d19, a027ef5)
-- `Repair` links the rows that an index of 0.12.0 or earlier has lost, also where no row is deleted (D054; d135d19)
+- Every row is found. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was at most a few in 10,000. Of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, it was 7,935 to 9,798, and after ten rounds that deleted a tenth of the rows and inserted them again 21,588. By `InnerProduct` rows much shorter than the others were lost, 7,322 of 20,000 whose lengths span a factor of 10, and of 3,000 one-hot rows `L2` lost 2,943. Now all nodes are on a ring beside the graph, along which searches go where its links may not lead to every row (D053 to D056; 32a778c, 36e8f78, 2111796, 6925df0, ffefa31)
+- With a filter that takes one row of each group of nearly equal ones, as where each belongs to another customer, 26% to 32% of the searches for such a row missed it. Now 1 of 1,000 does at the worst (D056)
 
 ### Changed
 
-- A graph that 0.12.0 cut rows off from differs from its own, and so do its files and hits. That is mostly so after a repair. Of the eight graphs of the benchmarks six are the same to the byte, and the recall of the other two is the same within 0.00002. A build takes 0.99 to 1.04 times as long as before, 1.20 times as long where most rows are in groups of 300 nearly equal ones, and 22 times as long where all are nearly equal by `InnerProduct`: about 2.5 s for 10,000 rows, where it took 0.11 s and 9,967 of them were lost. A repair takes 1.06 to 1.12 times as long, and an index as much memory (D054; d135d19)
-- The longest single `Insert` takes longer among rows that are all at one distance from each other, as one-hot rows are: 53 ms on 3,000 of them at M 16 and `EfConstruction` 200, where it took 14 ms and nearly all were lost. What an insert reads to keep all rows in reach is bounded (D054; a027ef5)
-- Beside groups of 300 nearly equal rows a search for something else finds up to 0.007 less at the same number of distances, and beside groups of 1,000 up to 0.011, since the rows of the group that were lost take places now (D054; d135d19)
+- Searches of an index that lacked rows return other hits, since they come to these too. Beside groups of 300 nearly equal rows a search for something else finds up to 0.012 less at the same number of distances, as the rows of the group take places. Hits and speed of an index that lacked none stay the same (D056)
+- An `Insert` into an index whose links do not lead to every row takes longer, since it searches a place on the ring, and so does a repair. How much is not measured yet. A `Mutable` takes 4 bytes more a slot, and an `Index` whose links do not suffice 4 bytes more a row (D056)
+- `ReadMutable`, `Read` and `View` make the ring, since no file holds it. How long that takes is not measured yet (D056)
+- A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
+- `Reachable` and `StronglyConnected` tell what searches come to along the ring as well, so they mark all nodes and return true for every index that this version builds or reads (D056)
 
 ## [0.12.0] - 2026-12-31
 
