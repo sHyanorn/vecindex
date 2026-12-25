@@ -420,6 +420,12 @@ func churn() {
 		check(x.Check())
 		never, most := s.lost(x)
 		s.print("Mutable, %d rounds\t%d lost, by Unreachable %d, the most by one search %d", round, never, x.Unreachable(), most)
+		if round%10 == 0 {
+			own, _, all := s.missed(x, 100, 1)
+			s.print("Mutable, %d rounds, ef 100\t%d of %d rows not found by a search for themselves", round, own, all)
+			miss, of, allow := s.filtered(x, 100)
+			s.print("Mutable, %d rounds, ef 100, a filter of %d rows with one of each group\t%d of %d not found", round, allow, miss, of)
+		}
 	}
 	report(0)
 	for round := range 10 {
@@ -435,10 +441,6 @@ func churn() {
 			report(round + 1)
 		}
 	}
-	own, _, all := s.missed(x, 100, 1)
-	s.print("Mutable, 10 rounds, ef 100\t%d of %d rows not found by a search for themselves", own, all)
-	miss, of, allow := s.filtered(x, 100)
-	s.print("Mutable, 10 rounds, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
 
 // writers inserts a set with groups into a Mutable from 4 goroutines while 2

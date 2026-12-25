@@ -1,0 +1,289 @@
+package hnsw
+
+import (
+	"errors"
+	"math"
+	"slices"
+	"sync/atomic"
+
+	"github.com/sHyanorn/vecindex/vec"
+)
+
+// Pruning can remove the last link to a node, and then the lists of layer 0 do
+// not lead to it. So all nodes of layer 0 are also on a ring, each with the one
+// after it in next, and a search that expands a node can go on to that one
+// (D056). It does so only while cut is set, that is while the lists alone may not
+// lead from each node to every other. An insert goes by the lists alone, so that
+// they are those of v0.12.0, whatever is on the ring.
+//
+// An entry of next below 0 is the complement of the node after, and marks the
+// step to it: a search for that node chose the place, and all searches that come
+// past the one before take the step. The others they take only while they have
+// fewer than ef results. So a large enough ef, or a filter, leads to every row,
+// and rows that few queries want cost next to nothing.
+
+// placeEf is the result list size of the search that finds a node its place. A
+// larger one finds places that only searches with a large ef come past.
+const placeEf = 64
+
+// follower returns the node after i on the ring. One that is not on it is its own.
+func (x *Index) follower(i int32) int32 {
+	v := atomic.LoadInt32(&x.next[i])
+	return max(v, ^v)
+}
+
+// links returns node i's links on layer 0, but for those of a chain.
+func (x *Index) links(s *searcher, i int32) []int32 {
+	nb, _ := x.neighbors(s, i, 0)
+	return nb
+}
+
+// onRing reports whether node i is on the ring.
+func (x *Index) onRing(i int32) bool { return x.next[i] != i || i == x.entry }
+
+// worth reports whether searches that come past node e should look at node i. By
+// InnerProduct they should if i is nearer to e than the origin is: a row much
+// shorter than e, or in another direction, is not among their best.
+func (x *Index) worth(e, i int32) bool {
+	return x.metric != InnerProduct || 2*x.between(e, i) <= x.between(e, e)
+}
+
+// place puts node i on the ring where a search for its row, q, from node ep along
+// the lists and the ring comes past: behind the nearest node from which no marked
+// step leads, or if there is none, where the way over i is the least longer. By
+// InnerProduct distances on the ring are Euclidean, since a long row is the
+// nearest to most and every search comes past it.
+func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
+	s.ring = true
+	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
+	s.ring = false
+	far := func(i, j int32) float32 {
+		if x.metric == InnerProduct {
+			return vec.L2Sq32(x.vec(i), x.vec(j))
+		}
+		return float32(x.between(i, j)) // no sum below fuses its product (D004)
+	}
+	s.near = s.near[:0]
+	for _, it := range s.res {
+		if x.onRing(it.id) {
+			s.near = append(s.near, item{far(i, it.id), it.id})
+		}
+	}
+	if len(s.near) == 0 {
+		s.near = append(s.near, item{0, x.entry})
+	}
+	slices.SortFunc(s.near, cmpItems)
+	k := slices.IndexFunc(s.near, func(it item) bool { return x.next[it.id] >= 0 })
+	if k < 0 {
+		k = 0
+		least := float32(math.Inf(1))
+		for h := range s.near {
+			// Where all rows are at one distance i spreads them over the ring.
+			h = (int(i) + h) % len(s.near)
+			p := s.near[h]
+			n := x.follower(p.id)
+			if way := p.d + far(i, n) - far(p.id, n); way < least {
+				k, least = h, way
+			}
+		}
+	}
+	e := s.near[k].id
+	x.enter(i, e, x.worth(e, i))
+}
+
+// enter puts node i on the ring behind node e.
+func (x *Index) enter(i, e int32, mark bool) {
+	atomic.StoreInt32(&x.next[i], x.next[e]) // before a search can come to i
+	if mark {
+		i = ^i
+	}
+	atomic.StoreInt32(&x.next[e], i)
+}
+
+// thread makes the ring over the nodes that in names, and sets cut. From the ring
+// old it takes the nodes that the lists lead to, and those of the others that have
+// the place that a search chose or that are worth none. Without old walk makes a
+// ring of the first. The nodes left are placed.
+func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
+	x.next = make([]int32, x.n)
+	for i := range x.next {
+		x.next[i] = int32(i)
+	}
+	if !in(x.entry) {
+		x.cut.Store(false)
+		return
+	}
+	low, whole := x.walk(s, old == nil)
+	for i, last := x.entry, x.entry; old != nil; {
+		v := old[i]
+		chosen := v < 0 && i == last
+		if i = max(v, ^v); i == x.entry {
+			break
+		}
+		if in(i) && (low[i] >= 0 || chosen || !x.worth(last, i)) {
+			x.enter(i, last, low[i] < 0 && chosen)
+			last = i
+		}
+	}
+	for i := range int32(x.n) {
+		if low[i] >= 0 || !in(i) || x.mark(i) == isCopy {
+			continue
+		}
+		whole = false
+		if x.onRing(i) {
+			continue
+		}
+		ep, nb := x.entry, x.links(s, i)
+		if k := slices.IndexFunc(nb, x.onRing); k >= 0 {
+			ep = nb[k]
+		}
+		x.place(s, i, x.unit(s, x.vec(i)), ep)
+	}
+	x.cut.Store(!whole)
+}
+
+// threadAll is thread for an Index, which keeps no ring if its lists suffice.
+func (x *Index) threadAll() {
+	x.thread(x.newSearcher(), nil, func(i int32) bool { return int(i) < x.n })
+	if !x.cut.Load() {
+		x.next = nil
+	}
+}
+
+// walk follows the lists of layer 0 in depth from the entry point. It returns -1
+// for each node that they do not lead to, and whether they lead from all others
+// back to the entry point. For the others low is the place in the walk of a node
+// that they are known to lead to, the first after all their links were followed:
+// if from each but the entry point that is one before its own, all lead back
+// (Tarjan 1972). With ring it puts each node that it comes to on the ring behind
+// the first of its links that is there already, mostly the nearest.
+func (x *Index) walk(s *searcher, ring bool) (low []int32, back bool) {
+	low = slices.Repeat([]int32{-1}, x.n)
+	low[x.entry] = 0
+	stack, n := []int32{x.entry}, int32(1)
+	for back = true; len(stack) > 0; {
+		i := stack[len(stack)-1]
+		nb := x.links(s, i)
+		if k := slices.IndexFunc(nb, func(j int32) bool { return low[j] < 0 }); k >= 0 {
+			j, e := nb[k], i
+			if nb = x.links(s, j); ring {
+				if k := slices.IndexFunc(nb, func(r int32) bool { return low[r] >= 0 }); k >= 0 {
+					e = nb[k]
+				}
+				x.next[j], x.next[e] = x.next[e], j
+			}
+			low[j] = n
+			stack, n = append(stack, j), n+1
+			continue
+		}
+		first := low[i]
+		for _, j := range nb {
+			first = min(first, low[j])
+		}
+		back = back && (first < low[i] || i == x.entry)
+		low[i] = first
+		stack = stack[:len(stack)-1]
+	}
+	return low, back
+}
+
+// checkRing verifies that the nodes that in names are on the ring and no others,
+// and that cut is set unless the lists alone lead from each to every other.
+func (x *Index) checkRing(in func(int32) bool) error {
+	if !in(x.entry) {
+		return nil
+	}
+	var low []int32
+	whole, n := true, 0
+	if !x.cut.Load() {
+		s := x.newSearcher()
+		s.writer = true
+		low, whole = x.walk(s, false)
+	}
+	for i := range int32(x.n) {
+		if in(i) && x.mark(i) != isCopy {
+			n++
+			whole = whole && (low == nil || low[i] >= 0)
+		}
+	}
+	if !whole {
+		return errors.New("hnsw: the lists do not lead from each node to every other, and searches do not go along the ring")
+	}
+	if x.next == nil { // of an Index whose lists suffice
+		return nil
+	}
+	for i := x.entry; n > 0; n-- {
+		if i = x.follower(i); !in(i) || x.mark(i) == isCopy || (i == x.entry) != (n == 1) {
+			return errors.New("hnsw: the ring does not hold each node once")
+		}
+	}
+	return nil
+}
+
+// drops is called before e's list on layer 0 changes from nb to s.ovSel, while
+// the lists lead from each node to every other. It notes in s.gone each node that
+// they may not lead to from e any more, and sets cut. Most often a kept neighbor
+// links to it, or back finds a way from there. The lists are asked for before
+// they are read, which halves the time.
+func (x *Index) drops(s *searcher, e int32, nb []int32) {
+	s.nextEpoch()
+	for _, r := range s.ovSel {
+		s.visited[r.id] = s.epoch
+		prefetch(x.list(r.id, 0))
+	}
+	for _, r := range s.ovSel {
+		for _, j := range x.links(s, r.id) {
+			s.visited[j] = s.epoch
+		}
+	}
+	for _, j := range nb {
+		if s.visited[j] != s.epoch && !x.back(s, j, e) {
+			s.gone = append(s.gone, link{e, j})
+			x.cut.Store(true)
+		}
+	}
+}
+
+// back reports whether a node marked visited leads to j on layer 0 by links
+// other than those of node without. It goes from j to those of its neighbors
+// that link back to it, and on in the same way, and gives up after the first few.
+func (x *Index) back(s *searcher, j, without int32) bool {
+	s.next = append(s.next[:0], j)
+	for h := 0; h < len(s.next) && h < x.m0; h++ {
+		nb := x.links(s, s.next[h])
+		for _, i := range nb {
+			prefetch(x.list(i, 0))
+		}
+		for _, i := range nb {
+			if i == without || slices.Contains(s.next, i) || !slices.Contains(x.links(s, i), s.next[h]) {
+				continue
+			}
+			if s.visited[i] == s.epoch {
+				return true
+			}
+			s.next = append(s.next, i)
+		}
+	}
+	return false
+}
+
+// settle ends a change of the lists that began while they led from each node to
+// every other: they still do if a search finds a way for each link in s.gone, as
+// it does for nearly all, and linked says that one leads to the new node.
+func (x *Index) settle(s *searcher, linked bool) {
+	if !s.whole || linked && len(s.gone) == 0 {
+		return
+	}
+	for _, g := range s.gone {
+		if !linked {
+			break
+		}
+		q := x.unit(s, x.vec(g.to))
+		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, g.from), g.from}), 2*x.efc, 0, nil)
+		linked = s.visited[g.to] == s.epoch
+	}
+	x.cut.Store(!linked)
+}
+
+// link is a link on layer 0.
+type link struct{ from, to int32 }

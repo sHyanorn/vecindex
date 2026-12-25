@@ -124,25 +124,18 @@ func (x *Index) find(bucket *int32, i int32, deleted []bool) (node, gone int32) 
 
 // chain makes i, a node without links that is equal to r, the first copy of
 // r. If r's list is full it selects again, for the copy and the mark take two
-// of its slots. If it cannot give them up without a node going out of reach,
-// chain changes nothing and returns false, and i has to be a node itself.
-func (x *Index) chain(s *searcher, r, i int32) bool {
+// of its slots.
+func (x *Index) chain(s *searcher, r, i int32) {
 	if x.locks != nil {
 		x.locks[r].Lock()
 		defer x.locks[r].Unlock()
 	}
-	l, c := x.list(r, 0), x.list(i, 0)
-	if l[x.m0] != hasCopies && int(l[0]) > x.m0-2 {
-		s.left, s.fresh = x.work(), -1
-		if !x.relink(s, r, 0, nil, x.m0-2) {
-			return false
-		}
-	}
-	x.chained.Store(true) // before a search can read the mark
 	if x.vers != nil {
 		x.vers[r].Add(1)
 		defer x.vers[r].Add(1)
 	}
+	x.chained.Store(true) // before a search can read the mark
+	l, c := x.list(r, 0), x.list(i, 0)
 	x.set(c, 0, 1)
 	x.set(c, 1, r)
 	x.set(c, x.m0, isCopy)
@@ -150,6 +143,11 @@ func (x *Index) chain(s *searcher, r, i int32) bool {
 		x.set(c, 0, 2)
 		x.set(c, 2, l[1])
 	} else {
+		if int(l[0]) > x.m0-2 {
+			s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+			x.relink(s, r, 0, nil, x.m0-2)
+			x.settle(s, true)
+		}
 		for k := int(l[0]); k > 0; k-- {
 			x.set(l, 1+k, l[k])
 		}
@@ -160,7 +158,6 @@ func (x *Index) chain(s *searcher, r, i int32) bool {
 		x.midWrite(r, 0)
 	}
 	x.set(l, 1, i)
-	return true
 }
 
 // unchain takes the first copy out of r's chain and returns it, or returns -1

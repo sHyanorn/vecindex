@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"github.com/sHyanorn/vecindex/vec"
 )
 
 // stream draws inserts of new labels, inserts of deleted labels (a fifth of
@@ -82,14 +84,20 @@ func (s *stream) run(t testing.TB, ops int, ms []*Mutable, queries []float32) {
 					allowed = append(allowed, l)
 				}
 			}
-			hits, filtered := ms[0].Search(q, 10, 40, oddIDs), ms[0].SearchFiltered(q, 10, 40, allowed)
-			for k, m := range ms[1:] {
-				if got := m.Search(q, 10, 40, oddIDs); !sameBits(got, hits) {
-					t.Fatalf("op %d: %s: Search of index %d: %v, index 0: %v", s.op, desc, k+1, got, hits)
-				}
-				if got := m.SearchFiltered(q, 10, 40, allowed); !sameBits(got, filtered) {
-					t.Fatalf("op %d: %s: SearchFiltered of index %d: %v, index 0: %v", s.op, desc, k+1, got, filtered)
-				}
+			var hits, filtered []vec.Hit
+			for k, m := range ms {
+				byLists(m.x, func() { // the rings of indexes with the same lists can differ (D056)
+					got, gotFiltered := m.Search(q, 10, 40, oddIDs), m.SearchFiltered(q, 10, 40, allowed)
+					if k == 0 {
+						hits, filtered = got, gotFiltered
+					}
+					if !sameBits(got, hits) {
+						t.Fatalf("op %d: %s: Search of index %d: %v, index 0: %v", s.op, desc, k, got, hits)
+					}
+					if !sameBits(gotFiltered, filtered) {
+						t.Fatalf("op %d: %s: SearchFiltered of index %d: %v, index 0: %v", s.op, desc, k, gotFiltered, filtered)
+					}
+				})
 			}
 		}
 		s.op++
