@@ -1,2 +1,4 @@
 *.bin
 parts/
+*.log
+__pycache__/

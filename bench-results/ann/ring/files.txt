@@ -1,0 +1,31 @@
+100 of each, moved by 0.001	v0.11.1	wrote an Index	hits f81984c78cce
+100 of each, moved by 0.001	v0.11.1	wrote a Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	base	wrote an Index	hits f81984c78cce
+100 of each, moved by 0.001	base	wrote a Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	ring	wrote an Index	hits 55c2ec0ca7f5
+100 of each, moved by 0.001	ring	wrote a Mutable	0 lost, hits 4f652a1bddd0
+the index of v0.11.1 and of the ring are the same bytes
+the mutable of v0.11.1 and of the ring are the same bytes
+the index of base and of the ring are the same bytes
+the mutable of base and of the ring are the same bytes
+100 of each, moved by 0.001	base, files of v0.11.1	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	base, files of v0.11.1	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	base, files of v0.11.1	called its Repair	1282 lost
+100 of each, moved by 0.001	detour-mended, files of v0.11.1	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	detour-mended, files of v0.11.1	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	detour-mended, files of v0.11.1	called its Repair	0 lost
+100 of each, moved by 0.001	detour-split, files of v0.11.1	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	detour-split, files of v0.11.1	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	detour-split, files of v0.11.1	called its Repair	0 lost
+100 of each, moved by 0.001	v0.11.1, files of the ring	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	v0.11.1, files of the ring	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	v0.11.1, files of the ring	called its Repair	1282 lost
+100 of each, moved by 0.001	ring, files of v0.11.1	opened the Index	hits 55c2ec0ca7f5
+100 of each, moved by 0.001	ring, files of v0.11.1	opened the Mutable	0 lost, hits 525b021d63d4
+100 of each, moved by 0.001	ring, files of v0.11.1	called its Repair	0 lost
+100 of each, moved by 0.001	base, files of the ring	opened the Index	hits f81984c78cce
+100 of each, moved by 0.001	base, files of the ring	opened the Mutable	1271 lost, hits 574e335c52e2
+100 of each, moved by 0.001	base, files of the ring	called its Repair	1282 lost
+100 of each, moved by 0.001	ring, files of base	opened the Index	hits 55c2ec0ca7f5
+100 of each, moved by 0.001	ring, files of base	opened the Mutable	0 lost, hits 525b021d63d4
+100 of each, moved by 0.001	ring, files of base	called its Repair	0 lost

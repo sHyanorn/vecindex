@@ -1,0 +1,9 @@
+300 of each, moved by 0.001	ring	Mutable, 0 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	ring	Mutable, 0 rounds, ef 100	2992 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring	Mutable, 0 rounds, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+300 of each, moved by 0.001	ring	Mutable, 1 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	ring	Mutable, 4 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	ring	Mutable, 7 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	ring	Mutable, 10 rounds	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	ring	Mutable, 10 rounds, ef 100	5698 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring	Mutable, 10 rounds, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found

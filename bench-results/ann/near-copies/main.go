@@ -469,9 +469,9 @@ func writers() {
 	s.print("Mutable, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
 
-// lengths counts 20,000 rows of 64 values by inner product whose lengths span a
+// anyLength returns 20,000 rows of 64 values by inner product whose lengths span a
 // factor of 10, as ../copies does: short rows are far from every other then.
-func lengths() {
+func anyLength() *set {
 	s := synthetic(1, 0)
 	s.name, s.metric = "rows of any length", hnsw.InnerProduct
 	r := rand.New(rand.NewSource(8))
@@ -481,6 +481,11 @@ func lengths() {
 			s.row(i)[j] *= a
 		}
 	}
+	return s
+}
+
+func lengths() {
+	s := anyLength()
 	x := s.build()
 	s.count(x)
 	s.recall(x, s.truth())
@@ -853,6 +858,47 @@ func opens() {
 	s.print("%d rows, %d lost\tView %.2f s (%.2f to %.2f)\tReadMutable %.2f s (%.2f to %.2f)", s.n(), lost, view[2], view[0], view[4], read[2], read[0], read[4])
 }
 
+// viewed prints the recall of the queries of -dir over the Index of saved, and the
+// start of a SHA-256 of the hits, which is the same if they are.
+func viewed() {
+	s := large()
+	s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	x := must(hnsw.View(must(os.ReadFile(*at+".index")), s.rows, s.dim))
+	s.print("%d rows\t%d lost by the count of this version\tgraph %s", s.n(), s.n()-reached(x), file(x))
+	s.recall(x, s.truth())
+	for _, f := range strings.Split(*efs, ",") {
+		h, ef := sha256.New(), must(strconv.Atoi(f))
+		for i := range s.nq() {
+			for _, hit := range x.Search(s.q(i), k, ef, nil) {
+				check(binary.Write(h, binary.LittleEndian, hit))
+			}
+		}
+		s.print("ef %d\thits %x", ef, h.Sum(nil)[:6])
+	}
+}
+
+// speed times the queries of -dir, one after the other, over the Index of saved:
+// the median of 5 passes at each ef.
+func speed() {
+	s := large()
+	s.queries, _ = readMatrix(filepath.Join(*dir, "test.f32"), *nq)
+	x := must(hnsw.View(must(os.ReadFile(*at+".index")), s.rows, s.dim))
+	for _, f := range strings.Split(*efs, ",") {
+		ef := must(strconv.Atoi(f))
+		var took []float64
+		for range 6 {
+			t := time.Now()
+			for i := range s.nq() {
+				x.Search(s.q(i), k, ef, nil)
+			}
+			took = append(took, time.Since(t).Seconds()/float64(s.nq())*1e6)
+		}
+		took = took[1:]
+		slices.Sort(took)
+		fmt.Printf("searches of %s, ef %d\t%s\tbuild\t%.3f\n", s.name, ef, *name, took[2])
+	}
+}
+
 var metrics = map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}
 
 // around returns 10,000 rows of 16 values that are all near copies of the first,
@@ -896,6 +942,8 @@ func timed() {
 		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
 	} else if *only == "center" {
 		s = around("ip", *efc)
+	} else if *only == "lengths" {
+		s = anyLength()
 	} else if *only != "" {
 		s = synthetic(300, 1e-3)
 	}
@@ -919,7 +967,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "speed": speed, "viewed": viewed, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
