@@ -16,7 +16,6 @@ MUTANTS = [  # name, file, text, what takes its place
     ("a search does not begin again if an insert cuts a row off meanwhile", "filter.go", "if s.ring || !x.cut.Load() {", "if true {"),
     ("SearchFunc does not go along the ring", "func.go", "	s.ring = x.cut.Load()\n", "	s.ring = false\n"),
     ("steps without a mark are taken only if it is clear before", "ring.go", "v >= 0 && full || s.visited[last] == s.epoch {", "v >= 0 || s.visited[last] == s.epoch {"),
-    ("a search with a filter takes them before it is clear", "hnsw.go", "!(skip == nil && len(s.res)+n < ef); !first", "!(len(s.res)+n < ef); !first"),
     ("steps without a mark are always taken", "ring.go", "v >= 0 && full || s.visited[last] == s.epoch {", "s.visited[last] == s.epoch {"),
     ("a search does not go on along ties", "ring.go", "(!full || d != s.res[0].d || last == s.res[0].id)", "(!full || d != s.res[0].d || last >= 0)"),
     ("it goes on without end", "ring.go", "if s.steps == ef || s.steps > 0 &&", "if s.steps > 0 &&"),

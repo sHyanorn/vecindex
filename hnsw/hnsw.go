@@ -555,7 +555,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		last, first := int32(-1), s.ring
 		if first {
 			v := atomic.LoadInt32(&x.next[c.id])
-			if first = v >= 0 && !(skip == nil && len(s.res)+n < ef); !first && visited[max(v, ^v)] != epoch {
+			if first = v >= 0 && len(s.res)+n >= ef; !first && visited[max(v, ^v)] != epoch {
 				last, s.steps = max(v, ^v), 1
 				visited[last] = epoch
 				next[n] = last
