@@ -2,7 +2,6 @@ package hnsw
 
 import (
 	"math"
-	"sync/atomic"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -103,10 +102,17 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 		}
 		s.cand = popNear(s.cand)
 		nb, _ := x.neighbors(s, c.id, layer)
-		for last, n := c.id, 0; ; n++ {
+		last := int32(-1)
+		if s.ring {
+			if last = x.step(c.id, len(s.res) < ef); last >= 0 {
+				s.next = append(append(s.next[:0], nb...), last)
+				nb = s.next
+			}
+		}
+		for steps := 1; ; steps++ {
 			tie := false
 			for _, j := range nb {
-				if s.visited[j] == s.epoch {
+				if tie = false; s.visited[j] == s.epoch {
 					continue
 				}
 				s.visited[j] = s.epoch
@@ -122,14 +128,13 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 					tie = d == bound
 				}
 			}
-			if !s.ring || n > 0 && !tie || n == ef {
+			if last < 0 || !tie || steps == ef {
 				break
 			}
-			v := atomic.LoadInt32(&x.next[last])
-			if last = max(v, ^v); v >= 0 && len(s.res) == ef {
+			if last = x.step(last, len(s.res) < ef); last < 0 {
 				break
 			}
-			nb = append(s.nb[:0], last)
+			nb = append(nb[:0], last)
 		}
 	}
 }

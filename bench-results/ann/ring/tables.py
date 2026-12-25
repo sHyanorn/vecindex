@@ -153,7 +153,7 @@ for part in "groups.txt", "real.txt":
         if m := re.search(r"graph (\w+)", "\t".join(f)):
             same[name][v] = m[1]
 grid("## Graphs\n\nThe start of the SHA-256 of `WriteAligned`'s file.", same, fmt="`{}`")
-for name in "time.txt", "slowest.txt":
+for name in "time.txt", "slowest-second.txt":
     if os.path.exists(name):
         broken_by = __import__("times").judge(name, table)
         for v, point in broken_by:
@@ -164,14 +164,9 @@ if os.path.exists("files.txt"):
         if m := re.search(r"\t(\S+), files of v0\.11\.1\topened the Mutable\t(\d+) lost", line):
             opened[SHORT[m[1]]] = int(m[2])
     grid("## Rows lost after opening a `Mutable` of v0.11.1\n\nPoint 5: none, with nothing called after `ReadMutable`.", {"100 of each, moved by 0.001, 29,900 rows": opened}, "5", lambda n, v, c: c[v] > 0)
-if os.path.exists("pauses.txt"):
-    pauses = open("pauses.txt", encoding="utf-8").read()
-    print("\n## What an `Insert` costs, by D057\n\n" + pauses.strip())
-print("\n## The points that each candidate breaks\n\nBy D055 as it was written.\n")
-if not os.path.exists("time.txt"):
-    print("Point 4 is not judged: there is no time.txt yet.\n")
+for name, title in ("pauses-second.txt", "What an `Insert` of b1694db costs, by D057"), ("pauses.txt", "What an `Insert` costs with the ring as it is now"), ("costs.txt", "What opening, searches and repairs cost, by D058"):
+    if os.path.exists(name):
+        print(f"\n## {title}\n\n" + open(name, encoding="utf-8").read().strip())
+print("\n## The points that each candidate breaks\n\nBy D055 as it was written. Its half of point 4 on the longest `Insert` was judged for b1694db.\n")
 for v in VERSIONS:
     print(f"- {NAMES[v]}: {', '.join(sorted(set(broken[v]))) or 'none'}")
-if os.path.exists("pauses.txt"):
-    left = {p for p in broken["ring"] if p != "4, the longest `Insert`"} | ({"D057"} if "It is broken" in pauses else set())
-    print(f"\nBy D057, which takes the place of the second half of point 4 for `ring`: {', '.join(sorted(left)) or 'none'}.")
