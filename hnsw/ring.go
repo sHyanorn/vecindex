@@ -72,11 +72,14 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 	e, least := x.entry, float32(math.Inf(1))
 	for h := range s.res {
 		// Where all rows are at one distance i spreads them over the ring.
-		p := s.res[(int(i)+h)%len(s.res)].id
+		near := s.res[(int(i)+h)%len(s.res)]
+		p, way := near.id, near.d
 		if !x.onRing(p) {
 			continue
 		}
-		way := far(p)
+		if x.metric != L2 {
+			way = far(p)
+		}
 		if n := x.next[p]; n < 0 {
 			way += far(^n)
 		}
@@ -249,10 +252,11 @@ func (x *Index) drops(s *searcher, e int32, nb []int32) {
 
 // back reports whether a node marked visited leads to j on layer 0 by links
 // other than those of node without. It goes from j to those of its neighbors
-// that link back to it, and on in the same way, and gives up after the first few.
+// that link back to it, and on in the same way, and gives up after 16 nodes: a
+// search costs less than more of them.
 func (x *Index) back(s *searcher, j, without int32) bool {
 	s.next = append(s.next[:0], j)
-	for h := 0; h < len(s.next) && h < x.m0; h++ {
+	for h := 0; h < len(s.next) && h < 16; h++ {
 		nb := x.links(s, s.next[h])
 		for _, i := range nb {
 			prefetch(x.list(i, 0))
@@ -272,7 +276,8 @@ func (x *Index) back(s *searcher, j, without int32) bool {
 
 // settle ends a change of the lists that began while they led from each node to
 // every other: they still do if a search finds a way for each link in s.gone, as
-// it does for nearly all, and linked says that one leads to the new node.
+// it does for nearly all, and linked says that one leads to the new node. A search
+// ends once it comes past its goal, mostly early on.
 func (x *Index) settle(s *searcher, linked bool) {
 	if !s.whole || linked && len(s.gone) == 0 {
 		return
@@ -282,7 +287,9 @@ func (x *Index) settle(s *searcher, linked bool) {
 			break
 		}
 		q := x.unit(s, x.vec(g.to))
+		s.goal = ^g.to
 		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, g.from), g.from}), 2*x.efc, 0, nil)
+		s.goal = 0
 		linked = s.visited[g.to] == s.epoch
 	}
 	x.cut.Store(!linked)

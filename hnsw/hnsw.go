@@ -473,6 +473,7 @@ type searcher struct {
 	ring    bool      // whether the search goes along the ring
 	whole   bool      // whether the lists led from each node to every other when the insert began
 	gone    []link    // the links it dropped with no way round found yet
+	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
 func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
@@ -527,7 +528,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 	}
 	for len(s.cand) > 0 {
 		c := s.cand[0]
-		if c.d > bound && (len(s.res) == ef || skip == nil) {
+		if c.d > bound && (len(s.res) == ef || skip == nil) || s.goal < 0 && s.visited[^s.goal] == s.epoch {
 			break
 		}
 		s.cand = popNear(s.cand)
