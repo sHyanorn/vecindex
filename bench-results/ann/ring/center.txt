@@ -34,15 +34,15 @@
 10,000 around one, cosine, efConstruction 40	detour-split	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph dae51ca746c3
 10,000 around one, cosine, efConstruction 200	detour-split	10000 rows	10.1 s
 10,000 around one, cosine, efConstruction 200	detour-split	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0
-10,000 around one, l2, efConstruction 40	ring	10000 rows	0.5 s
+10,000 around one, l2, efConstruction 40	ring	10000 rows	0.4 s
 10,000 around one, l2, efConstruction 40	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 2db959b65286
-10,000 around one, l2, efConstruction 200	ring	10000 rows	1.4 s
+10,000 around one, l2, efConstruction 200	ring	10000 rows	1.7 s
 10,000 around one, l2, efConstruction 200	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph eac183683c7f
 10,000 around one, ip, efConstruction 40	ring	10000 rows	0.2 s
 10,000 around one, ip, efConstruction 40	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 07c2acb72f16
 10,000 around one, ip, efConstruction 200	ring	10000 rows	0.2 s
 10,000 around one, ip, efConstruction 200	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 5f5634be02ba
-10,000 around one, cosine, efConstruction 40	ring	10000 rows	0.8 s
+10,000 around one, cosine, efConstruction 40	ring	10000 rows	0.6 s
 10,000 around one, cosine, efConstruction 40	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph dae51ca746c3
-10,000 around one, cosine, efConstruction 200	ring	10000 rows	2.6 s
+10,000 around one, cosine, efConstruction 200	ring	10000 rows	1.8 s
 10,000 around one, cosine, efConstruction 200	ring	10000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 570862e392e0

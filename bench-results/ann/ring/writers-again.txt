@@ -1,0 +1,5 @@
+     16 300 of each, moved by 0.001	b1694db	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+      3 300 of each, moved by 0.001	b1694db	Mutable, ef 100, a filter of 10034 rows with one of each group	1 of 1000 not found
+      1 300 of each, moved by 0.001	b1694db	Mutable, ef 100, a filter of 10034 rows with one of each group	2 of 1000 not found
+     18 300 of each, moved by 0.001	ring	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
+      2 300 of each, moved by 0.001	ring	Mutable, ef 100, a filter of 10034 rows with one of each group	1 of 1000 not found
