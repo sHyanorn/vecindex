@@ -57,7 +57,7 @@ def few(name, v, c):  # at most 4 in 10,000
 
 def nine_tenths(name, v, c):
     n = int(re.search(r"([\d,]+) rows", name)[1].replace(",", ""))
-    return v != "a" and "a" in c and c[v] > c["a"] + max(0.1 * (c["base"] - c["a"]), 0.002 * n)
+    return v != "a" and "a" in c and "base" in c and c[v] > c["a"] + max(0.1 * (c["base"] - c["a"]), 0.002 * n)
 
 
 print("Made by tables.py. A cell marked ✗ breaks the rule of [D055](../../../docs/DECISIONS.md).")
@@ -104,18 +104,24 @@ grid("## Searches of 1,000 for a row, with a filter that takes one row of each g
      lambda n, v, c: c[v] > 0 if n.endswith("after a build") else "0 rounds" not in n.replace("10 rounds", "") and "beside" not in n and v != "a" and c[v] > c.get("a", 0) + 2)
 grid("## Rows of 50,000 that a search for themselves misses with a filter that takes a fifth\n\nD053's point 2: at most 1 in 1,000 of the titles. Rows behind ten that are equal are left out.", real_filter, "1 (D053, 2)", lambda n, v, c: "titles" in n and c[v] > 50)
 
-if os.path.exists("real.txt"):
-    out = subprocess.run([sys.executable, "../near-copies/compare.py", "real.txt", "base"], capture_output=True, text=True, check=True).stdout
+def beside(file, title, judge):
+    """The recall of other queries, less 711660e's at the same number of distances."""
+    if not os.path.exists(file):
+        return
+    out = subprocess.run([sys.executable, "../near-copies/compare.py", file, "base"], capture_output=True, text=True, check=True).stdout
     lines = []
     for line in out.splitlines():
         f = line.split("\t")
         d = [float(x.split(" ")[-1]) for x in f[2:]]
-        bad = d[-2] < -0.002 or d[-1] < -0.001
+        bad = judge and (d[-2] < -0.002 or d[-1] < -0.001)
         if bad:
             broken[SHORT[f[1]]].append("1 (D053, 3)")
         lines.append([f[0], NAMES[SHORT[f[1]]]] + [f"{x:+.4f}" for x in d[:-2]] + [f"{d[-1]:+.4f}" + (" ✗" if bad else "")])
-    table("## Recall@10 less that of 711660e at the same number of distances, the real sets\n\nD053's point 3: nowhere more than 0.002 below and 0.001 in the mean.", ["Set", "Version", "`ef` 10", "20", "40", "80", "160", "320", "mean"], lines)
+    table(title, ["Set", "Version", "`ef` 10", "20", "40", "80", "160", "320", "mean"], lines)
 
+
+beside("real.txt", "## Recall@10 less that of 711660e at the same number of distances, the real sets\n\nD053's point 3: nowhere more than 0.002 below and 0.001 in the mean.", True)
+beside("groups.txt", "## The same for 500 queries beside the groups\n\nIt decides nothing: rows of a group that are found take places among the `ef` results.", False)
 if os.path.exists("uneven.txt"):
     p, out, gone = points("uneven.txt"), [], collections.defaultdict(dict)
     for line in open("uneven.txt", encoding="utf-8"):
@@ -152,6 +158,14 @@ for name in "time.txt", "slowest.txt":
         broken_by = __import__("times").judge(name, table)
         for v, point in broken_by:
             broken[v].append(point)
+if os.path.exists("files.txt"):
+    opened = {}
+    for line in open("files.txt", encoding="utf-8"):
+        if m := re.search(r"\t(\S+), files of v0\.11\.1\topened the Mutable\t(\d+) lost", line):
+            opened[SHORT[m[1]]] = int(m[2])
+    grid("## Rows lost after opening a `Mutable` of v0.11.1\n\nPoint 5: none, with nothing called after `ReadMutable`.", {"100 of each, moved by 0.001, 29,900 rows": opened}, "5", lambda n, v, c: c[v] > 0)
 print("\n## The points that each candidate breaks\n")
+if not os.path.exists("time.txt"):
+    print("Point 4 is not judged: there is no time.txt yet.\n")
 for v in VERSIONS:
     print(f"- {NAMES[v]}: {', '.join(sorted(set(broken[v]))) or 'none'}")

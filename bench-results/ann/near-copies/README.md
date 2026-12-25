@@ -1,6 +1,8 @@
 # Rows nearly equal (D053, D054)
 
-What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 puts it in.** It was added after the first five had been measured, and judged by the same rule. All its figures here are of its second version. The first one, `detour-near-first`, lost rows that are [at one distance](#rows-at-one-distance).
+What groups of nearly equal rows do to an index, and which change keeps their rows from being lost. D053 fixed the rule that chooses, before the changes were compared. **`detour-near` is the only one that passes, and D054 put it in.** It was in no release: these sets hold no rows that differ in length by `InnerProduct`, where it costs recall, and [a ring beside the graph](../ring) took its place (D055, D056). The counts for 711660e and the reasons why rows are lost hold as before. `main.go` measures both.
+
+It was added after the first five had been measured, and judged by the same rule. All its figures here are of its second version. The first one, `detour-near-first`, lost rows that are [at one distance](#rows-at-one-distance).
 
 | Change | Lost rows of the groups, after a build and after ten rounds of deletes and inserts | With a filter | Recall | Time | `hash_test.go` |
 |---|---|---|---|---|---|
