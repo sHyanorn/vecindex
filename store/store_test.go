@@ -2,12 +2,15 @@ package store
 
 import (
 	"cmp"
+	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -444,5 +447,41 @@ func TestRecall(t *testing.T) {
 		}
 		must(t, s.Delete(old...))
 		fill(docs[:1100])
+	}
+}
+
+// A store that v0.11.1 wrote, in whose graph pruning cut documents off, finds
+// each of them once it is open, and still does after it was saved and opened
+// again. v0.11.1 missed 66 of the 1,100 in the same searches
+// (bench-results/ann/ring/oldstore made it).
+func TestOpenFindsLostDocuments(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"save", "log.2"} {
+		f, err := os.Open(filepath.Join("testdata", "v0.11.1", name+".gz"))
+		must(t, err)
+		z, err := gzip.NewReader(f)
+		must(t, err)
+		b, err := io.ReadAll(z)
+		must(t, errors.Join(err, f.Close(), os.WriteFile(filepath.Join(dir, name), b, 0o600)))
+	}
+	for _, when := range []string{"opened", "saved and opened again"} {
+		s, err := Open(dir, 24, hnsw.L2)
+		must(t, err)
+		s.SetEf(64) // below 1,100/16, or a search would score all documents
+		n := 0
+		for d := range s.All(nil) {
+			n++
+			if hits, err := s.Search(d.Vector, 1, nil); err != nil || len(hits) != 1 || hits[0].ID != d.ID {
+				t.Errorf("%s: a search for %q finds %v, %v", when, d.ID, hits, err)
+			}
+		}
+		if n != 1100 {
+			t.Fatalf("%s: %d documents", when, n)
+		}
+		for i := range 12 { // more than a hundredth, so that Close saves
+			d, _ := s.Get(fmt.Sprint("doc ", i))
+			must(t, s.Put(d))
+		}
+		must(t, s.Close())
 	}
 }

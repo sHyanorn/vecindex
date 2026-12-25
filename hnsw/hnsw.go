@@ -471,7 +471,6 @@ type searcher struct {
 	q       []float32 // for Cosine, the query scaled by unit
 	writer  bool      // a Mutable's insert, which reads the lists in place
 	ring    bool      // whether the search goes along the ring
-	near    []item    // the nodes that place chooses from
 	whole   bool      // whether the lists led from each node to every other when the insert began
 	gone    []link    // the links it dropped with no way round found yet
 }

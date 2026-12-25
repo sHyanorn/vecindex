@@ -40,7 +40,7 @@ var (
 	seed    = flag.Uint64("seed", 1, "seed of the build")
 	workers = flag.Int("workers", 1, "goroutines of the build")
 	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
-	at      = flag.String("file", "", "pending and repairs: the file of the Mutable")
+	at      = flag.String("file", "", "pending and repairs: the file of the Mutable; saved and opens: the files without their endings")
 	only    = flag.String("only", "", "groups and uneven: only the set of this name")
 	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
 	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
@@ -783,6 +783,76 @@ func repairs() {
 	fmt.Printf("repair of %s\t%s\tbuild\t%.3f\n", filepath.Base(*at), *name, took[2])
 }
 
+// large returns all rows of -dir, or 499,000 in 1,000 groups of 300 and 199,000
+// rows beside them, moved from a few thousand as synthetic's.
+func large() *set {
+	if *dir != "" {
+		s := &set{name: filepath.Base(*dir), metric: metrics[*metric]}
+		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
+		return s
+	}
+	base := synthetic(300, 1e-3)
+	s := &set{name: "300 of each, ten times", dim: base.dim, metric: base.metric, rows: make([]float32, 0, 10*len(base.rows))}
+	r := rand.New(rand.NewSource(13))
+	for range 10 {
+		away := make([]float32, s.dim)
+		for j := range away {
+			away[j] = float32(r.NormFloat64())
+		}
+		for i, v := range base.rows {
+			s.rows = append(s.rows, v+away[i%s.dim])
+		}
+	}
+	return s
+}
+
+// saved writes an Index and a Mutable of large to the files -file.index and
+// -file.mutable, and opens times View and ReadMutable of them, 5 times each.
+func saved() {
+	s := large()
+	x := s.build()
+	s.print("%d rows\t%d lost by the count of this version", s.n(), s.n()-reached(x))
+	f := must(os.Create(*at + ".index"))
+	must(x.WriteAligned(f))
+	check(f.Close())
+	f = must(os.Create(*at + ".mutable"))
+	must(must(hnsw.NewMutableFrom(x, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric})).WriteTo(f))
+	check(f.Close())
+}
+
+func reached(x *hnsw.Index) (n int) {
+	for _, ok := range x.Reachable() {
+		if ok {
+			n++
+		}
+	}
+	return n
+}
+
+func opens() {
+	s := large()
+	buf := must(os.ReadFile(*at + ".index"))
+	var view, read []float64
+	var lost int
+	for range 5 {
+		runtime.GC()
+		t := time.Now()
+		x := must(hnsw.View(buf, s.rows, s.dim))
+		view = append(view, time.Since(t).Seconds())
+		lost = s.n() - reached(x)
+		runtime.GC()
+		t = time.Now()
+		y := must(hnsw.ReadMutable(must(os.Open(*at+".mutable")), 4))
+		read = append(read, time.Since(t).Seconds())
+		if y.Unreachable() != lost {
+			log.Fatal("the Mutable has lost others than the Index")
+		}
+	}
+	slices.Sort(view)
+	slices.Sort(read)
+	s.print("%d rows, %d lost\tView %.2f s (%.2f to %.2f)\tReadMutable %.2f s (%.2f to %.2f)", s.n(), lost, view[2], view[0], view[4], read[2], read[0], read[4])
+}
+
 var metrics = map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}
 
 // center counts 10,000 rows of 16 values that are all near copies of the first,
@@ -842,7 +912,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "opens": opens, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}

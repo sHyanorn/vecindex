@@ -17,10 +17,10 @@ import (
 // they are those of v0.12.0, whatever is on the ring.
 //
 // An entry of next below 0 is the complement of the node after, and marks the
-// step to it: a search for that node chose the place, and all searches that come
-// past the one before take the step. The others they take only while they have
-// fewer than ef results. So a large enough ef, or a filter, leads to every row,
-// and rows that few queries want cost next to nothing.
+// step to it: all searches that come past the one before take it. Mostly a search
+// for the node after has chosen its place. The other steps they take only while
+// they have fewer than ef results. So a large enough ef, or a filter, leads to
+// every row, and rows that few queries want cost next to nothing.
 
 // placeEf is the result list size of the search that finds a node its place. A
 // larger one finds places that only searches with a large ef come past.
@@ -49,45 +49,38 @@ func (x *Index) worth(e, i int32) bool {
 }
 
 // place puts node i on the ring where a search for its row, q, from node ep along
-// the lists and the ring comes past: behind the nearest node from which no marked
-// step leads, or if there is none, where the way over i is the least longer. By
-// InnerProduct distances on the ring are Euclidean, since a long row is the
-// nearest to most and every search comes past it.
+// the lists and the ring comes past: behind the node that is the nearest, where
+// for one from which a marked step leads the distance to the node after it counts
+// too, since i takes that one's place. By InnerProduct distances on the ring are
+// Euclidean, since a long row is the nearest to most and every search comes past it.
 func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 	s.ring = true
 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
 	s.ring = false
-	far := func(i, j int32) float32 {
-		if x.metric == InnerProduct {
+	far := func(j int32) float32 {
+		switch x.metric {
+		case InnerProduct:
 			return vec.L2Sq32(x.vec(i), x.vec(j))
+		case Cosine:
+			return 1 + float32(x.between(i, j)) // not fused with its product (D004)
 		}
-		return float32(x.between(i, j)) // no sum below fuses its product (D004)
+		return x.between(i, j)
 	}
-	s.near = s.near[:0]
-	for _, it := range s.res {
-		if x.onRing(it.id) {
-			s.near = append(s.near, item{far(i, it.id), it.id})
+	e, least := x.entry, float32(math.Inf(1))
+	for h := range s.res {
+		// Where all rows are at one distance i spreads them over the ring.
+		p := s.res[(int(i)+h)%len(s.res)].id
+		if !x.onRing(p) {
+			continue
 		}
-	}
-	if len(s.near) == 0 {
-		s.near = append(s.near, item{0, x.entry})
-	}
-	slices.SortFunc(s.near, cmpItems)
-	k := slices.IndexFunc(s.near, func(it item) bool { return x.next[it.id] >= 0 })
-	if k < 0 {
-		k = 0
-		least := float32(math.Inf(1))
-		for h := range s.near {
-			// Where all rows are at one distance i spreads them over the ring.
-			h = (int(i) + h) % len(s.near)
-			p := s.near[h]
-			n := x.follower(p.id)
-			if way := p.d + far(i, n) - far(p.id, n); way < least {
-				k, least = h, way
-			}
+		way := far(p)
+		if n := x.next[p]; n < 0 {
+			way += far(^n)
+		}
+		if way < least {
+			e, least = p, way
 		}
 	}
-	e := s.near[k].id
 	x.enter(i, e, x.worth(e, i))
 }
 
@@ -138,6 +131,13 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 			ep = nb[k]
 		}
 		x.place(s, i, x.unit(s, x.vec(i)), ep)
+	}
+	for i := range int32(x.n) {
+		// Some that the lists lead to are missed where the nearest node does not link
+		// to them. Marks at each repair would be in the way of the places chosen later.
+		if j := x.next[i]; old == nil && !whole && j >= 0 && j != i && x.worth(i, j) && !slices.Contains(x.links(s, i), j) {
+			x.next[i] = ^j
+		}
 	}
 	x.cut.Store(!whole)
 }
