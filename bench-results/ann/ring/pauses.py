@@ -5,11 +5,22 @@ import itertools
 import statistics
 import sys
 
-runs = collections.defaultdict(lambda: collections.defaultdict(list))
-for f in sorted(glob.glob(f"{sys.argv[1] if len(sys.argv) > 1 else 'parts'}/each-*.txt")):
-    for line in open(f, encoding="utf-8"):
-        what, v, times = line.rstrip("\n").split("\t")
-        runs[what][v].append([int(t) for t in times.split()])
+
+def read(folder):
+    runs = collections.defaultdict(lambda: collections.defaultdict(list))
+    for f in sorted(glob.glob(f"{folder}/each-*.txt")):
+        for line in open(f, encoding="utf-8"):
+            what, v, times = line.rstrip("\n").split("\t")
+            runs[what][v].append([int(t) for t in times.split()])
+    return runs
+
+
+runs = read(sys.argv[1] if len(sys.argv) > 1 else "parts")
+
+
+def longest(r):
+    """What the longest insert costs by the runs r, in ms."""
+    return max(map(min, zip(*r))) / 1e6
 
 
 def broken(a, b):
@@ -47,3 +58,16 @@ print(f"So on at least one of the {len(runs)} inputs, if they are independent, 7
 over, mean = sum(c > 2 for c in costs), statistics.geometric_mean(stops)
 print()
 print(f"D057: the longest insert of the ring costs {min(costs):.2f} to {max(costs):.2f} times 711660e's, more than twice on {over} of {len(runs)} inputs. The longest insert of a run, by the median of the runs, takes {mean:.3f} times as long in the geometric mean over the inputs, where 1.25 is the limit. {'It holds' if not over and mean <= 1.25 else 'It is broken'}.")
+print()
+print("How near that is, which D057 does not judge. By any five of the runs, the same five of both versions, the longest insert of the ring costs more than twice as much:")
+print()
+for what, v in runs.items():
+    fives = [longest([v["ring"][j] for j in i]) / longest([v["base"][j] for j in i]) for i in itertools.combinations(range(len(v["base"])), 5)]
+    if max(fives) > 2:
+        print(f"- {what}: in {sum(f > 2 for f in fives) / len(fives):.0%} of all ways to take five, {statistics.median(fives):.2f} times in the median")
+print()
+print("By the five runs in turns on draw 0, those of `slowest.txt` and `onehot.txt`, it does so on:")
+print()
+for what, v in read("parts/draw-0").items():
+    if longest(v["ring"]) > 2 * longest(v["base"]):
+        print(f"- {what}: {longest(v['ring']):.3f} for {longest(v['base']):.3f}, {longest(v['ring']) / longest(v['base']):.2f} times")
