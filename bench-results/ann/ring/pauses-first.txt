@@ -33,3 +33,5 @@ Times in ms. What an insert costs is the least of its times over the runs. The l
 | 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 10 | 0.182 | 0.201 | 1.10 | 0.563 | 0.620 | 1.10 | 1.45 | 1.23 | 0.85 | 2% | 26% | 4% |
 | random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.303 | 0.350 | 1.15 | 0.763 | 0.768 | 1.01 | 3.04 | 2.31 | 0.76 | 8% | 0% | 1% |
 | random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.456 | 0.512 | 1.12 | 0.924 | 0.996 | 1.08 | 2.69 | 2.03 | 0.75 | 0% | 19% | 0% |
+
+So on at least one of the 31 inputs, if they are independent, 711660e would break the line over itself in 82% of all cases, `ring` over itself in 88%, and `ring` over 711660e in 99%.
