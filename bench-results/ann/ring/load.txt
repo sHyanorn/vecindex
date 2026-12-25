@@ -1,0 +1,1 @@
+2026-12-25T10:15:49Z	before the inserts of draw 58	idle 999 in 1,000	stolen by the host 0 in 1,000	load 0.24 0.76 1.05
