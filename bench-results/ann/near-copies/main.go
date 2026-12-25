@@ -45,6 +45,7 @@ var (
 	only    = flag.String("only", "", "groups and uneven: only the set of this name")
 	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
 	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
+	each    = flag.String("each", "", "slowest and onehot: a file that gets the time of every insert in ns, in their order")
 	draw    = flag.Int64("draw", 0, "groups and churn: another draw of the rows, which the tables do not use")
 )
 
@@ -339,6 +340,20 @@ func (s *set) print(format string, a ...any) {
 	fmt.Printf("%s\t%s\t%s\n", s.name, *name, fmt.Sprintf(format, a...))
 }
 
+// note appends the times that inserts took, one after the other, to -each.
+func (s *set) note(when string, took []time.Duration) {
+	if *each == "" {
+		return
+	}
+	f := must(os.OpenFile(*each, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644))
+	fmt.Fprintf(f, "%s%s\t%s\t", s.name, when, *name)
+	for _, d := range took {
+		fmt.Fprintf(f, "%d ", d.Nanoseconds())
+	}
+	fmt.Fprintln(f)
+	check(f.Close())
+}
+
 func (s *set) build() *hnsw.Index {
 	t := time.Now()
 	x := must(hnsw.Build(s.rows, s.dim, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: *workers, Metric: s.metric}))
@@ -617,6 +632,7 @@ func slowest() {
 			took = append(took, time.Since(t))
 		}
 		report := func(when string) {
+			s.note(fmt.Sprintf(", M %d, efConstruction %d, %s", *m, *efc, when), took)
 			slices.Sort(took)
 			us := func(d time.Duration) float64 { return float64(d.Nanoseconds()) / 1000 }
 			s.print("M %d, efConstruction %d, %s\tInsert: median %.0f µs, 99%% %.0f µs, the longest %.0f µs, %d lost", *m, *efc, when, us(took[len(took)/2]), us(took[len(took)*99/100]), us(took[len(took)-1]), x.Unreachable())
@@ -687,13 +703,13 @@ func oneHot() {
 	}{{400, 8, 40, 1}, {800, 16, 200, 1}, {400, 4, 40, 2}} {
 		s := &set{name: fmt.Sprintf("%d one-hot rows, M %d, efConstruction %d", c.n, c.m, c.efc)}
 		x := must(hnsw.NewMutable(c.n, c.n, hnsw.Config{M: c.m, EfConstruction: c.efc, Seed: c.seed, Metric: hnsw.L2}))
-		var longest time.Duration
+		var took []time.Duration
 		insert := func(i int) {
 			row := make([]float32, c.n)
 			row[i] = 1
 			t := time.Now()
 			check(x.Insert(int32(i), row))
-			longest = max(longest, time.Since(t))
+			took = append(took, time.Since(t))
 		}
 		for i := range c.n {
 			insert(i)
@@ -712,7 +728,8 @@ func oneHot() {
 				most, at = n, round+1
 			}
 		}
-		s.print("%d lost at the most, after round %d\tthe longest Insert %.1f ms", most, at, longest.Seconds()*1000)
+		s.print("%d lost at the most, after round %d\tthe longest Insert %.1f ms", most, at, slices.Max(took).Seconds()*1000)
+		s.note("", took)
 	}
 }
 
