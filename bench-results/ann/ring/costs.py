@@ -3,14 +3,14 @@ import collections
 import glob
 
 best = collections.defaultdict(dict)  # per input and version the least of each time
-for kind in "costs", "queries":
+for kind in "costs", "queries-ring", "queries-same":
     for f in glob.glob(f"parts/costs/{kind}-*.txt"):
         for line in open(f, encoding="utf-8"):
             f = line.rstrip("\n").split("\t")
             head, times = (f[2:4], f[4:]) if kind == "costs" else ([], f[2:])
             old = best[kind, f[0]].setdefault(f[1], (head, [float("inf")] * len(times)))[1]
             best[kind, f[0]][f[1]] = head, [min(a, int(b)) for a, b in zip(old, times)]
-runs = {k: len(glob.glob(f"parts/costs/{k}-ring-*.txt")) for k in ("costs", "queries")}
+runs = len(glob.glob("parts/costs/costs-ring-*.txt"))
 worst, broken = collections.defaultdict(lambda: float("-inf")), collections.defaultdict(int)
 
 
@@ -19,11 +19,11 @@ def held(line, value, limit):
     return " ✗" if value > limit else ""
 
 
-print(f"The least of {runs['costs']} runs of each version in turns. Opening takes the ring so much longer for each row of the index; the line is 1 µs where the lists lose no row, and 5 µs elsewhere. `NewMutableFrom` has no line. A repair is to take at most twice as long, or 10 µs a row. Files after rounds are not for View.\n")
+print(f"The least of {runs} runs of each version in turns. Opening takes the ring so much longer for each row of the index; the line is 1 µs where the lists lose no row, and 5 µs elsewhere. `NewMutableFrom` has no line. A repair is to take at most twice as long, or 10 µs a row. Files after rounds are not for View.\n")
 print("| Input | rows | lost by the lists | `View`, 711660e | the ring, more a row | `NewMutableFrom`, 711660e | the ring, more a row | `ReadMutable`, 711660e | the ring, more a row | `Repair` of a tenth, 711660e | the ring | over it | a row |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for (kind, what), v in sorted(best.items()):
-    if kind == "queries":
+    if kind != "costs":
         continue
     (n, lost), base = v["base"]
     n, lost, ring, cells = int(n), int(lost), v["ring"][1], []
@@ -40,12 +40,14 @@ for (kind, what), v in sorted(best.items()):
             mark = held("lost" if lost else "led", more, 5 if lost else 1) if k != 1 else ""
             cells += [f"{b / 1e6:.2f} ms", f"{more:.2f} µs{mark}"]
     print(f"| {what} | {n:,} | {lost:,} | {' | '.join(cells)} |")
-print(f"\nSearches of 1,000 queries over 100,000 rows: the least time of each query over {runs['queries']} runs, in the mean. The line is 1.05 times.\n")
-print("| Set | 711660e | the ring over it |\n|---|---|---|")
+passes = 3 * len(glob.glob("parts/costs/queries-ring-*.txt"))
+print(f"\nSearches of 1,000 queries over 100,000 rows: the least time of each query in {passes} passes, in the mean. The line is 1.05 times. The last column is the same measurement with 711660e in the place of the ring.\n")
+print("| Set | 711660e | the ring over it | 711660e over itself |\n|---|---|---|---|")
 for (kind, what), v in sorted(best.items()):
-    if kind == "queries":
+    if kind == "queries-ring":
         b, r = sum(v["base"][1]), sum(v["ring"][1])
-        print(f"| {what} | {b / len(v['base'][1]) / 1000:.1f} µs | {r / b:.3f}{held('search', r / b, 1.05)} |")
+        same = best["queries-same", what]
+        print(f"| {what} | {b / len(v['base'][1]) / 1000:.1f} µs | {r / b:.3f}{held('search', r / b, 1.05)} | {sum(same['ring'][1]) / sum(same['base'][1]):.3f} |")
 print()
 for n, (line, text) in enumerate([
     ("opening", f"opening takes at most {worst['led']:.2f} µs a row longer where the lists suffice, and {worst['lost']:.2f} µs elsewhere"),

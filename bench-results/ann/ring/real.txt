@@ -161,14 +161,14 @@ sift	ring	ef 80	recall 0.9928	1202.3 distances	0 without a right hit
 sift	ring	ef 160	recall 0.9988	2021.4 distances	0 without a right hit
 sift	ring	ef 320	recall 0.9999	3365.4 distances	0 without a right hit
 titles	ring	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 995332be20dd
-titles	ring	ef 100	543 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
+titles	ring	ef 100	546 of 50000 rows not found by a search for themselves, 448 of them behind ten that are equal
 titles	ring	ef 100, a filter of 20058 rows, a fifth	125 of 50000 not found, 120 of them behind ten that are equal
-titles	ring	ef 10	recall 0.9328	218.5 distances	29 without a right hit
-titles	ring	ef 20	recall 0.9672	303.8 distances	12 without a right hit
-titles	ring	ef 40	recall 0.9866	455.5 distances	4 without a right hit
-titles	ring	ef 80	recall 0.9923	712.5 distances	2 without a right hit
-titles	ring	ef 160	recall 0.9968	1161.5 distances	0 without a right hit
-titles	ring	ef 320	recall 0.9992	1936.1 distances	0 without a right hit
+titles	ring	ef 10	recall 0.9319	217.0 distances	29 without a right hit
+titles	ring	ef 20	recall 0.9660	301.1 distances	13 without a right hit
+titles	ring	ef 40	recall 0.9866	451.4 distances	4 without a right hit
+titles	ring	ef 80	recall 0.9923	705.8 distances	2 without a right hit
+titles	ring	ef 160	recall 0.9968	1150.5 distances	0 without a right hit
+titles	ring	ef 320	recall 0.9992	1918.1 distances	0 without a right hit
 yandex	ring	100000 rows	0 lost, by Reachable 0, the most by one search 0	strongly connected: true	graph 69aabb8dcb61
 yandex	ring	ef 100	2 of 50000 rows not found by a search for themselves, 0 of them behind ten that are equal
 yandex	ring	ef 100, a filter of 20058 rows, a fifth	0 of 50000 not found, 0 of them behind ten that are equal

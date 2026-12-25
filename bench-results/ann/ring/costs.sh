@@ -1,7 +1,9 @@
 #!/bin/bash
 # costs.sh SETS DIR: what opening, searches and repairs cost by 711660e and by the
-# ring in turns, for D058, with nothing else running. 711660e writes the files, 7 GB
-# in DIR, in half an hour; the runs take another. Writes costs.txt.
+# ring in turns, for D058, with nothing else running. Searches are timed by the two
+# programs of pair.sh: ring, with 711660e and the ring, and same, with 711660e twice.
+# 711660e writes the files, 7 GB in DIR, in half an hour; the runs take another.
+# Writes costs.txt.
 cd "$(dirname "$0")"
 sets=$1 dir=$2
 near=../near-copies/near
@@ -19,17 +21,17 @@ if [ ! -e "$dir/made" ]; then
 	for s in sift:l2 glove:ip titles:cosine; do make -workers 4 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 100000 -file "$dir/speed/${s%:*}" saved; done
 	touch "$dir/made"
 fi > parts/costs/made.txt
-queries() { taskset -c 1 $near-$v.bin -name $v -ef 40,160 "$@" queries 2> /dev/null; }
 ./load.sh "before the costs"
-for run in {1..15}; do
+for run in {1..10}; do
 	for v in $([ $((run % 2)) = 0 ] && echo base ring || echo ring base); do
-		out=parts/costs/queries-$v-$run.txt
-		[ -s "$out" ] || {
-			for s in sift:l2 glove:ip titles:cosine; do queries -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 100000 -file "$dir/speed/${s%:*}"; done
-			for s in random-100000-64 random-100000-128; do queries -only $s -file "$dir/speed/$s"; done
-		} > "$out"
 		out=parts/costs/costs-$v-$run.txt
-		[ $run -gt 10 ] || [ -s "$out" ] || $near-$v.bin -name $v -keep "$dir/costs" costs > "$out"
+		[ -s "$out" ] || $near-$v.bin -name $v -keep "$dir/costs" costs > "$out"
+	done
+	for p in ring same; do
+		out=parts/costs/queries-$p-$run.txt
+		[ $run -gt 5 ] || [ -s "$out" ] || for s in sift:128 glove:100 titles:384 random-100000-64:64 random-100000-128:128; do
+			taskset -c 1 ./pair-$p.bin "$dir/speed/${s%:*}" "${s#*:}" 40,160
+		done > "$out"
 	done
 done
 ./load.sh "after the costs"

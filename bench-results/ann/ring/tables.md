@@ -33,23 +33,23 @@ Point 3, on the groups moved by 0.001, the titles and the one-hot rows.
 | Set | 711660e | `detour-mended` | `detour-split` | `ring` |
 |---|---|---|---|---|
 | no groups, 20,000 rows, after a build | 4 | 0 | 0 | 0 |
-| 10 of each, moved by 0.001, 20,900 rows, after a build | 5 | 1 | 1 | 0 |
-| 100 of each, moved by 0.001, 29,900 rows, after a build | 1,766 ✗ | 839 | 839 | 124 |
-| 1000 of each, moved by 0.001, 59,950 rows, after a build | 21,621 ✗ | 3,647 | 3,647 | 3,913 |
-| 300 of each, moved by 0.0001, 49,900 rows, after a build | 10,832 | 2,448 | 2,448 | 2,305 |
-| 300 of each, moved by 0.001, 49,900 rows, after a build | 10,833 ✗ | 2,449 | 2,449 | 2,295 |
-| 300 of each, moved by 0.01, 49,900 rows, after a build | 10,778 | 2,537 | 2,537 | 2,291 |
-| 300 of each, moved by 0.1, 49,900 rows, after a build | 10,526 | 3,774 | 3,774 | 3,671 |
-| 300 of each, moved by 1e-06, 49,900 rows, after a build | 10,530 | 3,438 | 3,438 | 3,292 |
-| 34 of each, moved by 0.001, 23,300 rows, after a build | 21 | 12 | 12 | 1 |
-| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 119 |
-| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 3,836 |
-| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,195 |
+| 10 of each, moved by 0.001, 20,900 rows, after a build | 5 | 1 | 1 | 1 |
+| 100 of each, moved by 0.001, 29,900 rows, after a build | 1,766 ✗ | 839 | 839 | 125 |
+| 1000 of each, moved by 0.001, 59,950 rows, after a build | 21,621 ✗ | 3,647 | 3,647 | 4,523 |
+| 300 of each, moved by 0.0001, 49,900 rows, after a build | 10,832 | 2,448 | 2,448 | 2,522 |
+| 300 of each, moved by 0.001, 49,900 rows, after a build | 10,833 ✗ | 2,449 | 2,449 | 2,509 |
+| 300 of each, moved by 0.01, 49,900 rows, after a build | 10,778 | 2,537 | 2,537 | 2,508 |
+| 300 of each, moved by 0.1, 49,900 rows, after a build | 10,526 | 3,774 | 3,774 | 3,754 |
+| 300 of each, moved by 1e-06, 49,900 rows, after a build | 10,530 | 3,438 | 3,438 | 3,521 |
+| 34 of each, moved by 0.001, 23,300 rows, after a build | 21 | 12 | 12 | 2 |
+| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 135 |
+| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 4,516 |
+| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,423 |
 | 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 0 rounds | 10,833 | 2,449 | 2,449 | 2,691 |
-| 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 10 rounds | 21,963 ✗ | 3,571 | 3,571 | 3,651 |
+| 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 10 rounds | 21,963 ✗ | 3,571 | 3,571 | 3,738 |
 | one-hot, 3,000 rows, a `Mutable` after 0 rounds | 2,944 ✗ | 1,633 | 1,633 | 175 |
-| one-hot, 3,000 rows, a `Mutable` after 10 rounds | 2,944 ✗ | 1,544 | 1,544 | 79 |
-| titles, 50,000 rows, after a build | 122 | 103 | 103 | 95 |
+| one-hot, 3,000 rows, a `Mutable` after 10 rounds | 2,944 ✗ | 1,544 | 1,544 | 105 |
+| titles, 50,000 rows, after a build | 122 | 103 | 103 | 98 |
 
 ## Searches of 1,000 for a row, with a filter that takes one row of each group, that miss it
 
@@ -70,8 +70,8 @@ D053's point 2: none after a build. Point 3: at most 2 more than a027ef5 after t
 | 1000 of each, moved by 0.001, after a build on 4 goroutines | 438 ✗ | 0 | 0 | 0 |
 | 300 of each, moved by 0.001, after a build on 4 goroutines | 319 ✗ | 0 | 0 | 0 |
 | 300 of each, moved by 0.001, a `Mutable` after 0 rounds | 320 | 0 | 0 | 0 |
-| 300 of each, moved by 0.001, a `Mutable` after 10 rounds | 668 ✗ | 1 | 1 | 1 |
-| 300 of each, moved by 0.001, 4 goroutines insert into a `Mutable` beside searches | 321 | 0 | 0 | 0 |
+| 300 of each, moved by 0.001, a `Mutable` after 10 rounds | 668 ✗ | 1 | 1 | 0 |
+| 300 of each, moved by 0.001, 4 goroutines insert into a `Mutable` beside searches | 321 | 0 | 0 | 7 |
 
 ## Rows of 50,000 that a search for themselves misses with a filter that takes a fifth
 
@@ -102,7 +102,7 @@ D053's point 3: nowhere more than 0.002 below and 0.001 in the mean.
 | sift | `ring` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | titles | `detour-mended` | +0.0001 | +0.0001 | +0.0001 | +0.0001 | +0.0001 | +0.0002 | +0.0001 |
 | titles | `detour-split` | +0.0001 | +0.0001 | +0.0001 | +0.0001 | +0.0001 | +0.0002 | +0.0001 |
-| titles | `ring` | +0.0002 | +0.0008 | +0.0006 | +0.0000 | +0.0001 | +0.0002 | +0.0003 |
+| titles | `ring` | +0.0001 | +0.0001 | +0.0007 | +0.0001 | +0.0001 | +0.0002 | +0.0002 |
 | yandex | `detour-mended` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | yandex | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | yandex | `ring` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
@@ -115,34 +115,34 @@ It decides nothing: rows of a group that are found take places among the `ef` re
 |---|---|---|---|---|---|---|---|---|
 | no groups | `detour-mended` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | no groups | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-| no groups | `ring` | -0.0019 | +0.0008 | +0.0000 | +0.0002 | +0.0000 | +0.0000 | -0.0002 |
+| no groups | `ring` | -0.0002 | +0.0002 | -0.0000 | -0.0000 | +0.0000 | +0.0000 | -0.0000 |
 | 10 of each, moved by 0.001 | `detour-mended` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | 10 of each, moved by 0.001 | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-| 10 of each, moved by 0.001 | `ring` | -0.0033 | -0.0010 | -0.0002 | -0.0000 | +0.0000 | +0.0000 | -0.0008 |
+| 10 of each, moved by 0.001 | `ring` | -0.0002 | +0.0001 | -0.0000 | -0.0000 | +0.0000 | +0.0000 | -0.0000 |
 | 100 of each, moved by 0.001 | `detour-mended` | -0.0008 | -0.0011 | +0.0002 | +0.0006 | +0.0003 | +0.0008 | -0.0000 |
 | 100 of each, moved by 0.001 | `detour-split` | -0.0008 | -0.0011 | +0.0002 | +0.0006 | +0.0003 | +0.0008 | -0.0000 |
-| 100 of each, moved by 0.001 | `ring` | -0.0027 | +0.0022 | +0.0024 | +0.0022 | +0.0026 | +0.0030 | +0.0016 |
+| 100 of each, moved by 0.001 | `ring` | -0.0010 | +0.0005 | +0.0018 | +0.0024 | +0.0026 | +0.0030 | +0.0016 |
 | 1000 of each, moved by 0.001 | `detour-mended` | -0.0111 | -0.0104 | -0.0084 | +0.0003 | +0.0003 | -0.0003 | -0.0049 |
 | 1000 of each, moved by 0.001 | `detour-split` | -0.0111 | -0.0104 | -0.0084 | +0.0003 | +0.0003 | -0.0003 | -0.0049 |
-| 1000 of each, moved by 0.001 | `ring` | -0.0073 | -0.0042 | -0.0041 | +0.0006 | +0.0010 | +0.0006 | -0.0022 |
+| 1000 of each, moved by 0.001 | `ring` | -0.0078 | -0.0066 | -0.0049 | +0.0007 | +0.0013 | +0.0003 | -0.0028 |
 | 300 of each, moved by 0.0001 | `detour-mended` | -0.0012 | +0.0002 | -0.0016 | -0.0036 | -0.0066 | +0.0056 | -0.0012 |
 | 300 of each, moved by 0.0001 | `detour-split` | -0.0012 | +0.0002 | -0.0016 | -0.0036 | -0.0066 | +0.0056 | -0.0012 |
-| 300 of each, moved by 0.0001 | `ring` | -0.0043 | -0.0019 | -0.0046 | -0.0069 | -0.0118 | +0.0057 | -0.0040 |
+| 300 of each, moved by 0.0001 | `ring` | -0.0019 | -0.0007 | -0.0041 | -0.0079 | -0.0121 | +0.0057 | -0.0035 |
 | 300 of each, moved by 0.001 | `detour-mended` | -0.0012 | -0.0000 | -0.0017 | -0.0039 | -0.0066 | +0.0056 | -0.0013 |
 | 300 of each, moved by 0.001 | `detour-split` | -0.0012 | -0.0000 | -0.0017 | -0.0039 | -0.0066 | +0.0056 | -0.0013 |
-| 300 of each, moved by 0.001 | `ring` | +0.0001 | +0.0085 | +0.0075 | -0.0030 | -0.0100 | +0.0055 | +0.0014 |
+| 300 of each, moved by 0.001 | `ring` | -0.0012 | -0.0004 | -0.0035 | -0.0058 | -0.0125 | +0.0056 | -0.0030 |
 | 300 of each, moved by 0.01 | `detour-mended` | -0.0033 | +0.0013 | +0.0018 | +0.0001 | -0.0052 | +0.0056 | +0.0000 |
 | 300 of each, moved by 0.01 | `detour-split` | -0.0033 | +0.0013 | +0.0018 | +0.0001 | -0.0052 | +0.0056 | +0.0000 |
-| 300 of each, moved by 0.01 | `ring` | -0.0065 | -0.0019 | -0.0019 | -0.0017 | -0.0066 | +0.0089 | -0.0016 |
+| 300 of each, moved by 0.01 | `ring` | -0.0041 | -0.0001 | -0.0010 | -0.0007 | -0.0059 | +0.0090 | -0.0005 |
 | 300 of each, moved by 0.1 | `detour-mended` | -0.0060 | +0.0008 | -0.0039 | -0.0007 | -0.0020 | +0.0036 | -0.0014 |
 | 300 of each, moved by 0.1 | `detour-split` | -0.0060 | +0.0008 | -0.0039 | -0.0007 | -0.0020 | +0.0036 | -0.0014 |
-| 300 of each, moved by 0.1 | `ring` | -0.0046 | +0.0013 | -0.0073 | -0.0005 | -0.0037 | +0.0050 | -0.0016 |
+| 300 of each, moved by 0.1 | `ring` | -0.0047 | +0.0012 | -0.0054 | -0.0014 | -0.0038 | +0.0056 | -0.0014 |
 | 300 of each, moved by 1e-06 | `detour-mended` | -0.0001 | +0.0039 | +0.0045 | -0.0028 | -0.0064 | +0.0043 | +0.0006 |
 | 300 of each, moved by 1e-06 | `detour-split` | -0.0001 | +0.0039 | +0.0045 | -0.0028 | -0.0064 | +0.0043 | +0.0006 |
-| 300 of each, moved by 1e-06 | `ring` | +0.0014 | +0.0039 | -0.0024 | -0.0049 | -0.0060 | +0.0038 | -0.0007 |
+| 300 of each, moved by 1e-06 | `ring` | -0.0006 | +0.0005 | -0.0061 | -0.0066 | -0.0041 | +0.0041 | -0.0021 |
 | 34 of each, moved by 0.001 | `detour-mended` | +0.0000 | +0.0000 | +0.0000 | -0.0000 | +0.0000 | +0.0000 | -0.0000 |
 | 34 of each, moved by 0.001 | `detour-split` | +0.0000 | +0.0000 | +0.0000 | -0.0000 | +0.0000 | +0.0000 | -0.0000 |
-| 34 of each, moved by 0.001 | `ring` | -0.0002 | -0.0000 | +0.0006 | +0.0003 | -0.0000 | -0.0000 | +0.0001 |
+| 34 of each, moved by 0.001 | `ring` | +0.0004 | +0.0006 | +0.0002 | +0.0002 | -0.0000 | -0.0000 | +0.0002 |
 
 ## Recall@10 by `InnerProduct` where rows differ in length or lie around one
 
@@ -157,11 +157,11 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | around-0.15, 3 rounds | 711660e | 0.9750 | 0.9776 | 0.9811 | 0.9839 | 0.9839 | 0.9839 |
 |  | `detour-mended` | -0.3385 | -0.2695 | -0.1951 | -0.1466 | -0.0796 | -0.0280 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | +0.0005 | +0.0004 | +0.0009 | +0.0046 | +0.0071 | +0.0081 |
+|  | `ring` | +0.0004 | +0.0009 | +0.0025 | +0.0080 | +0.0096 | +0.0097 |
 | around-0.15, 10 rounds | 711660e | 0.9809 | 0.9818 | 0.9837 | 0.9851 | 0.9851 | 0.9851 |
 |  | `detour-mended` | -0.3563 | -0.3135 | -0.2865 | -0.1475 | -0.0896 | -0.0653 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | +0.0016 | +0.0031 | +0.0043 | +0.0060 | +0.0071 | +0.0071 |
+|  | `ring` | +0.0007 | +0.0009 | +0.0022 | +0.0054 | +0.0065 | +0.0066 |
 | around-0.3, 0 rounds | 711660e | 0.8589 | 0.8887 | 0.9210 | 0.9404 | 0.9583 | 0.9731 |
 |  | `detour-mended` | -0.0336 | -0.0386 | -0.0433 | -0.0338 | -0.0282 | -0.0183 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
@@ -169,11 +169,11 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | around-0.3, 3 rounds | 711660e | 0.8786 | 0.9127 | 0.9396 | 0.9549 | 0.9631 | 0.9695 |
 |  | `detour-mended` | -0.4690 | -0.4227 | -0.3333 | -0.2392 | -0.1334 | -0.0629 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0018 | -0.0017 | -0.0047 | -0.0037 | -0.0022 | +0.0043 |
+|  | `ring` | -0.0024 | -0.0021 | -0.0054 | -0.0041 | -0.0021 | +0.0037 |
 | around-0.3, 10 rounds | 711660e | 0.8964 | 0.9213 | 0.9353 | 0.9443 | 0.9528 | 0.9578 |
 |  | `detour-mended` | -0.4705 | -0.3576 | -0.2788 | -0.2064 | -0.1333 | -0.0818 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | +0.0026 | +0.0051 | +0.0018 | +0.0015 | +0.0077 | +0.0148 |
+|  | `ring` | -0.0020 | -0.0015 | -0.0060 | -0.0054 | +0.0040 | +0.0144 |
 | lengths-16, 0 rounds | 711660e | 0.8365 | 0.9367 | 0.9838 | 0.9968 | 0.9994 | 0.9999 |
 |  | `detour-mended` | -0.0378 | -0.0238 | -0.0112 | -0.0036 | -0.0008 | -0.0001 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
@@ -181,7 +181,7 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | lengths-16, 3 rounds | 711660e | 0.8573 | 0.9507 | 0.9876 | 0.9969 | 0.9990 | 0.9995 |
 |  | `detour-mended` | -0.1800 | -0.1096 | -0.0469 | -0.0163 | -0.0048 | -0.0015 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0000 | +0.0001 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
+|  | `ring` | -0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
 | lengths-16, 10 rounds | 711660e | 0.8687 | 0.9548 | 0.9873 | 0.9959 | 0.9979 | 0.9988 |
 |  | `detour-mended` | -0.2305 | -0.1413 | -0.0631 | -0.0231 | -0.0083 | -0.0029 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
@@ -193,7 +193,7 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | lengths-32, 3 rounds | 711660e | 0.7558 | 0.8914 | 0.9679 | 0.9935 | 0.9987 | 0.9998 |
 |  | `detour-mended` | -0.0690 | -0.0480 | -0.0236 | -0.0080 | -0.0024 | -0.0004 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | -0.0000 | +0.0000 |
+|  | `ring` | -0.0000 | +0.0000 | +0.0000 | +0.0000 | -0.0000 | +0.0000 |
 | lengths-32, 10 rounds | 711660e | 0.7664 | 0.8973 | 0.9706 | 0.9934 | 0.9983 | 0.9993 |
 |  | `detour-mended` | -0.0959 | -0.0641 | -0.0304 | -0.0101 | -0.0027 | -0.0005 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
@@ -205,11 +205,11 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | lengths-64, 3 rounds | 711660e | 0.6470 | 0.8084 | 0.9275 | 0.9817 | 0.9968 | 0.9995 |
 |  | `detour-mended` | -0.0429 | -0.0335 | -0.0191 | -0.0074 | -0.0020 | -0.0002 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0002 | -0.0002 | -0.0002 | -0.0001 | +0.0000 | +0.0000 |
+|  | `ring` | -0.0002 | -0.0002 | -0.0001 | -0.0000 | +0.0000 | +0.0000 |
 | lengths-64, 10 rounds | 711660e | 0.6593 | 0.8192 | 0.9322 | 0.9825 | 0.9960 | 0.9990 |
 |  | `detour-mended` | -0.0640 | -0.0481 | -0.0275 | -0.0100 | -0.0029 | -0.0003 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0002 | -0.0002 | -0.0002 | -0.0001 | -0.0001 | -0.0000 |
+|  | `ring` | -0.0002 | -0.0002 | -0.0002 | -0.0001 | -0.0000 | -0.0000 |
 
 Rows of 30,000 there that no search finds, by `Unreachable`, the mean over the seeds. They decide nothing.
 
@@ -293,7 +293,7 @@ Builds are on one goroutine unless they say otherwise. Point 4 sets the limits.
 | searches of titles, ef 40 | 81.36 µs a query | 1.031 | 0.945 to 1.106 |  |
 | searches of titles, ef 160 | 231.44 µs a query | 1.062 | 0.972 to 1.114 |  |
 
-## The longest single `Insert` in ms, the median of five runs in turns
+## The longest single `Insert` of b1694db in ms, the median of five runs in turns
 
 Point 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.
 
@@ -339,7 +339,7 @@ Point 5: none, with nothing called after `ReadMutable`.
 |---|---|---|---|---|
 | 100 of each, moved by 0.001, 29,900 rows | 1,271 ✗ | 1,271 ✗ | 1,271 ✗ | 0 |
 
-## What an `Insert` costs, by D057
+## What an `Insert` of b1694db costs, by D057
 
 Times in ms. What an insert costs is the least of its times over the runs. The last three columns are about the line of point 4 of D055, that the longest `Insert` takes at most twice as long by the median of five runs. They say how often five runs of the second version would break it over five of the first, over all ways to take them from the runs here.
 
@@ -385,17 +385,15 @@ How near that is, which D057 does not judge. By any five of the runs, the same f
 
 - 400 one-hot rows, M 4, efConstruction 40: in 44% of all ways to take five, 1.99 times in the median
 
-By the five runs in turns on draw 0, those of `slowest.txt` and `onehot.txt`, it does so on:
+By the five runs in turns on draw 0, those of `slowest-second.txt` and `onehot-second.txt`, it does so on:
 
 - 400 one-hot rows, M 4, efConstruction 40: 0.041 for 0.017, 2.39 times
 
 ## The points that each candidate breaks
 
-By D055 as it was written.
+By D055 as it was written. Its half of point 4 on the longest `Insert` was judged for b1694db.
 
 - 711660e: 1 (D053, 1), 1 (D053, 2) or 3, 3, 5
 - `detour-mended`: 2, 5
 - `detour-split`: 5
 - `ring`: 4, the longest `Insert`
-
-By D057, which takes the place of the second half of point 4 for `ring`: none.

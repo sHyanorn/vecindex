@@ -116,4 +116,6 @@ lengths-64, seed 13	each-step-taken	10 rounds, 0 lost	ef 320	recall 0.9989	3977.
 300 of each, moved by 0.001	from-the-nearest	Mutable, 0 rounds, ef 100	2814 of 49900 rows not found by a search for themselves
 300 of each, moved by 0.001	from-the-nearest	Mutable, 10 rounds, ef 100	5020 of 49900 rows not found by a search for themselves
 300 of each, moved by 0.001	ring	Mutable, 0 rounds, ef 100	2707 of 49900 rows not found by a search for themselves
-300 of each, moved by 0.001	ring	Mutable, 10 rounds, ef 100	3674 of 49900 rows not found by a search for themselves
+300 of each, moved by 0.001	ring	Mutable, 10 rounds, ef 100	3733 of 49900 rows not found by a search for themselves
+1000 of each, moved by 0.001	from-the-entry	ef 100	6643 of 59950 rows not found by a search for themselves
+1000 of each, moved by 0.001	ring	ef 100	4999 of 59950 rows not found by a search for themselves
