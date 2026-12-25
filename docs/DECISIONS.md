@@ -708,3 +708,23 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - A version that passes can be adopted. Whether it is, is decided after a second reader has examined it with programs of their own
 - Outcome for b1694db: **it holds.** On draw 58 the insert that costs most costs 0.92 to 1.90 times as much as 711660e's, and the longest `Insert` of a run takes 1.058 times as long in the geometric mean (`pauses.txt`). It breaks no other point of D055 but the half of point 4 that this replaces, by which it fails (D056). The machine by itself was idle for 99.9% before and after (`load.txt`)
 - How near that is: on 400 one-hot rows with M 4 it is 1.90 times, 0.037 ms for 0.019 ms, and that could as well have come out above two. By five of those ten runs it is more than twice in 44% of all ways to take them, and by the five runs for D055, on another draw, it is 2.39 times. On the other 30 inputs it is at most 1.66 times, and no five runs come to twice
+
+## D058 What opening, searches and repairs may cost with the ring
+- Date: 2026-12-25
+- Question: a second reader examined b1694db with programs of their own. It was right in 37,421 random steps, 280,000 searches that were compared with a scan and 18,000 inserts stopped between two writes. But it has costs that neither D055 nor D057 judges, since both time inserts, and opening and repairs only on rows that lose little. So point 4 of D057, by which no other version is measured, is lifted for one more
+- Known when this was written, all of b1694db and from the reader:
+  - `View` of 500,000 rows of 16 values that differ in length takes 30.3 s by `InnerProduct`, where 711660e takes 0.045 s. A load searches a place for each row that the lists do not lead to, also for those that get no mark then
+  - `NewMutableFrom` of an `Index` from `View` makes its ring a second time
+  - `Repair` of 100,000 rows around one by `L2` takes 4.7 to 4.9 s, where it was 0.12 s, and writes wait meanwhile
+  - Searches of 100,000 random rows take 9% to 14% longer, though the lists lose only 158 of them
+  - Of one row and 10,000 near copies of it, with 384 values by `Cosine`, searches for themselves miss 96% at `ef` 100, where 711660e misses 97%, and 78% at 2,000
+  - By the measure of D057 the longest insert on 400 one-hot rows with M 4 costs 2.06 to 2.21 times as much on each of six other draws. So draw 58 was lucky there
+- Decision: the next version of the ring is judged by points 1, 2, 3 and 5 of D055, made again in full, and by these lines against 711660e
+  1. Opening, by `View` and by `ReadMutable`, takes at most 1 µs a row longer where the lists suffice, and at most 5 µs a row longer where they do not
+  2. A search takes at most 1.05 times as long where the lists suffice, and where they lose less than 1% of the rows
+  3. `Repair` takes at most twice as long, or 10 µs a row if that is more
+- How they are measured, each version in turns with nothing else running, by files that 711660e wrote:
+  - Opening and repairs on 35 inputs: the 31 of D057, each as it is when its inserts end, 500,000 rows of 16 values that differ in length by `InnerProduct`, 100,000 rows of 128 values around one by `L2`, and the two of `open.txt`. The files of a fill are opened by both, those after rounds by `ReadMutable` alone, since `View` takes no deleted rows. For a repair every tenth label is deleted first. The time is the least of ten
+  - Searches of 1,000 queries at `ef` 40 and 160 over the first 100,000 rows of sift, glove and the titles, and over 100,000 random rows of 64 and of 128 values, of which 711660e loses 167 and 731. The time of a query is the least of 15, and those of all queries are added up
+- The insert is measured once more as in D057, and only noted down. No other measure is made for it, and nothing else is given up for it
+- The tests judge an open by the number of its searches, since times differ from machine to machine

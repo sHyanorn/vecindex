@@ -862,6 +862,9 @@ func large() *set {
 		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
 		return s
 	}
+	if *only != "" {
+		return drawn()
+	}
 	base := synthetic(300, 1e-3)
 	s := &set{name: "300 of each, ten times", dim: base.dim, metric: base.metric, rows: make([]float32, 0, 10*len(base.rows))}
 	r := rand.New(rand.NewSource(13))
@@ -874,6 +877,37 @@ func large() *set {
 			s.rows = append(s.rows, v+away[i%s.dim])
 		}
 	}
+	return s
+}
+
+// drawn returns the set that -only names, as KIND-ROWS-DIM, with 1,000 queries drawn
+// as the rows are: random rows by L2, lengths, rows that differ in length by
+// InnerProduct as those of uneven, or around, rows around the first by L2.
+func drawn() *set {
+	f := strings.Split(*only, "-")
+	n, dim := must(strconv.Atoi(f[1])), must(strconv.Atoi(f[2]))
+	r := randv2.New(randv2.NewPCG(uint64(*draw), 31))
+	s := &set{name: *only, dim: dim, metric: hnsw.L2, rows: make([]float32, 0, (n+1000)*dim)}
+	if f[0] == "lengths" {
+		s.metric = hnsw.InnerProduct
+	}
+	for i := range n + 1000 {
+		a := 1.0
+		switch {
+		case f[0] == "lengths":
+			a = math.Exp(r.NormFloat64() / 2)
+		case f[0] == "around" && i > 0:
+			a = .001
+		}
+		for j := range dim {
+			v := float32(a * r.NormFloat64())
+			if f[0] == "around" && i > 0 {
+				v += s.rows[j]
+			}
+			s.rows = append(s.rows, v)
+		}
+	}
+	s.rows, s.queries = s.rows[:n*dim], s.rows[n*dim:]
 	return s
 }
 
