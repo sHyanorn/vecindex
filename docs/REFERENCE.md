@@ -157,9 +157,9 @@ One of the equal rows stands in the graph for all, and the others, its copies, a
 
 ## Rows never found
 
-From M 3 on this version loses none: from wherever a search starts, links lead to every row (D054). In v0.12.0 and earlier pruning could remove every link to a row, and then no search through the graph returned it, whatever `ef`. hnswlib and faiss prune in the same way.
+This version loses none, whatever the rows are: after every insert, delete and repair links lead to every row from wherever a search starts (D054). In v0.12.0 and earlier pruning could remove every link to a row, and then no search through the graph returned it, whatever `ef`. hnswlib and faiss prune in the same way.
 
-- **An index of v0.12.0 or earlier** lacks these rows until you mend it. They are at most a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. Of 10,000 rows that are all nearly equal, `InnerProduct` lost 9,967 ([near-copies](../bench-results/ann/near-copies)). For a `Mutable` call `Repair` and save it. For an `Index` call `Build` and save it. A [store](#store) mends itself at its next repair, once a tenth of its documents have been deleted or replaced.
+- **An index of v0.12.0 or earlier** lacks these rows until you mend it. They are at most a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. Of 10,000 rows that are all nearly equal, `InnerProduct` lost 9,967, and of 3,000 one-hot rows `L2` lost 2,943 ([near-copies](../bench-results/ann/near-copies)). A row that you insert equal to a lost one is not found either. For a `Mutable` call `Repair` and save it. For an `Index` call `Build` and save it. A [store](#store) mends itself at its next repair, once a tenth of its documents have been deleted or replaced.
 - **`Reachable`** marks the nodes that some search can return, and **`Unreachable`** counts the live labels that none can. They tell whether an index needs this.
 - **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`. By `InnerProduct` a short row is seldom among the best, also for itself.
 
@@ -265,6 +265,8 @@ Inserts, deletes, repairs and `Grow` run one at a time. Searches run at the same
 `Check` and `Unreachable` wait as saves do. The other methods that read the index wait as searches do.
 
 `WriteTo` copies the links and the slots' state first, then writes them and the rows. Inserts, deletes and swaps wait for the copy, and so does a search that is queued behind a delete or a swap: 3 to 20 ms for 125,000 slots at M 16, on a 4-core 2.1 GHz Xeon ([save-wait](../bench-results/ann/save-wait)). The longest search beside 144 saves there took 8.5 ms, with two goroutines searching 100,000 rows of 384 values at `ef` 100. An insert that overwrites a row not yet written keeps the old row for the save.
+
+**The longest `Insert`**, but for one that runs a repair, is among rows that are all at one distance from each other, as one-hot rows are, since every list there is full. On 3,000 such rows of 3,000 values it took 53 ms at M 16 and `EfConstruction` 200, and 145 ms at M 32 and 500, on one core of a 2.1 GHz Xeon ([near-copies](../bench-results/ann/near-copies#rows-at-one-distance)). Among 20,000 to 49,900 other rows of 16 to 256 values it took 3 to 14 ms and 3 to 29 ms, and the median one less than 1 and 4 ms. To keep all rows in reach an insert reads at most 256 times `EfConstruction` lists or distances beyond its own search, however many rows there are (D054).
 
 A goroutine that inserted without pause left three searching goroutines 0.67 to 1.07 of the searches per second they had with no writer. Beside one that inserted into another index they had 0.61 to 0.78. That is from six runs on an index that started with 100,000 rows of 128 values at M 16, on a 4-core 2.3 GHz Xeon under a load of 13.5 to 24.2 ([insert-wait](../bench-results/ann/insert-wait)).
 
