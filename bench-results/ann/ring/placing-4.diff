@@ -1,0 +1,12 @@
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -668,7 +668,8 @@
+ 		s.eps = append(s.eps[:0], s.w...) // ep ← W
+ 		if layer == 0 && x.next != nil {
+ 			if x.cut.Load() {
+-				x.place(s, i, q, ep)
++				_ = ep
++				x.place(s, i, q, s.w[0].id)
+ 			} else {
+ 				x.enter(i, s.w[0].id, false)
+ 			}
