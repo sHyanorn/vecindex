@@ -158,28 +158,100 @@ Time of a build on one goroutine over that of 711660e, median
 
 | Set | 711660e | `detour` | `detour-near` |
 |---|---|---|---|
-| sift |  | 2.202 | 1.005 |
-| glove |  | 4.935 | 0.994 |
-| yandex |  | 4.347 | 1.007 |
-| titles |  | 2.175 | 0.983 |
-| 300 of each, moved by 0.001 |  | 1.586 | 1.191 |
-| nytimes |  | 3.701 | 0.988 |
+| sift |  | 2.202 | 0.988 |
+| glove |  | 4.935 | 1.041 |
+| yandex |  | 4.347 | 1.020 |
+| titles |  | 2.175 | 1.021 |
+| 300 of each, moved by 0.001 |  | 1.586 | 1.197 |
+| nytimes |  | 3.701 | 0.995 |
 
 Time of a build on 4 goroutines over that of 711660e, median
 
 | Set | 711660e | `detour-near` |
 |---|---|---|
-| sift |  | 1.000 |
-| glove |  | 1.010 |
-| yandex |  | 1.013 |
-| nytimes |  | 1.002 |
-| titles |  | 1.010 |
-| 300 of each, moved by 0.001 |  | 1.097 |
+| sift |  | 1.007 |
+| glove |  | 1.006 |
+| yandex |  | 0.953 |
+| nytimes |  | 1.029 |
+| titles |  | 1.006 |
+| 300 of each, moved by 0.001 |  | 1.106 |
 
 Time of a repair over that of 711660e, median
 
 | Set | 711660e | `detour-near` |
 |---|---|---|
-| repair of sift |  | 1.077 |
-| repair of glove |  | 1.005 |
-| repair of titles |  | 1.032 |
+| repair of sift |  | 1.108 |
+| repair of glove |  | 1.056 |
+| repair of titles |  | 1.080 |
+
+The longest `Insert` in five rounds that delete a tenth and insert it again, µs, M 16, efConstruction 200
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 2,223 | 7,503 | 9,117 |
+| one-hot, 3,000 rows | 13,925 | 21,635 | 52,921 |
+| 0 or 1, 20,000 rows of 64 values | 3,912 | 3,717 | 2,880 |
+| two 1s, 20,000 rows of 256 values | 11,713 | 16,038 | 13,859 |
+| 20,000 around one, by inner product | 508 | 1,396 | 2,209 |
+| 300 of each, moved by 0.001 | 1,472 | 2,894 | 6,948 |
+| random, 20,000 rows of 64 values | 3,424 | 3,344 | 4,309 |
+
+The median one, M 16, efConstruction 200
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 1,236 | 1,853 | 4,374 |
+| one-hot, 3,000 rows | 4,666 | 4,774 | 12,036 |
+| 0 or 1, 20,000 rows of 64 values | 569 | 542 | 523 |
+| two 1s, 20,000 rows of 256 values | 832 | 1,177 | 869 |
+| 20,000 around one, by inner product | 15 | 243 | 347 |
+| 300 of each, moved by 0.001 | 111 | 169 | 163 |
+| random, 20,000 rows of 64 values | 338 | 339 | 339 |
+
+Rows lost after them, M 16, efConstruction 200
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 750 | 0 | 0 |
+| one-hot, 3,000 rows | 2,943 | 0 | 0 |
+| 0 or 1, 20,000 rows of 64 values | 0 | 0 | 0 |
+| two 1s, 20,000 rows of 256 values | 11,250 | 0 | 0 |
+| 20,000 around one, by inner product | 19,931 | 0 | 0 |
+| 300 of each, moved by 0.001 | 14,648 | 0 | 0 |
+| random, 20,000 rows of 64 values | 99 | 0 | 0 |
+
+The longest `Insert` in five rounds that delete a tenth and insert it again, µs, M 32, efConstruction 500
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 13,559 |  | 41,290 |
+| one-hot, 3,000 rows | 73,914 |  | 144,546 |
+| 0 or 1, 20,000 rows of 64 values | 3,503 |  | 29,225 |
+| two 1s, 20,000 rows of 256 values | 16,165 |  | 23,511 |
+| 20,000 around one, by inner product | 654 |  | 3,972 |
+| 300 of each, moved by 0.001 | 4,719 |  | 6,816 |
+| random, 20,000 rows of 64 values | 3,718 |  | 2,000 |
+
+The median one, M 32, efConstruction 500
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 10,685 |  | 8,407 |
+| one-hot, 3,000 rows | 35,429 |  | 58,782 |
+| 0 or 1, 20,000 rows of 64 values | 1,078 |  | 1,016 |
+| two 1s, 20,000 rows of 256 values | 3,809 |  | 3,777 |
+| 20,000 around one, by inner product | 46 |  | 752 |
+| 300 of each, moved by 0.001 | 308 |  | 299 |
+| random, 20,000 rows of 64 values | 640 |  | 603 |
+
+Rows lost after them, M 32, efConstruction 500
+
+| Set | 711660e | `detour-near-first` | `detour-near` |
+|---|---|---|---|
+| one-hot, 800 rows | 706 |  | 0 |
+| one-hot, 3,000 rows | 2,904 |  | 0 |
+| 0 or 1, 20,000 rows of 64 values | 0 |  | 0 |
+| two 1s, 20,000 rows of 256 values | 6,012 |  | 0 |
+| 20,000 around one, by inner product | 19,880 |  | 0 |
+| 300 of each, moved by 0.001 | 11,025 |  | 0 |
+| random, 20,000 rows of 64 values | 13 |  | 0 |

@@ -10,5 +10,5 @@
 300 of each, moved by 0.001	after	Mutable, ef 100, a filter of 10034 rows with one of each group	324 of 1000 not found
 300 of each, moved by 0.001	detour	Mutable, 4 goroutines insert beside 384222 searches	0 lost, by Unreachable 0, the most by one search 0
 300 of each, moved by 0.001	detour	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found
-300 of each, moved by 0.001	detour-near	Mutable, 4 goroutines insert beside 204379 searches	0 lost, by Unreachable 0, the most by one search 0
+300 of each, moved by 0.001	detour-near	Mutable, 4 goroutines insert beside 203744 searches	0 lost, by Unreachable 0, the most by one search 0
 300 of each, moved by 0.001	detour-near	Mutable, ef 100, a filter of 10034 rows with one of each group	0 of 1000 not found

@@ -1,0 +1,70 @@
+one-hot, 800 rows	base	M 16, efConstruction 200, while it fills	Insert: median 475 µs, 99% 883 µs, the longest 1006 µs, 750 lost
+one-hot, 800 rows	base	M 16, efConstruction 200, in 5 rounds	Insert: median 1236 µs, 99% 1762 µs, the longest 2223 µs, 750 lost
+one-hot, 3,000 rows	base	M 16, efConstruction 200, while it fills	Insert: median 2597 µs, 99% 3945 µs, the longest 6013 µs, 2943 lost
+one-hot, 3,000 rows	base	M 16, efConstruction 200, in 5 rounds	Insert: median 4666 µs, 99% 7449 µs, the longest 13925 µs, 2943 lost
+0 or 1, 20,000 rows of 64 values	base	M 16, efConstruction 200, while it fills	Insert: median 301 µs, 99% 761 µs, the longest 1705 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	base	M 16, efConstruction 200, in 5 rounds	Insert: median 569 µs, 99% 1498 µs, the longest 3912 µs, 0 lost
+two 1s, 20,000 rows of 256 values	base	M 16, efConstruction 200, while it fills	Insert: median 489 µs, 99% 1012 µs, the longest 2615 µs, 7953 lost
+two 1s, 20,000 rows of 256 values	base	M 16, efConstruction 200, in 5 rounds	Insert: median 832 µs, 99% 1855 µs, the longest 11713 µs, 11250 lost
+20,000 around one, by inner product	base	M 16, efConstruction 200, while it fills	Insert: median 15 µs, 99% 61 µs, the longest 1276 µs, 19930 lost
+20,000 around one, by inner product	base	M 16, efConstruction 200, in 5 rounds	Insert: median 15 µs, 99% 61 µs, the longest 508 µs, 19931 lost
+300 of each, moved by 0.001	base	M 16, efConstruction 200, while it fills	Insert: median 102 µs, 99% 385 µs, the longest 1729 µs, 9168 lost
+300 of each, moved by 0.001	base	M 16, efConstruction 200, in 5 rounds	Insert: median 111 µs, 99% 350 µs, the longest 1472 µs, 14648 lost
+random, 20,000 rows of 64 values	base	M 16, efConstruction 200, while it fills	Insert: median 182 µs, 99% 462 µs, the longest 1681 µs, 17 lost
+random, 20,000 rows of 64 values	base	M 16, efConstruction 200, in 5 rounds	Insert: median 338 µs, 99% 897 µs, the longest 3424 µs, 99 lost
+one-hot, 800 rows	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 657 µs, 99% 1193 µs, the longest 2172 µs, 0 lost
+one-hot, 800 rows	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 1853 µs, 99% 5199 µs, the longest 7503 µs, 0 lost
+one-hot, 3,000 rows	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 4824 µs, 99% 8001 µs, the longest 10656 µs, 0 lost
+one-hot, 3,000 rows	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 4774 µs, 99% 8123 µs, the longest 21635 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 256 µs, 99% 699 µs, the longest 2574 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 542 µs, 99% 1308 µs, the longest 3717 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 531 µs, 99% 3362 µs, the longest 22245 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 1177 µs, 99% 8003 µs, the longest 16038 µs, 0 lost
+20,000 around one, by inner product	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 389 µs, 99% 742 µs, the longest 94576 µs, 0 lost
+20,000 around one, by inner product	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 243 µs, 99% 608 µs, the longest 1396 µs, 0 lost
+300 of each, moved by 0.001	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 105 µs, 99% 432 µs, the longest 2387 µs, 0 lost
+300 of each, moved by 0.001	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 169 µs, 99% 470 µs, the longest 2894 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near-first	M 16, efConstruction 200, while it fills	Insert: median 200 µs, 99% 513 µs, the longest 1099 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near-first	M 16, efConstruction 200, in 5 rounds	Insert: median 339 µs, 99% 1015 µs, the longest 3344 µs, 0 lost
+one-hot, 800 rows	detour-near	M 16, efConstruction 200, while it fills	Insert: median 676 µs, 99% 1352 µs, the longest 1719 µs, 0 lost
+one-hot, 800 rows	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 4374 µs, 99% 8127 µs, the longest 9117 µs, 0 lost
+one-hot, 3,000 rows	detour-near	M 16, efConstruction 200, while it fills	Insert: median 5109 µs, 99% 8962 µs, the longest 12303 µs, 0 lost
+one-hot, 3,000 rows	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 12036 µs, 99% 39927 µs, the longest 52921 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near	M 16, efConstruction 200, while it fills	Insert: median 250 µs, 99% 672 µs, the longest 3081 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 523 µs, 99% 1162 µs, the longest 2880 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near	M 16, efConstruction 200, while it fills	Insert: median 522 µs, 99% 1964 µs, the longest 11439 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 869 µs, 99% 6255 µs, the longest 13859 µs, 0 lost
+20,000 around one, by inner product	detour-near	M 16, efConstruction 200, while it fills	Insert: median 312 µs, 99% 643 µs, the longest 3983 µs, 0 lost
+20,000 around one, by inner product	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 347 µs, 99% 873 µs, the longest 2209 µs, 0 lost
+300 of each, moved by 0.001	detour-near	M 16, efConstruction 200, while it fills	Insert: median 131 µs, 99% 534 µs, the longest 4001 µs, 0 lost
+300 of each, moved by 0.001	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 163 µs, 99% 551 µs, the longest 6948 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near	M 16, efConstruction 200, while it fills	Insert: median 243 µs, 99% 622 µs, the longest 3680 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near	M 16, efConstruction 200, in 5 rounds	Insert: median 339 µs, 99% 1056 µs, the longest 4309 µs, 0 lost
+one-hot, 800 rows	base	M 32, efConstruction 500, while it fills	Insert: median 5078 µs, 99% 6662 µs, the longest 9196 µs, 706 lost
+one-hot, 800 rows	base	M 32, efConstruction 500, in 5 rounds	Insert: median 10685 µs, 99% 13227 µs, the longest 13559 µs, 706 lost
+one-hot, 3,000 rows	base	M 32, efConstruction 500, while it fills	Insert: median 17622 µs, 99% 27321 µs, the longest 35113 µs, 2904 lost
+one-hot, 3,000 rows	base	M 32, efConstruction 500, in 5 rounds	Insert: median 35429 µs, 99% 52461 µs, the longest 73914 µs, 2904 lost
+0 or 1, 20,000 rows of 64 values	base	M 32, efConstruction 500, while it fills	Insert: median 497 µs, 99% 1314 µs, the longest 3583 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	base	M 32, efConstruction 500, in 5 rounds	Insert: median 1078 µs, 99% 2051 µs, the longest 3503 µs, 0 lost
+two 1s, 20,000 rows of 256 values	base	M 32, efConstruction 500, while it fills	Insert: median 1875 µs, 99% 3986 µs, the longest 10602 µs, 2552 lost
+two 1s, 20,000 rows of 256 values	base	M 32, efConstruction 500, in 5 rounds	Insert: median 3809 µs, 99% 6834 µs, the longest 16165 µs, 6012 lost
+20,000 around one, by inner product	base	M 32, efConstruction 500, while it fills	Insert: median 46 µs, 99% 115 µs, the longest 892 µs, 19847 lost
+20,000 around one, by inner product	base	M 32, efConstruction 500, in 5 rounds	Insert: median 46 µs, 99% 133 µs, the longest 654 µs, 19880 lost
+300 of each, moved by 0.001	base	M 32, efConstruction 500, while it fills	Insert: median 316 µs, 99% 897 µs, the longest 4343 µs, 4750 lost
+300 of each, moved by 0.001	base	M 32, efConstruction 500, in 5 rounds	Insert: median 308 µs, 99% 1064 µs, the longest 4719 µs, 11025 lost
+random, 20,000 rows of 64 values	base	M 32, efConstruction 500, while it fills	Insert: median 476 µs, 99% 1029 µs, the longest 3465 µs, 1 lost
+random, 20,000 rows of 64 values	base	M 32, efConstruction 500, in 5 rounds	Insert: median 640 µs, 99% 1385 µs, the longest 3718 µs, 13 lost
+one-hot, 800 rows	detour-near	M 32, efConstruction 500, while it fills	Insert: median 3947 µs, 99% 5874 µs, the longest 7575 µs, 0 lost
+one-hot, 800 rows	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 8407 µs, 99% 30201 µs, the longest 41290 µs, 0 lost
+one-hot, 3,000 rows	detour-near	M 32, efConstruction 500, while it fills	Insert: median 20289 µs, 99% 33938 µs, the longest 42042 µs, 0 lost
+one-hot, 3,000 rows	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 58782 µs, 99% 93743 µs, the longest 144546 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near	M 32, efConstruction 500, while it fills	Insert: median 504 µs, 99% 1102 µs, the longest 3688 µs, 0 lost
+0 or 1, 20,000 rows of 64 values	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 1016 µs, 99% 2046 µs, the longest 29225 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near	M 32, efConstruction 500, while it fills	Insert: median 1913 µs, 99% 4551 µs, the longest 20846 µs, 0 lost
+two 1s, 20,000 rows of 256 values	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 3777 µs, 99% 10081 µs, the longest 23511 µs, 0 lost
+20,000 around one, by inner product	detour-near	M 32, efConstruction 500, while it fills	Insert: median 632 µs, 99% 1046 µs, the longest 8961 µs, 0 lost
+20,000 around one, by inner product	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 752 µs, 99% 1470 µs, the longest 3972 µs, 0 lost
+300 of each, moved by 0.001	detour-near	M 32, efConstruction 500, while it fills	Insert: median 272 µs, 99% 799 µs, the longest 6862 µs, 0 lost
+300 of each, moved by 0.001	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 299 µs, 99% 1368 µs, the longest 6816 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near	M 32, efConstruction 500, while it fills	Insert: median 438 µs, 99% 781 µs, the longest 3254 µs, 0 lost
+random, 20,000 rows of 64 values	detour-near	M 32, efConstruction 500, in 5 rounds	Insert: median 603 µs, 99% 1141 µs, the longest 2000 µs, 0 lost

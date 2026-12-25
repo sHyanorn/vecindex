@@ -11,6 +11,7 @@ import (
 	"log"
 	"math"
 	"math/rand"
+	randv2 "math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -478,6 +479,115 @@ func lengths() {
 	s.recall(x, s.truth())
 }
 
+// slowest times every Insert into a Mutable, while it fills and in 5 rounds that
+// each delete a tenth and insert it again, on rows that leave the lists of an
+// index full and on others. It prints the median, the 99th percentile and the
+// longest, and how many rows are lost.
+func slowest() {
+	random := func(name string, n, dim int, m hnsw.Metric, value func(r *rand.Rand, i, j int) float32) *set {
+		r := rand.New(rand.NewSource(11))
+		s := &set{name: name, dim: dim, metric: m, rows: make([]float32, n*dim)}
+		for i := range n {
+			for j := range dim {
+				s.rows[i*dim+j] = value(r, i, j)
+			}
+		}
+		return s
+	}
+	hot := func(r *rand.Rand, i, j int) float32 { return map[bool]float32{true: 1}[i == j] }
+	groups := synthetic(300, 1e-3)
+	first := make([]float32, 16)
+	sets := []*set{
+		random("one-hot, 800 rows", 800, 800, hnsw.L2, hot),
+		random("one-hot, 3,000 rows", 3000, 3000, hnsw.L2, hot),
+		random("0 or 1, 20,000 rows of 64 values", 20000, 64, hnsw.L2, func(r *rand.Rand, i, j int) float32 { return float32(r.Intn(2)) }),
+		random("two 1s, 20,000 rows of 256 values", 20000, 256, hnsw.L2, func(r *rand.Rand, i, j int) float32 {
+			return map[bool]float32{true: 1}[j == i%256 || j == (i/256*37+i*5+1)%256]
+		}),
+		random("20,000 around one, by inner product", 20000, 16, hnsw.InnerProduct, func(r *rand.Rand, i, j int) float32 {
+			if i == 0 {
+				first[j] = float32(r.NormFloat64())
+				return first[j]
+			}
+			return first[j] + float32(r.NormFloat64()*.001)
+		}),
+		groups,
+		random("random, 20,000 rows of 64 values", 20000, 64, hnsw.L2, func(r *rand.Rand, i, j int) float32 { return float32(r.NormFloat64()) }),
+	}
+	for _, s := range sets {
+		x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: 4, Metric: s.metric}))
+		var took []time.Duration
+		insert := func(i int) {
+			t := time.Now()
+			check(x.Insert(int32(i), s.row(i)))
+			took = append(took, time.Since(t))
+		}
+		report := func(when string) {
+			slices.Sort(took)
+			us := func(d time.Duration) float64 { return float64(d.Nanoseconds()) / 1000 }
+			s.print("M %d, efConstruction %d, %s\tInsert: median %.0f µs, 99%% %.0f µs, the longest %.0f µs, %d lost", *m, *efc, when, us(took[len(took)/2]), us(took[len(took)*99/100]), us(took[len(took)-1]), x.Unreachable())
+			took = took[:0]
+		}
+		for i := range s.n() {
+			insert(i)
+		}
+		report("while it fills")
+		r := rand.New(rand.NewSource(12))
+		for range 5 {
+			p := r.Perm(s.n())[:s.n()/10]
+			for _, i := range p {
+				check(x.Delete(int32(i)))
+			}
+			x.Repair() // or an Insert that finds no free slot does it
+			for _, i := range p {
+				insert(i)
+			}
+		}
+		report("in 5 rounds")
+		check(x.Check())
+	}
+}
+
+// oneHot inserts one-hot rows, which are all at one distance from each other,
+// and in 10 rounds deletes a tenth and inserts it again, as TestFullLists does.
+// It prints after which round the most rows were lost, how many, and the longest
+// Insert.
+func oneHot() {
+	for _, c := range []struct {
+		n, m, efc int
+		seed      uint64
+	}{{400, 8, 40, 1}, {800, 16, 200, 1}, {400, 4, 40, 2}} {
+		s := &set{name: fmt.Sprintf("%d one-hot rows, M %d, efConstruction %d", c.n, c.m, c.efc)}
+		x := must(hnsw.NewMutable(c.n, c.n, hnsw.Config{M: c.m, EfConstruction: c.efc, Seed: c.seed, Metric: hnsw.L2}))
+		var longest time.Duration
+		insert := func(i int) {
+			row := make([]float32, c.n)
+			row[i] = 1
+			t := time.Now()
+			check(x.Insert(int32(i), row))
+			longest = max(longest, time.Since(t))
+		}
+		for i := range c.n {
+			insert(i)
+		}
+		most, at := x.Unreachable(), 0
+		r := randv2.New(randv2.NewPCG(c.seed, 5))
+		for round := range 10 {
+			p := r.Perm(c.n)[:c.n/10]
+			for _, i := range p {
+				check(x.Delete(int32(i)))
+			}
+			for _, i := range p {
+				insert(i)
+			}
+			if n := x.Unreachable(); n > most {
+				most, at = n, round+1
+			}
+		}
+		s.print("%d lost at the most, after round %d\tthe longest Insert %.1f ms", most, at, longest.Seconds()*1000)
+	}
+}
+
 // hits returns the start of a SHA-256 of what searches of x return.
 func (s *set) hits(x index) string {
 	h := sha256.New()
@@ -610,7 +720,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
