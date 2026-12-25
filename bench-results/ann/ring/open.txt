@@ -1,0 +1,8 @@
+sift	base	1000000 rows, 0 lost	View 0.29 s (0.26 to 0.40)	ReadMutable 1.25 s (1.17 to 1.68)
+sift	ring	1000000 rows, 0 lost	View 0.84 s (0.79 to 0.86)	ReadMutable 1.70 s (1.65 to 1.72)
+sift	ring	1000000 rows, 0 lost	View 0.85 s (0.81 to 1.06)	ReadMutable 1.79 s (1.67 to 2.26)
+sift	base	1000000 rows, 0 lost	View 0.41 s (0.29 to 0.46)	ReadMutable 1.19 s (1.19 to 1.74)
+300 of each, ten times	base	499000 rows, 89514 lost	View 0.08 s (0.06 to 0.08)	ReadMutable 0.39 s (0.33 to 0.56)
+300 of each, ten times	ring	499000 rows, 0 lost	View 2.85 s (1.98 to 3.31)	ReadMutable 2.67 s (2.52 to 3.56)
+300 of each, ten times	ring	499000 rows, 0 lost	View 2.35 s (1.90 to 2.47)	ReadMutable 2.39 s (2.17 to 3.16)
+300 of each, ten times	base	499000 rows, 89514 lost	View 0.06 s (0.05 to 0.07)	ReadMutable 0.35 s (0.33 to 0.50)
