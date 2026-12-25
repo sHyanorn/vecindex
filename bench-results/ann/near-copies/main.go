@@ -46,7 +46,7 @@ var (
 	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
 	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
 	each    = flag.String("each", "", "slowest and onehot: a file that gets the time of every insert in ns, in their order")
-	draw    = flag.Int64("draw", 0, "groups and churn: another draw of the rows, which the tables do not use")
+	draw    = flag.Int64("draw", 0, "groups, churn, slowest and onehot: another draw of the rows, and for the last two of the order, the levels and the deletes too")
 )
 
 func must[T any](v T, err error) T {
@@ -594,11 +594,18 @@ func (s *set) countedRecall(x *hnsw.Mutable, kth []float32, when string) {
 // longest, and how many rows are lost.
 func slowest() {
 	random := func(name string, n, dim int, m hnsw.Metric, value func(r *rand.Rand, i, j int) float32) *set {
-		r := rand.New(rand.NewSource(11))
+		r := rand.New(rand.NewSource(11 + 100**draw))
 		s := &set{name: name, dim: dim, metric: m, rows: make([]float32, n*dim)}
-		for i := range n {
+		order := make([]int, n)
+		for i := range order {
+			order[i] = i
+		}
+		if *draw != 0 {
+			order = rand.New(rand.NewSource(13 + 100**draw)).Perm(n)
+		}
+		for i, at := range order {
 			for j := range dim {
-				s.rows[i*dim+j] = value(r, i, j)
+				s.rows[at*dim+j] = value(r, i, j)
 			}
 		}
 		return s
@@ -624,7 +631,7 @@ func slowest() {
 		random("random, 20,000 rows of 64 values", 20000, 64, hnsw.L2, func(r *rand.Rand, i, j int) float32 { return float32(r.NormFloat64()) }),
 	}
 	for _, s := range sets {
-		x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Workers: 4, Metric: s.metric}))
+		x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed + 100*uint64(*draw), Workers: 4, Metric: s.metric}))
 		var took []time.Duration
 		insert := func(i int) {
 			t := time.Now()
@@ -642,7 +649,7 @@ func slowest() {
 			insert(i)
 		}
 		report("while it fills")
-		r := rand.New(rand.NewSource(12))
+		r := rand.New(rand.NewSource(12 + 100**draw))
 		for range 5 {
 			p := r.Perm(s.n())[:s.n()/10]
 			for _, i := range p {
@@ -702,6 +709,7 @@ func oneHot() {
 		seed      uint64
 	}{{400, 8, 40, 1}, {800, 16, 200, 1}, {400, 4, 40, 2}} {
 		s := &set{name: fmt.Sprintf("%d one-hot rows, M %d, efConstruction %d", c.n, c.m, c.efc)}
+		c.seed += 100 * uint64(*draw)
 		x := must(hnsw.NewMutable(c.n, c.n, hnsw.Config{M: c.m, EfConstruction: c.efc, Seed: c.seed, Metric: hnsw.L2}))
 		var took []time.Duration
 		insert := func(i int) {

@@ -41,7 +41,7 @@ def main():
             r, n = sorted(x["ring"] / x["base"] for x in p), len(p)
             unit = "µs a query" if what.startswith("searches") else "s"
             print(what, f"711660e {statistics.median(x['base'] for x in p):.2f} {unit}", f"the ring's time over it: median {statistics.median(r):.3f}, middle half {r[n // 4]:.3f} to {r[n - 1 - n // 4]:.3f}, all {r[0]:.3f} to {r[-1]:.3f}, {n} rounds", sep="\t", file=out)
-    for name, pattern, runs in ("slowest.txt", r"the longest (\d+) µs", sorted(glob.glob("parts/slowest-*-[1-5].txt"))), ("onehot.txt", r"the longest Insert ([\d.]+) ms", sorted(glob.glob("parts/onehot-*-[1-5].txt"))):
+    for name, pattern, runs in ("slowest.txt", r"the longest (\d+) µs", sorted(glob.glob("parts/draw-0/slowest-*-[1-5].txt"))), ("onehot.txt", r"the longest Insert ([\d.]+) ms", sorted(glob.glob("parts/draw-0/onehot-*-[1-5].txt"))):
         with open(name, "w", encoding="utf-8") as out:
             for what, versions in longest(pattern, runs).items():
                 for v, r in versions.items():
@@ -76,8 +76,8 @@ def judge(name, table):
             bad = r[0] > 2 * b[0]
             lines.append([what, f"{b[0]:.2f}", f"{r[0]:.2f}" + (" ✗" if bad else ""), f"{r[0] / b[0]:.2f}", b[1], r[1]])
             if bad:
-                broken.append(("ring", "4"))
-    table("## The longest single `Insert` in ms, the median of five runs\n\nPoint 4: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.", ["Input", "711660e", "`ring`", "over it", "711660e, all inserts", "`ring`, all inserts"], lines)
+                broken.append(("ring", "4, the longest `Insert`"))
+    table("## The longest single `Insert` in ms, the median of five runs in turns\n\nPoint 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.", ["Input", "711660e", "`ring`", "over it", "711660e, all inserts", "`ring`, all inserts"], lines)
     return broken
 
 

@@ -164,8 +164,14 @@ if os.path.exists("files.txt"):
         if m := re.search(r"\t(\S+), files of v0\.11\.1\topened the Mutable\t(\d+) lost", line):
             opened[SHORT[m[1]]] = int(m[2])
     grid("## Rows lost after opening a `Mutable` of v0.11.1\n\nPoint 5: none, with nothing called after `ReadMutable`.", {"100 of each, moved by 0.001, 29,900 rows": opened}, "5", lambda n, v, c: c[v] > 0)
-print("\n## The points that each candidate breaks\n")
+if os.path.exists("pauses.txt"):
+    pauses = open("pauses.txt", encoding="utf-8").read()
+    print("\n## What an `Insert` costs, by D057\n\n" + pauses.strip())
+print("\n## The points that each candidate breaks\n\nBy D055 as it was written.\n")
 if not os.path.exists("time.txt"):
     print("Point 4 is not judged: there is no time.txt yet.\n")
 for v in VERSIONS:
     print(f"- {NAMES[v]}: {', '.join(sorted(set(broken[v]))) or 'none'}")
+if os.path.exists("pauses.txt"):
+    left = {p for p in broken["ring"] if p != "4, the longest `Insert`"} | ({"D057"} if "It is broken" in pauses else set())
+    print(f"\nBy D057, which takes the place of the second half of point 4 for `ring`: {', '.join(sorted(left)) or 'none'}.")

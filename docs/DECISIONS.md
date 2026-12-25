@@ -693,3 +693,15 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - A row among more than `ef` that are nearer to the query, or as near, is not found without a filter, as in any index: so are most of those that searches for themselves still miss in groups of 300 and 1,000
   - Scores that are NaN, which finite rows give by `InnerProduct` where products overflow, end a search early, in v0.12.0 too. Rows can be missed then
   - An `Insert` into a full index repairs first, and that makes the ring over all nodes
+
+## D057 What an `Insert` costs is judged by its least time
+- Date: 2026-12-25
+- Question: D055 judges the longest single `Insert` by the median of five runs. That line cannot tell two versions apart: by the runs of `pauses-first.txt` in [ring](../bench-results/ann/ring) 711660e would break it over itself on at least one of the 31 inputs in 82% of all cases, if they are independent. The longest `Insert` of a run is mostly one that something stopped from outside
+- Decision: for b1694db, the version of the ring after ffefa31, this takes the place of the second half of point 4 of D055. D055 stays as it is written. ffefa31 fails by it, and b1694db is judged by it too, with five runs in turns. D056 tells both outcomes
+  1. The 31 inputs of `slowest.txt` and `onehot.txt`, on a draw of the rows, their order, the levels and the deletes that nothing has used. One-hot rows are the same in any draw. Each version makes ten runs, in turns. What an insert costs is the least of its times over the runs. On each input the insert that costs most costs at most twice as much as 711660e's
+  2. The least time does not show what stops an insert, such as the garbage collector. So of the same runs the longest `Insert` of each is taken too, and the median of the ten. The geometric mean over the 31 inputs of the ring's over 711660e's is at most 1.25
+  3. All other points of D055 hold as written and are judged again for b1694db. One that it breaks is enough to fail
+  4. This line is not changed again. If b1694db fails, the ring is not adopted in this form, and there is neither another rule nor another version to measure
+- Known when it was written: all times of ffefa31, which costs more than twice as much on two inputs (5.35 and 2.28 times) and whose geometric mean of point 2 is 1.13, and rough times of b1694db on three inputs: on the two about 1.4 times and 1.5 to 2 times, and on 400 one-hot rows with M 8 about 1.3 times. To try the program out the ring alone ran once on draws 57 and 3; draw 58 is the one that counts
+- Nothing else runs on the machine meanwhile, and `load.txt` tells what it does by itself before and after. Any change of the code in hnsw/ after this is another version
+- A version that passes can be adopted. Whether it is, is decided after a second reader has examined it with programs of their own

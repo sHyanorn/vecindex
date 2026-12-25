@@ -24,11 +24,11 @@ def broken(a, b):
     return over / n
 
 
-print("Times in ms. What an insert costs is the least of its times over the runs. The line is point 4's: the longest `Insert` takes at most twice as long, by the median of five runs. The last three columns say how often five runs of the second version would break it over five of the first, over all ways to take them from the runs here.")
+print("Times in ms. What an insert costs is the least of its times over the runs. The last three columns are about the line of point 4 of D055, that the longest `Insert` takes at most twice as long by the median of five runs. They say how often five runs of the second version would break it over five of the first, over all ways to take them from the runs here.")
 print()
 print("| Input | runs | 711660e: the insert in the middle costs | `ring` | over it | 711660e: the longest costs | `ring`: the longest costs | over it | 711660e: the longest of a run, the median | `ring` | over it | 711660e over itself | `ring` over itself | `ring` over 711660e |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-none = [1, 1, 1]
+none, costs, stops = [1, 1, 1], [], []
 for what, versions in runs.items():
     cells = {}
     for v, r in versions.items():
@@ -37,8 +37,13 @@ for what, versions in runs.items():
         cells[v] = max(least), [max(x) / 1e6 for x in r], statistics.median(least)
     (b, bl, bh), (r, rl, rh) = cells["base"], cells["ring"]
     bm, rm = statistics.median(bl), statistics.median(rl)
+    costs.append(r / b)
+    stops.append(rm / bm)
     line = broken(bl, bl), broken(rl, rl), broken(bl, rl)
     none = [n * (1 - p) for n, p in zip(none, line)]
-    print(f"| {what} | {len(bl)} | {bh:.3f} | {rh:.3f} | {rh / bh:.2f} | {b:.3f} | {r:.3f} | {r / b:.2f}{' ✗' if r > 2 * b else ''} | {bm:.2f} | {rm:.2f} | {rm / bm:.2f}{' ✗' if rm > 2 * bm else ''} | {line[0]:.0%} | {line[1]:.0%} | {line[2]:.0%} |")
+    print(f"| {what} | {len(bl)} | {bh:.3f} | {rh:.3f} | {rh / bh:.2f} | {b:.3f} | {r:.3f} | {r / b:.2f}{' ✗' if r > 2 * b else ''} | {bm:.2f} | {rm:.2f} | {rm / bm:.2f} | {line[0]:.0%} | {line[1]:.0%} | {line[2]:.0%} |")
 print()
 print(f"So on at least one of the {len(runs)} inputs, if they are independent, 711660e would break the line over itself in {1 - none[0]:.0%} of all cases, `ring` over itself in {1 - none[1]:.0%}, and `ring` over 711660e in {1 - none[2]:.0%}.")
+over, mean = sum(c > 2 for c in costs), statistics.geometric_mean(stops)
+print()
+print(f"D057: the longest insert of the ring costs {min(costs):.2f} to {max(costs):.2f} times 711660e's, more than twice on {over} of {len(runs)} inputs. The longest insert of a run, by the median of the runs, takes {mean:.3f} times as long in the geometric mean over the inputs, where 1.25 is the limit. {'It holds' if not over and mean <= 1.25 else 'It is broken'}.")
