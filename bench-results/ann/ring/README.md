@@ -1,6 +1,6 @@
 # Every row in reach (D055, D056)
 
-Which change keeps the rows that pruning cuts off in reach of every search, also where rows differ in length by `InnerProduct`. D055 fixed the rule before two candidates were compared. **No candidate passes. The ring is the only one that breaks none of points 1, 2, 3 and 5, but it breaks point 4: builds are within the lines, and on 4 of 31 inputs the longest `Insert` takes 2.2 to 6.7 times as long.** [tables.md](tables.md) has all counts, and marks each that breaks the rule. `tables.py` makes it from the files here.
+Which change keeps the rows that pruning cuts off in reach of every search, also where rows differ in length by `InnerProduct`. D055 fixed the rule before two candidates were compared. **No candidate passes. The ring is the only one that breaks none of points 1, 2, 3 and 5, but it breaks point 4: builds are within the lines, and on 4 of 31 inputs the longest `Insert` takes 2.2 to 6.7 times as long.** That is ffefa31. b1694db shortens the longest inserts, and all files of the ring are being made again with it. [tables.md](tables.md) has all counts, and marks each that breaks the rule. `tables.py` makes it from the files here.
 
 | Candidate | Lost rows (1) | Recall by `InnerProduct` (2) | Rows found (3) | Time (4) | Memory and files (5) | Lines of `hnsw/` (6) |
 |---|---|---|---|---|---|---|
@@ -16,8 +16,8 @@ An empty place was not judged, since the candidate fails on another point. Lines
 - `noise.txt`: how far another draw of the levels moves 711660e on the sets of point 2. The lines of the rule come from it.
 - `groups.txt`, `churn.txt`, `parallel.txt`, `writers.txt`, `center.txt` and `real.txt`: the sets of D053, as in [near-copies](../near-copies), whose `main.go` measures here too.
 - `apart.txt`: 3,000 one-hot rows, all at one distance. `uneven.txt`: the sets of point 2, over ten seeds.
-- `time.txt`: builds, repairs and searches in turns. `slowest.txt` and `onehot.txt`: the longest single `Insert`, five runs of each version. Those of `onehot.txt` were in turns, as D055 asks. Those of `slowest.txt` were not: the two versions ran at once, each on two CPUs of its own. `open.txt`: how long it takes to open 1,000,000 rows, and 499,000 of which every sixth is lost.
-- `pauses.txt`, not there yet: the same inserts ten times by each version in turns, to tell what an insert costs from what stops it. It was made after point 4 was broken, and does not take the place of the rule.
+- `time.txt`: builds, repairs and searches in turns. `slowest-first.txt` and `onehot-first.txt`: the longest single `Insert` of ffefa31, five runs of each version. Those of `onehot-first.txt` were in turns, as D055 asks. Those of `slowest-first.txt` were not: the two versions ran at once, each on two CPUs of its own. `open.txt`: how long it takes to open 1,000,000 rows, and 499,000 of which every sixth is lost.
+- `pauses-first.txt`: the same inserts ten times by each version in turns, to tell what an insert costs from what stops it. It was made after point 4 was broken, and does not take the place of the rule. ffefa31's longest insert costs more than twice as much on two inputs: 1.14 ms for 0.21 ms in groups of 300, where one insert searched to the end for each of eight links, and 0.04 ms for 0.02 ms on 400 one-hot rows with M 4.
 - `files.txt`: v0.11.1, 711660e and the ring write the same bytes for the same rows and changes, and open each other's files.
 - `churn-second.txt` and `uneven-first.txt`: where the first two versions of the ring broke the rule (D056).
 - `published.txt`: the two graphs of S4 in [BENCHMARKS.md](../../../docs/BENCHMARKS.md) whose lists do not lead to every row.
@@ -33,7 +33,7 @@ On 2026-12-25, on a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor
 ```bash
 cd bench-results/ann/near-copies
 ./prepare.sh base 711660e
-./prepare.sh ring ffefa31f02d6232657e51555f77bcd7e9f944e63
+./prepare.sh ring b1694db86e67ec25e9292232d99084c6cf41f6ec
 ./prepare.sh detour-mended 711660e detour-mended.diff
 ./prepare.sh detour-split 711660e detour-split.diff
 cd ../ring
