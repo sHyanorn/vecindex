@@ -474,8 +474,7 @@ type searcher struct {
 	whole   bool      // whether the lists led from each node to every other when the insert began
 	gone    []link    // the links it dropped with no way round found yet
 	scored  []int32   // the rows scored, if not nil
-	steps   int       // the steps along the ring after the one from the node expanded
-	at      int32     // the node on the ring up to which all are visited, or -1
+	steps   int       // the steps along the ring from the node expanded
 	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
@@ -497,11 +496,10 @@ func (s *searcher) nextEpoch() {
 // An expanded node's unvisited neighbors get their distances in one call
 // and are then admitted in list order, as one at a time would be. For a node
 // that skip leaves out stands the first of its copies that it does not (D036).
-// With s.ring the next node on the ring follows them if the step to it is marked, or
-// with skip while there are fewer than ef results. See onward for more steps.
+// With s.ring nodes on the ring follow them (step).
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res, s.at = s.cand[:0], s.res[:0], -1
+	s.cand, s.res = s.cand[:0], s.res[:0]
 	keep := func(it item) {
 		if skip != nil && skip(it.id) {
 			if !x.chained.Load() {
@@ -533,6 +531,9 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 		if c.d > bound && (len(s.res) == ef || skip == nil) || s.goal < 0 && s.visited[^s.goal] == s.epoch {
 			break
 		}
+		if s.ring {
+			prefetch(x.next[c.id:][:1])
+		}
 		s.cand = popNear(s.cand)
 		// Every neighbor is marked and written to s.next, and n counts only
 		// the unvisited ones: no branch per neighbor to mispredict, so the
@@ -549,10 +550,13 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			next[n] = j
 			n += unseen
 		}
-		last := int32(-1)
-		if s.ring {
-			if v := atomic.LoadInt32(&x.next[c.id]); v < 0 && visited[^v] != epoch {
-				last, s.steps = ^v, 0
+		// The node after c on the ring gets its distance last in the same call, if it is
+		// clear already that the search takes the step to it (step).
+		last, first := int32(-1), s.ring
+		if first {
+			v := atomic.LoadInt32(&x.next[c.id])
+			if first = v >= 0 && !(skip == nil && len(s.res)+n < ef); !first && visited[max(v, ^v)] != epoch {
+				last, s.steps = max(v, ^v), 1
 				visited[last] = epoch
 				next[n] = last
 				n++
@@ -567,7 +571,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 				prefetch(x.next[s.cand[0].id:][:1])
 			}
 		}
-		for first := skip != nil; ; first = false {
+		for {
 			for k, dot := range x.dots(s, q, s.next) {
 				if d := -dot; len(s.res) < ef || d < bound {
 					it := item{d, s.next[k]}
@@ -581,14 +585,17 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			if s.scored != nil {
 				s.scored = append(s.scored, s.next...)
 			}
-			if last < 0 && len(s.cand) > 0 && (!first || len(s.res) == ef) {
+			if last < 0 && (!first || len(s.res) == ef) {
 				break
 			}
+			if first {
+				last, s.steps, first = c.id, 0, false
+			}
 			d := float32(0)
-			if last >= 0 {
+			if s.steps > 0 {
 				d = -s.dots[len(s.next)-1]
 			}
-			if last = x.onward(s, c.id, last, d, ef, first); last < 0 {
+			if last = x.step(s, last, d, ef); last < 0 {
 				break
 			}
 			visited[last] = epoch

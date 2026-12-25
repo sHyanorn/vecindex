@@ -2,7 +2,6 @@ package hnsw
 
 import (
 	"math"
-	"sync/atomic"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -69,7 +68,7 @@ func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from
 // searchLayerFunc is searchLayer with dist for x.dist(q, ·).
 func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
-	s.cand, s.res, s.at = s.cand[:0], s.res[:0], -1
+	s.cand, s.res = s.cand[:0], s.res[:0]
 	keep := func(it item) {
 		if skip != nil && skip(it.id) {
 			if !x.chained.Load() {
@@ -103,8 +102,8 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 		}
 		s.cand = popNear(s.cand)
 		nb, _ := x.neighbors(s, c.id, layer)
-		last, d := int32(-1), float32(0)
-		for first := true; ; first = false {
+		s.steps = 0
+		for last, d := c.id, float32(0); ; {
 			for _, j := range nb {
 				if s.visited[j] == s.epoch {
 					continue
@@ -119,14 +118,10 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 					}
 				}
 			}
-			if first && s.ring {
-				if v := atomic.LoadInt32(&x.next[c.id]); v < 0 && s.visited[^v] != s.epoch {
-					last, s.steps = ^v, 0
-					nb = append(s.nb[:0], last)
-					continue
-				}
+			if !s.ring {
+				break
 			}
-			if last = x.onward(s, c.id, last, d, ef, first && skip != nil); last < 0 {
+			if last = x.step(s, last, d, ef); last < 0 {
 				break
 			}
 			nb = append(s.nb[:0], last)
