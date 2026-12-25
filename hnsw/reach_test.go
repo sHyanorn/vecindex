@@ -601,7 +601,7 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		most, lists [3]int
 	}{
 		{"groups", groups, 32, L2, [3]int{96, 235, 105}, [3]int{1000, 1000, 1200}},
-		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{68, 90, 85}, [3]int{600, 600, 650}},
+		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{68, 105, 85}, [3]int{600, 600, 650}},
 		{"one-hot", hot, 1000, L2, [3]int{16, 49, 30}, [3]int{960, 960, 960}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -767,6 +767,7 @@ func TestRepairKeepsPlaces(t *testing.T) {
 		for l := range len(data) / 32 {
 			err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
 		}
+		err = errors.Join(err, m.Delete(500))
 		m.Repair() // finds places for those that inserts have cut off
 		old := before(m.x)
 		for l := range int32(3) {
@@ -794,8 +795,8 @@ func TestRepairKeepsPlaces(t *testing.T) {
 	}
 }
 
-// In an index that only grows inserts cut off rows that had no place of their own
-// on the ring, and Repair finds them one, though it has no node to take out.
+// Inserts cut off rows that no search has found a place on the ring, since the
+// lists led to them when they came. A repair finds each of them one.
 func TestRepairFindsPlaces(t *testing.T) {
 	data := largeGroups()
 	n := len(data) / 32
@@ -803,16 +804,23 @@ func TestRepairFindsPlaces(t *testing.T) {
 	for l := range n {
 		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
 	}
-	if err != nil {
+	without := func() (k int) {
+		low, _ := m.x.walk(m.s, false)
+		for i, e := range before(m.x) {
+			if low[i] < 0 && m.inGraph(int32(i)) && m.x.next[e] >= 0 {
+				k++
+			}
+		}
+		return k
+	}
+	some := without()
+	err = errors.Join(err, m.Delete(0))
+	m.Repair()
+	if err = errors.Join(err, m.Check()); err != nil {
 		t.Fatal(err)
 	}
-	miss, file := own(m, data, 32, upTo(n)), saveMutable(t, m)
-	m.Repair()
-	if err := m.Check(); err != nil || !bytes.Equal(saveMutable(t, m), file) {
-		t.Fatalf("after Repair: %v, or the lists have changed", err)
-	}
-	if after := own(m, data, 32, upTo(n)); after > miss/2 {
-		t.Errorf("searches for themselves miss %d rows, and after Repair %d", miss, after)
+	if k := without(); some == 0 || k > 0 {
+		t.Errorf("%d rows that only the ring leads to have no place that a search chose, and after a repair %d", some, k)
 	}
 }
 

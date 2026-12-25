@@ -423,9 +423,7 @@ func (m *Mutable) Delete(label int32) error {
 	return nil
 }
 
-// Repair removes the deleted nodes from the graph now (D021), and finds places on
-// the ring for the rows that the lists do not lead to any more, also where none is
-// deleted, so that searches with a small ef find them (D056). In an index
+// Repair removes the deleted nodes from the graph now (D021). In an index
 // that v0.9.0 or earlier built, where equal rows link to each other and can
 // hide others, it instead inserts every row into a new graph (D036): searches
 // run on the old one meanwhile, writes wait, and it takes the memory of the
@@ -486,7 +484,7 @@ func (m *Mutable) tangled() bool {
 // on it; repair takes mu only to swap the copies in, so a search or a save
 // sees the graph before the repair or after it, never a mix of the two.
 func (m *Mutable) repair() {
-	if m.ndel == 0 && !m.x.cut.Load() {
+	if m.ndel == 0 {
 		return
 	}
 	x := m.x
@@ -584,11 +582,7 @@ func (m *Mutable) repair() {
 		}
 		g.top = max(g.top, 0)
 	}
-	old := x.next
-	if m.ndel == 0 { // Repair was called for the ring alone: make it anew, as a load does
-		old = nil
-	}
-	g.thread(m.s, old, func(i int32) bool { return int(i) < m.used() && !freed[i] })
+	g.thread(m.s, x.next, func(i int32) bool { return int(i) < m.used() && !freed[i] })
 	deleted := make([]bool, x.n)
 	if m.beforeWrite != nil {
 		m.beforeWrite()
