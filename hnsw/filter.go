@@ -89,8 +89,12 @@ func (x *Index) scan(s *searcher, q []float32, k int, ids []int32) []vec.Hit {
 func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
 	ef = max(ef, k)
-	s.ring = x.cut.Load()
-	x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
+	for s.ring = x.cut.Load(); ; s.ring = true { // again if an insert cuts a row off meanwhile
+		x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
+		if s.ring || !x.cut.Load() {
+			break
+		}
+	}
 	if x.chained.Load() {
 		x.addCopies(s, func(i int32) float32 { return x.dist(q, i) }, k, ef, skip)
 	}
