@@ -17,6 +17,7 @@ cd "$(dirname "$0")"
 sets=$1 dir=$2
 near=../near-copies/near
 mkdir -p parts "$dir"
+./load.sh "before the builds"
 turns() { # turns ROUNDS ARGUMENT...
 	local round v
 	for ((round = 0; round < $1; round++)); do
@@ -59,7 +60,7 @@ searches() {
 	done
 }
 once time-search.tsv searches
-./pauses.sh 5
+./pauses.sh 5 0
 opens() {
 	$near-base.bin -workers 4 -dir "$sets/sift" -metric l2 -file "$dir/sift" saved 2> /dev/null >&2
 	turns 2 -dir "$sets/sift" -metric l2 -file "$dir/sift" opens
@@ -67,4 +68,5 @@ opens() {
 	turns 2 -file "$dir/groups" opens
 }
 once open.txt opens
+./load.sh "after the last load of a file"
 python3 times.py
