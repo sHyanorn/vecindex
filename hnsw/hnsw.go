@@ -648,6 +648,7 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	s.back = s.back[:0]
 	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
 	for layer := min(level, top); layer >= 0; layer-- {
+		ep := s.eps[0].id
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
@@ -667,7 +668,7 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
 		if layer == 0 && x.next != nil {
 			if x.cut.Load() {
-				x.place(s, i, q, s.w[0].id)
+				x.place(s, i, q, ep)
 			} else {
 				x.enter(i, s.w[0].id, false)
 			}

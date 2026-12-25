@@ -51,9 +51,11 @@ func (x *Index) wanted(s *searcher, i int32) bool {
 // place puts node i on the ring where a search for its row, q, from node ep along
 // the lists and the ring comes past: behind the node that is the nearest, where
 // for one from which a marked step leads the distance to the node after it counts
-// too, since i takes that one's place. By InnerProduct distances on the ring are
-// Euclidean, since a long row is the nearest to most and every search comes past it.
-// The step to i is marked if it is wanted.
+// too, since i takes that one's place. An insert takes for ep the end of its descent,
+// as searches do: from the nearest node it finds places that they do not come past.
+// By InnerProduct distances on the ring are Euclidean, since a long row is the
+// nearest to most and every search comes past it. The step to i is marked if it is
+// wanted.
 func (x *Index) place(s *searcher, i int32, q []float32, ep int32) {
 	s.ring = true
 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
@@ -96,7 +98,7 @@ func (x *Index) enter(i, e int32, mark bool) {
 
 // thread makes the ring over the nodes that in names, and sets cut. From the ring
 // old it takes the nodes that the lists lead to, and those of the others that have
-// the place that a search chose or are not wanted. Without old walk makes a ring of
+// the place that a search chose or are not wanted. Without old, walk makes a ring of
 // the first. The nodes left are placed.
 func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	x.next = make([]int32, x.n)
@@ -115,7 +117,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 			break
 		}
 		if in(i) && (low[i] >= 0 || chosen || !x.wanted(s, i)) {
-			x.enter(i, last, low[i] < 0 && chosen)
+			x.enter(i, last, chosen && low[i] < 0)
 			last = i
 		}
 	}
