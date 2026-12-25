@@ -165,7 +165,7 @@ There are none: a search with `ef` at the number of rows returns every row, what
 - **Inserts and deletes since the last [repair](#repairs) can cut off rows that have no such place yet.** Searches with a large `ef` or a filter come to them, and others can miss them until the repair, which runs by itself after a tenth was deleted. In an index that only grows a save and a load finds them places: of 49,900 rows in groups a search for themselves missed 2,691 before, and 2,295 after.
 - **Scores that are NaN end a search early**, as in v0.12.0, and rows can be missed then. A finite row gives them only by `InnerProduct`, if it is so long, above about 1e19, that products overflow. A store takes no such row.
 - **Where no row was cut off** nothing changes: searches go by the graph alone, with the hits and the speed of v0.12.0. So it is in most sets.
-- **The ring takes** 4 bytes a slot in a `Mutable`, and 4 bytes a row in an `Index` that needs it. No file holds it: a load makes it.
+- **The ring takes** 4 bytes a slot in a `Mutable`, and 4 bytes a row in an `Index` that needs it. No file holds it: a load makes it. For 1,000,000 rows of sift `View` takes 0.8 s, for 499,000 rows of which the links lose every sixth 2.4 to 2.9 s ([open.txt](../bench-results/ann/ring/open.txt)).
 - **`Reachable`** marks the nodes that some search can return, along links and ring, and **`Unreachable`** counts the live labels that none can. They are a check of the index, as `Check` is.
 - **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
 
@@ -281,7 +281,7 @@ A repair relinks the neighbors of the deleted nodes and frees their slots, which
 - The `Delete` that starts it holds all writes until it ends: 3.4 to 3.8 s with `Workers` unset and 1.0 to 1.2 s with 4, for the same result, on 100,000 rows of 384 values on a 4-core 2.3 GHz Xeon under a load of 0.9 ([mutable-load](../bench-results/ann/mutable-load)).
 - Its swap holds searches and saves under 1 µs, in ten repairs at the share 0.1 on 100,000 synthetic rows of 100 values at M 16 (D026).
 - The swap waits for the searches that run when it starts, and new searches wait behind it. The longest search during a repair took 32 to 84 ms with two goroutines searching, against 20 to 48 ms outside repairs, on a 4-core machine under a load of 15 to 28 ([repair-wait](../bench-results/ann/repair-wait)).
-- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16, and makes the ring over the nodes that are left. How much longer that takes than in v0.12.0 is not measured yet.
+- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16, and makes the ring over the nodes that are left. That took 1.03 to 1.10 times as long in all as a repair of v0.12.0, on 50,000 rows of three sets and on 1,000,000 of sift ([time.txt](../bench-results/ann/ring/time.txt)).
 
 What deletes and inserts in freed slots do to recall is under [Measured](#measured).
 
