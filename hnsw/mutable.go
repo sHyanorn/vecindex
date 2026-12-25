@@ -584,7 +584,11 @@ func (m *Mutable) repair() {
 		}
 		g.top = max(g.top, 0)
 	}
-	g.thread(m.s, x.next, func(i int32) bool { return int(i) < m.used() && !freed[i] })
+	old := x.next
+	if m.ndel == 0 { // Repair was called for the ring alone: make it anew, as a load does
+		old = nil
+	}
+	g.thread(m.s, old, func(i int32) bool { return int(i) < m.used() && !freed[i] })
 	deleted := make([]bool, x.n)
 	if m.beforeWrite != nil {
 		m.beforeWrite()
