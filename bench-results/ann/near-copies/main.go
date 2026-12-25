@@ -41,7 +41,10 @@ var (
 	workers = flag.Int("workers", 1, "goroutines of the build")
 	efs     = flag.String("ef", "10,20,40,80,160,320", "the values of ef for the recall")
 	at      = flag.String("file", "", "pending and repairs: the file of the Mutable")
-	only    = flag.String("only", "", "groups: only the set of this name")
+	only    = flag.String("only", "", "groups and uneven: only the set of this name")
+	seeds   = flag.String("seeds", "1,2,3,4,5", "uneven: the seeds, each of rows, queries, levels and deletes")
+	levels  = flag.Uint64("levels", 0, "uneven: added to the seed of the levels")
+	draw    = flag.Int64("draw", 0, "groups and churn: another draw of the rows, which the tables do not use")
 )
 
 func must[T any](v T, err error) T {
@@ -85,7 +88,7 @@ func (s *set) score(q, r []float32) float32 {
 // by noise, a share of 4.2, about the distance from a row to the next.
 func synthetic(size int, noise float64) *set {
 	const dim, n = 64, 20000
-	r, other := rand.New(rand.NewSource(7)), rand.New(rand.NewSource(8))
+	r, other := rand.New(rand.NewSource(7+100**draw)), rand.New(rand.NewSource(8+100**draw))
 	vector := func(c []float32, s float64) []float32 {
 		v := make([]float32, dim)
 		for i := range v {
@@ -432,6 +435,8 @@ func churn() {
 			report(round + 1)
 		}
 	}
+	own, _, all := s.missed(x, 100, 1)
+	s.print("Mutable, 10 rounds, ef 100\t%d of %d rows not found by a search for themselves", own, all)
 	miss, of, allow := s.filtered(x, 100)
 	s.print("Mutable, 10 rounds, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
@@ -477,6 +482,87 @@ func lengths() {
 	x := s.build()
 	s.count(x)
 	s.recall(x, s.truth())
+}
+
+// uneven measures by inner product sets on which the metric's best rows are few:
+// 30,000 rows of 16, 32 and 64 values whose lengths differ, row = exp(N(0,
+// 1)/2) times draws of N(0, 1), and 30,000 rows of 64 values around one row,
+// each value moved by 0.15 or 0.3 times a draw where that row has a draw.
+// Each is inserted into a Mutable, and in 10 rounds a tenth is deleted and
+// inserted again. Queries are drawn as the rows are.
+func uneven() {
+	for _, c := range []struct {
+		name   string
+		dim    int
+		spread float64 // around one row, or 0 for rows whose lengths differ
+	}{{"lengths-16", 16, 0}, {"lengths-32", 32, 0}, {"lengths-64", 64, 0}, {"around-0.15", 64, .15}, {"around-0.3", 64, .3}} {
+		if *only != "" && *only != c.name {
+			continue
+		}
+		for _, f := range strings.Split(*seeds, ",") {
+			sd := must(strconv.ParseUint(f, 10, 64))
+			r := randv2.New(randv2.NewPCG(sd, 21))
+			first := make([]float32, c.dim)
+			for j := range first {
+				first[j] = float32(r.NormFloat64())
+			}
+			draw := func(n int) (v []float32) {
+				for range n {
+					a := 1.0
+					if c.spread == 0 {
+						a = math.Exp(r.NormFloat64() / 2)
+					}
+					for j := range c.dim {
+						if c.spread > 0 {
+							v = append(v, first[j]+float32(r.NormFloat64()*c.spread))
+						} else {
+							v = append(v, float32(a*r.NormFloat64()))
+						}
+					}
+				}
+				return v
+			}
+			s := &set{name: fmt.Sprintf("%s, seed %d", c.name, sd), dim: c.dim, rows: draw(30000), queries: draw(1000)}
+			kth := s.truth()
+			x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: sd + *levels}))
+			for i := range s.n() {
+				check(x.Insert(int32(i), s.row(i)))
+			}
+			for round := range 11 {
+				if round > 0 {
+					some := r.Perm(s.n())[:s.n()/10]
+					for _, i := range some {
+						check(x.Delete(int32(i)))
+					}
+					for _, i := range some {
+						check(x.Insert(int32(i), s.row(i)))
+					}
+				}
+				if round == 0 || round == 3 || round == 10 {
+					check(x.Check())
+					s.countedRecall(x, kth, fmt.Sprintf("%d rounds, %d lost", round, x.Unreachable()))
+				}
+			}
+		}
+	}
+}
+
+// countedRecall is recall for a Mutable.
+func (s *set) countedRecall(x *hnsw.Mutable, kth []float32, when string) {
+	for _, f := range strings.Split(*efs, ",") {
+		ef := must(strconv.Atoi(f))
+		var right, dists atomic.Int64
+		parallel(s.nq(), func(i int) {
+			hits, n := x.Count(s.q(i), k, ef)
+			for _, h := range hits {
+				if s.score(s.q(i), s.row(int(h.ID))) >= kth[i] {
+					right.Add(1)
+				}
+			}
+			dists.Add(int64(n))
+		})
+		s.print("%s\tef %d\trecall %.4f\t%.1f distances", when, ef, float64(right.Load())/float64(k*s.nq()), float64(dists.Load())/float64(s.nq()))
+	}
 }
 
 // slowest times every Insert into a Mutable, while it fills and in 5 rounds that
@@ -545,6 +631,40 @@ func slowest() {
 		}
 		report("in 5 rounds")
 		check(x.Check())
+	}
+}
+
+// apart counts the rows that a search for themselves misses where all rows are at
+// one distance from each other: 3,000 one-hot rows, after a build and after 10
+// rounds that each delete a tenth and insert it again.
+func apart() {
+	const n = 3000
+	s := &set{name: "one-hot, 3,000 rows", dim: n, metric: hnsw.L2, rows: make([]float32, n*n)}
+	for i := range n {
+		s.rows[i*n+i] = 1
+	}
+	s.queries = s.rows[:20*n]
+	x := must(hnsw.NewMutable(n, n, hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric}))
+	for i := range n {
+		check(x.Insert(int32(i), s.row(i)))
+	}
+	r := rand.New(rand.NewSource(12))
+	for round := range 11 {
+		if round > 0 {
+			p := r.Perm(n)[:n/10]
+			for _, i := range p {
+				check(x.Delete(int32(i)))
+			}
+			for _, i := range p {
+				check(x.Insert(int32(i), s.row(i)))
+			}
+		}
+		if round == 0 || round == 10 {
+			check(x.Check())
+			miss, _, of := s.missed(x, 100, 1)
+			never, _ := s.lost(x)
+			s.print("%d rounds, ef 100\t%d of %d rows not found by a search for themselves, %d lost", round, miss, of, never)
+		}
 	}
 }
 
@@ -720,7 +840,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "timed": timed}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
