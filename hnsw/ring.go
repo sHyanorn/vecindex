@@ -38,40 +38,22 @@ func (x *Index) follower(i int32) int32 {
 	return max(v, ^v)
 }
 
-// onward returns the node on the ring that a search scores next, or -1. That is
-//   - the one after last, by up to ef marked steps, while last, at distance d, ties
-//     with the farthest result and is not that itself: where many rows are at one
-//     distance, one at a time would not find them
-//   - with first, for a search with a filter, the one after node i that it expands
-//     if it has fewer than ef results: rows that inserts have cut off have no marks
-//   - the first that a search has not visited if it has no candidates left and fewer
-//     than ef results, so that it comes to every row
-func (x *Index) onward(s *searcher, i, last int32, d float32, ef int, first bool) int32 {
+// step returns the node after last on the ring if a search takes the step to it, or
+// -1. From each node that it expands it takes one, if that is marked or it has fewer
+// than ef results, and from there on up to ef in all while last, at distance d, ties
+// with the farthest result and is not that itself: where many rows are at one
+// distance, one at a time would not find them.
+func (x *Index) step(s *searcher, last int32, d float32, ef int) int32 {
 	full := len(s.res) == ef
-	switch {
-	case !s.ring:
+	if s.steps == ef || s.steps > 0 && (!full || d != s.res[0].d || last == s.res[0].id) {
 		return -1
-	case last >= 0 && full && d == s.res[0].d && last != s.res[0].id && s.steps < ef:
-		s.steps++
-		if v := atomic.LoadInt32(&x.next[last]); v < 0 && s.visited[^v] != s.epoch {
-			return ^v
-		}
-	case last < 0 && first && !full:
-		if j := x.follower(i); s.visited[j] != s.epoch {
-			return j
-		}
 	}
-	for !full && len(s.cand) == 0 {
-		if s.at < 0 {
-			s.at = x.entry
-		} else if s.at = x.follower(s.at); s.at == x.entry {
-			break
-		}
-		if s.visited[s.at] != s.epoch {
-			return s.at
-		}
+	s.steps++
+	v := atomic.LoadInt32(&x.next[last])
+	if last = max(v, ^v); v >= 0 && full || s.visited[last] == s.epoch {
+		return -1
 	}
-	return -1
+	return last
 }
 
 // links returns node i's links on layer 0, but for those of a chain.
@@ -148,11 +130,10 @@ func (x *Index) enter(i, e int32, mark bool) {
 	atomic.StoreInt32(&x.next[e], i)
 }
 
-// thread makes the ring over the nodes that in names, and sets cut. From the ring
-// old it takes the nodes that the lists lead to, and those of the others that have
-// the place that a search chose or are not wanted. Without old, walk makes a ring of
-// the first. Of the nodes left the wanted get places, and the others go behind one of
-// their neighbors.
+// thread makes the ring over the nodes that in names, and sets cut. walk puts those
+// that the lists lead to behind a near one. Of the others those keep their place that
+// a search chose, on the ring old, if there is one: the marked. Of the rest the wanted
+// get places, and the others go behind one of their neighbors.
 func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 	x.next = make([]int32, x.n)
 	for i := range x.next {
@@ -162,16 +143,14 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
 		x.cut.Store(false)
 		return
 	}
-	low, whole := x.walk(s, old == nil)
-	for i, last := x.entry, x.entry; old != nil; {
-		v := old[i]
-		chosen := v < 0 && i == last
+	low, whole := x.walk(s, true)
+	for i := x.entry; old != nil; {
+		e, v := i, old[i]
 		if i = max(v, ^v); i == x.entry {
 			break
 		}
-		if in(i) && (low[i] >= 0 || chosen || !x.wanted(s, i)) {
-			x.enter(i, last, chosen && low[i] < 0)
-			last = i
+		if v < 0 && low[i] < 0 && in(i) && x.onRing(e) {
+			x.enter(i, e, true)
 		}
 	}
 	var lost []int32

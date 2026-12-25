@@ -816,42 +816,34 @@ func before(x *Index) []int32 {
 }
 
 // A repair keeps the places that searches chose for rows that only the ring leads to,
-// and those of rows that are not wanted, but beside the nodes it takes out.
+// but beside the nodes it takes out.
 func TestRepairKeepsPlaces(t *testing.T) {
-	short := spread(3, 4000, 32, .2, 5)
-	for metric, data := range map[Metric][]float32{L2: largeGroups(), InnerProduct: short} {
-		cfg := Config{M: 8, EfConstruction: 100, Seed: 1, Metric: metric}
-		m, err := NewMutable(32, len(data)/32, cfg)
-		for l := range len(data) / 32 {
-			err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
+	data := largeGroups()
+	m, err := NewMutable(32, len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
+	for l := range len(data) / 32 {
+		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
+	}
+	low, _ := m.x.walk(m.s, false)
+	old, next := before(m.x), m.x.next
+	for l := range int32(3) {
+		err = errors.Join(err, m.Delete(l*1000))
+	}
+	m.Repair()
+	if err = errors.Join(err, m.Check()); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := m.x.walk(m.s, false)
+	kept, moved := 0, 0
+	for i, e := range before(m.x) {
+		if low[i] >= 0 || after[i] >= 0 || !m.inGraph(int32(i)) || next[old[i]] >= 0 { // the last if inserts cut it off
+			continue
 		}
-		low, _ := m.x.walk(m.s, false)
-		old, next := before(m.x), m.x.next
-		for l := range int32(3) {
-			err = errors.Join(err, m.Delete(l*1000))
+		if kept++; old[i] != e {
+			moved++
 		}
-		m.Repair()
-		if err = errors.Join(err, m.Check()); err != nil {
-			t.Fatal(err)
-		}
-		after, _ := m.x.walk(m.s, false)
-		var kept, moved [2]int // that are marked and that are not wanted
-		for i, e := range before(m.x) {
-			k := 0
-			if low[i] >= 0 || after[i] >= 0 || !m.inGraph(int32(i)) {
-				continue
-			} else if !m.x.wanted(m.s, int32(i)) {
-				k = 1
-			} else if next[old[i]] >= 0 { // inserts have cut it off since
-				continue
-			}
-			if kept[k]++; old[i] != e {
-				moved[k]++
-			}
-		}
-		if kept[map[Metric]int{InnerProduct: 1}[metric]] < 500 || moved[0] > kept[0]/10 || moved[1] > kept[1]/10 {
-			t.Errorf("metric %d: of %d rows with a place that a search chose, and of %d that are not wanted, %d and %d have another after a repair that takes 3 nodes out", metric, kept[0], kept[1], moved[0], moved[1])
-		}
+	}
+	if kept < 500 || moved > kept/10 {
+		t.Errorf("of %d rows with a place that a search chose %d have another after a repair that takes 3 nodes out", kept, moved)
 	}
 }
 
