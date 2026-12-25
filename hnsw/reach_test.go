@@ -766,7 +766,7 @@ func TestRingCostsLittle(t *testing.T) {
 // so that hits and times are those of v0.12.0, also after thousands of inserts
 // that drop links: the short test says so for nearly all, and a search for others.
 func TestListsAloneWhereTheySuffice(t *testing.T) {
-	searched := 0
+	searched, seen := 0, 0
 	for _, c := range []struct{ n, dim, m, efc int }{{3000, 100, 6, 24}, {4000, 16, 6, 20}, {4000, 30, 8, 16}} {
 		data := hashVectors(c.n, c.dim)
 		cfg := Config{M: c.m, EfConstruction: c.efc, Seed: 1}
@@ -784,6 +784,11 @@ func TestListsAloneWhereTheySuffice(t *testing.T) {
 				t.Fatal(err)
 			}
 			alarms += len(m.s.gone)
+			for i := range m.x.n {
+				if len(m.s.gone) > 0 && m.s.visited[i] == m.s.epoch { // by the last search
+					seen++
+				}
+			}
 		}
 		if x.next != nil || x.cut.Load() || m.x.cut.Load() || allLead(m.x, upTo(c.n)) != nil {
 			t.Errorf("%+v: searches go along the ring", c)
@@ -794,7 +799,10 @@ func TestListsAloneWhereTheySuffice(t *testing.T) {
 		searched += alarms
 	}
 	if searched == 0 {
-		t.Error("precondition: the short test sufficed for all")
+		t.Fatal("precondition: the short test sufficed for all")
+	}
+	if seen > 200*searched {
+		t.Errorf("a search for a way round comes to %d nodes in the mean: it goes on after it has found one", seen/searched)
 	}
 }
 
