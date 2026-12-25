@@ -855,24 +855,29 @@ func opens() {
 
 var metrics = map[string]hnsw.Metric{"l2": hnsw.L2, "ip": hnsw.InnerProduct, "cosine": hnsw.Cosine}
 
-// center counts 10,000 rows of 16 values that are all near copies of the first,
+// around returns 10,000 rows of 16 values that are all near copies of the first,
 // moved by about a thousandth of its length: more than any search of a build
 // returns.
+func around(metric string, c int) *set {
+	r := rand.New(rand.NewSource(9))
+	s := &set{name: fmt.Sprintf("10,000 around one, %s, efConstruction %d", metric, c), dim: 16, metric: metrics[metric], rows: make([]float32, 10000*16)}
+	for i := range s.n() {
+		for j := range s.row(i) {
+			if i == 0 {
+				s.rows[j] = float32(r.NormFloat64())
+			} else {
+				s.row(i)[j] = s.rows[j] + float32(r.NormFloat64()*.001)
+			}
+		}
+	}
+	s.queries = s.rows[:20*s.dim]
+	return s
+}
+
 func center() {
 	for name := range metrics {
 		for _, c := range []int{40, 200} {
-			r := rand.New(rand.NewSource(9))
-			s := &set{name: fmt.Sprintf("10,000 around one, %s, efConstruction %d", name, c), dim: 16, metric: metrics[name], rows: make([]float32, 10000*16)}
-			for i := range s.n() {
-				for j := range s.row(i) {
-					if i == 0 {
-						s.rows[j] = float32(r.NormFloat64())
-					} else {
-						s.row(i)[j] = s.rows[j] + float32(r.NormFloat64()*.001)
-					}
-				}
-			}
-			s.queries = s.rows[:20*s.dim]
+			s := around(name, c)
 			*efc = c
 			t := time.Now()
 			x := s.build()
@@ -889,6 +894,8 @@ func timed() {
 	if *dir != "" {
 		s = &set{name: filepath.Base(*dir), metric: metrics[*metric]}
 		s.rows, s.dim = readMatrix(filepath.Join(*dir, "train.f32"), *rows)
+	} else if *only == "center" {
+		s = around("ip", *efc)
 	} else if *only != "" {
 		s = synthetic(300, 1e-3)
 	}
