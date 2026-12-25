@@ -164,6 +164,7 @@ Time of a build on one goroutine over that of 711660e, median
 | titles |  | 2.175 | 1.021 |
 | 300 of each, moved by 0.001 |  | 1.586 | 1.197 |
 | nytimes |  | 3.701 | 0.995 |
+| 10,000 around one, ip, efConstruction 200 |  |  | 22.459 |
 
 Time of a build on 4 goroutines over that of 711660e, median
 
@@ -183,6 +184,7 @@ Time of a repair over that of 711660e, median
 | repair of sift |  | 1.108 |
 | repair of glove |  | 1.056 |
 | repair of titles |  | 1.080 |
+| repair of sift-1M |  | 1.124 |
 
 The longest `Insert` in five rounds that delete a tenth and insert it again, µs, M 16, efConstruction 200
 
