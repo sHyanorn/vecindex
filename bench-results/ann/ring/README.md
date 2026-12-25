@@ -1,10 +1,10 @@
 # Every row in reach (D055, D056)
 
-Which change keeps the rows that pruning cuts off in reach of every search, also where rows differ in length by `InnerProduct`. D055 fixed the rule before two candidates were compared. **The ring is the only one that breaks none of points 1, 2, 3 and 5. Point 4 is open: its times are not measured yet.** [tables.md](tables.md) has all counts, and marks each that breaks the rule. `tables.py` makes it from the files here.
+Which change keeps the rows that pruning cuts off in reach of every search, also where rows differ in length by `InnerProduct`. D055 fixed the rule before two candidates were compared. **No candidate passes. The ring is the only one that breaks none of points 1, 2, 3 and 5, but it breaks point 4: builds are within the lines, and on 4 of 31 inputs the longest `Insert` takes 2.2 to 6.7 times as long.** [tables.md](tables.md) has all counts, and marks each that breaks the rule. `tables.py` makes it from the files here.
 
 | Candidate | Lost rows (1) | Recall by `InnerProduct` (2) | Rows found (3) | Time (4) | Memory and files (5) | Lines of `hnsw/` (6) |
 |---|---|---|---|---|---|---|
-| `ring` | 0 | at most 0.0091 below on the rows moved by 0.3, 0.0007 elsewhere | yes | not measured yet | 4 bytes a row, the same files; opening gives the lost rows back | 3,331 |
+| `ring` | 0 | at most 0.0091 below on the rows moved by 0.3, 0.0007 elsewhere | yes | builds within the lines; **the longest `Insert` over twice on 4 of 31 inputs** | 4 bytes a row, the same files; opening gives the lost rows back | 3,331 |
 | `detour-mended` (a027ef5) | 0 | **up to 0.47 below** | it sets the line | | **opening does not** | 3,403 |
 | `detour-split` | 0 of the sets by `L2` | as 711660e | as a027ef5 | | **opening does not** | 3,407 |
 | 711660e | **9,793 of 49,900 after a build, 21,588 after ten rounds** | it sets the line | **no** | it sets the line | **opening does not** | 2,977 |
@@ -16,7 +16,7 @@ An empty place was not judged, since the candidate fails on another point. Lines
 - `noise.txt`: how far another draw of the levels moves 711660e on the sets of point 2. The lines of the rule come from it.
 - `groups.txt`, `churn.txt`, `parallel.txt`, `writers.txt`, `center.txt` and `real.txt`: the sets of D053, as in [near-copies](../near-copies), whose `main.go` measures here too.
 - `apart.txt`: 3,000 one-hot rows, all at one distance. `uneven.txt`: the sets of point 2, over ten seeds.
-- `time.txt`, not there yet: builds, repairs and searches in turns. `slowest.txt` and `onehot.txt`, not there yet: the longest single `Insert`, five runs of each version. `open.txt`, not there yet: how long it takes to open 1,000,000 rows, and 499,000 of which every sixth is lost.
+- `time.txt`: builds, repairs and searches in turns. `slowest.txt` and `onehot.txt`: the longest single `Insert`, five runs of each version. Those of `onehot.txt` were in turns, as D055 asks. Those of `slowest.txt` were not: the two versions ran at once, each on two CPUs of its own. `open.txt`: how long it takes to open 1,000,000 rows, and 499,000 of which every sixth is lost.
 - `files.txt`: v0.11.1, 711660e and the ring write the same bytes for the same rows and changes, and open each other's files.
 - `churn-second.txt` and `uneven-first.txt`: where the first two versions of the ring broke the rule (D056).
 - `published.txt`: the two graphs of S4 in [BENCHMARKS.md](../../../docs/BENCHMARKS.md) whose lists do not lead to every row.
@@ -27,7 +27,7 @@ An empty place was not judged, since the candidate fails on another point. Lines
 
 ## Commands
 
-On 2026-12-25, on a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 15 GB, Linux 6.18.44-fc-v5705, go1.27.5. Counts are the same each time but after builds on 4 goroutines.
+On 2026-12-25, on a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 15 GB, Linux 6.18.44-fc-v5705, go1.27.5. The times were taken with nothing else running. Counts are the same each time but after builds on 4 goroutines.
 
 ```bash
 cd bench-results/ann/near-copies
