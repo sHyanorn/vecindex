@@ -1,2 +1,4 @@
 2026-12-25T10:15:49Z	before the inserts of draw 58	idle 999 in 1,000	stolen by the host 0 in 1,000	load 0.24 0.76 1.05
 2026-12-25T11:46:55Z	after the inserts of draw 58	idle 999 in 1,000	stolen by the host 0 in 1,000	load 0.72 1.00 1.05
+2026-12-25T19:56:12Z	before the costs	idle 995 in 1,000	stolen by the host 0 in 1,000	load 0.77 2.69 3.93
+2026-12-25T20:04:17Z	after the costs	idle 999 in 1,000	stolen by the host 0 in 1,000	load 1.73 2.15 3.15
