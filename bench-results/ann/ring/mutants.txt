@@ -1,14 +1,12 @@
 Search does not go along the ring	TestEveryNodeStaysInReach, TestFilesFindTheRowsThatListsLose, TestL2Hashes, TestLostRowsStayInTheirGroup, TestNewMutableFromTakesTheRing, TestNoRowIsLost, TestNoRowIsLostBesideSearches, TestOpenFindsLostDocuments, TestRingHasAnEnd, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
 a search does not begin again if an insert cuts a row off meanwhile	TestSearchOverAnInsert
 SearchFunc does not go along the ring	TestEveryNodeStaysInReach, TestRingHasAnEnd, TestStronglyConnected
-SearchFunc takes no marked step	TestEveryNodeStaysInReach, TestRingHasAnEnd
-with a filter steps without a mark are not taken	TestL2Hashes, TestLostRowsStayInTheirGroup, TestOpenFindsLostDocuments
-steps without a mark are always taken	TestEveryNodeStaysInReach, TestFewLostRowsCostLittle, TestL2Hashes, TestRingCostsLittle, TestRowsOnTheRingAreFound
-a search does not go on along ties	TestL2Hashes
+steps without a mark are taken only if it is clear before	TestEveryNodeStaysInReach, TestStronglyConnected
+steps without a mark are always taken	TestEveryNodeStaysInReach
+a search does not go on along ties	TestRingHasAnEnd, TestRowsOnTheRingAreFound
 it goes on without end	TestRingHasAnEnd
-a search ends when its candidates do	TestEveryNodeStaysInReach, TestRingHasAnEnd, TestStronglyConnected
 Reachable does not follow the ring	TestEveryNodeStaysInReach, TestL2Hashes, TestStronglyConnected
-every row is wanted	TestLoadsSearchLittle, TestRepairKeepsPlaces, TestRingCostsLittle
+every row is wanted	TestRingCostsLittle
 none is by InnerProduct	TestRowsOnTheRingAreFound
 a place does not count the node after	TestFilesFindTheRowsThatListsLose, TestL2Hashes, TestLostRowsStayInTheirGroup, TestRingCostsLittle, TestRowsOnTheRingAreFound
 places are not spread over ties	TestRingHasAnEnd, TestRowsOnTheRingAreFound
@@ -18,47 +16,46 @@ a place is searched with ef 400	TestFilesFindTheRowsThatListsLose, TestL2Hashes,
 a place is searched along the lists alone	TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
 and so go the searches of inserts, along the ring	TestL2Hashes
 a node can come behind one that is not on the ring	TestEveryNodeStaysInReach, TestLoadsSearchLittle, TestReachWhileAnInsertRuns, TestRingOverNaN
-a build marks no step to rows that the lists lead to	TestL2Hashes, TestOpenFindsLostDocuments
+a build marks no step to rows that the lists lead to	TestL2Hashes, TestOpenFindsLostDocuments, TestRowsOnTheRingAreFound
 it marks them only beside rows that the lists lose	TestL2Hashes, TestOpenFindsLostDocuments
 it marks them everywhere	TestFewLostRowsCostLittle, TestL2Hashes
 a load searches a place for each row that the lists lose	TestLoadsSearchLittle, TestLostRowsStayInTheirGroup
-also for those that are not wanted	TestLoadsSearchLittle
-it searches also when it has spent its effort	TestLoadsSearchLittle
+also for those that are not wanted	TestLoadsSearchLittle, TestRingCostsLittle
+it searches also when it has spent its effort	TestLoadsSearchLittle, TestRowsOnTheRingAreFound
 any place is near enough	TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
-so is one that is only near for the last search	TestLostRowsStayInTheirGroup
+so is one that is only near for the last search	TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
 nodes come in the order of their numbers	TestL2Hashes, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
 the nodes before in a chain do not count	TestLongChainsCostLittle, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
 a chain can be of any length	TestLongChainsCostLittle, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
 a long chain is taken before a search	TestLostRowsStayInTheirGroup
 a place that is taken stays among the free ones	TestFilesFindTheRowsThatListsLose, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
-NewMutableFrom does not take the ring	TestLoadsSearchLittle
+NewMutableFrom does not take the ring	TestNewMutableFromTakesTheRing
 nor cut	TestNewMutableFromTakesTheRing
 without a ring it makes none	TestNewMutableFromTakesTheRing
-a repair marks them too	TestRingCostsLittle
+a repair marks them too	TestRepairKeepsPlaces
 a repair makes the ring anew	TestRepairKeepsPlaces
 a repair does not keep the places that searches chose	TestRepairKeepsPlaces
-nor those of rows that are not wanted	TestRepairKeepsPlaces
-it keeps the marks of rows that the lists lead to again	TestRowsOnTheRingAreFound
-it keeps all places	TestRepairFindsPlaces, TestRowsOnTheRingAreFound
+it keeps the marks of rows that the lists lead to again	a panic or the time limit
+it keeps all places	TestRingCostsLittle, TestRowsOnTheRingAreFound
 a search for a place starts at the entry point	NONE
-an insert starts at the nearest node	TestInsertsFindPlacesThatSearchesPass, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound
+an insert starts at the nearest node	TestInsertsFindPlacesThatSearchesPass, TestLostRowsStayInTheirGroup
 walk puts nodes behind the one it came from	TestL2Hashes, TestOpenFindsLostDocuments
 walk does not look for ways back	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns, TestStronglyConnected, TestWalk
 Check does not look at the lists	TestCheckFindsRing, TestStronglyConnected
 Check does not look at the ring	TestCheckFindsRing
-inserts do not look at the links they drop	TestEveryNodeStaysInReach, TestL2Hashes, TestListsAloneWhereTheySuffice, TestLostRowsStayInTheirGroup, TestReachWhileAnInsertRuns, TestRepairKeepsPlaces, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+inserts do not look at the links they drop	TestEveryNodeStaysInReach, TestL2Hashes, TestListsAloneWhereTheySuffice, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
 nor chain	TestEveryNodeStaysInReach
 cut is set after the lists have changed	TestReachWhileAnInsertRuns
 the short test does not see the links of kept neighbors	TestListsAloneWhereTheySuffice
 it does not step back	TestListsAloneWhereTheySuffice
-it steps back through the node that drops the link	TestEveryNodeStaysInReach, TestL2Hashes, TestLostRowsStayInTheirGroup, TestReachWhileAnInsertRuns, TestRepairKeepsPlaces, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+it steps back through the node that drops the link	TestEveryNodeStaysInReach, TestL2Hashes, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
 a search for a way round goes on after it has found one	TestListsAloneWhereTheySuffice
 the next search ends at its goal too	TestListsAloneWhereTheySuffice, TestLostRowsStayInTheirGroup
-each alarm is taken for false	TestEveryNodeStaysInReach, TestL2Hashes, TestLostRowsStayInTheirGroup, TestReachWhileAnInsertRuns, TestRepairKeepsPlaces, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
+each alarm is taken for false	TestEveryNodeStaysInReach, TestL2Hashes, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
 each alarm is taken for true	TestListsAloneWhereTheySuffice, TestLostRowsStayInTheirGroup
 nobody asks for a link to a new node	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns, TestRingHasAnEnd, TestRowsOnTheRingAreFound, TestSearchOverAnInsert
 a new node comes on the ring before it leads on	TestRingBesideInserts
-Grow forgets the ring	TestEveryNodeStaysInReach, TestNoRowIsLost
+Grow forgets the ring	TestEveryNodeStaysInReach
 Grow forgets cut	TestEveryNodeStaysInReach
 a repair forgets cut	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns
 ReadMutable makes no ring	TestOpenFindsLostDocuments, a panic or the time limit
