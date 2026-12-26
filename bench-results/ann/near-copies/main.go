@@ -486,6 +486,20 @@ func writers() {
 	s.print("Mutable, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
 
+// inserts times each Insert of the rows of large into a Mutable, for -each.
+func inserts() {
+	s := large()
+	s.name += fmt.Sprintf(", M %d, efConstruction %d", *m, *efc)
+	x := must(hnsw.NewMutable(s.dim, s.n(), hnsw.Config{M: *m, EfConstruction: *efc, Seed: *seed, Metric: s.metric}))
+	var took []time.Duration
+	for i := range s.n() {
+		t := time.Now()
+		check(x.Insert(int32(i), s.row(i)))
+		took = append(took, time.Since(t))
+	}
+	s.note("", took)
+}
+
 // beside counts the searches that miss a row while another goroutine inserts others:
 // 2,000 rows into a Mutable, and 3 goroutines that search with ef at all of them. A row
 // counts if its insert had ended before the search began and the next search finds it,
@@ -1007,7 +1021,8 @@ func large() *set {
 //	random   by L2
 //	lengths  rows that differ in length by InnerProduct as those of uneven, or
 //	         exp(P/100 N(0, 1)) times as long
-//	around   rows around the first by L2
+//	around   rows around the first by L2, or P/100 N(0, 1) from a row that is not
+//	         among them
 //	copies   near copies of the first by Cosine
 //	unit     rows of length 1 by InnerProduct, half of them in groups of P near copies
 //	tags     P ones a row by InnerProduct, at places of which few are frequent
@@ -1032,7 +1047,12 @@ func drawn() *set {
 	for i := range order {
 		order[i] = i
 	}
-	groups := max(1, n/2/p)
+	groups, center := max(1, n/2/p), []float32(nil)
+	if f[0] == "around" && len(f) > 3 {
+		for range dim {
+			center = append(center, float32(r.NormFloat64()))
+		}
+	}
 	if f[0] == "unit" {
 		copy(order, r.Perm(n))
 	} else if f[0] == "tags" {
@@ -1044,7 +1064,9 @@ func drawn() *set {
 		case "lengths":
 			a = math.Exp(float64(p) / 100 * r.NormFloat64())
 		case "around", "copies":
-			if i > 0 {
+			if len(f) > 3 {
+				near, a = center, float64(p)/100
+			} else if i > 0 {
 				near, a = s.row(0), .001
 			}
 		case "onehot":
@@ -1219,7 +1241,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs, "beside": beside}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs, "beside": beside, "inserts": inserts}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
