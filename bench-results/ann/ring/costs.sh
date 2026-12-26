@@ -1,8 +1,8 @@
 #!/bin/bash
 # costs.sh SETS DIR: what opening, searches and repairs cost by 711660e and by the
-# ring in turns, for D058, with nothing else running. Searches are timed by the two
+# ring in turns, for D058 and D059, with nothing else running. Searches are timed by the two
 # programs of pair.sh: ring, with 711660e and the ring, and same, with 711660e twice.
-# 711660e writes the files, 7 GB in DIR, in half an hour; the runs take another.
+# 711660e writes the files, 12 GB in DIR, in half an hour; the runs take another.
 # Writes costs.txt.
 cd "$(dirname "$0")"
 sets=$1 dir=$2
@@ -21,6 +21,18 @@ if [ ! -e "$dir/made" ]; then
 	for s in sift:l2 glove:ip titles:cosine; do make -workers 4 -dir "$sets/${s%:*}" -metric "${s#*:}" -rows 100000 -file "$dir/speed/${s%:*}" saved; done
 	touch "$dir/made"
 fi > parts/costs/made.txt
+if [ ! -e "$dir/made-second" ]; then # the inputs of D059, and searches where the lists lose more than 1%
+	more() { make -workers 4 "$@" saved; }
+	more -keep "$dir/costs" -only unit-50000-1536-500 -m 16 -efc 60
+	more -keep "$dir/costs" -only unit-50000-1536-2000 -m 32 -efc 100
+	more -keep "$dir/costs" -only tags-50000-1024-4 -m 16 -efc 100
+	more -keep "$dir/costs" -only onehot-4000-4000 -metric ip -m 64
+	more -keep "$dir/costs" -only random-1500-100000 -m 2 -efc 20
+	more -keep "$dir/costs" -only lengths-1500-100000-100 -m 2 -efc 20
+	more -file "$dir/speed/random-m8" -only random-100000-128 -m 8
+	more -file "$dir/speed/onehot" -only onehot-4000-4000
+	touch "$dir/made-second"
+fi > parts/costs/made-second.txt
 ./load.sh "before the costs"
 for run in {1..10}; do
 	for v in $([ $((run % 2)) = 0 ] && echo base ring || echo ring base); do
@@ -32,6 +44,11 @@ for run in {1..10}; do
 		[ $run -gt 5 ] || [ -s "$out" ] || for s in sift:128 glove:100 titles:384 random-100000-64:64 random-100000-128:128; do
 			taskset -c 1 ./pair-$p.bin "$dir/speed/${s%:*}" "${s#*:}" 40,160
 		done > "$out"
+		out=parts/costs/noted-$p-$run.txt
+		[ $run -gt 5 ] || [ -s "$out" ] || {
+			taskset -c 1 ./pair-$p.bin "$dir/speed/random-m8" 128 40,160
+			taskset -c 1 ./pair-$p.bin "$dir/speed/onehot" 4000 100
+		} > "$out"
 	done
 done
 ./load.sh "after the costs"

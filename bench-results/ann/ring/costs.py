@@ -3,7 +3,7 @@ import collections
 import glob
 
 best = collections.defaultdict(dict)  # per input and version the least of each time
-for kind in "costs", "queries-ring", "queries-same":
+for kind in "costs", "queries-ring", "queries-same", "noted-ring", "noted-same":
     for f in glob.glob(f"parts/costs/{kind}-*.txt"):
         for line in open(f, encoding="utf-8"):
             f = line.rstrip("\n").split("\t")
@@ -19,9 +19,9 @@ def held(line, value, limit):
     return " ✗" if value > limit else ""
 
 
-print(f"The least of {runs} runs of each version in turns. Opening takes the ring so much longer for each row of the index; the line is 1 µs where the lists lose no row, and 5 µs elsewhere. `NewMutableFrom` has no line. A repair is to take at most twice as long, or 10 µs a row. Files after rounds are not for View.\n")
-print("| Input | rows | lost by the lists | `View`, 711660e | the ring, more a row | `NewMutableFrom`, 711660e | the ring, more a row | `ReadMutable`, 711660e | the ring, more a row | `Repair` of a tenth, 711660e | the ring | over it | a row |")
-print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+print(f"The least of {runs} runs of each version in turns. Opening takes the ring so much longer for each row of the index; the line is 1 µs where the lists lose no row, and 5 µs elsewhere. `NewMutableFrom` has no line, nor has the repair of one row, which follows that of a tenth. A repair is to take at most twice as long, or 10 µs a row. Files after rounds are not for View.\n")
+print("| Input | rows | lost by the lists | `View`, 711660e | the ring, more a row | `NewMutableFrom`, 711660e | the ring, more a row | `ReadMutable`, 711660e | the ring, more a row | `Repair` of a tenth, 711660e | the ring | over it | a row | of one row, 711660e | the ring | over it |")
+print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for (kind, what), v in sorted(best.items()):
     if kind != "costs":
         continue
@@ -29,7 +29,9 @@ for (kind, what), v in sorted(best.items()):
     n, lost, ring, cells = int(n), int(lost), v["ring"][1], []
     for k, (b, r) in enumerate(zip(base, ring)):
         more = (r - b) / n / 1000
-        if k == 3:
+        if k == 4:  # noted, without a line
+            cells += [f"{b / 1e6:.2f} ms", f"{r / 1e6:.2f} ms", f"{r / b:.2f}"]
+        elif k == 3:
             mark = held("repair", r / b, max(2, 1e4 * n / b))
             if r > 2 * b:
                 worst["repair a row"] = max(worst["repair a row"], r / n / 1000)
@@ -41,13 +43,14 @@ for (kind, what), v in sorted(best.items()):
             cells += [f"{b / 1e6:.2f} ms", f"{more:.2f} µs{mark}"]
     print(f"| {what} | {n:,} | {lost:,} | {' | '.join(cells)} |")
 passes = 3 * len(glob.glob("parts/costs/queries-ring-*.txt"))
-print(f"\nSearches of 1,000 queries over 100,000 rows: the least time of each query in {passes} passes, in the mean. The line is 1.05 times. The last column is the same measurement with 711660e in the place of the ring.\n")
+print(f"\nSearches of 1,000 queries over 100,000 rows: the least time of each query in {passes} passes, in the mean. The line is 1.05 times, but for random-m8 and onehot, of which 711660e loses 4,817 and 3,936 rows and which have none. The last column is the same measurement with 711660e in the place of the ring.\n")
 print("| Set | 711660e | the ring over it | 711660e over itself |\n|---|---|---|---|")
 for (kind, what), v in sorted(best.items()):
-    if kind == "queries-ring":
+    if kind in ("queries-ring", "noted-ring"):
         b, r = sum(v["base"][1]), sum(v["ring"][1])
-        same = best["queries-same", what]
-        print(f"| {what} | {b / len(v['base'][1]) / 1000:.1f} µs | {r / b:.3f}{held('search', r / b, 1.05)} | {sum(same['ring'][1]) / sum(same['base'][1]):.3f} |")
+        same = best[kind.replace("ring", "same"), what]
+        mark = held("search", r / b, 1.05) if kind == "queries-ring" else ""
+        print(f"| {what} | {b / len(v['base'][1]) / 1000:.1f} µs | {r / b:.3f}{mark} | {sum(same['ring'][1]) / sum(same['base'][1]):.3f} |")
 print()
 for n, (line, text) in enumerate([
     ("opening", f"opening takes at most {worst['led']:.2f} µs a row longer where the lists suffice, and {worst['lost']:.2f} µs elsewhere"),
