@@ -29,6 +29,7 @@ the nodes before in a chain do not count	TestLongChainsCostLittle, TestLostRowsS
 a chain can be of any length	TestLongChainsCostLittle, TestLostRowsStayInTheirGroup, TestRowsOnTheRingAreFound, TestTiesCostLittle
 a long chain is taken before a search	TestLostRowsStayInTheirGroup
 a search is not bounded by all that is left	TestLongRowsCostLittle
+what is left goes if no lost row is wanted	TestLoadsMarkWantedRows
 the first search is free	TestLongRowsCostLittle
 looks at places are not bounded	TestLongRowsCostLittle
 asking whether rows are wanted does not count	TestLongRowsCostLittle

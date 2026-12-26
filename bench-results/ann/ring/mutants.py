@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-TESTS = "TestEveryNode|TestReachWhile|TestSearchOver|TestWalk|TestRowsOn|TestRing|TestListsAlone|TestRepairKeeps|TestRepairFinds|TestFilesFind|TestNoRowIsLost|TestCheckFindsRing|TestInsertsFind|TestLoadsSearch|TestNewMutableFrom|TestFewLost|TestLongRows|TestTies|TestLostRowsStay|TestLongChains|TestL2Hashes|TestStronglyConnected|TestReachableIs|TestMutableInsertsEqualBuild|TestFirstVersionHashes"
+TESTS = "TestEveryNode|TestReachWhile|TestSearchOver|TestWalk|TestRowsOn|TestRing|TestListsAlone|TestRepairKeeps|TestRepairFinds|TestFilesFind|TestNoRowIsLost|TestCheckFindsRing|TestInsertsFind|TestLoadsSearch|TestNewMutableFrom|TestFewLost|TestLoadsMark|TestLongRows|TestTies|TestLostRowsStay|TestLongChains|TestL2Hashes|TestStronglyConnected|TestReachableIs|TestMutableInsertsEqualBuild|TestFirstVersionHashes"
 MUTANTS = [  # name, file, text, what takes its place
     ("Search does not go along the ring", "filter.go", "		x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)\n", "		ring := s.ring\n		s.ring = false\n		x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)\n		s.ring = ring\n"),
     ("a search does not begin again if an insert cuts a row off meanwhile", "filter.go", "if s.ring || !x.cut.Load() {", "if true {"),
@@ -43,6 +43,7 @@ MUTANTS = [  # name, file, text, what takes its place
     ("a chain can be of any length", "ring.go", "low[p] >= 0 || chain == 5 {", "low[p] >= 0 || chain == 1e9 {"),
     ("a long chain is taken before a search", "ring.go", "at >= 0 && !long || left < 0 || left+all < took {", "at >= 0 && (long || at >= 0) || left < 0 || left+all < took {"),
     ("a search is not bounded by all that is left", "ring.go", " || left+all < took {", " {"),
+    ("what is left goes if no lost row is wanted", "ring.go", "	if len(lost) == 0 {\n		return all\n	}\n", ""),
     ("the first search is free", "ring.go", "searchEffort+1024*row, float32(0)", "0., float32(0)"),
     ("looks at places are not bounded", "ring.go", "looks += each; looks >= 0 {", "looks += each; true {"),
     ("asking whether rows are wanted does not count", "ring.go", "left, all = left-float64(n)*row, all-float64(n)*row", "_ = n"),

@@ -1,0 +1,116 @@
+994 rings made twice over the same graph, by e4bd885 and by the version after it, and 9 differ.
+-dir DIR/rings.NKik/index open	29900 rows of 64 values, metric 1, load false	1 rings, 0 differ
+-dir DIR/rings.NKik/index open	29900 rows of 64 values, metric 1, load true	2 rings, 0 differ
+-dir DIR/rings.NKik/index save	29900 rows of 64 values, metric 1, load false	1 rings, 0 differ
+-dir DIR/rings.NKik/index save	29900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-dir SETS/glove -metric ip -queries 10 -ef 10 -file DIR/published/glove viewed	1183514 rows of 100 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/glove -metric ip -rows 100000 -queries 10 -ef 10 -file DIR/speed/glove viewed	100000 rows of 100 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/glove -metric ip -rows 100000 -queries 2000 real	100000 rows of 100 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/glove -metric ip -rows 20000 timed	20000 rows of 100 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/nytimes -metric ip -queries 10 -ef 10 -file DIR/published/nytimes viewed	289761 rows of 256 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/nytimes -metric ip -rows 100000 -queries 2000 real	100000 rows of 256 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/nytimes -metric ip -rows 20000 timed	20000 rows of 256 values, metric 0, load true	1 rings, 0 differ
+-dir SETS/sift -metric l2 -rows 100000 -queries 10 -ef 10 -file DIR/speed/sift viewed	100000 rows of 128 values, metric 1, load true	1 rings, 0 differ
+-dir SETS/sift -metric l2 -rows 100000 -queries 2000 real	100000 rows of 128 values, metric 1, load true	1 rings, 0 differ
+-dir SETS/sift -metric l2 -rows 20000 timed	20000 rows of 128 values, metric 1, load true	1 rings, 0 differ
+-dir SETS/titles -metric cosine -rows 100000 -queries 10 -ef 10 -file DIR/speed/titles viewed	100000 rows of 384 values, metric 2, load true	1 rings, 0 differ
+-dir SETS/titles -metric cosine -rows 100000 -queries 2000 real	100000 rows of 384 values, metric 2, load true	1 rings, 0 differ
+-dir SETS/titles -metric cosine -rows 20000 timed	20000 rows of 384 values, metric 2, load true	1 rings, 0 differ
+-dir SETS/yandex -metric cosine -rows 100000 -queries 2000 real	100000 rows of 200 values, metric 2, load true	1 rings, 0 differ
+-dir SETS/yandex -metric cosine -rows 20000 timed	20000 rows of 200 values, metric 2, load true	1 rings, 0 differ
+-draw 0 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 1 -only 1000-0.001 -ef 20 groups	119900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-draw 1 -only 300-0.001 -ef 20 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-draw 1 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 10 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 11 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 12 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 2 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 3 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 4 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 5 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 6 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 7 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 8 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-draw 9 churn	49900 rows of 64 values, metric 1, load false	10 rings, 0 differ
+-keep DIR/costs costs	100000 rows of 128 values, metric 1, load false	2 rings, 0 differ
+-keep DIR/costs costs	100000 rows of 128 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	100000 rows of 8 values, metric 0, load false	2 rings, 0 differ
+-keep DIR/costs costs	100000 rows of 8 values, metric 0, load true	2 rings, 2 differ	99296 entries of next differ, cut differs false	99296 entries of next differ, cut differs false
+-keep DIR/costs costs	1000000 rows of 128 values, metric 1, load false	2 rings, 0 differ
+-keep DIR/costs costs	1000000 rows of 128 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	1500 rows of 100000 values, metric 0, load false	2 rings, 0 differ
+-keep DIR/costs costs	1500 rows of 100000 values, metric 0, load true	2 rings, 0 differ
+-keep DIR/costs costs	1500 rows of 100000 values, metric 1, load false	2 rings, 0 differ
+-keep DIR/costs costs	1500 rows of 100000 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	20000 rows of 16 values, metric 0, load false	8 rings, 0 differ
+-keep DIR/costs costs	20000 rows of 16 values, metric 0, load true	6 rings, 6 differ	19991 entries of next differ, cut differs false	19991 entries of next differ, cut differs false	19997 entries of next differ, cut differs false
+-keep DIR/costs costs	20000 rows of 256 values, metric 1, load false	8 rings, 0 differ
+-keep DIR/costs costs	20000 rows of 256 values, metric 1, load true	6 rings, 0 differ
+-keep DIR/costs costs	20000 rows of 64 values, metric 1, load false	16 rings, 0 differ
+-keep DIR/costs costs	20000 rows of 64 values, metric 1, load true	12 rings, 0 differ
+-keep DIR/costs costs	3000 rows of 3000 values, metric 1, load false	8 rings, 0 differ
+-keep DIR/costs costs	3000 rows of 3000 values, metric 1, load true	6 rings, 0 differ
+-keep DIR/costs costs	400 rows of 400 values, metric 1, load false	4 rings, 0 differ
+-keep DIR/costs costs	400 rows of 400 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	4000 rows of 4000 values, metric 0, load false	2 rings, 0 differ
+-keep DIR/costs costs	4000 rows of 4000 values, metric 0, load true	2 rings, 0 differ
+-keep DIR/costs costs	49900 rows of 64 values, metric 1, load false	8 rings, 0 differ
+-keep DIR/costs costs	49900 rows of 64 values, metric 1, load true	6 rings, 0 differ
+-keep DIR/costs costs	499000 rows of 64 values, metric 1, load false	2 rings, 0 differ
+-keep DIR/costs costs	499000 rows of 64 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 1024 values, metric 0, load false	2 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 1024 values, metric 0, load true	2 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 1536 values, metric 0, load false	4 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 1536 values, metric 0, load true	4 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 3072 values, metric 1, load false	2 rings, 0 differ
+-keep DIR/costs costs	50000 rows of 3072 values, metric 1, load true	2 rings, 0 differ
+-keep DIR/costs costs	500000 rows of 16 values, metric 0, load false	2 rings, 0 differ
+-keep DIR/costs costs	500000 rows of 16 values, metric 0, load true	2 rings, 0 differ
+-keep DIR/costs costs	800 rows of 800 values, metric 1, load false	10 rings, 0 differ
+-keep DIR/costs costs	800 rows of 800 values, metric 1, load true	7 rings, 0 differ
+-only 1-0 groups	20000 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 10-0.001 groups	20900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 100-0.001 -workers 4 groups	29900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 100-0.001 groups	29900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 1000-0.001 -workers 4 groups	119900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 1000-0.001 groups	119900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-0.0001 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-0.001 -workers 4 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-0.001 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-0.01 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-0.1 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 300-1e-06 groups	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only 34-0.001 groups	23300 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only around-0.15 -seeds 1,2,3 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.15 -seeds 11,12,13 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.15 -seeds 4,5,6 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.15 -seeds 7,8,9,10 uneven	30000 rows of 64 values, metric 0, load false	40 rings, 0 differ
+-only around-0.3 -seeds 1,2,3 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.3 -seeds 11,12,13 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.3 -seeds 4,5,6 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only around-0.3 -seeds 7,8,9,10 uneven	30000 rows of 64 values, metric 0, load false	40 rings, 0 differ
+-only center timed	10000 rows of 16 values, metric 0, load true	1 rings, 0 differ
+-only copies-10001-384 -ef 100 selves	10001 rows of 384 values, metric 2, load true	1 rings, 0 differ
+-only groups timed	49900 rows of 64 values, metric 1, load true	1 rings, 0 differ
+-only lengths timed	20000 rows of 64 values, metric 0, load true	1 rings, 1 differ	17948 entries of next differ, cut differs false
+-only lengths-16 -seeds 1,2,3 uneven	30000 rows of 16 values, metric 0, load false	30 rings, 0 differ
+-only lengths-16 -seeds 11,12,13 uneven	30000 rows of 16 values, metric 0, load false	30 rings, 0 differ
+-only lengths-16 -seeds 4,5,6 uneven	30000 rows of 16 values, metric 0, load false	30 rings, 0 differ
+-only lengths-16 -seeds 7,8,9,10 uneven	30000 rows of 16 values, metric 0, load false	40 rings, 0 differ
+-only lengths-32 -seeds 1,2,3 uneven	30000 rows of 32 values, metric 0, load false	30 rings, 0 differ
+-only lengths-32 -seeds 11,12,13 uneven	30000 rows of 32 values, metric 0, load false	30 rings, 0 differ
+-only lengths-32 -seeds 4,5,6 uneven	30000 rows of 32 values, metric 0, load false	30 rings, 0 differ
+-only lengths-32 -seeds 7,8,9,10 uneven	30000 rows of 32 values, metric 0, load false	40 rings, 0 differ
+-only lengths-64 -seeds 1,2,3 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only lengths-64 -seeds 11,12,13 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only lengths-64 -seeds 4,5,6 uneven	30000 rows of 64 values, metric 0, load false	30 rings, 0 differ
+-only lengths-64 -seeds 7,8,9,10 uneven	30000 rows of 64 values, metric 0, load false	40 rings, 0 differ
+-workers 4 -file DIR/rings.NKik/onehot-4000-4000 -only onehot-4000-4000 saved	4000 rows of 4000 values, metric 1, load true	1 rings, 0 differ
+-workers 4 -file DIR/rings.NKik/random-100000-128 -only random-100000-128 saved	100000 rows of 128 values, metric 1, load true	1 rings, 0 differ
+-workers 4 -file DIR/rings.NKik/random-100000-128-m8 -only random-100000-128 -m 8 saved	100000 rows of 128 values, metric 1, load true	1 rings, 0 differ
+-workers 4 -file DIR/rings.NKik/random-100000-64 -only random-100000-64 saved	100000 rows of 64 values, metric 1, load true	1 rings, 0 differ
+apart	3000 rows of 3000 values, metric 1, load false	10 rings, 0 differ
+center	10000 rows of 16 values, metric 0, load true	2 rings, 0 differ
+center	10000 rows of 16 values, metric 1, load true	2 rings, 0 differ
+center	10000 rows of 16 values, metric 2, load true	2 rings, 0 differ

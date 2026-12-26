@@ -1,0 +1,52 @@
+--- a/hnsw/ring.go
++++ b/hnsw/ring.go
+@@ -3,8 +3,11 @@ package hnsw
+ import (
+ 	"cmp"
+ 	"errors"
++	"fmt"
+ 	"math"
++	"os"
+ 	"slices"
++	"strings"
+ 	"sync/atomic"
+ 
+ 	"github.com/sHyanorn/vecindex/vec"
+@@ -149,6 +152,28 @@ func (x *Index) enter(i, e int32, mark bool) {
+ // a search chose, on the ring old, if there is one: the marked. Of the rest the wanted
+ // get places, and the others go behind one of their neighbors.
+ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
++	asBefore = true
++	x.threadOnce(s, old, in)
++	next, cut := x.next, x.cut.Load()
++	asBefore = false
++	x.threadOnce(s, old, in)
++	f, err := os.OpenFile(os.Getenv("RINGS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
++	if err != nil {
++		panic(err)
++	}
++	n := 0
++	for i, v := range next {
++		if v != x.next[i] {
++			n++
++		}
++	}
++	fmt.Fprintf(f, "%s\t%d rows of %d values, metric %d, load %v\t%d entries of next differ, cut differs %v\n", strings.Join(os.Args[1:], " "), x.n, x.dim, x.metric, old == nil, n, cut != x.cut.Load())
++	f.Close()
++}
++
++var asBefore bool // e4bd885
++
++func (x *Index) threadOnce(s *searcher, old []int32, in func(int32) bool) {
+ 	x.next = make([]int32, x.n)
+ 	for i := range x.next {
+ 		x.next[i] = int32(i)
+@@ -219,7 +244,7 @@ func (x *Index) placeAll(s *searcher, lost, low []int32, all float64) (left floa
+ 		}
+ 		return !ok
+ 	})
+-	if len(lost) == 0 {
++	if len(lost) == 0 && !asBefore {
+ 		return all
+ 	}
+ 	pos, last, on := make([]int32, x.n), x.entry, int32(1)
