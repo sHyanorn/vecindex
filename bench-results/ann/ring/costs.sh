@@ -34,7 +34,7 @@ if [ ! -e "$dir/made-second" ]; then # the inputs of D059, and searches where th
 	touch "$dir/made-second"
 fi > parts/costs/made-second.txt
 if [ ! -e "$dir/made-third" ]; then # the inputs of D060
-	make -workers 4 -keep "$dir/costs" -only around-50000-3072 -m 16 -efc 60 saved
+	make -workers 4 -keep "$dir/costs" -only around-50000-3072-5 -m 16 -efc 60 saved
 	make -workers 4 -keep "$dir/costs" -only lengths-100000-8 saved
 	touch "$dir/made-third"
 fi > parts/costs/made-third.txt
