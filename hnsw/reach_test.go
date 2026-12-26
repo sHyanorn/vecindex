@@ -1145,6 +1145,34 @@ func TestTiesCostLittle(t *testing.T) {
 	}
 }
 
+// Where none of the rows that the lists lose is wanted a load marks steps only to
+// rows that are, as elsewhere.
+func TestLoadsMarkWantedRows(t *testing.T) {
+	const n, dim = 5000, 8
+	x, err := Build(spread(3, n, dim, .2, 5), dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: InnerProduct})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := x.newSearcher()
+	low, _ := x.walk(s, false)
+	lost, marked := 0, 0
+	for i, v := range low {
+		if v < 0 {
+			if lost++; wanted(x, s, int32(i)) {
+				t.Fatalf("precondition: node %d is lost and wanted", i)
+			}
+		}
+		if v := x.next[i]; v < 0 {
+			if marked++; !wanted(x, s, ^v) {
+				t.Fatalf("the step to node %d is marked, which few queries want", ^v)
+			}
+		}
+	}
+	if lost < n/10 || marked == 0 {
+		t.Errorf("precondition: %d rows are lost, and %d steps marked", lost, marked)
+	}
+}
+
 // A search with a filter that leaves no other row of its group finds each row that only
 // the ring leads to. After a load it would miss those behind a node of another group,
 // and after inserts those that these have cut off, which have no mark.
