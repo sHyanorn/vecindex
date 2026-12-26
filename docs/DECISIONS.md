@@ -747,3 +747,18 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - On 12 other draws of the groups of 300 a search with a filter misses at most 2 of 1,000 rows after ten rounds, and none on 8 of them (`rounds.txt`)
 - With 4 goroutines that insert, the order differs from run to run. In one run 7 of 1,000 searches with a filter missed their row, which no point judges (`writers.txt` at 2875c60). In 20 more it was 0 or 1, and with b1694db 0 to 2 (`writers-again.txt`)
 - These are the figures of the second time that all was measured, with 17e1aba. bb69d7e, which returns the same hits, held the same lines before it (`costs.txt` at 5d76b4b)
+
+## D059 Two costs of the ring that D058 did not see
+- Date: 2026-12-26
+- Question: a third reader examined 17e1aba with programs of their own. Nothing it returns was wrong in 9,070,000 random steps and 155,000 searches beside inserts, and the tests caught each of 16 changes that break it. But two costs are above what D058 allows, on inputs that it does not have, or that no line judges
+- Known when this was written, all from the reader and of 17e1aba against 711660e:
+  - `View` takes more than 5 µs a row longer on six inputs: 50,000 unit rows of 1,536 values by `InnerProduct`, half of them in groups of near copies, 11.5 µs with M 16 and 20.4 with M 32; 50,000 rows of 1,024 labels 6.6; 4,000 one-hot rows by `InnerProduct` with M 64 14.4; and 1,500 rows of 100,000 values 61 by `L2` and 171 by `InnerProduct`. A load asks of nearly each node whether it is wanted, and of each lost row, which reads all rows that it links to, and neither counts in the effort that bounds a load
+  - An insert among one-hot rows takes far longer than in 711660e where M and `EfConstruction` are small: with M 4 and 10 the one in the middle takes 0.864 ms for 0.053 on 3,000 rows and 3.57 for 0.138 on 8,000. Its search for a place takes up to 64 steps along ties from each node that it expands
+  - With the question whether a node is wanted asked last where a load marks steps, the first input came down from 564 to 165 ms. With 64 steps along ties for the whole search of an insert, its 0.917 ms came down to 0.146, and as many rows were found. The same limit in a load lost 725 of 2,000 one-hot rows for searches for themselves, so it is only for inserts
+- Decision: these two changes, and all that a load and a repair read for distances counts in the effort. When it is spent no more distances are computed. That is one more version, and it is judged once
+  1. The lines are the three of D058 and points 1, 2, 3 and 5 of D055, as they are written. They are measured as in D058, and all tables are made again in full
+  2. To the 35 inputs of D058 come the six above, drawn anew. The reader has seen them first and the changes are made for them, so they show that a known fault is gone and not that there is no other
+  3. The change adds at most about 30 lines to hnsw/. If it does not get by with these the third part is left out, and this entry tells which inputs are above the line and by how much
+  4. If a line is broken there is no further version. This entry tells it then
+- Noted and not judged: the inserts as in D058, with 3,000 and 8,000 one-hot rows with M 4 and `EfConstruction` 10 beside the 31 inputs; the repair of a single deleted row; searches where the lists lose more than 1% of the rows; and how often a search beside an insert misses a row
+- Changes to the draft are chosen on the six inputs and on draws and seeds that the tables do not use

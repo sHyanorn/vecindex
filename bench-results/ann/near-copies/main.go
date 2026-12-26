@@ -33,7 +33,7 @@ const k = 10
 var (
 	name    = flag.String("name", "", "the version, printed on each line")
 	dir     = flag.String("dir", "", "directory of train.f32 and test.f32 for real")
-	rows    = flag.Int("rows", 0, "real: only the first rows, 0 for all")
+	rows    = flag.Int("rows", 0, "real: only the first rows, 0 for all; onehot: only as many rows, with -m and -efc")
 	nq      = flag.Int("queries", 1000, "real: how many queries")
 	metric  = flag.String("metric", "l2", "real: l2, ip or cosine")
 	m       = flag.Int("m", 16, "links of a node")
@@ -486,6 +486,61 @@ func writers() {
 	s.print("Mutable, ef 100, a filter of %d rows with one of each group\t%d of %d not found", allow, miss, of)
 }
 
+// beside counts the searches that miss a row while another goroutine inserts others:
+// 2,000 rows into a Mutable, and 3 goroutines that search with ef at all of them. A row
+// counts if its insert had ended before the search began and the next search finds it,
+// so that rows that the version loses for good do not count.
+func beside() {
+	const n, dim = 2000, 8
+	for _, m := range []int{2, 3, 4, 8, 16} {
+		var searches, missed atomic.Int64
+		for sd := range uint64(*nq) {
+			r := randv2.New(randv2.NewPCG(sd, 41))
+			s := &set{name: fmt.Sprintf("%d rows of %d values, M %d", n, dim, m), dim: dim, rows: make([]float32, n*dim)}
+			for i := range s.rows {
+				s.rows[i] = float32(r.NormFloat64())
+			}
+			x := must(hnsw.NewMutable(dim, n, hnsw.Config{M: m, EfConstruction: *efc, Seed: sd, Metric: hnsw.L2}))
+			var done atomic.Int64
+			var wg sync.WaitGroup
+			for w := range 3 {
+				wg.Go(func() {
+					found := func(i int) map[int32]bool {
+						in := map[int32]bool{}
+						for _, h := range x.Search(s.row(i%n), n, n, nil) {
+							in[h.ID] = true
+						}
+						return in
+					}
+					var before []int32
+					for i := w; done.Load() < n; i++ {
+						there := done.Load()
+						in := found(i * 7)
+						searches.Add(1)
+						if slices.ContainsFunc(before, func(l int32) bool { return in[l] }) {
+							missed.Add(1)
+						}
+						before = before[:0]
+						for l := range int32(there) {
+							if !in[l] {
+								before = append(before, l)
+							}
+						}
+					}
+				})
+			}
+			for i := range n {
+				check(x.Insert(int32(i), s.row(i)))
+				done.Add(1)
+			}
+			wg.Wait()
+			if sd == uint64(*nq)-1 {
+				s.print("%d of %d searches beside inserts miss a row that the next one finds", missed.Load(), searches.Load())
+			}
+		}
+	}
+}
+
 // anyLength returns 20,000 rows of 64 values by inner product whose lengths span a
 // factor of 10, as ../copies does: short rows are far from every other then.
 func anyLength() *set {
@@ -713,7 +768,10 @@ func oneHot() {
 	for _, c := range []struct {
 		n, m, efc int
 		seed      uint64
-	}{{400, 8, 40, 1}, {800, 16, 200, 1}, {400, 4, 40, 2}} {
+	}{{400, 8, 40, 1}, {800, 16, 200, 1}, {400, 4, 40, 2}, {*rows, *m, *efc, 1}} {
+		if c.n == 0 || *rows != 0 && c.n != *rows {
+			continue
+		}
 		s := &set{name: fmt.Sprintf("%d one-hot rows, M %d, efConstruction %d", c.n, c.m, c.efc)}
 		c.seed += 100 * uint64(*draw)
 		x := must(hnsw.NewMutable(c.n, c.n, hnsw.Config{M: c.m, EfConstruction: c.efc, Seed: c.seed, Metric: hnsw.L2}))
@@ -767,8 +825,9 @@ func (s *set) save(what string, y *hnsw.Mutable, x *hnsw.Index) {
 }
 
 // costs times on each input in -keep, in the order of their names, View,
-// NewMutableFrom of its Index, ReadMutable, and Repair once every tenth label is
-// deleted, once each, in ns. A time of 0 is of what the input has no file for.
+// NewMutableFrom of its Index, ReadMutable, Repair once every tenth label is deleted,
+// and once one more is, once each, in ns. A time of 0 is of what the input has no file
+// for.
 func costs() {
 	for _, f := range must(filepath.Glob(filepath.Join(*keep, *only+"*.mutable"))) {
 		what := strings.TrimSuffix(f, ".mutable")
@@ -797,7 +856,9 @@ func costs() {
 			}
 		}
 		repair := clock(y.Repair)
-		fmt.Printf("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", filepath.Base(what), *name, n, lost, view, from, read, repair)
+		check(y.Delete(y.Labels()[0]))
+		one := clock(y.Repair)
+		fmt.Printf("%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", filepath.Base(what), *name, n, lost, view, from, read, repair, one)
 	}
 }
 
@@ -940,36 +1001,81 @@ func large() *set {
 	return s
 }
 
-// drawn returns the set that -only names, as KIND-ROWS-DIM, with 1,000 queries drawn
-// as the rows are: random rows by L2, lengths, rows that differ in length by
-// InnerProduct as those of uneven, around, rows around the first by L2, or copies,
-// near copies of the first by Cosine.
+// drawn returns the set that -only names, as KIND-ROWS-DIM or KIND-ROWS-DIM-P, with
+// 1,000 queries drawn as the rows are:
+//
+//	random   by L2
+//	lengths  rows that differ in length by InnerProduct as those of uneven, or
+//	         exp(P/100 N(0, 1)) times as long
+//	around   rows around the first by L2
+//	copies   near copies of the first by Cosine
+//	unit     rows of length 1 by InnerProduct, half of them in groups of P near copies
+//	tags     P ones a row by InnerProduct, at places of which few are frequent
+//	onehot   by -metric
 func drawn() *set {
 	f := strings.Split(*only, "-")
-	n, dim := must(strconv.Atoi(f[1])), must(strconv.Atoi(f[2]))
+	n, dim, p := must(strconv.Atoi(f[1])), must(strconv.Atoi(f[2])), 50
+	if len(f) > 3 {
+		p = must(strconv.Atoi(f[3]))
+	}
 	r := randv2.New(randv2.NewPCG(uint64(*draw), 31))
-	s := &set{name: *only, dim: dim, metric: hnsw.L2, rows: make([]float32, 0, (n+1000)*dim)}
+	s := &set{name: *only, dim: dim, metric: hnsw.L2, rows: make([]float32, (n+1000)*dim)}
 	switch f[0] {
-	case "lengths":
+	case "lengths", "unit", "tags":
 		s.metric = hnsw.InnerProduct
 	case "copies":
 		s.metric = hnsw.Cosine
+	case "onehot":
+		s.metric = metrics[*metric]
 	}
-	near := f[0] == "around" || f[0] == "copies"
-	for i := range n + 1000 {
-		a := 1.0
-		switch {
-		case f[0] == "lengths":
-			a = math.Exp(r.NormFloat64() / 2)
-		case near && i > 0:
-			a = .001
-		}
-		for j := range dim {
-			v := float32(a * r.NormFloat64())
-			if near && i > 0 {
-				v += s.rows[j]
+	order, zipf, places := make([]int, n+1000), randv2.NewZipf(r, 1.2, 8, uint64(dim-1)), []int(nil)
+	for i := range order {
+		order[i] = i
+	}
+	groups := max(1, n/2/p)
+	if f[0] == "unit" {
+		copy(order, r.Perm(n))
+	} else if f[0] == "tags" {
+		places = r.Perm(dim)
+	}
+	for at, i := range order {
+		row, near, a := s.row(at), []float32(nil), 1.
+		switch f[0] {
+		case "lengths":
+			a = math.Exp(float64(p) / 100 * r.NormFloat64())
+		case "around", "copies":
+			if i > 0 {
+				near, a = s.row(0), .001
 			}
-			s.rows = append(s.rows, v)
+		case "onehot":
+			row[i%dim] = 1
+			continue
+		case "tags":
+			for range p {
+				row[places[zipf.Uint64()]] = 1
+			}
+			continue
+		}
+		of := 0.
+		if f[0] == "unit" && i < groups*p { // a center by its number, and the row beside it
+			c := randv2.New(randv2.NewPCG(uint64(i%groups), 37))
+			for j := range row {
+				row[j] = float32(c.NormFloat64())
+			}
+			near, a = row, .001
+		}
+		for j := range row {
+			v := float32(a * r.NormFloat64())
+			if near != nil {
+				v += near[j]
+			}
+			row[j] = v
+			of += float64(v) * float64(v)
+		}
+		if f[0] == "unit" {
+			for j := range row {
+				row[j] = float32(float64(row[j]) / math.Sqrt(of))
+			}
 		}
 	}
 	s.rows, s.queries = s.rows[:n*dim], s.rows[n*dim:]
@@ -985,6 +1091,9 @@ func saved() {
 	s.print("%d rows\t%d lost by the count of this version", s.n(), s.n()-reached(x))
 	y := must(x.Copy())
 	if *keep != "" {
+		if *only != "" && (*m != 16 || *efc != 200) {
+			s.name += fmt.Sprintf(", M %d, efConstruction %d", *m, *efc)
+		}
 		s.save(s.name, y, x)
 		return
 	}
@@ -1110,7 +1219,7 @@ func cpu() time.Duration {
 func main() {
 	log.SetFlags(log.Ltime)
 	flag.Parse()
-	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs}[flag.Arg(0)]
+	f, ok := map[string]func(){"groups": groups, "real": real, "churn": churn, "writers": writers, "center": center, "slowest": slowest, "uneven": uneven, "apart": apart, "onehot": oneHot, "lengths": lengths, "save": save, "open": open, "pending": pending, "repairs": repairs, "saved": saved, "selves": selves, "viewed": viewed, "timed": timed, "twice": twice, "costs": costs, "beside": beside}[flag.Arg(0)]
 	if !ok {
 		log.Fatal("no such measurement")
 	}
