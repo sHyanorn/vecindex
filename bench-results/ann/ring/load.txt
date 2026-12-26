@@ -18,3 +18,7 @@
 2026-12-26T07:23:22Z	after the costs	idle 997 in 1,000	stolen by the host 0 in 1,000	load 1.65 2.02 2.90
 2026-12-26T07:25:03Z	before the builds	idle 997 in 1,000	stolen by the host 0 in 1,000	load 0.38 1.46 2.60
 2026-12-26T07:26:22Z	after the repairs	idle 998 in 1,000	stolen by the host 0 in 1,000	load 0.58 1.30 2.45
+2026-12-26T07:32:54Z	before the costs	idle 999 in 1,000	stolen by the host 0 in 1,000	load 0.27 0.60 1.71
+2026-12-26T07:50:47Z	after the costs	idle 998 in 1,000	stolen by the host 0 in 1,000	load 1.19 1.71 1.78
+2026-12-26T07:51:07Z	before the inserts around one	idle 998 in 1,000	stolen by the host 0 in 1,000	load 0.85 1.60 1.74
+2026-12-26T07:53:37Z	after the inserts around one	idle 998 in 1,000	stolen by the host 0 in 1,000	load 0.71 1.29 1.60
