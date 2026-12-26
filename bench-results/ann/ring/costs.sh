@@ -1,8 +1,8 @@
 #!/bin/bash
 # costs.sh SETS DIR: what opening, searches and repairs cost by 711660e and by the
-# ring in turns, for D058 and D059, with nothing else running. Searches are timed by the two
+# ring in turns, for D058 to D060, with nothing else running. Searches are timed by the two
 # programs of pair.sh: ring, with 711660e and the ring, and same, with 711660e twice.
-# 711660e writes the files, 12 GB in DIR, in half an hour; the runs take another.
+# 711660e writes the files, 13 GB in DIR, in half an hour; the runs take another.
 # Writes costs.txt.
 cd "$(dirname "$0")"
 sets=$1 dir=$2
@@ -33,6 +33,11 @@ if [ ! -e "$dir/made-second" ]; then # the inputs of D059, and searches where th
 	more -file "$dir/speed/onehot" -only onehot-4000-4000
 	touch "$dir/made-second"
 fi > parts/costs/made-second.txt
+if [ ! -e "$dir/made-third" ]; then # the inputs of D060
+	make -workers 4 -keep "$dir/costs" -only around-50000-3072 -m 16 -efc 60 saved
+	make -workers 4 -keep "$dir/costs" -only lengths-100000-8 saved
+	touch "$dir/made-third"
+fi > parts/costs/made-third.txt
 ./load.sh "before the costs"
 for run in {1..10}; do
 	for v in $([ $((run % 2)) = 0 ] && echo base ring || echo ring base); do
