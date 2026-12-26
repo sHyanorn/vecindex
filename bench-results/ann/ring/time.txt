@@ -1,16 +1,16 @@
-sift	711660e 2.41 s	the ring's time over it: median 1.033, middle half 1.001 to 1.052, all 0.691 to 1.136, 55 rounds
-glove	711660e 3.60 s	the ring's time over it: median 1.007, middle half 0.990 to 1.044, all 0.796 to 1.370, 55 rounds
-yandex	711660e 3.82 s	the ring's time over it: median 1.005, middle half 0.972 to 1.036, all 0.637 to 1.172, 55 rounds
-300 of each, moved by 0.001	711660e 4.57 s	the ring's time over it: median 1.007, middle half 0.963 to 1.076, all 0.762 to 1.255, 15 rounds
-titles	711660e 4.27 s	the ring's time over it: median 1.017, middle half 0.993 to 1.078, all 0.772 to 1.181, 15 rounds
-nytimes	711660e 7.11 s	the ring's time over it: median 0.990, middle half 0.967 to 1.010, all 0.923 to 1.150, 15 rounds
-10,000 around one, ip, efConstruction 200	711660e 0.10 s	the ring's time over it: median 1.053, middle half 0.898 to 1.432, all 0.605 to 2.426, 15 rounds
-rows of any length	711660e 2.10 s	the ring's time over it: median 1.043, middle half 0.938 to 1.106, all 0.829 to 1.135, 15 rounds
-sift on 4 goroutines	711660e 0.79 s	the ring's time over it: median 1.024, middle half 0.986 to 1.074, all 0.867 to 1.113, 15 rounds
-glove on 4 goroutines	711660e 1.10 s	the ring's time over it: median 0.999, middle half 0.957 to 1.044, all 0.922 to 1.099, 15 rounds
-titles on 4 goroutines	711660e 1.18 s	the ring's time over it: median 0.992, middle half 0.960 to 1.033, all 0.909 to 1.056, 15 rounds
-300 of each, moved by 0.001 on 4 goroutines	711660e 1.33 s	the ring's time over it: median 1.090, middle half 1.047 to 1.120, all 0.985 to 1.166, 15 rounds
-repair of sift	711660e 0.15 s	the ring's time over it: median 1.138, middle half 1.072 to 1.154, all 1.006 to 1.174, 5 rounds
-repair of glove	711660e 0.26 s	the ring's time over it: median 1.064, middle half 1.039 to 1.067, all 0.923 to 1.103, 5 rounds
-repair of titles	711660e 0.18 s	the ring's time over it: median 1.062, middle half 1.045 to 1.066, all 1.028 to 1.089, 5 rounds
-repair of sift-1M	711660e 5.67 s	the ring's time over it: median 1.071, middle half 1.061 to 1.114, all 1.051 to 1.150, 5 rounds
+sift	711660e 2.42 s	the ring's time over it: median 1.015, middle half 0.993 to 1.040, all 0.825 to 1.183, 55 rounds
+glove	711660e 3.61 s	the ring's time over it: median 1.011, middle half 0.970 to 1.036, all 0.745 to 1.412, 55 rounds
+yandex	711660e 3.86 s	the ring's time over it: median 1.008, middle half 0.986 to 1.042, all 0.836 to 1.157, 55 rounds
+titles	711660e 4.27 s	the ring's time over it: median 1.002, middle half 0.950 to 1.022, all 0.928 to 1.030, 15 rounds
+300 of each, moved by 0.001	711660e 4.38 s	the ring's time over it: median 1.018, middle half 1.004 to 1.039, all 0.986 to 1.071, 15 rounds
+nytimes	711660e 6.97 s	the ring's time over it: median 1.018, middle half 0.971 to 1.034, all 0.950 to 1.057, 15 rounds
+10,000 around one, ip, efConstruction 200	711660e 0.10 s	the ring's time over it: median 1.021, middle half 0.990 to 1.073, all 0.903 to 1.443, 15 rounds
+rows of any length	711660e 1.96 s	the ring's time over it: median 1.004, middle half 0.980 to 1.014, all 0.934 to 1.342, 15 rounds
+sift on 4 goroutines	711660e 0.70 s	the ring's time over it: median 0.999, middle half 0.980 to 1.026, all 0.970 to 1.112, 15 rounds
+glove on 4 goroutines	711660e 1.00 s	the ring's time over it: median 1.008, middle half 0.976 to 1.023, all 0.959 to 1.072, 15 rounds
+titles on 4 goroutines	711660e 1.11 s	the ring's time over it: median 1.006, middle half 0.995 to 1.023, all 0.963 to 1.040, 15 rounds
+300 of each, moved by 0.001 on 4 goroutines	711660e 1.30 s	the ring's time over it: median 1.052, middle half 1.042 to 1.062, all 1.021 to 1.088, 15 rounds
+repair of sift	711660e 0.15 s	the ring's time over it: median 1.059, middle half 1.058 to 1.065, all 1.058 to 1.092, 5 rounds
+repair of glove	711660e 0.25 s	the ring's time over it: median 1.048, middle half 1.031 to 1.051, all 1.027 to 1.055, 5 rounds
+repair of titles	711660e 0.17 s	the ring's time over it: median 1.083, middle half 1.059 to 1.088, all 1.059 to 1.102, 5 rounds
+repair of sift-1M	711660e 5.19 s	the ring's time over it: median 1.089, middle half 1.087 to 1.119, all 1.082 to 1.124, 5 rounds

@@ -2,43 +2,46 @@ Times in ms. What an insert costs is the least of its times over the runs. The l
 
 | Input | runs | 711660e: the insert in the middle costs | `ring` | over it | 711660e: the longest costs | `ring`: the longest costs | over it | 711660e: the longest of a run, the median | `ring` | over it | 711660e over itself | `ring` over itself | `ring` over 711660e |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 400 one-hot rows, M 8, efConstruction 40 | 10 | 0.045 | 0.052 | 1.15 | 0.084 | 0.102 | 1.21 | 0.15 | 0.67 | 4.59 | 26% | 0% | 76% |
-| 800 one-hot rows, M 16, efConstruction 200 | 10 | 0.492 | 0.542 | 1.10 | 1.032 | 1.190 | 1.15 | 1.63 | 1.78 | 1.09 | 0% | 0% | 0% |
-| 400 one-hot rows, M 4, efConstruction 40 | 10 | 0.011 | 0.027 | 2.42 | 0.020 | 0.042 | 2.08 ✗ | 0.15 | 0.23 | 1.57 | 0% | 6% | 6% |
-| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 10 | 0.437 | 0.491 | 1.12 | 0.579 | 0.724 | 1.25 | 0.72 | 0.82 | 1.13 | 0% | 0% | 0% |
-| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 10 | 0.879 | 1.046 | 1.19 | 1.020 | 1.198 | 1.17 | 1.65 | 2.10 | 1.27 | 0% | 0% | 0% |
-| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 10 | 1.796 | 2.669 | 1.49 | 2.371 | 3.695 | 1.56 | 3.48 | 6.38 | 1.83 | 0% | 0% | 39% |
-| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 10 | 3.631 | 5.003 | 1.38 | 4.285 | 5.679 | 1.33 | 6.14 | 8.52 | 1.39 | 0% | 0% | 0% |
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.183 | 0.194 | 1.06 | 0.421 | 0.415 | 0.99 | 0.86 | 0.93 | 1.08 | 8% | 0% | 0% |
-| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.315 | 0.338 | 1.07 | 0.557 | 0.615 | 1.10 | 1.01 | 1.11 | 1.10 | 0% | 0% | 0% |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 10 | 0.328 | 0.398 | 1.21 | 0.711 | 0.833 | 1.17 | 1.30 | 1.82 | 1.40 | 0% | 0% | 6% |
-| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.578 | 0.645 | 1.12 | 1.009 | 1.159 | 1.15 | 1.70 | 2.14 | 1.26 | 0% | 0% | 0% |
-| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 10 | 0.008 | 0.011 | 1.37 | 0.034 | 0.039 | 1.13 | 0.09 | 0.18 | 1.88 | 6% | 50% | 46% |
-| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 10 | 0.008 | 0.012 | 1.53 | 0.034 | 0.040 | 1.18 | 0.17 | 0.15 | 0.91 | 29% | 8% | 4% |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 10 | 0.067 | 0.086 | 1.29 | 0.247 | 0.295 | 1.20 | 0.59 | 0.78 | 1.31 | 0% | 6% | 13% |
-| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 10 | 0.073 | 0.095 | 1.29 | 0.281 | 0.345 | 1.22 | 0.57 | 0.71 | 1.23 | 0% | 0% | 0% |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.143 | 0.193 | 1.36 | 0.324 | 0.373 | 1.15 | 0.66 | 0.89 | 1.34 | 26% | 19% | 19% |
-| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.195 | 0.246 | 1.26 | 0.433 | 0.464 | 1.07 | 0.80 | 0.95 | 1.19 | 0% | 0% | 0% |
-| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 10 | 2.681 | 3.286 | 1.23 | 3.404 | 3.490 | 1.03 | 4.39 | 4.47 | 1.02 | 0% | 0% | 0% |
-| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 10 | 6.562 | 6.715 | 1.02 | 6.860 | 6.999 | 1.02 | 10.99 | 11.30 | 1.03 | 0% | 0% | 0% |
-| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 10 | 12.520 | 14.175 | 1.13 | 18.212 | 19.975 | 1.10 | 24.28 | 29.49 | 1.21 | 0% | 0% | 0% |
-| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 10 | 24.567 | 28.343 | 1.15 | 32.524 | 34.698 | 1.07 | 48.35 | 48.92 | 1.01 | 0% | 0% | 0% |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.388 | 0.396 | 1.02 | 0.842 | 0.919 | 1.09 | 1.83 | 1.76 | 0.96 | 6% | 0% | 0% |
-| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.741 | 0.781 | 1.05 | 1.261 | 1.379 | 1.09 | 2.28 | 2.17 | 0.95 | 6% | 0% | 7% |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 10 | 1.374 | 1.469 | 1.07 | 2.523 | 2.585 | 1.02 | 4.94 | 4.48 | 0.91 | 0% | 0% | 0% |
-| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 10 | 2.921 | 3.021 | 1.03 | 4.122 | 4.377 | 1.06 | 7.87 | 7.63 | 0.97 | 0% | 0% | 0% |
-| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 10 | 0.030 | 0.038 | 1.25 | 0.062 | 0.074 | 1.19 | 0.13 | 0.28 | 2.12 | 0% | 2% | 53% |
-| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 10 | 0.023 | 0.029 | 1.29 | 0.066 | 0.067 | 1.02 | 0.17 | 0.15 | 0.85 | 0% | 26% | 13% |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 10 | 0.206 | 0.235 | 1.14 | 0.585 | 0.676 | 1.15 | 1.25 | 2.17 | 1.74 | 8% | 2% | 17% |
-| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 10 | 0.211 | 0.240 | 1.14 | 0.642 | 0.638 | 0.99 | 1.63 | 2.20 | 1.35 | 17% | 8% | 13% |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.354 | 0.372 | 1.05 | 0.806 | 0.901 | 1.12 | 1.44 | 1.19 | 0.82 | 0% | 0% | 0% |
-| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.495 | 0.576 | 1.16 | 1.034 | 1.206 | 1.17 | 1.82 | 1.92 | 1.05 | 0% | 8% | 8% |
+| 400 one-hot rows, M 8, efConstruction 40 | 10 | 0.043 | 0.060 | 1.39 | 0.082 | 0.102 | 1.25 | 0.31 | 0.65 | 2.08 | 36% | 0% | 50% |
+| 800 one-hot rows, M 16, efConstruction 200 | 10 | 0.474 | 0.569 | 1.20 | 1.032 | 1.052 | 1.02 | 1.99 | 1.84 | 0.93 | 0% | 0% | 0% |
+| 400 one-hot rows, M 4, efConstruction 40 | 10 | 0.010 | 0.022 | 2.17 | 0.019 | 0.035 | 1.82 | 0.19 | 0.26 | 1.38 | 0% | 0% | 0% |
+| 3000 one-hot rows, M 4, efConstruction 10 | 10 | 0.075 | 0.165 | 2.20 | 0.158 | 0.293 | 1.85 | 0.64 | 1.22 | 1.90 | 0% | 0% | 44% |
+| 8000 one-hot rows, M 4, efConstruction 10 | 10 | 0.213 | 0.542 | 2.54 | 0.365 | 0.827 | 2.27 ✗ | 1.14 | 2.13 | 1.87 | 12% | 6% | 31% |
+| one-hot, 800 rows, M 16, efConstruction 200, while it fills | 10 | 0.429 | 0.400 | 0.93 | 0.571 | 0.598 | 1.05 | 0.67 | 0.86 | 1.29 | 0% | 0% | 0% |
+| one-hot, 800 rows, M 16, efConstruction 200, in 5 rounds | 10 | 0.892 | 0.913 | 1.02 | 1.036 | 1.074 | 1.04 | 1.58 | 1.97 | 1.25 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 16, efConstruction 200, while it fills | 10 | 1.802 | 1.953 | 1.08 | 2.378 | 2.575 | 1.08 | 4.18 | 4.49 | 1.07 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 16, efConstruction 200, in 5 rounds | 10 | 3.644 | 3.723 | 1.02 | 4.290 | 4.466 | 1.04 | 6.42 | 6.11 | 0.95 | 0% | 0% | 0% |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.185 | 0.189 | 1.02 | 0.417 | 0.421 | 1.01 | 0.88 | 1.15 | 1.30 | 17% | 10% | 11% |
+| 0 or 1, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.319 | 0.344 | 1.08 | 0.552 | 0.617 | 1.12 | 1.19 | 1.12 | 0.94 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, while it fills | 10 | 0.334 | 0.388 | 1.16 | 0.721 | 0.782 | 1.08 | 1.48 | 1.28 | 0.87 | 8% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.578 | 0.649 | 1.12 | 1.015 | 1.087 | 1.07 | 1.51 | 1.90 | 1.25 | 0% | 0% | 0% |
+| 20,000 around one, by inner product, M 16, efConstruction 200, while it fills | 10 | 0.008 | 0.011 | 1.41 | 0.033 | 0.035 | 1.05 | 0.08 | 0.16 | 2.12 | 12% | 12% | 40% |
+| 20,000 around one, by inner product, M 16, efConstruction 200, in 5 rounds | 10 | 0.008 | 0.013 | 1.61 | 0.036 | 0.041 | 1.13 | 0.09 | 0.17 | 1.94 | 0% | 0% | 43% |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, while it fills | 10 | 0.074 | 0.085 | 1.15 | 0.284 | 0.324 | 1.14 | 0.74 | 0.67 | 0.91 | 0% | 8% | 7% |
+| 300 of each, moved by 0.001, M 16, efConstruction 200, in 5 rounds | 10 | 0.077 | 0.102 | 1.33 | 0.282 | 0.343 | 1.22 | 0.60 | 0.71 | 1.18 | 0% | 19% | 24% |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, while it fills | 10 | 0.150 | 0.185 | 1.23 | 0.350 | 0.408 | 1.17 | 0.90 | 0.97 | 1.09 | 10% | 26% | 26% |
+| random, 20,000 rows of 64 values, M 16, efConstruction 200, in 5 rounds | 10 | 0.202 | 0.250 | 1.24 | 0.432 | 0.473 | 1.10 | 0.75 | 0.92 | 1.22 | 0% | 8% | 10% |
+| one-hot, 800 rows, M 32, efConstruction 500, while it fills | 10 | 3.263 | 2.963 | 0.91 | 3.397 | 3.466 | 1.02 | 4.85 | 5.29 | 1.09 | 0% | 0% | 0% |
+| one-hot, 800 rows, M 32, efConstruction 500, in 5 rounds | 10 | 6.659 | 6.660 | 1.00 | 6.960 | 7.010 | 1.01 | 10.95 | 11.12 | 1.02 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 32, efConstruction 500, while it fills | 10 | 13.376 | 12.900 | 0.96 | 18.178 | 18.552 | 1.02 | 22.88 | 25.87 | 1.13 | 0% | 0% | 0% |
+| one-hot, 3,000 rows, M 32, efConstruction 500, in 5 rounds | 10 | 27.754 | 26.360 | 0.95 | 32.650 | 33.143 | 1.02 | 45.30 | 43.72 | 0.97 | 0% | 0% | 0% |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.402 | 0.403 | 1.00 | 0.807 | 0.890 | 1.10 | 1.34 | 1.46 | 1.09 | 0% | 26% | 15% |
+| 0 or 1, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.754 | 0.804 | 1.07 | 1.280 | 1.358 | 1.06 | 2.30 | 1.93 | 0.84 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, while it fills | 10 | 1.384 | 1.441 | 1.04 | 2.521 | 2.637 | 1.05 | 4.34 | 4.59 | 1.06 | 0% | 0% | 0% |
+| two 1s, 20,000 rows of 256 values, M 32, efConstruction 500, in 5 rounds | 10 | 2.909 | 3.248 | 1.12 | 4.134 | 4.341 | 1.05 | 7.88 | 8.23 | 1.05 | 0% | 0% | 0% |
+| 20,000 around one, by inner product, M 32, efConstruction 500, while it fills | 10 | 0.027 | 0.034 | 1.25 | 0.060 | 0.066 | 1.11 | 0.25 | 0.26 | 1.04 | 17% | 0% | 7% |
+| 20,000 around one, by inner product, M 32, efConstruction 500, in 5 rounds | 10 | 0.023 | 0.028 | 1.22 | 0.065 | 0.063 | 0.96 | 0.24 | 0.21 | 0.88 | 6% | 2% | 2% |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, while it fills | 10 | 0.211 | 0.238 | 1.13 | 0.602 | 0.697 | 1.16 | 1.75 | 1.37 | 0.79 | 8% | 0% | 2% |
+| 300 of each, moved by 0.001, M 32, efConstruction 500, in 5 rounds | 10 | 0.218 | 0.243 | 1.11 | 0.633 | 0.711 | 1.12 | 1.14 | 1.12 | 0.98 | 0% | 8% | 6% |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, while it fills | 10 | 0.344 | 0.378 | 1.10 | 0.804 | 0.944 | 1.17 | 1.33 | 1.77 | 1.33 | 0% | 2% | 10% |
+| random, 20,000 rows of 64 values, M 32, efConstruction 500, in 5 rounds | 10 | 0.491 | 0.589 | 1.20 | 1.078 | 1.225 | 1.14 | 1.92 | 2.75 | 1.44 | 6% | 0% | 15% |
 
-So on at least one of the 31 inputs, if they are independent, 711660e would break the line over itself in 77% of all cases, `ring` over itself in 81%, and `ring` over 711660e in 99%.
+So on at least one of the 33 inputs, if they are independent, 711660e would break the line over itself in 77% of all cases, `ring` over itself in 76%, and `ring` over 711660e in 99%.
 
-D057: the longest insert of the ring costs 0.99 to 2.08 times 711660e's, more than twice on 1 of 31 inputs. The longest insert of a run, by the median of the runs, takes 1.250 times as long in the geometric mean over the inputs, where 1.25 is the limit. It is broken.
+D057: the longest insert of the ring costs 0.96 to 2.27 times 711660e's, more than twice on 1 of 33 inputs. The longest insert of a run, by the median of the runs, takes 1.175 times as long in the geometric mean over the inputs, where 1.25 is the limit. It is broken.
 
 How near that is, which D057 does not judge. By any five of the runs, the same five of both versions, the longest insert of the ring costs more than twice as much:
 
-- 400 one-hot rows, M 8, efConstruction 40: in 2% of all ways to take five, 1.26 times in the median
-- 400 one-hot rows, M 4, efConstruction 40: in 99% of all ways to take five, 2.11 times in the median
+- 400 one-hot rows, M 4, efConstruction 40: in 2% of all ways to take five, 1.78 times in the median
+- 3000 one-hot rows, M 4, efConstruction 10: in 48% of all ways to take five, 1.85 times in the median
+- 8000 one-hot rows, M 4, efConstruction 10: in 91% of all ways to take five, 2.27 times in the median
