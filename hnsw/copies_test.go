@@ -81,8 +81,8 @@ type searchable interface {
 // live row l%n of data, finds rows as a graph should in which copies cost
 // nothing: of the ten best for a query nearly all and always some, every copy
 // of a row and, with a filter, just those it takes and k hits where it takes
-// none.
-func copiesFound(ix searchable, metric Metric, data []float32, group []int, live []int32) error {
+// none. Searches for the copies of a row take ef.
+func copiesFound(ix searchable, metric Metric, data []float32, group []int, live []int32, ef int) error {
 	n := len(group)
 	row := func(l int32) []float32 { i := int(l) % n; return data[i*copyDim : (i+1)*copyDim] }
 	in := func(l int32, g int) bool { return group[int(l)%n] == g }
@@ -132,12 +132,12 @@ func copiesFound(ix searchable, metric Metric, data []float32, group []int, live
 			slices.Sort(ids)
 			return ids
 		}
-		if got := sorted(ix.Search(q, len(ids), len(ids), nil)); !slices.Equal(got, ids) {
+		if got := sorted(ix.Search(q, len(ids), ef, nil)); !slices.Equal(got, ids) {
 			return fmt.Errorf("group %d: a search for its row returns %v, want its copies %v", g, got, ids)
 		}
 		few := ids[len(ids)-min(3, len(ids)):]
 		takes := func(l int32) bool { return !in(l, g) || slices.Contains(few, l) }
-		if got := sorted(ix.Search(q, len(few), 10, func(l int32) bool { return !takes(l) })); !slices.Equal(got, few) {
+		if got := sorted(ix.Search(q, len(few), ef, func(l int32) bool { return !takes(l) })); !slices.Equal(got, few) {
 			return fmt.Errorf("group %d: a search that skips all but the copies %v returns %v", g, few, got)
 		}
 		for name, hits := range map[string][]vec.Hit{
@@ -252,7 +252,14 @@ func TestCopies(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := copiesFound(ix, metric, data, group, live); err != nil {
+				// One goroutine builds the same graph in each run, so there ef 10 has to do; 4
+				// build another each time, in which only ef at the number of rows is sure to find
+				// each copy.
+				ef := 10
+				if name == "Build on 4 goroutines" {
+					ef = len(live)
+				}
+				if err := copiesFound(ix, metric, data, group, live, ef); err != nil {
 					t.Error(err)
 				}
 				x, _ := ix.(*Index)
@@ -269,7 +276,7 @@ func TestCopies(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := copiesFound(ix, metric, data, group, live); err == nil {
+				if err := copiesFound(ix, metric, data, group, live, ef); err == nil {
 					t.Error("linked as up to v0.9.0, the copies cost nothing either: the test sees nothing")
 				}
 			})
@@ -537,7 +544,7 @@ func TestRepairChainsCopies(t *testing.T) {
 			t.Fatal(err)
 		}
 		m.Repair()
-		if err := errors.Join(m.Check(), copiesFound(m, metric, data, group, upTo(len(group)))); err != nil {
+		if err := errors.Join(m.Check(), copiesFound(m, metric, data, group, upTo(len(group)), 10)); err != nil {
 			t.Errorf("metric %d: after Repair: %v", metric, err)
 		}
 		byLists(m.x, func() {
