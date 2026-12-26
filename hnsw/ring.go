@@ -219,6 +219,9 @@ func (x *Index) placeAll(s *searcher, lost, low []int32, all float64) (left floa
 		}
 		return !ok
 	})
+	if len(lost) == 0 {
+		return all
+	}
 	pos, last, on := make([]int32, x.n), x.entry, int32(1)
 	for i := x.follower(last); i != x.entry; i, on = x.follower(i), on+1 {
 		if pos[i] = on; low[i] < 0 {
