@@ -39,6 +39,8 @@ for run in {1..10}; do
 		out=parts/costs/costs-$v-$run.txt
 		[ -s "$out" ] || $near-$v.bin -name $v -keep "$dir/costs" costs > "$out"
 	done
+	out=parts/costs/costs-copy-$run.txt # 711660e again, on the rows of 100,000 values
+	[ -s "$out" ] || $near-base.bin -name copy -keep "$dir/costs" -only "*-1500-100000" costs > "$out"
 	for p in ring same; do
 		out=parts/costs/queries-$p-$run.txt
 		[ $run -gt 5 ] || [ -s "$out" ] || for s in sift:128 glove:100 titles:384 random-100000-64:64 random-100000-128:128; do

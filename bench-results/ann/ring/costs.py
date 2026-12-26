@@ -39,9 +39,14 @@ for (kind, what), v in sorted(best.items()):
         elif b == 0:
             cells += ["", ""]
         else:
-            mark = held("lost" if lost else "led", more, 5 if lost else 1) if k != 1 else ""
+            mark = held("lost" if lost else "led", more, 5 if lost else 1) if k == 0 or k == 2 and "copy" not in v else ""
             cells += [f"{b / 1e6:.2f} ms", f"{more:.2f} µs{mark}"]
     print(f"| {what} | {n:,} | {lost:,} | {' | '.join(cells)} |")
+for (kind, what), v in sorted(best.items()):
+    if "copy" in v:
+        a, b = v["base"][1], v["copy"][1]
+        n, more = int(v["base"][0][0]), [(b[k] - a[k]) / int(v["base"][0][0]) / 1000 for k in (0, 2)]
+        print(f"\nA copy of 711660e takes {more[0]:.2f} µs a row longer than 711660e for {what} by `View`, and {more[1]:.2f} by `ReadMutable`, which is not judged there{'' if abs(more[0]) <= 5 else '. So this input cannot be judged'}.")
 passes = 3 * len(glob.glob("parts/costs/queries-ring-*.txt"))
 print(f"\nSearches of 1,000 queries over 100,000 rows: the least time of each query in {passes} passes, in the mean. The line is 1.05 times, but for random-m8 and onehot, of which 711660e loses 4,817 and 3,936 rows and which have none. The last column is the same measurement with 711660e in the place of the ring.\n")
 print("| Set | 711660e | the ring over it | 711660e over itself |\n|---|---|---|---|")
