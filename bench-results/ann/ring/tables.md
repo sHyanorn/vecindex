@@ -35,16 +35,16 @@ Point 3, on the groups moved by 0.001, the titles and the one-hot rows.
 | no groups, 20,000 rows, after a build | 4 | 0 | 0 | 0 |
 | 10 of each, moved by 0.001, 20,900 rows, after a build | 5 | 1 | 1 | 1 |
 | 100 of each, moved by 0.001, 29,900 rows, after a build | 1,766 ✗ | 839 | 839 | 125 |
-| 1000 of each, moved by 0.001, 59,950 rows, after a build | 21,621 ✗ | 3,647 | 3,647 | 4,523 |
+| 1000 of each, moved by 0.001, 59,950 rows, after a build | 21,621 ✗ | 3,647 | 3,647 | 4,529 |
 | 300 of each, moved by 0.0001, 49,900 rows, after a build | 10,832 | 2,448 | 2,448 | 2,522 |
 | 300 of each, moved by 0.001, 49,900 rows, after a build | 10,833 ✗ | 2,449 | 2,449 | 2,509 |
 | 300 of each, moved by 0.01, 49,900 rows, after a build | 10,778 | 2,537 | 2,537 | 2,508 |
-| 300 of each, moved by 0.1, 49,900 rows, after a build | 10,526 | 3,774 | 3,774 | 3,754 |
-| 300 of each, moved by 1e-06, 49,900 rows, after a build | 10,530 | 3,438 | 3,438 | 3,521 |
+| 300 of each, moved by 0.1, 49,900 rows, after a build | 10,526 | 3,774 | 3,774 | 3,752 |
+| 300 of each, moved by 1e-06, 49,900 rows, after a build | 10,530 | 3,438 | 3,438 | 3,532 |
 | 34 of each, moved by 0.001, 23,300 rows, after a build | 21 | 12 | 12 | 2 |
-| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 118 |
-| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 4,564 |
-| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,477 |
+| 100 of each, moved by 0.001, 29,900 rows, after a build on 4 goroutines | 1,756 | 857 | 846 | 133 |
+| 1000 of each, moved by 0.001, 59,950 rows, after a build on 4 goroutines | 21,626 | 921 | 948 | 4,579 |
+| 300 of each, moved by 0.001, 49,900 rows, after a build on 4 goroutines | 10,841 | 2,422 | 2,451 | 2,540 |
 | 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 0 rounds | 10,833 | 2,449 | 2,449 | 2,691 |
 | 300 of each, moved by 0.001, 49,900 rows, a `Mutable` after 10 rounds | 21,963 ✗ | 3,571 | 3,571 | 3,738 |
 | one-hot, 3,000 rows, a `Mutable` after 0 rounds | 2,944 ✗ | 1,633 | 1,633 | 175 |
@@ -124,7 +124,7 @@ It decides nothing: rows of a group that are found take places among the `ef` re
 | 100 of each, moved by 0.001 | `ring` | -0.0010 | +0.0005 | +0.0018 | +0.0024 | +0.0026 | +0.0030 | +0.0016 |
 | 1000 of each, moved by 0.001 | `detour-mended` | -0.0111 | -0.0104 | -0.0084 | +0.0003 | +0.0003 | -0.0003 | -0.0049 |
 | 1000 of each, moved by 0.001 | `detour-split` | -0.0111 | -0.0104 | -0.0084 | +0.0003 | +0.0003 | -0.0003 | -0.0049 |
-| 1000 of each, moved by 0.001 | `ring` | -0.0078 | -0.0066 | -0.0049 | +0.0007 | +0.0013 | +0.0003 | -0.0028 |
+| 1000 of each, moved by 0.001 | `ring` | -0.0069 | -0.0066 | -0.0049 | +0.0007 | +0.0013 | +0.0003 | -0.0027 |
 | 300 of each, moved by 0.0001 | `detour-mended` | -0.0012 | +0.0002 | -0.0016 | -0.0036 | -0.0066 | +0.0056 | -0.0012 |
 | 300 of each, moved by 0.0001 | `detour-split` | -0.0012 | +0.0002 | -0.0016 | -0.0036 | -0.0066 | +0.0056 | -0.0012 |
 | 300 of each, moved by 0.0001 | `ring` | -0.0019 | -0.0007 | -0.0041 | -0.0079 | -0.0121 | +0.0057 | -0.0035 |
@@ -136,7 +136,7 @@ It decides nothing: rows of a group that are found take places among the `ef` re
 | 300 of each, moved by 0.01 | `ring` | -0.0041 | -0.0001 | -0.0010 | -0.0007 | -0.0059 | +0.0090 | -0.0005 |
 | 300 of each, moved by 0.1 | `detour-mended` | -0.0060 | +0.0008 | -0.0039 | -0.0007 | -0.0020 | +0.0036 | -0.0014 |
 | 300 of each, moved by 0.1 | `detour-split` | -0.0060 | +0.0008 | -0.0039 | -0.0007 | -0.0020 | +0.0036 | -0.0014 |
-| 300 of each, moved by 0.1 | `ring` | -0.0047 | +0.0012 | -0.0054 | -0.0014 | -0.0038 | +0.0056 | -0.0014 |
+| 300 of each, moved by 0.1 | `ring` | -0.0047 | +0.0012 | -0.0053 | -0.0014 | -0.0038 | +0.0056 | -0.0014 |
 | 300 of each, moved by 1e-06 | `detour-mended` | -0.0001 | +0.0039 | +0.0045 | -0.0028 | -0.0064 | +0.0043 | +0.0006 |
 | 300 of each, moved by 1e-06 | `detour-split` | -0.0001 | +0.0039 | +0.0045 | -0.0028 | -0.0064 | +0.0043 | +0.0006 |
 | 300 of each, moved by 1e-06 | `ring` | -0.0006 | +0.0005 | -0.0061 | -0.0066 | -0.0041 | +0.0041 | -0.0021 |
@@ -169,11 +169,11 @@ The mean over ten seeds; for the other versions less that of 711660e at the same
 | around-0.3, 3 rounds | 711660e | 0.8786 | 0.9127 | 0.9396 | 0.9549 | 0.9631 | 0.9695 |
 |  | `detour-mended` | -0.4690 | -0.4227 | -0.3333 | -0.2392 | -0.1334 | -0.0629 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0024 | -0.0021 | -0.0054 | -0.0041 | -0.0021 | +0.0037 |
+|  | `ring` | -0.0031 | -0.0032 | -0.0064 | -0.0046 | -0.0019 | +0.0037 |
 | around-0.3, 10 rounds | 711660e | 0.8964 | 0.9213 | 0.9353 | 0.9443 | 0.9528 | 0.9578 |
 |  | `detour-mended` | -0.4705 | -0.3576 | -0.2788 | -0.2064 | -0.1333 | -0.0818 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |
-|  | `ring` | -0.0020 | -0.0015 | -0.0060 | -0.0054 | +0.0040 | +0.0144 |
+|  | `ring` | -0.0016 | -0.0009 | -0.0056 | -0.0050 | +0.0058 | +0.0154 |
 | lengths-16, 0 rounds | 711660e | 0.8365 | 0.9367 | 0.9838 | 0.9968 | 0.9994 | 0.9999 |
 |  | `detour-mended` | -0.0378 | -0.0238 | -0.0112 | -0.0036 | -0.0008 | -0.0001 ✗ |
 |  | `detour-split` | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 |

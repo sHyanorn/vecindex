@@ -1,0 +1,10 @@
+2000 rows of 8 values, M 2	base	11984 of 808713 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 3	base	1211 of 765888 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 4	base	164 of 757227 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 8	base	0 of 747593 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 16	base	0 of 810507 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 2	ring	0 of 937560 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 3	ring	0 of 935233 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 4	ring	0 of 834387 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 8	ring	0 of 758199 searches beside inserts miss a row that the next one finds
+2000 rows of 8 values, M 16	ring	0 of 803294 searches beside inserts miss a row that the next one finds
