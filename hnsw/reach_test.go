@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -68,8 +69,8 @@ func nearCopies(metric Metric) (data []float32, group []int) {
 // lostRows returns an error unless searches of ix, which holds row l of data
 // under each label l of live, return all of them: from wherever a search
 // starts one with ef at their number returns each, and with a filter that
-// takes one row of each group a search for that row returns it.
-func lostRows(ix searchable, data []float32, group []int, live []int32) error {
+// takes one row of each group a search for that row with ef returns it.
+func lostRows(ix searchable, data []float32, group []int, live []int32, ef int) error {
 	for i := range 10 {
 		q := data[i*nearDim:][:nearDim]
 		if hits := ix.Search(q, len(live), len(live), nil); len(hits) != len(live) {
@@ -90,7 +91,7 @@ func lostRows(ix searchable, data []float32, group []int, live []int32) error {
 			}
 		}
 		for _, l := range picked {
-			hits := ix.Search(data[l*nearDim:][:nearDim], 1, 64, func(j int32) bool { return group[j] >= 0 && !taken[j] })
+			hits := ix.Search(data[l*nearDim:][:nearDim], 1, ef, func(j int32) bool { return group[j] >= 0 && !taken[j] })
 			if len(hits) != 1 || hits[0].ID != l {
 				return fmt.Errorf("with a filter that takes one row of each group a search for row %d returns %v", l, hits)
 			}
@@ -176,11 +177,18 @@ func TestNoRowIsLost(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := lostRows(ix, data, group, live); err != nil {
+				// One goroutine builds the same graph in each run, so there ef 64 has to do; 4
+				// build another each time, in which only ef at the number of rows is sure to find
+				// each row.
+				ef := 64
+				if strings.HasSuffix(name, "on 4 goroutines") {
+					ef = len(live)
+				}
+				if err := lostRows(ix, data, group, live, ef); err != nil {
 					t.Error(err)
 				}
 				byLists(x, func() {
-					if lostRows(ix, data, group, live) == nil {
+					if lostRows(ix, data, group, live, ef) == nil {
 						t.Error("no row is lost by the lists alone")
 					}
 				})
@@ -1381,7 +1389,9 @@ func TestNoRowIsLostBesideSearches(t *testing.T) {
 	writes.Wait()
 	done.Store(true)
 	searches.Wait()
-	if err := errors.Join(append(errs, m.Check(), lostRows(m, data, group, upTo(n)))...); err != nil {
+	// The rows come in another order in each run, and so give another graph, in which only
+	// ef at their number is sure to find each row.
+	if err := errors.Join(append(errs, m.Check(), lostRows(m, data, group, upTo(n), n))...); err != nil {
 		t.Fatal(err)
 	}
 }
