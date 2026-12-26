@@ -475,10 +475,11 @@ type searcher struct {
 	gone    []link    // the links it dropped with no way round found yet
 	scored  []int32   // the rows scored, if not nil
 	steps   int       // the steps along the ring from the node expanded
+	ties    int       // how many more of them along ties the search takes in all, below 0 any number
 	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
-func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n), ties: -1} }
 
 func (s *searcher) nextEpoch() {
 	s.epoch++

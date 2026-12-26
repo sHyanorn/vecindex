@@ -807,6 +807,11 @@ func TestListsAloneWhereTheySuffice(t *testing.T) {
 }
 
 // before returns for each node on x's ring the one before it.
+func wanted(x *Index, s *searcher, i int32) bool {
+	ok, _ := x.wanted(s, i, math.MaxInt)
+	return ok
+}
+
 func before(x *Index) []int32 {
 	at := make([]int32, x.n)
 	for i := range int32(x.n) {
@@ -1020,10 +1025,28 @@ func TestLoadsSearchLittle(t *testing.T) {
 			if v < 0 {
 				lost++
 			}
-			if v := x.next[i]; v < 0 && !x.wanted(s, ^v) {
+			if v := x.next[i]; v < 0 && !wanted(x, s, ^v) {
 				t.Fatalf("%s: the step to node %d is marked, which few queries want", c.name, ^v)
 			}
 		}
+		marks := func(left float64) (n int) {
+			for i := range x.next {
+				x.next[i] = int32(i)
+			}
+			low, _ := x.walk(s, true)
+			x.markBeside(s, low, left)
+			for _, v := range x.next {
+				if v < 0 {
+					n++
+				}
+			}
+			return n
+		}
+		next := slices.Clone(x.next)
+		if all, none := marks(effort*n), marks(20*(dim+24)); (all < none) != (c.metric == InnerProduct) {
+			t.Errorf("%s: %d steps are marked, and %d if the effort is all but spent", c.name, all, none)
+		}
+		copy(x.next, next)
 		if lost < c.lost || int(s.epoch) > c.most { // each search takes a new epoch
 			t.Errorf("%s: %d rows are lost by the lists, and a load searches %d times, want at most %d", c.name, lost, s.epoch, c.most)
 		}
@@ -1039,6 +1062,86 @@ func TestLoadsSearchLittle(t *testing.T) {
 		if m.Repair(); err != nil || m.Check() != nil || int(m.s.epoch) > c.most {
 			t.Errorf("%s: a repair searches %d times, want at most %d; %v, %v", c.name, m.s.epoch, c.most, err, m.Check())
 		}
+	}
+}
+
+// Where rows are so long that the effort of a load is less than one search it makes none,
+// and computes hardly more distances than the effort buys.
+func TestLongRowsCostLittle(t *testing.T) {
+	const n, dim = 400, 20000
+	data := make([]float32, n*dim)
+	for i := range n {
+		data[i*dim+i] = 1
+	}
+	for _, metric := range []Metric{L2, InnerProduct} {
+		x, err := Build(data, dim, Config{M: 8, EfConstruction: 20, Seed: 1, Metric: metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := x.newSearcher()
+		x.thread(s, nil, func(int32) bool { return true })
+		if s.epoch != 0 || !x.cut.Load() {
+			t.Errorf("metric %d: a load makes %d searches, whether the lists lose rows %v", metric, s.epoch, x.cut.Load())
+		}
+		for _, k := range []int{5, n - 1} { // a search would cost more than there is, also for few
+			low, last := slices.Repeat([]int32{-1}, n), x.entry
+			var lost []int32
+			for i := range int32(n) {
+				if x.next[i] = i; i != x.entry && len(lost) < k {
+					lost = append(lost, i)
+				} else if low[i] = 0; i != x.entry {
+					x.enter(i, last, false)
+					last = i
+				}
+			}
+			asked := 0
+			for _, i := range lost {
+				if metric == InnerProduct {
+					asked += min(len(x.links(s, i)), 8) + 1
+				}
+			}
+			all := float64(effort * n / (dim + 24))
+			left := x.placeAll(s, slices.Clone(lost), low, effort*n) / (dim + 24)
+			if left < -8 || k == 5 && math.Abs(all-left-float64(asked+k)) > 1 {
+				t.Errorf("metric %d: of the %.0f distances that the effort buys a load leaves %.0f with %d lost rows, of whose links it asks %d", metric, all, left, k, asked)
+			}
+		}
+		if ok, k := x.wanted(s, 1, math.MaxInt); !ok || metric == L2 && k != 0 || k > 9 {
+			t.Errorf("metric %d: row 1 is wanted %v, by %d distances", metric, ok, k)
+		}
+		if ok, k := x.wanted(s, 1, 3); !ok || k > 3 {
+			t.Errorf("metric %d: row 1 is wanted %v, by %d distances of 3", metric, ok, k)
+		}
+	}
+}
+
+// An insert among rows at one distance comes past a small part of them, and a load
+// takes all steps along ties, or searches for themselves miss twice as many.
+func TestTiesCostLittle(t *testing.T) {
+	const n = 2000
+	data := make([]float32, n*n)
+	for i := range n {
+		data[i*n+i] = 1
+	}
+	m, err := NewMutable(n, n, Config{M: 4, EfConstruction: 10, Seed: 1, Metric: L2})
+	most := 0
+	for i := range int32(n) {
+		err = errors.Join(err, m.Insert(i, data[i*n:][:n]))
+		seen := 0
+		for _, e := range m.s.visited { // by the search for a place, the last of an insert
+			if e == m.s.epoch && e > 0 {
+				seen++
+			}
+		}
+		most = max(most, seen)
+	}
+	if err != nil || !m.x.cut.Load() || most > n/4 {
+		t.Errorf("an insert comes past %d of %d rows, %v", most, n, err)
+	}
+	t.Logf("an insert comes past at most %d", most)
+	m.x.thread(m.s, nil, m.inGraph)
+	if missed := own(m, data, n, m.Labels()); missed > n*3/8 {
+		t.Errorf("after a load %d of %d rows are not found by a search for themselves", missed, n)
 	}
 }
 
