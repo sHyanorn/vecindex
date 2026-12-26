@@ -1,11 +1,11 @@
 --- a/hnsw/ring.go
 +++ b/hnsw/ring.go
-@@ -171,7 +171,7 @@
+@@ -181,7 +181,7 @@ func (x *Index) thread(s *searcher, old []int32, in func(int32) bool) {
  	if len(lost) > 0 {
- 		x.placeAll(s, lost, low)
+ 		left = x.placeAll(s, lost, low, left)
  	}
 -	if old == nil && !whole {
 +	if !whole {
- 		x.markBeside(s, low)
+ 		x.markBeside(s, low, left)
  	}
  	x.cut.Store(!whole)
