@@ -454,7 +454,13 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
 			labels, rows = append(labels, label), append(rows, d.Vector...)
 		}
 		if n, used := s.index.Cap(), s.index.Len()+s.index.Deleted(); used+len(labels) > n {
-			if err := s.index.Grow(max(n+n/4, used+len(docs))); err != nil {
+			added := 0 // of all documents left, those that replace none
+			for _, d := range docs {
+				if s.ids[d.ID] == nil {
+					added++
+				}
+			}
+			if err := s.index.Grow(max(n+n/4, used+len(labels), used+added)); err != nil {
 				return err
 			}
 		}

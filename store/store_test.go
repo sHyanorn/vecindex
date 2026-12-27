@@ -496,3 +496,26 @@ func TestOpenFindsLostDocuments(t *testing.T) {
 		must(t, s.Close())
 	}
 }
+
+// A store that is put again as a whole does not get slots for its documents a second
+// time, which its files would hold: a repair frees those of the old ones.
+func TestPutAgainTakesNoSlots(t *testing.T) {
+	const n = 2000
+	s := open(t, t.TempDir(), hnsw.L2)
+	r := rand.New(rand.NewPCG(10, 10))
+	docs := make([]Doc, n+n/2)
+	for i := range docs {
+		docs[i] = Doc{ID: fmt.Sprint(i), Vector: randomVector(r)}
+	}
+	must(t, s.Put(docs[:n]...))
+	for range 3 {
+		must(t, s.Put(docs[:n]...))
+	}
+	if c := s.index.Cap(); c > n+n/4 {
+		t.Errorf("%d documents have %d slots", n, c)
+	}
+	must(t, s.Put(docs...))
+	if c := s.index.Cap(); s.Len() != len(docs) || c > len(docs)+len(docs)/4 {
+		t.Errorf("%d documents have %d slots", s.Len(), c)
+	}
+}
