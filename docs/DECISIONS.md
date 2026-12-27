@@ -815,7 +815,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Outcome: **all lines hold** ([fill](../bench-results/ann/fill)), for the graphs and the code of b1aeb81
   1. Recall is at most 0.0009 lower, on `lengths` at `ef` 10. On `groups` it is 0.007 higher at each `ef`, on `synth` 0.0006 to 0.0021 higher, and on `sift` and `shuffled` at most 0.0002 lower (`recall.txt`)
   2. No node is out of reach after any call, and searches for themselves miss no more rows than the test allows
-  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`times.md`)
+  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`runs-first.txt`). The form of D069, on a slower machine, does not hold it
 - Noted: beside two goroutines that search without pause the fill takes 23.4 s in batches of 1,000, for 36.4 s, since it gets fewer cores
 
 ## D067 InsertAll finds the neighbors of up to 128 rows at once and links them one after the other
@@ -864,3 +864,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. If a line breaks, the work stops there and this entry tells it
 - Added before it is run: M 2 and `EfConstruction` 4 on `spread`, 30,000 rows of 64 values by `InnerProduct` whose lengths span a factor of 1,000, in calls of 1,000. The reader saw its recall differ much from draw to draw, so it is only noted
 - cbdfa86 is measured beside it, by the same program. So is, for the size of chance, an index by `Insert` with levels from another seed, `Seed` 11, 12 and 13. Neither decides anything
+- Outcome for f98d628: **the line for the time is broken as it is written, and all others hold** ([fill](../bench-results/ann/fill)). Whether the form is adopted is not decided here
+  1. Recall on the sets of D066 is at most 0.0010 lower, on `lengths` at `ef` 10 (`recall.txt`), and no node is out of reach
+  2. With small M and `EfConstruction` it is nowhere lower, and with 4 and 20 up to 0.051 higher. cbdfa86 holds these lines too, so on these sets the reader's 0.0054 does not show. On `spread` it is 0.008 to 0.041 higher (`recall-small.txt`)
+  3. 200,000 rows of sift take 20.2 s in batches of 100, 17.3 s of 1,000 and 16.0 s all at once, in the median, where 15 s are allowed (`runs.txt`). The machine was another than that of D066 and slower: `Build`, which did not change, took 12.8 to 13.0 s in the median there for 8.9 to 9.0 s, and ff5d54b 55 to 60 s for 37 to 40 s. Beside cbdfa86, in turns on the slower machine, the new form takes 0.98 to 1.01 times as long, and cbdfa86 is above 15 s there as well, with 21.1, 18.5 and 17.0 s (`runs-cbdfa86.txt`). So the machine makes the difference and not the change

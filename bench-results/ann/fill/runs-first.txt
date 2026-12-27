@@ -1,0 +1,72 @@
+1	Build	before	9.12 s
+1	Build	after	8.87 s
+1	new store, 100 at a time	before	41.67 s, the longest Put 0.130 s, peak memory 909 MB
+1	new store, 100 at a time	after	15.37 s, the longest Put 0.089 s, peak memory 956 MB
+1	200,000 there, 100 at a time	before	52.10 s, the longest Put 0.260 s, peak memory 1535 MB
+1	200,000 there, 100 at a time	after	20.56 s, the longest Put 0.212 s, peak memory 1438 MB
+1	new store, 1000 at a time	before	38.12 s, the longest Put 0.349 s, peak memory 889 MB
+1	new store, 1000 at a time	after	14.30 s, the longest Put 0.166 s, peak memory 981 MB
+1	200,000 there, 1000 at a time	before	52.37 s, the longest Put 0.561 s, peak memory 1634 MB
+1	200,000 there, 1000 at a time	after	19.81 s, the longest Put 0.331 s, peak memory 1430 MB
+1	new store, 200000 at a time	before	40.95 s, the longest Put 40.946 s, peak memory 875 MB
+1	new store, 200000 at a time	after	13.44 s, the longest Put 13.436 s, peak memory 729 MB
+1	200,000 there, 200000 at a time	before	51.05 s, the longest Put 51.049 s, peak memory 1399 MB
+1	200,000 there, 200000 at a time	after	18.60 s, the longest Put 18.599 s, peak memory 1206 MB
+1	new store, 40,000 rows one by one	before	11.98 s, the longest Put 0.016 s, peak memory 474 MB
+1	new store, 40,000 rows one by one	after	12.25 s, the longest Put 0.015 s, peak memory 474 MB
+1	200,000 there, 40,000 rows one by one	before	19.24 s, the longest Put 0.068 s, peak memory 701 MB
+1	200,000 there, 40,000 rows one by one	after	19.37 s, the longest Put 0.048 s, peak memory 733 MB
+1	new store beside others, 1000 at a time	before	38.53 s, the longest Put 0.324 s, peak memory 1172 MB, 480495 searches: median 0.16 ms, 99th percentile 0.31, longest 44.06, 174 other Puts: median 180.6 ms, longest 503.6
+1	new store beside others, 1000 at a time	after	24.63 s, the longest Put 0.252 s, peak memory 1050 MB, 306436 searches: median 0.16 ms, 99th percentile 0.32, longest 16.37, 173 other Puts: median 94.8 ms, longest 435.4
+1	new store beside others, 200000 at a time	before	35.06 s, the longest Put 35.056 s, peak memory 1180 MB, 1107220 searches: median 0.00 ms, 99th percentile 0.24, longest 208.08, 21 other Puts: median 0.3 ms, longest 34439.0
+1	new store beside others, 200000 at a time	after	21.43 s, the longest Put 21.434 s, peak memory 928 MB, 992106 searches: median 0.00 ms, 99th percentile 0.22, longest 52.07, 20 other Puts: median 0.3 ms, longest 21115.4
+1	Open after a kill and a Put of 20,000	before	5.18 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+1	Open after a kill and a Put of 20,000	after	1.93 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+2	Build	after	8.90 s
+2	Build	before	8.98 s
+2	new store, 100 at a time	after	14.51 s, the longest Put 0.089 s, peak memory 956 MB
+2	new store, 100 at a time	before	39.57 s, the longest Put 0.113 s, peak memory 899 MB
+2	200,000 there, 100 at a time	after	18.05 s, the longest Put 0.199 s, peak memory 1438 MB
+2	200,000 there, 100 at a time	before	51.25 s, the longest Put 0.261 s, peak memory 1529 MB
+2	new store, 1000 at a time	after	12.79 s, the longest Put 0.145 s, peak memory 937 MB
+2	new store, 1000 at a time	before	36.53 s, the longest Put 0.326 s, peak memory 987 MB
+2	200,000 there, 1000 at a time	after	16.09 s, the longest Put 0.294 s, peak memory 1430 MB
+2	200,000 there, 1000 at a time	before	52.15 s, the longest Put 0.551 s, peak memory 1634 MB
+2	new store, 200000 at a time	after	11.56 s, the longest Put 11.559 s, peak memory 728 MB
+2	new store, 200000 at a time	before	37.39 s, the longest Put 37.390 s, peak memory 826 MB
+2	200,000 there, 200000 at a time	after	15.57 s, the longest Put 15.574 s, peak memory 1206 MB
+2	200,000 there, 200000 at a time	before	47.62 s, the longest Put 47.624 s, peak memory 1398 MB
+2	new store, 40,000 rows one by one	after	10.30 s, the longest Put 0.015 s, peak memory 483 MB
+2	new store, 40,000 rows one by one	before	9.91 s, the longest Put 0.014 s, peak memory 474 MB
+2	200,000 there, 40,000 rows one by one	after	15.82 s, the longest Put 0.068 s, peak memory 733 MB
+2	200,000 there, 40,000 rows one by one	before	15.65 s, the longest Put 0.058 s, peak memory 701 MB
+2	new store beside others, 1000 at a time	after	23.27 s, the longest Put 0.233 s, peak memory 1099 MB, 312659 searches: median 0.15 ms, 99th percentile 0.28, longest 13.34, 173 other Puts: median 89.9 ms, longest 344.4
+2	new store beside others, 1000 at a time	before	36.39 s, the longest Put 0.318 s, peak memory 1134 MB, 472917 searches: median 0.15 ms, 99th percentile 0.29, longest 8.38, 171 other Puts: median 177.5 ms, longest 458.2
+2	new store beside others, 200000 at a time	after	21.46 s, the longest Put 21.462 s, peak memory 930 MB, 993715 searches: median 0.00 ms, 99th percentile 0.22, longest 97.77, 20 other Puts: median 0.3 ms, longest 21071.0
+2	new store beside others, 200000 at a time	before	35.60 s, the longest Put 35.601 s, peak memory 1170 MB, 1203529 searches: median 0.00 ms, 99th percentile 0.24, longest 153.40, 25 other Puts: median 0.4 ms, longest 34922.9
+2	Open after a kill and a Put of 20,000	after	1.91 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+2	Open after a kill and a Put of 20,000	before	4.84 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+3	Build	before	8.79 s
+3	Build	after	8.76 s
+3	new store, 100 at a time	before	37.16 s, the longest Put 0.106 s, peak memory 866 MB
+3	new store, 100 at a time	after	13.42 s, the longest Put 0.114 s, peak memory 966 MB
+3	200,000 there, 100 at a time	before	48.72 s, the longest Put 0.220 s, peak memory 1482 MB
+3	200,000 there, 100 at a time	after	16.87 s, the longest Put 0.207 s, peak memory 1590 MB
+3	new store, 1000 at a time	before	35.14 s, the longest Put 0.333 s, peak memory 953 MB
+3	new store, 1000 at a time	after	12.33 s, the longest Put 0.141 s, peak memory 980 MB
+3	200,000 there, 1000 at a time	before	48.57 s, the longest Put 0.530 s, peak memory 1634 MB
+3	200,000 there, 1000 at a time	after	15.74 s, the longest Put 0.279 s, peak memory 1433 MB
+3	new store, 200000 at a time	before	36.41 s, the longest Put 36.407 s, peak memory 827 MB
+3	new store, 200000 at a time	after	11.18 s, the longest Put 11.176 s, peak memory 728 MB
+3	200,000 there, 200000 at a time	before	49.24 s, the longest Put 49.237 s, peak memory 1398 MB
+3	200,000 there, 200000 at a time	after	14.54 s, the longest Put 14.543 s, peak memory 1206 MB
+3	new store, 40,000 rows one by one	before	9.74 s, the longest Put 0.015 s, peak memory 474 MB
+3	new store, 40,000 rows one by one	after	9.57 s, the longest Put 0.016 s, peak memory 480 MB
+3	200,000 there, 40,000 rows one by one	before	16.07 s, the longest Put 0.066 s, peak memory 701 MB
+3	200,000 there, 40,000 rows one by one	after	16.02 s, the longest Put 0.054 s, peak memory 733 MB
+3	new store beside others, 1000 at a time	before	35.88 s, the longest Put 0.306 s, peak memory 1098 MB, 472706 searches: median 0.15 ms, 99th percentile 0.28, longest 9.35, 170 other Puts: median 172.9 ms, longest 473.4
+3	new store beside others, 1000 at a time	after	23.39 s, the longest Put 0.219 s, peak memory 1144 MB, 311989 searches: median 0.15 ms, 99th percentile 0.28, longest 15.35, 169 other Puts: median 92.6 ms, longest 287.6
+3	new store beside others, 200000 at a time	before	35.00 s, the longest Put 35.002 s, peak memory 1180 MB, 1157851 searches: median 0.00 ms, 99th percentile 0.24, longest 161.40, 23 other Puts: median 0.3 ms, longest 34393.0
+3	new store beside others, 200000 at a time	after	21.46 s, the longest Put 21.465 s, peak memory 930 MB, 981803 searches: median 0.00 ms, 99th percentile 0.22, longest 103.90, 22 other Puts: median 0.3 ms, longest 21051.2
+3	Open after a kill and a Put of 20,000	before	4.96 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+3	Open after a kill and a Put of 20,000	after	1.82 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own

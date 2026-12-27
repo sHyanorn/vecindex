@@ -56,6 +56,7 @@ var (
 	step  = flag.String("step", "put", "put, build, open, writer or kill")
 	from  = flag.Int("from", 0, "the first row")
 	n     = flag.Int("n", 200000, "rows, or kills")
+	other = flag.Int("vectors", 0, "give each document the vector of a row so many further on")
 	batch = flag.Int("batch", 1000, "documents of a Put")
 	among = flag.Bool("among", false, "two goroutines search without pause meanwhile, and one puts a document every 20 ms")
 	prof  = flag.String("prof", "", "write a CPU profile of the Puts to this file")
@@ -176,6 +177,7 @@ func put(rows []float32) {
 	docs := make([]store.Doc, *n)
 	for i := range docs {
 		docs[i] = doc(rows, *from+i)
+		docs[i].Vector = doc(rows, *from+i+*other).Vector
 	}
 	runtime.GC()
 	var stop atomic.Bool
