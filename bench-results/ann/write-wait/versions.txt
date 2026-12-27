@@ -1,16 +1,40 @@
 opened by v0.11.1: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-opened by v0.11.1: 1080 files opened and right, and 1178 of 324000 searches miss the row that they are for
+opened by v0.11.1: 10 files, saved with M 8 at rest, opened and right: 10 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+opened by v0.11.1: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 1280 of 162000 searches miss the row that they are for, and 7 of 54000 one that was deleted twice and came again
+opened by v0.11.1: 10 files, saved with M 4 at rest, opened and right: 537 of 3000 searches miss the row that they are for, and 132 of 1000 one that was deleted twice and came again
+opened by v0.11.1: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 29660 of 162000 searches miss the row that they are for, and 2499 of 54000 one that was deleted twice and came again
 changed by v0.11.1 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-changed by v0.11.1 and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
+changed by v0.11.1 and opened again: 10 files, saved with M 8 at rest, opened and right: 25 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+changed by v0.11.1 and opened again: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 584 of 162000 searches miss the row that they are for, and 38 of 54000 one that was deleted twice and came again
+changed by v0.11.1 and opened again: 10 files, saved with M 4 at rest, opened and right: 311 of 3000 searches miss the row that they are for, and 90 of 1000 one that was deleted twice and came again
+changed by v0.11.1 and opened again: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 15557 of 162000 searches miss the row that they are for, and 1922 of 54000 one that was deleted twice and came again
 opened by 711660e: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-opened by 711660e: 1080 files opened and right, and 1178 of 324000 searches miss the row that they are for
+opened by 711660e: 10 files, saved with M 8 at rest, opened and right: 10 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+opened by 711660e: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 1280 of 162000 searches miss the row that they are for, and 7 of 54000 one that was deleted twice and came again
+opened by 711660e: 10 files, saved with M 4 at rest, opened and right: 537 of 3000 searches miss the row that they are for, and 132 of 1000 one that was deleted twice and came again
+opened by 711660e: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 29660 of 162000 searches miss the row that they are for, and 2499 of 54000 one that was deleted twice and came again
 changed by 711660e and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-changed by 711660e and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
-opened by bf5d56d: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-opened by bf5d56d: 1080 files opened and right, and 496 of 324000 searches miss the row that they are for
-changed by bf5d56d and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-changed by bf5d56d and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
-opened by 918ec90: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-opened by 918ec90: 1080 files opened and right, and 496 of 324000 searches miss the row that they are for
-changed by 918ec90 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
-changed by 918ec90 and opened again: 1080 files opened and right, and 695 of 324000 searches miss the row that they are for
+changed by 711660e and opened again: 10 files, saved with M 8 at rest, opened and right: 25 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+changed by 711660e and opened again: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 584 of 162000 searches miss the row that they are for, and 38 of 54000 one that was deleted twice and came again
+changed by 711660e and opened again: 10 files, saved with M 4 at rest, opened and right: 311 of 3000 searches miss the row that they are for, and 90 of 1000 one that was deleted twice and came again
+changed by 711660e and opened again: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 15557 of 162000 searches miss the row that they are for, and 1922 of 54000 one that was deleted twice and came again
+opened by c93c8f8: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by c93c8f8: 10 files, saved with M 8 at rest, opened and right: 9 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+opened by c93c8f8: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 1002 of 162000 searches miss the row that they are for, and 4 of 54000 one that was deleted twice and came again
+opened by c93c8f8: 10 files, saved with M 4 at rest, opened and right: 369 of 3000 searches miss the row that they are for, and 117 of 1000 one that was deleted twice and came again
+opened by c93c8f8: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 18764 of 162000 searches miss the row that they are for, and 2103 of 54000 one that was deleted twice and came again
+changed by c93c8f8 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by c93c8f8 and opened again: 10 files, saved with M 8 at rest, opened and right: 25 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+changed by c93c8f8 and opened again: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 584 of 162000 searches miss the row that they are for, and 38 of 54000 one that was deleted twice and came again
+changed by c93c8f8 and opened again: 10 files, saved with M 4 at rest, opened and right: 311 of 3000 searches miss the row that they are for, and 90 of 1000 one that was deleted twice and came again
+changed by c93c8f8 and opened again: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 15557 of 162000 searches miss the row that they are for, and 1922 of 54000 one that was deleted twice and came again
+opened by 2a35a17: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by 2a35a17: 10 files, saved with M 8 at rest, opened and right: 9 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+opened by 2a35a17: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 1002 of 162000 searches miss the row that they are for, and 4 of 54000 one that was deleted twice and came again
+opened by 2a35a17: 10 files, saved with M 4 at rest, opened and right: 369 of 3000 searches miss the row that they are for, and 117 of 1000 one that was deleted twice and came again
+opened by 2a35a17: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 18764 of 162000 searches miss the row that they are for, and 2103 of 54000 one that was deleted twice and came again
+changed by 2a35a17 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by 2a35a17 and opened again: 10 files, saved with M 8 at rest, opened and right: 26 of 3000 searches miss the row that they are for, and 0 of 1000 one that was deleted twice and came again
+changed by 2a35a17 and opened again: 540 files, saved with M 8 while deletes went on, most amid a repair, opened and right: 558 of 162000 searches miss the row that they are for, and 37 of 54000 one that was deleted twice and came again
+changed by 2a35a17 and opened again: 10 files, saved with M 4 at rest, opened and right: 312 of 3000 searches miss the row that they are for, and 91 of 1000 one that was deleted twice and came again
+changed by 2a35a17 and opened again: 540 files, saved with M 4 while deletes went on, most amid a repair, opened and right: 15468 of 162000 searches miss the row that they are for, and 1912 of 54000 one that was deleted twice and came again

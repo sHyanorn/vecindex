@@ -15,7 +15,7 @@ Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs,
 
 ## [0.14.0]
 
-Changes since 0.13.0. After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, unless an insert comes while a repair is under way (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
+Changes since 0.13.0. After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
 
 The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), on which this version and the code of 0.13.0 (bf5d56d) took turns, beside two goroutines that searched without pause ([write-wait](bench-results/ann/write-wait/times.md)). Those of 0.13.0 below are from other machines and do not compare with them.
 
@@ -23,8 +23,8 @@ The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 
 
 ### Changed
 
-- No write of a store waits for a whole repair. Once a tenth of the rows is deleted every eighth `Delete` does a part of it, and other writes and searches run between. With 1,000,000 documents of 128 values the longest `Put` of one took 18 ms, where it was 8.7 s, and the longest of 1,000 documents 0.60 s, where it was 10.8 s, both without the log, saves and more slots. What it costs: 99.9% of the `Put`s of one take up to 4.9 ms, where it was 3.2, and the slots of deleted rows are free later, by about a fifteenth as many deletes as there are slots. `Repair` still does all of it at once, and so does an insert into an index without a free slot (D076, D077; 3e59dbb, 95749e9, 24cbbf4, 49ba5df, 53aedec, c2449e2)
-- After a repair that inserts came into the graph is another than in 0.13.0. After 20 rounds that delete a tenth and insert it again recall@10 at `ef` 50 and 200 is at most 0.0012 lower on five sets. At `ef` 10 it is 0.0035 lower on rows that differ in length by a factor of 10, and at most 0.0022 on the others. An index loaded amid a repair begins a new one, so its later graph is not that of the index that was saved (D076, D077)
+- No write of a store waits for a whole repair. Once a tenth of the rows is deleted every eighth `Delete` does a part of it, and other writes and searches run between. With 1,000,000 documents of 128 values the longest `Put` of one took 18 ms, where it was 8.7 s, and the longest of 1,000 documents 0.60 s, where it was 10.8 s, both without what grows with the store as before: a `Put` that gives the index more slots takes 0.5 to 0.6 s there, one that begins a save 0.3 to 0.4 s, and a sync of the log up to 0.2 s. What it costs: 99.9% of the `Put`s of one take up to 4.9 ms, where it was 3.2, and the slots of deleted rows are free later, by about a fifteenth as many deletes as there are slots. `Repair` still does all of it at once, and so does an insert into a `Mutable` without a free slot, which 1.25 slots for each live row avoid, and 1.5 where the links lead to hardly any row, as among one-hot rows. A store gets more slots by itself (D076, D077; 3e59dbb, 95749e9, 24cbbf4, 49ba5df, 53aedec, c2449e2)
+- After a repair that inserts came into the graph is another than in 0.13.0. After 20 rounds that delete a tenth and insert it again recall@10 at `ef` 50 and 200 is at most 0.0012 lower on five sets. At `ef` 10 it is 0.0035 lower on rows that differ in length by a factor of 10, and at most 0.0022 on the others. The later graph of an index that was saved amid a repair and loaded is not that of the index that went on (D076, D077; 2a35a17)
 - If deletes stop amid a repair it stands still. Searches of such an index go along the ring until more deletes, `Repair` or a load (D077)
 - Documents that replace others go in faster while searches run, which ends the known limit of 0.13.0. A `Put` waits for the searches under way once for up to 128 of them, where it waited for each. All of 100,000 documents, 1,000 at a time, were replaced in 28 s, where it was 65 s, and in a store of 1,000,000 4.9 times as many a second. Searches find up to 128 new documents at once (D078; 3657aab)
 - `Delete` of a `Mutable` no longer waits for searches, unless the row has copies. A search that runs meanwhile can still return the label (D077; 3e59dbb)
@@ -32,6 +32,7 @@ The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 
 
 ### Known limits
 
+- A row that was deleted twice before a save, and is inserted again after the load, is in a few cases not found by a search for itself if the save came while a repair made its new lists. With M 8 and `ef` 50 it was 4 of 54,000 such rows, and 7 where 0.12.0 opened the files ([versions](bench-results/ann/write-wait/versions.txt)). Of 1,000 in files saved while no repair ran none was missed (D077)
 - By `InnerProduct`, among rows that differ in length by a factor of 10, deletes and inserts leave a few more rows that a search for themselves does not return: about 100 more of 30,000 after 20 rounds that replaced a tenth, with each of three seeds. With repairs at once it was about 3,160. For 8,230 others no search returns them, however exact, since ten longer rows come first. On the sets by `L2` and `Cosine` the difference is no more than chance (D076)
 
 ## [0.13.0]
