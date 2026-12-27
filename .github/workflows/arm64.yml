@@ -1,0 +1,77 @@
+# Times vecindex beside hnswlib, faiss and usearch on GitHub's arm64 machines,
+# as D061 says. On this branch only, never merged.
+name: arm64
+on:
+  push:
+    branches: [pm-vi-r16]
+    paths: [.github/workflows/arm64.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-1, os: ubuntu-24.04-arm, rows: 1000000}
+          - {name: linux-2, os: ubuntu-24.04-arm, rows: 1000000}
+          - {name: linux-3, os: ubuntu-24.04-arm, rows: 1000000}
+          - {name: mac-1, os: macos-latest, rows: 200000}
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: bench-results/ann/arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: The libraries
+        run: |
+          go build -o "$RUNNER_TEMP/vecindex" .
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/pip" install numpy h5py faiss-cpu==1.16.1 usearch==2.26.6 \
+            "hnswlib @ git+https://github.com/nmslib/hnswlib@d9b3608c83d83b46c96e25088cb1d729b29dcfe9"
+      - name: The machine
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          {
+            if [ "$RUNNER_OS" = Linux ]; then
+              lscpu | sed -n 's/^Model name: *//p'
+              lscpu
+              free -h
+              cat /sys/kernel/mm/transparent_hugepage/enabled
+            else
+              sysctl -n machdep.cpu.brand_string
+              sysctl hw.model hw.ncpu hw.memsize hw.perflevel0.l2cachesize
+              sw_vers
+            fi
+            uname -a
+            date -u
+            echo "vecindex $GITHUB_SHA"
+            go version
+            "$RUNNER_TEMP/env/bin/python" --version
+            "$RUNNER_TEMP/env/bin/pip" freeze
+          } > "$RUNNER_TEMP/out/machine.txt"
+          cat "$RUNNER_TEMP/out/machine.txt"
+      - name: The rows
+        run: |
+          mkdir "$RUNNER_TEMP/sift"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sift/sift-128-euclidean.hdf5" 'https://ann-benchmarks.com/sift-128-euclidean.hdf5'
+          (cd "$RUNNER_TEMP/sift" && grep sift-128 "$GITHUB_WORKSPACE/bench/data.sha256" | shasum -a 256 -c)
+          "$RUNNER_TEMP/env/bin/python" -I bench.py prepare "$RUNNER_TEMP/sift/sift-128-euclidean.hdf5" "$RUNNER_TEMP/rows" ${{ matrix.rows }}
+      - name: The passes
+        run: '"$RUNNER_TEMP/env/bin/python" -I bench.py run "$RUNNER_TEMP/vecindex" "$RUNNER_TEMP/rows" "$RUNNER_TEMP/out"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ runner.temp }}/out
