@@ -188,6 +188,17 @@ def table(*machines):
             print(f"| {name} | {cpu} | {int(built['vecindex']['rows']):,} | {want} | {cells} | {over('go')} | {over('hnswlib')} | {best}, {over(best)} |")
     print("\n" + builds, end="")
 
+    def kernels(path):
+        with open(path) as f:
+            return {line.split()[0].removeprefix("Benchmark").rsplit("-", 1)[0]: float(line.split()[2]) for line in f if line.startswith("Benchmark")}
+
+    timed = [m for m in machines if os.path.exists(f"{m}/kernels.txt")]
+    if timed:
+        neon, go = ([kernels(f"{m}/{name}.txt") for m in timed] for name in ("kernels", "kernels-go"))
+        print("\n| ns in NEON, the Go code over it | " + " | ".join(os.path.basename(m.rstrip("/")) for m in timed) + f" |\n|{'---|' * (len(timed) + 1)}")
+        for name in max(neon, key=len):
+            print(f"| {name} | " + " | ".join(f"{a[name]:.1f}, {b[name] / a[name]:.2f}" if name in a else "" for a, b in zip(neon, go)) + " |")
+
 
 if __name__ == "__main__":
     {"prepare": prepare, "run": run, "serve": serve, "table": table}[sys.argv[1]](*sys.argv[2:])

@@ -1,0 +1,21 @@
+goos: linux
+goarch: arm64
+pkg: github.com/sHyanorn/vecindex/vec
+BenchmarkL2Sq32/64-4    	81043126	        14.72 ns/op
+BenchmarkL2Sq32/100-4   	56845556	        21.06 ns/op
+BenchmarkL2Sq32/128-4   	52178901	        22.99 ns/op
+BenchmarkL2Sq32/200-4   	37131998	        32.29 ns/op
+BenchmarkL2Sq32/384-4   	21387303	        56.06 ns/op
+BenchmarkL2Sq32/768-4   	11343765	       105.8 ns/op
+BenchmarkL2Sq32Rows/32KB/100-4         	 1849276	       649.1 ns/op
+BenchmarkL2Sq32Rows/32KB/128-4         	 1693095	       709.0 ns/op
+BenchmarkL2Sq32Rows/32KB/200-4         	 1000000	      1025 ns/op
+BenchmarkL2Sq32Rows/32KB/384-4         	  585373	      2046 ns/op
+BenchmarkL2Sq32Rows/32KB/768-4         	  310102	      3866 ns/op
+BenchmarkL2Sq32Rows/512MB/100-4        	  665551	      1718 ns/op
+BenchmarkL2Sq32Rows/512MB/128-4        	  602292	      1956 ns/op
+BenchmarkL2Sq32Rows/512MB/200-4        	  457792	      2642 ns/op
+BenchmarkL2Sq32Rows/512MB/384-4        	  180500	      6266 ns/op
+BenchmarkL2Sq32Rows/512MB/768-4        	  105403	     11697 ns/op
+PASS
+ok  	github.com/sHyanorn/vecindex/vec	19.287s
