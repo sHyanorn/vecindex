@@ -138,7 +138,7 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 //
 // After a Close Open takes 1 s for 100,000 documents of 384 values. After a
 // kill it also inserts the documents written since the last save again, each in
-// 0.4 to 1.2 ms there. That is up to 1,000 of them, or a tenth of the store if
+// 0.4 to 1.2 ms there, and those of a large Put on all cores. That is up to 1,000 of them, or a tenth of the store if
 // that is more, and still more after a larger Put or a save that failed.
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
