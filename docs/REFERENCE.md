@@ -97,9 +97,16 @@ Writes run one at a time.
 | a `Put` that replaces, a `Delete` | the searches that run when the documents are taken out, once for up to 128 of them | the same searches |
 | a [repair](#repairs), once a tenth of the graph is deleted | as above, a few times | its part of the repair, about one for eight documents taken out |
 | more slots for the index, a quarter more each time or as many as the new documents of a larger `Put` need | as above | the copy of the index |
-| a save | nothing | a new log, a list of the documents and the copy of the links. |
+| a save | nothing | a new log, a list of the documents and the copy of the links |
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
+
+**Two pauses of a write grow with the store.** With 1,000,000 documents of 128 values on 4 cores ([write-wait](../bench-results/ann/write-wait/times.md)):
+
+- The write that finds no slot left makes a quarter more, and copies the index: 0.5 s. So it comes once each time that the store has grown by a quarter, and once soon after it is first filled, since replaced documents keep their slots until a repair. It takes longer in proportion to the rows and to their values.
+- The write by which a tenth of the documents were written since the last save begins the next one, and waits while the links are copied and the documents listed: 0.3 to 0.4 s. It takes longer in proportion to the rows.
+
+All other writes of one document took at most 30 ms there without the sync of the log, also while the index repairs itself. A write of 1,000 documents took 0.25 s in the median, and up to 0.7 s amid a repair.
 
 Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 13 to 16 ms, and a `Put` of one document waited up to 0.44 s. While all 200,000 came in one `Put`, that one waited for all of it, 21 s ([fill](../bench-results/ann/fill)).
 
