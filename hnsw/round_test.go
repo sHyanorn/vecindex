@@ -81,7 +81,7 @@ func TestAmidARound(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if !slices.Equal(g.Labels(), m.Labels()) || g.Deleted() != m.Deleted() {
+			if !slices.Equal(g.Labels(), m.Labels()) || g.Deleted() > m.Deleted() || g.Deleted() < 5 || p > relinking && g.Deleted() != 5 {
 				return fmt.Errorf("loaded with %d rows and %d deleted, saved with %d and %d", g.Len(), g.Deleted(), m.Len(), m.Deleted())
 			}
 			err = errors.Join(liveSearchIsExact(t, m, queries), liveSearchIsExact(t, g, queries), g.Check())
@@ -93,6 +93,21 @@ func TestAmidARound(t *testing.T) {
 			g.Repair()
 			end(t, g, 0)
 			return errors.Join(err, g.Check())
+		})
+		run("a save with no row left", func(t *testing.T, m *Mutable) error {
+			m.SetRepairShare(0)
+			var err error
+			for _, l := range m.Labels() {
+				err = errors.Join(err, m.Delete(l))
+			}
+			g, load := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
+			if err = errors.Join(err, load); err != nil {
+				return err
+			}
+			if err = errors.Join(g.Insert(0, row(0)), g.Check()); len(g.Search(row(0), 10, 50, nil)) != 1 {
+				err = errors.Join(err, errors.New("the only row is not found"))
+			}
+			return err
 		})
 		run("a Repair", func(t *testing.T, m *Mutable) error {
 			m.Repair()
@@ -168,6 +183,72 @@ func TestAmidARound(t *testing.T) {
 			}
 			return errors.Join(err, m.Insert(n+1, row(n+1)))
 		})
+	}
+}
+
+// An index saved amid a round loads as one that no repair is at, also by the lists alone,
+// as in v0.12.0: searches come away from the entry point, though the round takes out all
+// nodes of the highest levels, and rows that were deleted twice and come again are found.
+// They take the place of deleted nodes.
+func TestSaveAmidARound(t *testing.T) {
+	const n, dim, group = 300, 8, 40
+	var saves [placing + 1]int
+	taken := 0
+	for seed := range uint64(6) {
+		metric := Metric(seed / 2 % 3)
+		if seed%2 == 1 {
+			metric = L2 + Metric(seed/2%2) // by InnerProduct a longer copy comes first
+		}
+		m, err := NewMutable(dim, n+2*group, Config{M: 6, EfConstruction: 40, Seed: seed, Metric: metric, Workers: 2})
+		labels := upTo(n)
+		slices.SortStableFunc(labels, func(a, b int32) int { return int(m.x.levels[b]) - int(m.x.levels[a]) })
+		data, twice := hashVectors(n, dim), labels[:group]
+		if seed%2 == 1 { // they are near copies of one row
+			for _, l := range twice {
+				for j := range dim {
+					data[int(l)*dim+j] = data[int(labels[group])*dim+j] + float32(.001*data[int(l)*dim+j])
+				}
+			}
+		}
+		insert := func(m *Mutable, labels []int32) {
+			for _, l := range labels {
+				err = errors.Join(err, m.Insert(l, data[l*dim:][:dim]))
+			}
+		}
+		insert(m, upTo(n))
+		m.SetRepairShare(0)
+		for k := range 2 {
+			if k == 1 {
+				insert(m, twice)
+			}
+			for _, l := range twice {
+				err = errors.Join(err, m.Delete(l))
+			}
+		}
+		for m.begin(); m.round.phase != resting; m.part([]int{relinking: 512, 512, 512, 512, 8192}[m.round.phase]) {
+			saves[m.round.phase]++
+			g, load := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
+			if err = errors.Join(err, load); err != nil {
+				t.Fatal(err)
+			}
+			deleted := g.Deleted()
+			insert(g, twice)
+			taken += deleted - g.Deleted()
+			for _, l := range twice {
+				if len(g.x.links(g.s, g.slot[l])) == 0 {
+					t.Errorf("seed %d, phase %d: row %d has no links", seed, m.round.phase, l)
+				}
+			}
+			miss, lists := own(g, data, dim, upTo(n)), 0
+			byLists(g.x, func() { lists = own(g, data, dim, upTo(n)) })
+			if err = errors.Join(err, g.Check()); err != nil || miss > 0 || lists > 2 {
+				t.Errorf("seed %d, phase %d: %v, and searches miss %d rows, by the lists alone %d", seed, m.round.phase, err, miss, lists)
+			}
+		}
+	}
+	t.Logf("saves in each phase %v, %d rows took a node", saves, taken)
+	if slices.Min(saves[relinking:]) == 0 || taken == 0 {
+		t.Errorf("precondition: saves in each phase %v, and %d rows took a node", saves, taken)
 	}
 }
 

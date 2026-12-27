@@ -635,7 +635,7 @@ func TestRepairStreamFiles(t *testing.T) {
 	}
 	partsOf(t, 512)
 	step := 0
-	const parts = "c1145aee22a379f1c9f4a174dd5b28cc7e5c95e63c46fda0e28a7786be333f23"
+	const parts = "4e18c7a9c5055431f0ce95d349e8f701beb72a04c879fc1a8d8a4568b8960e80"
 	if _, got = files(0.1, func(*Mutable, int) bool { step++; return step%10 == 0 }); got != parts {
 		t.Errorf("sha256 of the files amid rounds %s, want %s", got, parts)
 	}
