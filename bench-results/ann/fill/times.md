@@ -18,6 +18,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | 200,000 there, 40,000 rows one by one | 28.32 (25.24 to 31.94) | 28.69 (26.16 to 28.70) | 1.01 (0.90 to 1.04) |
 | 100,000 put again, 1000 at a time | 3.14 (3.07 to 3.25) | 3.13 (3.09 to 3.17) | 1.01 (0.96 to 1.01) |
 | Open after a kill and a Put of 20,000 | 7.89 (7.50 to 8.10) | 2.66 (2.56 to 2.76) | 0.34 (0.34 to 0.34) |
+| 100,000 with other vectors, 1000 at a time | 39.24 (38.57 to 39.94) | 17.16 (16.83 to 17.30) | 0.43 (0.43 to 0.44) |
 
 | The longest `Put`, s | ff5d54b | f98d628 | after / before |
 |---|---|---|---|
@@ -28,6 +29,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | new store, 200000 at a time | 56.396 (54.634 to 56.698) | 15.971 (15.166 to 16.536) | 0.28 (0.28 to 0.29) |
 | 200,000 there, 200000 at a time | 78.137 (73.070 to 82.395) | 23.757 (21.249 to 23.905) | 0.29 (0.29 to 0.31) |
 | 100,000 put again, 1000 at a time | 0.111 (0.106 to 0.135) | 0.064 (0.062 to 0.064) | 0.56 (0.47 to 0.60) |
+| 100,000 with other vectors, 1000 at a time | 0.896 (0.873 to 0.981) | 0.598 (0.573 to 0.608) | 0.66 (0.61 to 0.68) |
 
 | Peak memory, MB | ff5d54b | f98d628 | after / before |
 |---|---|---|---|
@@ -38,6 +40,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | new store, 200000 at a time | 875 (812 to 876) | 729 (729 to 729) | 0.83 (0.83 to 0.90) |
 | 200,000 there, 200000 at a time | 1398 (1398 to 1399) | 1207 (1207 to 1207) | 0.86 (0.86 to 0.86) |
 | 100,000 put again, 1000 at a time | 689 (688 to 690) | 667 (667 to 668) | 0.97 (0.97 to 0.97) |
+| 100,000 with other vectors, 1000 at a time | 705 (688 to 706) | 713 (709 to 716) | 1.01 (1.01 to 1.04) |
 
 | new store beside others, 1000 at a time | ff5d54b | f98d628 | after / before |
 |---|---|---|---|
@@ -61,6 +64,14 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | 99th percentile, ms | 0.64 (0.60 to 0.77) | 0.63 (0.63 to 0.70) | 0.98 (0.91 to 1.05) |
 | longest, ms | 16.8 (12.9 to 17.8) | 52.7 (19.1 to 71.3) | 3.14 (1.48 to 4.02) |
 | another `Put`, longest, ms | 890 (844 to 1093) | 916 (891 to 948) | 1.03 (0.87 to 1.06) |
+
+| 100,000 with other vectors beside others, 1000 at a time | ff5d54b | f98d628 | after / before |
+|---|---|---|---|
+| the `Put`s, s | 69.46 (68.42 to 70.61) | 63.56 (60.92 to 64.71) | 0.92 (0.86 to 0.95) |
+| a search, median, ms | 0.48 (0.47 to 0.49) | 0.34 (0.33 to 0.36) | 0.70 (0.69 to 0.75) |
+| 99th percentile, ms | 0.85 (0.79 to 0.91) | 0.65 (0.61 to 0.65) | 0.76 (0.67 to 0.82) |
+| longest, ms | 25.8 (23.8 to 37.9) | 24.7 (24.4 to 40.9) | 0.94 (0.65 to 1.72) |
+| another `Put`, longest, ms | 1396 (1391 to 1407) | 1606 (1294 to 1806) | 1.15 (0.92 to 1.29) |
 
 ## The form of D069 beside cbdfa86, on the same machine (`runs-cbdfa86.txt`)
 

@@ -82,3 +82,15 @@
 3	100,000 put again, 1000 at a time	after	3.13 s, the longest Put 0.064 s, peak memory 667 MB, files of 84 MB after Close
 3	Open after a kill and a Put of 20,000	before	7.89 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
 3	Open after a kill and a Put of 20,000	after	2.66 s, documents 0 to 219999 as they were put and 220000 in all, 1100 of 1100 searches find a row like their own
+1	100,000 with other vectors beside others, 1000 at a time	before	68.42 s, the longest Put 1.269 s, peak memory 709 MB, 285780 searches: median 0.48 ms, 99th percentile 0.79, longest 25.84, 93 other Puts: median 630.0 ms, longest 1391.3, files of 84 MB after Close
+1	100,000 with other vectors beside others, 1000 at a time	after	64.71 s, the longest Put 1.219 s, peak memory 729 MB, 345428 searches: median 0.36 ms, 99th percentile 0.65, longest 24.37, 92 other Puts: median 597.0 ms, longest 1606.2, files of 84 MB after Close
+1	100,000 with other vectors, 1000 at a time	before	39.24 s, the longest Put 0.873 s, peak memory 706 MB, files of 84 MB after Close
+1	100,000 with other vectors, 1000 at a time	after	16.83 s, the longest Put 0.573 s, peak memory 713 MB, files of 84 MB after Close
+2	100,000 with other vectors beside others, 1000 at a time	after	60.92 s, the longest Put 1.190 s, peak memory 727 MB, 348997 searches: median 0.33 ms, 99th percentile 0.61, longest 24.68, 92 other Puts: median 563.0 ms, longest 1294.1, files of 84 MB after Close
+2	100,000 with other vectors beside others, 1000 at a time	before	70.61 s, the longest Put 1.324 s, peak memory 711 MB, 292781 searches: median 0.47 ms, 99th percentile 0.91, longest 37.86, 93 other Puts: median 655.9 ms, longest 1407.3, files of 84 MB after Close
+2	100,000 with other vectors, 1000 at a time	after	17.16 s, the longest Put 0.608 s, peak memory 709 MB, files of 84 MB after Close
+2	100,000 with other vectors, 1000 at a time	before	38.57 s, the longest Put 0.896 s, peak memory 705 MB, files of 84 MB after Close
+3	100,000 with other vectors beside others, 1000 at a time	before	69.46 s, the longest Put 1.288 s, peak memory 712 MB, 284211 searches: median 0.49 ms, 99th percentile 0.85, longest 23.83, 93 other Puts: median 645.0 ms, longest 1396.0, files of 84 MB after Close
+3	100,000 with other vectors beside others, 1000 at a time	after	63.56 s, the longest Put 1.204 s, peak memory 727 MB, 348371 searches: median 0.34 ms, 99th percentile 0.65, longest 40.92, 91 other Puts: median 582.1 ms, longest 1806.1, files of 84 MB after Close
+3	100,000 with other vectors, 1000 at a time	before	39.94 s, the longest Put 0.981 s, peak memory 688 MB, files of 84 MB after Close
+3	100,000 with other vectors, 1000 at a time	after	17.30 s, the longest Put 0.598 s, peak memory 716 MB, files of 84 MB after Close

@@ -827,7 +827,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
   5. A row that becomes the entry point ends its round, and searches wait only while it is linked
   6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too
-- Rationale: over 200,000 rows of sift the search for neighbors takes 32.4 s of the cores and the linking 1.9 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
+- Rationale: over 200,000 rows of sift the search for neighbors takes 44.9 s of the cores and the linking 2.2 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
 - Tests: those of D056 for reach, over calls of up to 200 rows and before each list that changes; groups of 300 near copies in one call; each refusal beside inserts one by one, with the same error and the same file; the hashes; calls beside searches, deletes, saves and a goroutine that grows the index
 - Without 2 searches for themselves miss 923 of 3,000 near copies that came in groups of 300, one call each, with M 8. After inserts one by one they miss 716, and the test allows 806 (`mutants.txt`)
 - Prior art: ParlayANN (Manohar et al. 2024, arXiv:2305.04359) builds graphs on many threads that are the same for any number of them
@@ -845,13 +845,16 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. If the index has too few slots it grows for all documents of the `Put` that replace none, or by a quarter if that is more. In cbdfa86 those that replace others counted too, and a store that was put again as a whole had room for twice its documents, in `save` as well
 - Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
 - Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
-- Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
+- Measured ([fill](../bench-results/ann/fill)), with the form of D069: of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 17 to 61 ms, where it was 8 to 34, and another `Put` waits up to 0.53 s for 0.78
 - What it changes: D039 names the first load on one core as a limit
-- Limits: a `Put` of one document takes as long as before
+- Limits:
+  - A `Put` of one document takes as long as before
+  - Documents that replace others go in hardly faster while searches run. Each waits by itself for the searches that run then. 100,000 with other vectors, 1,000 in each `Put`, take 61 to 65 s beside two goroutines that search without pause, where ff5d54b takes 68 to 71 s. Without searches they take 17 s for 39 to 40. D078 ends this
+  - Where the links do not lead to every document the gain is smaller (D067). 100,000 complaints of 384 values take 24 to 27 s, for 44 to 47 s with 0.12.0, and 11 of these seconds are searches for places on the ring ([store](../bench-results/ann/store))
 
 ## D069 The rows of a round count once, and no search begins at them
 - Date: 2026-12-27
-- Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one
+- Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one. That figure and the 0.0067 below were corrected later, see 4 of the outcome
 - Known when this was written, besides the reader's figure, from a trial of which no record was kept, on 20,000 rows of draws that nothing else uses:
   - With M 4 and `EfConstruction` 20, on groups of 300 near copies, one call each, 506 of 6,644 searches of a lower layer began only at rows of their round. No list leads out of these yet, so such a search finds nothing else. With 16 and 40 or 200 none did
   - On up to a seventh of the layers the results had a row twice, which takes the place of another
@@ -864,10 +867,17 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. If a line breaks, the work stops there and this entry tells it
 - Added before it is run: M 2 and `EfConstruction` 4 on `spread`, 30,000 rows of 64 values by `InnerProduct` whose lengths span a factor of 1,000, in calls of 1,000. The reader saw its recall differ much from draw to draw, so it is only noted
 - cbdfa86 is measured beside it, by the same program. So is, for the size of chance, an index by `Insert` with levels from another seed, `Seed` 11, 12 and 13. Neither decides anything
-- Outcome for f98d628: **the line for the time is broken as it is written, and all others hold** ([fill](../bench-results/ann/fill)). Whether the form is adopted is not decided here
+- Outcome for f98d628: **the line for the time is broken as it is written, and all others hold** ([fill](../bench-results/ann/fill)). The form is adopted all the same, since the machine broke the line and not the change
   1. Recall on the sets of D066 is at most 0.0010 lower, on `lengths` at `ef` 10 (`recall.txt`), and no node is out of reach
-  2. With small M and `EfConstruction` it is nowhere lower, and with 4 and 20 up to 0.051 higher. cbdfa86 holds these lines too, so on these sets the reader's 0.0054 does not show. On `spread` it is 0.008 to 0.041 higher (`recall-small.txt`)
-  3. 200,000 rows of sift take 20.2 s in batches of 100, 17.3 s of 1,000 and 16.0 s all at once, in the median, where 15 s are allowed (`runs.txt`). The machine was another than that of D066 and slower: `Build`, which did not change, took 12.8 to 13.0 s in the median there for 8.9 to 9.0 s, and ff5d54b 55 to 60 s for 37 to 40 s. Beside cbdfa86, in turns on the slower machine, the new form takes 0.98 to 1.01 times as long, and cbdfa86 is above 15 s there as well, with 21.1, 18.5 and 17.0 s (`runs-cbdfa86.txt`). So the machine makes the difference and not the change
+  2. With small M and `EfConstruction` it is nowhere lower, and with 4 and 20 up to 0.051 higher. cbdfa86 holds these lines too. On `spread` it is 0.008 to 0.041 higher (`recall-small.txt`)
+  3. 200,000 rows of sift take 20.2 s in batches of 100, 17.3 s of 1,000 and 16.0 s all at once, in the median, where 15 s are allowed (`runs.txt`). The machine was another than that of D066 and slower: `Build`, which did not change, took 12.8 to 13.0 s in the median there for 8.9 to 9.0 s, and ff5d54b 55 to 60 s for 37 to 40 s. Beside cbdfa86, in turns on the slower machine, the new form takes 0.98 to 1.01 times as long, and cbdfa86 is above 15 s there as well, with 21.1, 18.5 and 17.0 s (`runs-cbdfa86.txt`). So the machine makes the difference and not the change. ff5d54b takes 2.9 to 3.6 times as long in the same rounds, and on the faster machine it took 2.6 to 3.3 times as long as cbdfa86
+  4. The reader corrected two figures, and examined the new form at bf5d56d. All these are the reader's, by programs that are not in this repository:
+     - 0.0054 was the difference between cbdfa86 and a variant of it that counts each row once, and not to inserts one by one. Beside these that set was 0.0098 higher
+     - 0.0067 higher, with M 2 and `EfConstruction` 4, came from 5 draws. Over 25 it is 0.0001 higher
+     - cbdfa86 is lower than inserts one by one where lengths span a factor of 1,000, over 25 draws: by `L2` with M 4 and `EfConstruction` 20 at `ef` 20 by 0.0112 ± 0.0034, and by `InnerProduct` with 2 and 4 at `ef` 50 by 0.0465 ± 0.0078. The new form is lower by 0.0021 ± 0.0032 and 0.0088 ± 0.0079 there. With 16 and 40 it is at most 0.0008 lower, over 5 draws. On `spread` above both forms are higher, so rows of such lengths do not all behave alike
+     - Among 890,000 selections over 56 inputs the new form has no search that begins only at rows of its round, and no neighbor that is selected twice. cbdfa86 has 70,933 and 140,881
+     - None of 2,176 kills lost a document, and a store of 100,000 documents that was put again has files of 233 MB, where it was 353 MB
+- From here on a line for a time is a ratio within one run, in turns, and no number of seconds
 
 ## D076 The rule by which a repair in parts is judged
 - Date: 2026-12-27
