@@ -348,8 +348,9 @@ func TestListsAloneAfterARound(t *testing.T) {
 	}
 }
 
-// A row whose descent ends in a group of near copies that the repair takes out, from which
-// no list leads away, links to nodes elsewhere.
+// Rows whose descent ends in a group of near copies that the repair takes out, from which
+// no list leads away, are in reach, one by one and in one call. In one call most link to
+// each other alone, as they do once the group is gone.
 func TestInsertAmidDoomedGroup(t *testing.T) {
 	partsOf(t, 1)
 	const n, dim = 300, 8
@@ -373,8 +374,14 @@ func TestInsertAmidDoomedGroup(t *testing.T) {
 		if err = errors.Join(err, m.Delete(1)); m.round.phase != relinking {
 			t.Fatalf("a repair is in phase %d", m.round.phase)
 		}
+		if seed%2 == 0 {
+			err = m.InsertAll(upTo(n + 20)[n:], rows[n*dim:])
+		}
 		for l := int32(n); l < n+20; l++ {
-			if err = errors.Join(err, m.Insert(l, rows[l*dim:][:dim]), m.Check()); err != nil {
+			if seed%2 == 1 {
+				err = m.Insert(l, rows[l*dim:][:dim])
+			}
+			if err = errors.Join(err, m.Check()); err != nil {
 				t.Fatalf("seed %d: %v", seed, err)
 			}
 			if hits := m.Search(rows[l*dim:][:dim], 1, 2*n, nil); hits[0].ID != l {

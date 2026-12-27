@@ -799,7 +799,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D066 The rule by which inserts of many rows at once are judged
 - Date: 2026-12-27
-- Question: a `Put` of many documents inserts one row after the other on one core. 200,000 rows of sift go into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` takes 9 s. 93% to 97% of that is the graph. A trial let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Question: a `Put` of many documents inserts one row after the other on one core. In a trial of which no record was kept 200,000 rows of sift went into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` took 9 s, and 93% to 97% of that was the graph. The trial then let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
 - Compared are two indexes over the same rows with the same levels, by M 16 and `EfConstruction` 200 as in a store: one that `Insert` made row by row, whose graph stays that of ff5d54b, and one that took the rows in calls of 1,000
 - **Recall@10 is nowhere more than 0.003 lower**, on five sets at `ef` 10, 50 and 200, in the mean over three draws. A hit counts if its score is at least that of the tenth best row
   1. `sift`: the first 200,000 rows by `L2`, with its 10,000 queries. The draws are of the levels, by `Seed` 1, 2 and 3
@@ -811,11 +811,11 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **No row is lost.** After each call every node leads to every other, as D056 has it, on the twelve kinds of rows of `TestEveryNodeStaysInReach`, from `EfConstruction` 1 on and after rounds of deletes and inserts. In `TestRowsOnTheRingAreFound` searches for themselves miss at most as many rows as the test allows after inserts one by one: 270, 118 and 59
 - **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
 - The lines do not move. A form that breaks one is not adopted
-- Known when this was written, all of the trial: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
+- Known when this was written, all of the trial and without a record: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
 - Outcome: **all lines hold** ([fill](../bench-results/ann/fill)), for the graphs and the code of b1aeb81
   1. Recall is at most 0.0009 lower, on `lengths` at `ef` 10. On `groups` it is 0.007 higher at each `ef`, on `synth` 0.0006 to 0.0021 higher, and on `sift` and `shuffled` at most 0.0002 lower (`recall.txt`)
   2. No node is out of reach after any call, and searches for themselves miss no more rows than the test allows
-  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`times.md`)
+  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`runs-first.txt`). The form of D069, on a slower machine, does not hold it
 - Noted: beside two goroutines that search without pause the fill takes 23.4 s in batches of 1,000, for 36.4 s, since it gets fewer cores
 
 ## D067 InsertAll finds the neighbors of up to 128 rows at once and links them one after the other
@@ -842,12 +842,32 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision:
   1. `Put` writes its record and syncs it as before, and then gives the index up to 128 documents at a time by `InsertAll`. The files have the same form. After a kill `Open` makes the writes of the log again in the same way
   2. The new labels of up to 128 documents follow each other, and searches leave out those that are not in the maps yet. Each document then takes the place of its old one by itself, so a search finds the old one or the new one (D041)
-  3. If the index has too few slots it grows once for the whole `Put`, or by a quarter if that is more
+  3. If the index has too few slots it grows for all documents of the `Put` that replace none, or by a quarter if that is more. In cbdfa86 those that replace others counted too, and a store that was put again as a whole had room for twice its documents, in `save` as well
 - Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
 - Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
 - Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
 - What it changes: D039 names the first load on one core as a limit
 - Limits: a `Put` of one document takes as long as before
+
+## D069 The rows of a round count once, and no search begins at them
+- Date: 2026-12-27
+- Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one
+- Known when this was written, besides the reader's figure, from a trial of which no record was kept, on 20,000 rows of draws that nothing else uses:
+  - With M 4 and `EfConstruction` 20, on groups of 300 near copies, one call each, 506 of 6,644 searches of a lower layer began only at rows of their round. No list leads out of these yet, so such a search finds nothing else. With 16 and 40 or 200 none did
+  - On up to a seventh of the layers the results had a row twice, which takes the place of another
+  - By `InnerProduct` 1 or 2 rows of 20,000 selected a neighbor twice, where the rows differ much in length
+  - The reader counted both too, by programs that are not in this repository. Searches that began only at rows of their round were 7,161 of 12,078 with M 2 and `EfConstruction` 4, 594 of 4,003 with 4 and 10, 3 of 1,711 with 8 and 16, and none with 16 and 40 or 200. What counts is `EfConstruction` beside the rows of a round that live on layer 1, about 128 of them over M. A neighbor was selected twice only by `InnerProduct`: where lengths span a factor of 1,000, 31 times in 16,002 with 4 and 10 and 8 times in 12,804 with 16 and 200. With the change below it was never, and recall with 2 and 4 went from 0.0222 lower to 0.0067 higher
+- Decision: a layer's search begins at the nodes that the search of the layer above found in the graph. The rows of the round join the results of each layer after that, once. This changes the graph of `InsertAll`, which no release has, and its hash test is pinned anew. The graph of `Insert` stays
+- **The lines, fixed before the new form is measured**:
+  1. All of D066 again, as it is written, on the same draws: recall, reach and time
+  2. The same line, recall@10 nowhere more than 0.003 lower than after inserts one by one, at `ef` 10, 50 and 200 in the mean over three draws, with M 4 and `EfConstruction` 20 and with 16 and 40. The sets are `groups`, `shuffled` and `lengths` of D066, with their draws and calls
+  3. If a line breaks, the work stops there and this entry tells it
+- Added before it is run: M 2 and `EfConstruction` 4 on `spread`, 30,000 rows of 64 values by `InnerProduct` whose lengths span a factor of 1,000, in calls of 1,000. The reader saw its recall differ much from draw to draw, so it is only noted
+- cbdfa86 is measured beside it, by the same program. So is, for the size of chance, an index by `Insert` with levels from another seed, `Seed` 11, 12 and 13. Neither decides anything
+- Outcome for f98d628: **the line for the time is broken as it is written, and all others hold** ([fill](../bench-results/ann/fill)). Whether the form is adopted is not decided here
+  1. Recall on the sets of D066 is at most 0.0010 lower, on `lengths` at `ef` 10 (`recall.txt`), and no node is out of reach
+  2. With small M and `EfConstruction` it is nowhere lower, and with 4 and 20 up to 0.051 higher. cbdfa86 holds these lines too, so on these sets the reader's 0.0054 does not show. On `spread` it is 0.008 to 0.041 higher (`recall-small.txt`)
+  3. 200,000 rows of sift take 20.2 s in batches of 100, 17.3 s of 1,000 and 16.0 s all at once, in the median, where 15 s are allowed (`runs.txt`). The machine was another than that of D066 and slower: `Build`, which did not change, took 12.8 to 13.0 s in the median there for 8.9 to 9.0 s, and ff5d54b 55 to 60 s for 37 to 40 s. Beside cbdfa86, in turns on the slower machine, the new form takes 0.98 to 1.01 times as long, and cbdfa86 is above 15 s there as well, with 21.1, 18.5 and 17.0 s (`runs-cbdfa86.txt`). So the machine makes the difference and not the change
 
 ## D076 The rule by which a repair in parts is judged
 - Date: 2026-12-27
@@ -883,7 +903,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   10. A file holds no round. It names as its entry point the highest node, also if the round takes that out, so that v0.12.0 and v0.11.1 open it. An index loaded amid a round begins a new one, and its graph is not that of one that was not saved and loaded
   11. `Delete` marks its node without waiting for searches, unless the row has copies (D036)
   12. `ReadMutable` makes the table by which inserts find equal rows, beside the walk over the lists. The first insert after it made this before, and at 1,000,000 rows took about 0.6 s for it
-- Rationale: at 1,000,000 rows of sift 89% of a repair is new lists, and each takes about 20 µs of one core, whatever the number of rows ([write-wait](../bench-results/ann/write-wait)). Only a repair at once has to wait for all of them. A part for each delete costs as much in all as before
+- Rationale: at 1,000,000 rows of sift 89% of a repair is new lists, and each takes about 20 µs of one core, whatever the number of rows ([write-wait](../bench-results/ann/write-wait)). Only a repair at once has to wait for all of them. The parts cost as much in all as before
 - How it came to this: in the mean over four draws of the rows of the cycle test of D021, 20 rounds that delete 5% and insert it again leave recall@10 at `ef` 40 at 0.9180 with cbdfa86. A first form took the neighbors of new rows as they were, amid lists that still had doomed nodes in them, and ended at 0.9132. With the second sentence of 5 it was 0.9161, and with the third 0.9177
 - Prior art: an incremental garbage collector goes on with its marking at each allocation in the same way (Baker 1978)
 - Tests: each action amid each phase: a save and a load, `Repair`, `Grow`, `InsertAll`, an insert that finds no slot, and a delete of the entry point. The stream of 6,000 steps on 1, 2 and 7 goroutines, equal to the byte along the ring too. The 95 files of ccdf77e, by `Repair` and by rounds that no insert comes into. Every node in reach after each step and before each list that changes. Searches beside the rounds, and one parked at a doomed node

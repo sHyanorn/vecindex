@@ -14,7 +14,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
-**New after v0.12.0, in no release yet:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)).
+**New after v0.12.0, in no release yet:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)).
 
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
@@ -95,8 +95,8 @@ Writes run one at a time.
 |---|---|---|
 | a `Put` of new documents | nothing | the whole `Put` before it |
 | a `Put` that replaces, a `Delete` | the searches that run when the documents are taken out, once for up to 128 of them | the same searches |
-| a [repair](#repairs), once a tenth of the graph is deleted | as above, a few times | its part of the repair, one for each document taken out |
-| more slots for the index, a quarter more each time or as many as a larger `Put` needs | as above | the copy of the index |
+| a [repair](#repairs), once a tenth of the graph is deleted | as above, a few times | its part of the repair, about one for eight documents taken out |
+| more slots for the index, a quarter more each time or as many as the new documents of a larger `Put` need | as above | the copy of the index |
 | a save | nothing | a new log, a list of the documents and the copy of the links. It does not begin with a write that made more slots |
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).

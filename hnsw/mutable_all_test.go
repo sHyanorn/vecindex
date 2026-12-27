@@ -24,8 +24,8 @@ func TestInsertAllHashes(t *testing.T) {
 	all := l2HashRows()
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
 	for metric, want := range []string{
-		"6c39f1dd94d070133f9a6cb2680597feb182c00e68fca84f8e01785c5d6214bb",
-		"c82e1c77cc03938b0aa3efe9bcadb52fe74a4e38e561a2f0979cd7bfb1a1570d",
+		"24aa114493b247e356d28e51d9bfe83b6fcd3081434e1a53ec80a44d1b7fcd0e",
+		"e29d3cfef70aeba54d693576ce132d4bdfa496df724d29681eab5b0111a668ef",
 		"1ee4fc72d3ee9c7a4ff172571bf045e22ab852465366eba58d18f6f8a30db269",
 	} {
 		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
@@ -274,5 +274,135 @@ func TestInsertAllBesideOthers(t *testing.T) {
 	}
 	if refused == 0 {
 		t.Error("precondition: no call found too few slots")
+	}
+}
+
+// take copies the rows of data from slot m.used() on into their slots, as a round
+// does before its rows look for neighbors.
+func take(m *Mutable, data []float32) {
+	x := m.x
+	for i := int32(m.used()); int(i) < len(data)/x.dim; i++ {
+		m.setRow(i, data[int(i)*x.dim:][:x.dim])
+		if x.metric == Cosine {
+			x.inv[i], _ = inverseLength(x.vec(i))
+		}
+		x.used.Add(1)
+	}
+}
+
+// The rows of a round are among what seek finds once each, on any layer (D069).
+func TestSeekCountsARoundOnce(t *testing.T) {
+	const n, round, dim = 500, 64, 8
+	data := hashVectors(n+round, dim)
+	for i := n; i < n+round; i++ { // near copies of row 0, so that seek finds them
+		for j := range dim {
+			data[i*dim+j] = data[j] + float32(.001*data[i*dim+j])
+		}
+	}
+	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+		m, err := NewMutable(dim, n+round, Config{M: 2, EfConstruction: round / 2, Seed: 1, Metric: metric})
+		if err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim])); err != nil {
+			t.Fatal(err)
+		}
+		take(m, data)
+		x, last := m.x, int32(n+round-1)
+		x.levels[last] = uint8(x.top) // so that it goes through each layer
+		x.seek(m.s, last, x.m, x.entry, x.top, upTo(n + round)[n:last])
+		of, seen := 0, map[int32]bool{}
+		for _, it := range m.s.w {
+			if it.id >= n {
+				of++
+			}
+			if seen[it.id] {
+				t.Errorf("metric %d: node %d is twice in the results", metric, it.id)
+			}
+			seen[it.id] = true
+		}
+		if of == 0 {
+			t.Errorf("metric %d: precondition: no row of the round is found", metric)
+		}
+	}
+}
+
+// No list leads out of the rows of a round yet. A row selects nodes of the graph
+// also where the nearest EfConstruction nodes of layer 1 are rows of its round: the
+// graph has near nodes on layer 0 alone, and those on layer 1 are farther than the
+// round (D069).
+func TestSeekLeavesTheRound(t *testing.T) {
+	const n, round, dim = 200, 64, 64 // of so many values no two rows of the round are near
+	data := hashVectors(n+round, dim)
+	m, err := NewMutable(dim, n+round, Config{M: 2, EfConstruction: 4, Seed: 1, Metric: L2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := m.x
+	for i := range n + round {
+		by := float32(10)
+		switch {
+		case i < n && x.levels[i] == 0:
+			by = .1
+		case i < n:
+			by = 100
+		}
+		for j := range dim {
+			data[i*dim+j] *= by
+		}
+	}
+	if err := m.InsertAll(upTo(n), data[:n*dim]); err != nil {
+		t.Fatal(err)
+	}
+	take(m, data)
+	above, tried := 0, 0
+	for i := int32(n); i < n+round; i++ {
+		if x.levels[i] == 0 {
+			continue
+		}
+		if above++; above <= x.efc {
+			continue
+		}
+		x.seek(m.s, i, x.m, x.entry, x.top, upTo(n + round)[n:i])
+		sel := m.s.back[:len(m.s.back)-2]
+		for k := 0; k < len(sel); k += 1 + int(sel[k]) {
+			if next := k + 1 + int(sel[k]); next == len(sel) { // layer 0 comes last
+				if tried++; !slices.ContainsFunc(sel[k+1:], func(j int32) bool { return j < n }) {
+					t.Errorf("row %d of the round links to %v alone", i-n, sel[k+1:])
+				}
+			}
+		}
+	}
+	if tried < 10 {
+		t.Errorf("precondition: %d rows on layer 1", tried)
+	}
+}
+
+// A row that takes the node of a deleted one changes its label and its marks while
+// no search reads them. The race detector tells if one does.
+func TestInsertAllTakesNodesBesideSearches(t *testing.T) {
+	const n, dim = 60, 4
+	data := hashVectors(n, dim)
+	m, err := NewMutable(dim, n+2, Config{M: 4, EfConstruction: 20, Seed: 1})
+	if err = errors.Join(err, m.InsertAll(upTo(n), data)); err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	var done atomic.Bool
+	var searches sync.WaitGroup
+	for range 2 {
+		searches.Go(func() {
+			for !done.Load() {
+				m.Search(data[:dim], 10, 20, nil)
+			}
+		})
+	}
+	for range 200 {
+		if err := errors.Join(m.Delete(0), m.InsertAll([]int32{0}, data[:dim])); err != nil {
+			t.Error(err)
+			break
+		}
+	}
+	done.Store(true)
+	searches.Wait()
+	if m.used() > n+1 || m.Deleted() != 1 {
+		t.Errorf("precondition: %d slots are used and %d nodes deleted, so no row took a node", m.used(), m.Deleted())
 	}
 }

@@ -1,0 +1,24 @@
+1	Build	before	12.84 s
+1	Build	after	12.95 s
+1	new store, 100 at a time	before	21.06 s, the longest Put 0.112 s, peak memory 987 MB, files of 139 MB after Close
+1	new store, 100 at a time	after	21.56 s, the longest Put 0.117 s, peak memory 1032 MB, files of 139 MB after Close
+1	new store, 1000 at a time	before	18.82 s, the longest Put 0.216 s, peak memory 947 MB, files of 149 MB after Close
+1	new store, 1000 at a time	after	19.04 s, the longest Put 0.233 s, peak memory 986 MB, files of 149 MB after Close
+1	new store, 200000 at a time	before	17.20 s, the longest Put 17.199 s, peak memory 733 MB, files of 135 MB after Close
+1	new store, 200000 at a time	after	16.72 s, the longest Put 16.723 s, peak memory 734 MB, files of 135 MB after Close
+2	Build	after	13.08 s
+2	Build	before	12.69 s
+2	new store, 100 at a time	after	20.64 s, the longest Put 0.105 s, peak memory 969 MB, files of 139 MB after Close
+2	new store, 100 at a time	before	20.76 s, the longest Put 0.106 s, peak memory 975 MB, files of 139 MB after Close
+2	new store, 1000 at a time	after	18.61 s, the longest Put 0.214 s, peak memory 986 MB, files of 149 MB after Close
+2	new store, 1000 at a time	before	18.47 s, the longest Put 0.213 s, peak memory 965 MB, files of 149 MB after Close
+2	new store, 200000 at a time	after	16.68 s, the longest Put 16.676 s, peak memory 734 MB, files of 135 MB after Close
+2	new store, 200000 at a time	before	17.02 s, the longest Put 17.017 s, peak memory 733 MB, files of 135 MB after Close
+3	Build	before	13.93 s
+3	Build	after	13.10 s
+3	new store, 100 at a time	before	21.70 s, the longest Put 0.113 s, peak memory 1032 MB, files of 139 MB after Close
+3	new store, 100 at a time	after	20.57 s, the longest Put 0.107 s, peak memory 960 MB, files of 139 MB after Close
+3	new store, 1000 at a time	before	18.01 s, the longest Put 0.231 s, peak memory 1090 MB, files of 149 MB after Close
+3	new store, 1000 at a time	after	18.45 s, the longest Put 0.200 s, peak memory 1038 MB, files of 149 MB after Close
+3	new store, 200000 at a time	before	16.71 s, the longest Put 16.710 s, peak memory 734 MB, files of 135 MB after Close
+3	new store, 200000 at a time	after	16.42 s, the longest Put 16.419 s, peak memory 733 MB, files of 135 MB after Close
