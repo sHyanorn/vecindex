@@ -304,14 +304,14 @@ A goroutine that inserted without pause left three searching goroutines 0.67 to 
 
 ### Repairs
 
-A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). It goes on in parts, so that no write waits for all of it (D077).
+A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). It goes on in parts, so that no write waits for all of it but an insert that finds no free slot (D077).
 
 - The `Delete` that reaches the share begins it, over the nodes deleted by then. Every eighth `Delete` after that does a part: new lists for 128 nodes, about 3 ms of one core, on `Workers` goroutines. With the default share it ends after a fifteenth as many deletes as there are slots, and after up to a third as many where the links lead to hardly any row, as among one-hot rows. The nodes deleted meanwhile are left for the next one.
 - An insert amid a repair links to none of the nodes that the repair takes out. It first gives the nodes that it links to their new lists, up to 32 of them.
 - Only deletes go on with it. If they stop amid a repair, it stands still: the deleted nodes stay in the graph, and searches go along [the ring](#rows-never-found). With 1,000,000 rows searches then ran at 0.79 to 0.90 of their rate before the writes, and at 0.87 to 1.00 where a repair had run at once ([write-wait](../bench-results/ann/write-wait), `runs.txt` and `runs-grow.txt`).
 - An index saved amid a repair loads as any other, also in earlier versions. Of the nodes that the repair takes out its file has only those that others still link to, as deleted rows, and the rest are free slots. So the next repair begins later, and the graph differs from that of the index that went on (D077).
 - It needs 4 bytes a slot while it finds out whether the links lead to all rows, and no copy of the graph.
-- `Repair()` does all of it at once, on `Workers` goroutines, and writes wait for it. So does an insert that finds no free slot.
+- `Repair()` does all of it at once, on `Workers` goroutines, and writes wait for it. So does an insert that finds no free slot: 0.8 s with 60,000 rows of 128 values on 4 cores of an Intel Xeon at 2.1 GHz. While rows were replaced, each deleted and another inserted, one by one or 1,000 at a time, that came with 1.12 slots for each live row, and with 1.15 and more it did not ([slots.txt](../bench-results/ann/write-wait/slots.txt)). So make 1.25, and more with a larger share. Package `store` gets more slots before it runs out.
 
 What deletes and inserts in freed slots do to recall is under [Measured](#measured).
 

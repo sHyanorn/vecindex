@@ -94,6 +94,24 @@ func TestAmidARound(t *testing.T) {
 			end(t, g, 0)
 			return errors.Join(err, g.Check())
 		})
+		run("a share of 0", func(t *testing.T, m *Mutable) error {
+			m.SetRepairShare(0) // stops the round where it is
+			at := m.round.at
+			var err error
+			for _, l := range m.Labels()[:100] {
+				err = errors.Join(err, m.Delete(l))
+			}
+			if m.round.phase != p || m.round.at != at {
+				return fmt.Errorf("%v, and the repair went on to slot %d of phase %d", err, m.round.at, m.round.phase)
+			}
+			m.SetRepairShare(0.1)
+			for l := int32(0); m.round.phase == p && m.round.at == at; l++ {
+				if _, live := m.slot[l]; live {
+					err = errors.Join(err, m.Delete(l))
+				}
+			}
+			return err
+		})
 		run("a save with no row left", func(t *testing.T, m *Mutable) error {
 			m.SetRepairShare(0)
 			var err error
