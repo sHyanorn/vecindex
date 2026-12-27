@@ -811,3 +811,33 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
 - The lines do not move. A form that breaks one is not adopted
 - Known when this was written, all of the trial: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
+
+## D067 InsertAll finds the neighbors of up to 128 rows at once and links them one after the other
+- Date: 2026-12-27
+- Decision:
+  1. `(*Mutable).InsertAll(labels, rows)` takes rows in rounds of up to 128. All rows of a round are copied into their slots first. Then each looks for its neighbors, on `Config.Workers` goroutines, while no list changes. Then one goroutine links them in their order, as `Insert` links a row. `Insert` is a call with one row, and its graph is that of 0.12.0 to the byte
+  2. Each row is also compared with the rows before it in its round, which no list links to yet, and they count among the up to `EfConstruction` nearest that Algorithm 4 selects from
+  3. The rounds do not depend on the machine, so neither does the graph. A hash test of its own pins it, by each metric and on 1, 2 and 7 goroutines
+  4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
+  5. A row that becomes the entry point ends its round, and searches wait only while it is linked
+  6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too
+- Rationale: by the profile of 200,000 rows of sift 95% of an insert is the search for neighbors, which only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
+- Tests: those of D056 for reach, over calls of up to 200 rows and before each list that changes; groups of 300 near copies in one call; each refusal beside inserts one by one, with the same error and the same file; the hashes; calls beside searches, deletes, saves and a goroutine that grows the index
+- Without 2 a search for itself misses 582 of 3,000 near copies that came in groups of 300, one call each, where it misses 238 with it and 360 after inserts one by one
+- Prior art: ParlayANN (Manohar et al. 2024, arXiv:2305.04359) builds graphs on many threads that are the same for any number of them
+- Alternatives:
+  - `Build` over all rows and `NewMutableFrom` when a call has more rows than the index: needs no method, but does nothing for calls of 1,000 rows, and a store has nothing new to find until the end
+  - Locks on the nodes, as `Build` has: a graph that depends on the goroutines, and two writers for each version and for the ring
+- What it changes: D031 names an insert of many rows on several goroutines as an alternative, since its graph would depend on them. This one does not
+- Limits: the linking runs on one core, a twentieth of the work. Where the links do not lead to every row it also searches places on the ring, and a call gains less
+
+## D068 A Put of many documents goes into the index 128 at a time
+- Date: 2026-12-27
+- Decision:
+  1. `Put` writes its record and syncs it as before, and then gives the index up to 128 documents at a time by `InsertAll`. The files have the same form. After a kill `Open` makes the writes of the log again in the same way
+  2. The new labels of up to 128 documents follow each other, and searches leave out those that are not in the maps yet. Each document then takes the place of its old one by itself, so a search finds the old one or the new one (D041)
+  3. If the index has too few slots it grows once for the whole `Put`, or by a quarter if that is more
+- Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
+- Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
+- What it changes: D039 names the first load on one core as a limit
+- Limits: a `Put` of one document takes as long as before

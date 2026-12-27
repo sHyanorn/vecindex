@@ -297,15 +297,38 @@ func allLead(x *Index, nodes []int32) error {
 	return nil
 }
 
-// Whatever is inserted, deleted, repaired, saved and grown, after each step
-// every node leads to every other, at any M and EfConstruction, and Check agrees.
+// insertAll inserts the rows of data under labels, one by one or by InsertAll
+// in calls of up to 200, and calls check after each.
+func insertAll(m *Mutable, data []float32, labels []int32, one bool, r *rand.Rand, check func(string)) error {
+	for len(labels) > 0 {
+		k := 1
+		if !one {
+			k = min(1+r.IntN(200), len(labels))
+		}
+		var rows []float32
+		for _, l := range labels[:k] {
+			rows = append(rows, data[int(l)*m.x.dim:][:m.x.dim]...)
+		}
+		if err := m.InsertAll(labels[:k], rows); err != nil {
+			return err
+		}
+		check(fmt.Sprintf("an insert of %d rows", k))
+		labels = labels[k:]
+	}
+	return nil
+}
+
+// Whatever is inserted, one by one or many at once, deleted, repaired, saved and
+// grown, after each step every node leads to every other, at any M and
+// EfConstruction, and Check agrees.
 func TestEveryNodeStaysInReach(t *testing.T) {
 	cuts := [2]atomic.Int64{}
 	t.Run("", func(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
-				for seed := part; seed < 72; seed += 4 {
+				for seed := part; seed < 144; seed += 4 {
+					one := seed < 72
 					r := rand.New(rand.NewPCG(seed, 9))
 					kind, n := int(seed)%hardKinds, 30+r.IntN(170)
 					rows, dim := hardRows(r, kind, n)
@@ -332,13 +355,7 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 						}
 					}
 					check("nothing")
-					for l := range n {
-						if l == n-5 {
-							err = m.Grow(n)
-						}
-						err = errors.Join(err, m.Insert(int32(l), row(l)))
-						check("an insert")
-					}
+					err = errors.Join(err, insertAll(m, rows, upTo(n-5), one, r, check), m.Grow(n), insertAll(m, rows, upTo(n)[n-5:], one, r, check))
 					for round := range 6 {
 						some := r.Perm(n)[:1+r.IntN(n/3)]
 						if round == 4 {
@@ -352,10 +369,12 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 							m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
 							check("a load")
 						}
+						var again []int32
 						for _, l := range some {
-							err = errors.Join(err, m.Insert(int32(l), row(l)))
-							check("an insert again")
+							again = append(again, int32(l))
 						}
+						err = errors.Join(err, insertAll(m, rows, again, one, r, check))
+						check("the inserts again")
 					}
 					m.Repair()
 					check("a repair")
@@ -435,11 +454,12 @@ func TestRingOverNaN(t *testing.T) {
 
 // At any moment of an insert every node inserted before leads to every other:
 // before each list that it changes, searches that begin go along the ring if the
-// lists will not lead to a node any more.
+// lists will not lead to a node any more. In a round of InsertAll these are the rows
+// linked before.
 func TestReachWhileAnInsertRuns(t *testing.T) {
 	var steps, lost, byRing atomic.Int64
 	t.Run("", func(t *testing.T) {
-		for seed := range uint64(60) {
+		for seed := range uint64(120) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
 				r := rand.New(rand.NewPCG(seed, 11))
@@ -478,6 +498,21 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 					if err := m.Insert(int32(l), rows[l*dim:][:dim]); err != nil {
 						t.Fatal(err)
 					}
+				}
+				if seed >= 60 {
+					m.beforeLink = func() {
+						before = before[:0]
+						for i := range int32(m.used()) {
+							if m.inGraph(i) && (m.x.onRing(i) || m.x.mark(i) == isCopy) {
+								before = append(before, i)
+							}
+						}
+					}
+					if err := m.InsertAll(upTo(n), rows); err != nil {
+						t.Fatal(err)
+					}
+					m.beforeLink = nil
+					return
 				}
 				for l := range n {
 					insert(l)
@@ -655,8 +690,9 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		data   []float32
 		dim    int
 		metric Metric
-		// The most that searches may miss after a build, inserts alone and five rounds of
-		// deletes and inserts, and the least that they miss by the lists alone.
+		// The most that searches may miss after a build, inserts alone, one by one or all
+		// at once (D066), and five rounds of deletes and inserts, and the least that they
+		// miss by the lists alone.
 		most, lists [3]int
 	}{
 		{"groups", groups, 32, L2, [3]int{96, 270, 120}, [3]int{1000, 1000, 1200}},
@@ -686,6 +722,9 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 			}
 			check(0, "a build", x, x)
 			check(1, "inserts", m, m.x)
+			all, err := NewMutable(c.dim, n, cfg)
+			err = errors.Join(err, all.InsertAll(upTo(n), c.data))
+			check(1, "inserts all at once", all, all.x)
 			err = rounds(m, c.data, 5)
 			check(2, "rounds", m, m.x)
 		})
