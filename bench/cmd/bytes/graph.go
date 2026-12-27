@@ -114,15 +114,24 @@ func recall(args []string) error {
 	fs := flag.NewFlagSet("recall", flag.ExitOnError)
 	byFloat := fs.String("float32", "", "graph linked by float32")
 	byByte := fs.String("byte", "", "graph linked by bytes")
-	form := fs.String("form", "byte", "byte, or row for codes without an offset")
+	form := fs.String("form", "byte", "byte, row for codes without an offset, or dim, for which no graph is linked by bytes")
 	fs.Parse(args)
 	s, err := load(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	config(16, s.metric, *form)
 	truth := s.nearest()
 	fmt.Println("set\tform\tlinked by\tsearched by\tef\trecall\tagain 10\tagain 20\tagain 30\tagain 50\tagain 100\tagain 200")
+	if *form == "dim" {
+		x, err := graphs(s, *byFloat, false)
+		if err != nil {
+			return err
+		}
+		score := s.byDim()
+		s.recalls("dim\tfloat32\tdim", truth, true, func(q []float32, ef int) []vec.Hit { return x.SearchFunc(score(q), ef, nil) })
+		return nil
+	}
+	config(16, s.metric, *form)
 	for _, g := range []struct {
 		linked, file, searched string
 	}{{"float32", *byFloat, "float32"}, {"float32", *byFloat, *form}, {*form, *byByte, *form}} {
@@ -130,26 +139,61 @@ func recall(args []string) error {
 		if err != nil {
 			return err
 		}
-		for _, ef := range []int{10, 20, 40, 80, 120, 200, 400, 800} {
-			fmt.Printf("%s\t%s\t%s\t%s\t%d", s.name, *form, g.linked, g.searched, ef)
-			hits := make([][]vec.Hit, s.test.Rows)
-			for i := range hits {
-				hits[i] = x.Search(s.test.Row(i), ef, ef, nil)
-			}
-			fmt.Printf("\t%.4f", s.recall(hits, truth))
-			if g.searched != "float32" {
-				for _, r := range depths {
-					again := make([][]vec.Hit, len(hits))
-					for i, h := range hits {
-						again[i] = s.again(s.test.Row(i), slices.Clone(h[:min(r, len(h))]), func(id int32) []float32 { return s.rows.Row(int(id)) })
-					}
-					fmt.Printf("\t%.4f", s.recall(again, truth))
-				}
-			}
-			fmt.Println()
-		}
+		s.recalls(*form+"\t"+g.linked+"\t"+g.searched, truth, g.searched != "float32", func(q []float32, ef int) []vec.Hit { return x.Search(q, ef, ef, nil) })
 	}
 	return nil
+}
+
+// recalls prints a line for each ef.
+func (s set) recalls(how string, truth []float64, coded bool, search func(q []float32, ef int) []vec.Hit) {
+	for _, ef := range []int{10, 20, 40, 80, 120, 200, 400, 800} {
+		fmt.Printf("%s\t%s\t%d", s.name, how, ef)
+		hits := make([][]vec.Hit, s.test.Rows)
+		for i := range hits {
+			hits[i] = search(s.test.Row(i), ef)
+		}
+		fmt.Printf("\t%.4f", s.recall(hits, truth))
+		if coded {
+			for _, r := range depths {
+				again := make([][]vec.Hit, len(hits))
+				for i, h := range hits {
+					again[i] = s.again(s.test.Row(i), slices.Clone(h[:min(r, len(h))]), func(id int32) []float32 { return s.rows.Row(int(id)) })
+				}
+				fmt.Printf("\t%.4f", s.recall(again, truth))
+			}
+		}
+		fmt.Println()
+	}
+}
+
+// byDim codes the rows by dim, as scan does, and returns what makes the
+// distances of a query in float32 to them.
+func (s set) byDim() func(q []float32) func(int32) float32 {
+	dim, rows := s.rows.Cols, slices.Clone(s.rows.Data)
+	if s.metric == hnsw.Cosine {
+		if err := vec.Normalize(rows, dim); err != nil {
+			panic(err)
+		}
+	}
+	code := forms[slices.IndexFunc(forms, func(f form) bool { return f.name == "dim" })].fit(rows, dim)
+	inv := make([]float32, s.rows.Rows)
+	for i := range inv {
+		x := rows[i*dim:][:dim]
+		code(x)
+		inv[i] = float32(1 / math.Sqrt(vec.Dot(x, x)))
+	}
+	return func(q []float32) func(int32) float32 {
+		return func(i int32) float32 {
+			x := rows[int(i)*dim:][:dim]
+			switch s.metric {
+			case hnsw.L2:
+				return vec.L2Sq32(q, x)
+			case hnsw.Cosine:
+				return -vec.Dot32(q, x) * inv[i]
+			}
+			return -vec.Dot32(q, x)
+		}
+	}
 }
 
 func (s set) recall(hits [][]vec.Hit, truth []float64) float64 {

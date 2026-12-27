@@ -54,6 +54,9 @@ count() {
 	for s in $sets; do
 		"$S/bytes" recall -float32 "$S/graphs/${s#*:}-float32" -byte "$S/graphs/${s#*:}-byte" "$(at $s)"
 	done | awk 'NR == 1 || !/^set\t/' > recall.tsv
+	for s in l2:sift-128 $long; do
+		"$S/bytes" recall -form dim -float32 "$S/graphs/${s#*:}-float32" "$(at $s)"
+	done | awk 'NR == 1 || !/^set\t/' > recall-dim.tsv
 }
 
 others() { # FAISS and USearch, and graphs with M 32 for the sets of bar 4
