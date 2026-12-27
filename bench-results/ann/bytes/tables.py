@@ -38,12 +38,13 @@ print("The query in float32 / coded as the rows are.\n")
 table(["Set"] + forms, [[s] + [f"{scan[s, f, 'float32']} / {scan[s, f, 'byte']}" for f in forms] for s in sets])
 
 print("## Recall of graphs at `ef` 200\n")
-rec = {(r[0], r[2], r[3], r[4]): r[5:] for r in lines("recall.tsv")}
+rec = {(r[0], r[2], r[3], r[4]): r[5:] for file in ("recall.tsv", "recall-dim.tsv") for r in lines(file)}
 rows = []
 for s in sets:
     f, b, c = (rec[s, *k, "200"] for k in (("float32", "float32"), ("float32", "byte"), ("byte", "byte")))
-    rows.append([s, f[0], b[0], c[0], f"{float(c[0]) - float(f[0]):+.4f}", b[2], c[2]])
-table(["Set", "float32", "linked by float32, searched by bytes", "linked and searched by bytes", "less float32", "the second, 20 scored again", "the third, 20 scored again"], rows)
+    d = rec.get((s, "float32", "dim", "200"), [""])[0]
+    rows.append([s, f[0], b[0], c[0], f"{float(c[0]) - float(f[0]):+.4f}", b[2], c[2], d, d and f"{float(d) - float(f[0]):+.4f}"])
+table(["Set", "float32", "linked by float32, searched by bytes", "linked and searched by bytes", "less float32", "the second, 20 scored again", "the third, 20 scored again", "linked by float32, searched by `dim`", "less float32"], rows)
 
 other = {(r[0], r[1], r[2]): r[3] for r in lines("others.txt") if r[2] in ("200", "800")}
 beside = list(dict.fromkeys(k[0] for k in other))

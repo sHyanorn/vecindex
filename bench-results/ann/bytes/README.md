@@ -12,7 +12,7 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 | simplewiki-openai-1536 | 1653, 455 | 0.9921, 0.9897, 0.9922 | 2.99 (2.90 to 3.52) | 1.42, in 0.97 times its memory |
 | simplewiki-openai-3072 | 3261, 861 | 0.9914, 0.9885, 0.9918 | 2.56 (2.47 to 2.69) | |
 
-[tables.md](tables.md) has all figures, and `tables.py` makes it from the files here. The bytes are those of `row-offset`: 256 steps from the smallest to the largest value of the row, and 16 bytes beside each row. D071's rule picks another form, and D072 says why this one was measured.
+[tables.md](tables.md) has all figures, and `tables.py` makes it from the files here. The bytes are those of `row-offset`: 256 steps from the smallest to the largest value of the row, and 16 bytes beside each row. D071's rule picks another form, `dim`, for laion-clip-512. It needs no row scored again there, but it needs to see the rows before it codes the first. D072 has both.
 
 ## What was run
 
@@ -23,6 +23,7 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 | `scan.tsv`, `misfits.tsv` | recall of a scan by each form, on the sets and on rows that a form may not fit |
 | `apart.tsv`, `apart-misfits.tsv` | the same with 1, 2 or 4 values of a row kept in float32. This was added after the first tables were seen |
 | `recall.tsv` | recall of the graphs by `ef`, and with the best scored again |
+| `recall-dim.tsv` | the same by `dim` over the graphs linked by float32. This was added last |
 | `builds.txt` | time to build the graphs. Two ran at once, so these times decide nothing |
 | `others.txt` | FAISS 1.16.0 and USearch 2.26.6: size, time to build on four threads, recall at `ef` 200 and 800 |
 | `memory.txt`, `duel*.txt`, `buildtime.txt`, `cold.txt`, `kernels.txt` | the timed stage, with nothing else running, on the machine of `machine.txt` |
@@ -35,4 +36,4 @@ The scans, `recall.tsv`, `builds.txt` and the first line of `others.txt` were ma
 - Without AVX-512 bytes alone answer 1.52 times float32's queries on sift at recall 0.98, 2.15 on ccnews-nomic-768 and 2.66 on simplewiki-openai-1536. `duel-avx2.txt` was added after the other tables and decides nothing.
 - USearch reaches neither recall. For i8 it scales each row to length 1, by L2 too, so a row of many values uses few of the 256 steps, and by L2 its length is lost.
 - `int16` in the kernel table is called row by row and does not ask for the next rows ahead, as the other two do.
-- Not measured: a `Mutable` or a store over bytes, searches with a filter, more than one thread, arm64, and builds of all rows with nothing else running.
+- Not measured: the time and memory of `dim`, a `Mutable` or a store over bytes, searches with a filter, more than one thread, arm64, and builds of all rows with nothing else running.
