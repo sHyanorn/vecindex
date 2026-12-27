@@ -4,10 +4,11 @@ Two things are measured here. The release, `Config.Bytes` and `store.OpenBytes`,
 
 | Of the release | What it holds |
 |---|---|
-| `release/` | `run.sh` makes all of it but `arm64/`, which is by `.github/workflows/arm64-bytes.yml`. `lines.txt` has lines 1 to 3 of D073, by `lines.py`, `fill.txt` line 4 and `arm64/duel.txt` line 5 |
-| `float32/` | line 6 of D073, by `compare.py`. `compare.txt` and `again.txt` are from before the last merge, `compare-merged.txt` and `again-merged.txt` from after it |
+| `release/` | `run.sh` makes all of it but what is of arm64. `lines.txt` has lines 1 to 3 of D073, by `lines.py`, and `fill.txt` line 4 |
+| `release/arm64*` | on GitHub's machines, by the workflows `arm64.yml` and, for `arm64-long/`, `arm64-long.yml`. `arm64/` has line 5 of D073, `arm64-15e47ee/` the run before the merge, `arm64-again/` three machines with the code of both in turns (`beside.txt`) and where the time goes (`profile.txt`), and `arm64-long/` rows of 768 values |
+| `float32/` | line 6 of D073, by `compare.py`. `compare.txt` and `again.txt` are from before the merge, `compare-merged.txt` and `again-merged.txt` from after it |
 | `versions/` | which versions open the files of which, by `versions.sh` |
-| `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` (D074): `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there. Those of arm64 are at b672fae, by the workflow above |
+| `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` (D074) at b672fae: `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there, on arm64 by that workflow as of b672fae. `vec-amd64-merged.txt` is the same on the merged code, with rounds far apart |
 | `mutants.py`, `mutants.txt` | errors planted in `vec`, `hnsw` and `store`, and the tests that catch them |
 
 ## The prototype
