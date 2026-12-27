@@ -1,5 +1,5 @@
 # Times vecindex beside hnswlib, faiss and usearch on GitHub's arm64 machines,
-# as D061 says. On this branch only, never merged.
+# as D061 and D062 say. On this branch only, never merged.
 name: arm64
 on:
   push:
@@ -15,10 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: linux-1, os: ubuntu-24.04-arm, rows: 1000000}
-          - {name: linux-2, os: ubuntu-24.04-arm, rows: 1000000}
-          - {name: linux-3, os: ubuntu-24.04-arm, rows: 1000000}
-          - {name: mac-1, os: macos-latest, rows: 200000}
+          - {name: first-1, os: ubuntu-24.04-arm, rows: 1000000, libraries: vecindex go faiss}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
@@ -69,7 +66,11 @@ jobs:
           (cd "$RUNNER_TEMP/sift" && grep sift-128 "$GITHUB_WORKSPACE/bench/data.sha256" | shasum -a 256 -c)
           "$RUNNER_TEMP/env/bin/python" -I bench.py prepare "$RUNNER_TEMP/sift/sift-128-euclidean.hdf5" "$RUNNER_TEMP/rows" ${{ matrix.rows }}
       - name: The passes
-        run: '"$RUNNER_TEMP/env/bin/python" -I bench.py run "$RUNNER_TEMP/vecindex" "$RUNNER_TEMP/rows" "$RUNNER_TEMP/out"'
+        run: '"$RUNNER_TEMP/env/bin/python" -I bench.py run "$RUNNER_TEMP/vecindex" "$RUNNER_TEMP/rows" "$RUNNER_TEMP/out" ${{ matrix.libraries }}'
+      - name: The kernels alone
+        run: |
+          go test -C ../../../vec -run '^$' -bench 'L2Sq32' . > "$RUNNER_TEMP/out/kernels.txt"
+          GODEBUG=cpu.asimd=off go test -C ../../../vec -run '^$' -bench 'L2Sq32' . > "$RUNNER_TEMP/out/kernels-go.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
