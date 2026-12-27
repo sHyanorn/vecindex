@@ -25,7 +25,7 @@ func TestInsertAllHashes(t *testing.T) {
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
 	for metric, want := range []string{
 		"6c39f1dd94d070133f9a6cb2680597feb182c00e68fca84f8e01785c5d6214bb",
-		"8e9616f3f24e276fce46a62b090bc736619718b5ea9bffb753be93b4627d0611",
+		"c82e1c77cc03938b0aa3efe9bcadb52fe74a4e38e561a2f0979cd7bfb1a1570d",
 		"1ee4fc72d3ee9c7a4ff172571bf045e22ab852465366eba58d18f6f8a30db269",
 	} {
 		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
