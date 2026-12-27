@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         # amd64 runs vec's AVX-512 assembly where the machine has it and its
-        # AVX2 assembly elsewhere, arm64 its Go code: Linux on both, macOS on
-        # arm64 and Windows on amd64.
+        # AVX2 assembly elsewhere, arm64 its NEON assembly: Linux on both,
+        # macOS on arm64 and Windows on amd64.
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
         # go.mod's toolchain line, and the oldest Go its go line allows (D005).
         go: [go.mod, '1.26']
@@ -40,10 +40,11 @@ jobs:
       # macOS's race tests of hnsw took up to 595 s, near go test's default
       # timeout of 600 s.
       - run: go test -race -timeout 30m ./...
-      # The Go code of the kernels on amd64 too: the hash tests hold on both paths.
-      - name: Tests without AVX2
-        if: runner.arch == 'X64'
-        run: GODEBUG=cpu.avx2=off go test ./...
+      # The Go code of the kernels too: the hash tests hold on both paths. On
+      # arm64 on Linux alone, as macOS machines are short.
+      - name: Tests without AVX2 or NEON
+        if: runner.arch == 'X64' || runner.os == 'Linux'
+        run: GODEBUG=${{ runner.arch == 'X64' && 'cpu.avx2=off' || 'cpu.asimd=off' }} go test ./...
       # And AVX2's on a machine with AVX-512, whose tests above took that:
       # vec's kernels, and the hashes of the graphs, files and hits.
       - name: Kernels and hashes without AVX-512
