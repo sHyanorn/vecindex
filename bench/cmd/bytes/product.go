@@ -14,6 +14,9 @@ import (
 	"github.com/sHyanorn/vecindex/store"
 )
 
+// recodes says that bytes can search a graph that float32 linked.
+const recodes = false
+
 func init() { commands["fill"] = fill }
 
 // fill times how long a new store takes to take the first rows of a set, 1,000 in each
