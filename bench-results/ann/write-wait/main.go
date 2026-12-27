@@ -47,7 +47,7 @@ var (
 	data  = flag.String("data", "", "directory of base.f32 and query.f32")
 	dir   = flag.String("dir", "", "the store")
 	other = flag.String("other", "", "a second store, which the writes go to in place of the one searched")
-	step  = flag.String("step", "replace", "fill, replace, or new for documents with new IDs")
+	step  = flag.String("step", "replace", "fill, replace, new for documents with new IDs, or delete")
 	n     = flag.Int("n", 100000, "documents of the store")
 	batch = flag.Int("batch", 1, "documents of a Put")
 	count = flag.Int("count", 25000, "documents to put")
@@ -102,7 +102,7 @@ func main() {
 	// Each document gets its old vector, moved by about 0.3 of a row's length of 512.
 	r := rand.New(rand.NewPCG(19, uint64(*n)))
 	order := r.Perm(*n)
-	var puts []time.Duration
+	var puts, bare []time.Duration // bare leaves out the log, and Puts with a save or more slots
 	store.Traced = store.Parts{}
 	phase.Store(1)
 	cpu, start := used(), time.Now()
@@ -122,9 +122,22 @@ func main() {
 		if *pace > 0 {
 			time.Sleep(time.Until(start.Add(time.Duration(at / *batch) * *pace)))
 		}
+		log, _ := store.Traced.Sum("log, write and sync")
+		_, saves := store.Traced.Sum("save, all that a write waits for")
+		_, grown := store.Traced.Sum("more slots")
 		t := time.Now()
-		check(w.Put(docs...))
-		puts = append(puts, time.Since(t))
+		if *step == "delete" {
+			check(w.Delete(docs[0].ID))
+		} else {
+			check(w.Put(docs...))
+		}
+		took := time.Since(t)
+		puts = append(puts, took)
+		logged, _ := store.Traced.Sum("log, write and sync")
+		_, k := store.Traced.Sum("save, all that a write waits for")
+		if _, g := store.Traced.Sum("more slots"); k == saves && g == grown {
+			bare = append(bare, took-(logged-log))
+		}
 	}
 	wall := time.Since(start)
 	cpu = used() - cpu
@@ -142,7 +155,9 @@ func main() {
 	}
 	rate := func(k int, wall time.Duration) float64 { return float64(len(times[k])) / wall.Seconds() }
 	fmt.Printf("%d documents, %d in each Put, %d put in %.1f s: %.0f a second, %.1f cores used\n", *n, *batch, *count, wall.Seconds(), float64(*count)/wall.Seconds(), cpu.Seconds()/wall.Seconds())
-	tell("Puts", puts, wall)
+	what := map[bool]string{true: "Deletes", false: "Puts"}[*step == "delete"]
+	tell(what, puts, wall)
+	tell(what+", bare", bare, wall)
 	if *among > 0 {
 		tell("searches before", times[0], *idle)
 		tell("searches beside", times[1], wall)
