@@ -822,3 +822,25 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   2. They come from the file by read. If that takes more than a fifth of the queries at recall 0.98 with the file in the page cache, scoring again is the caller's choice and not the default. By mmap only if it answers more than 1.1 times as many, since a mapped file that is cut kills the process
 - Told, and deciding nothing: USearch 2.26.6 with i8, kernels in AVX2, AVX-512 with VNNI and Go at 128, 512, 768 and 1,536 values, a file that is not in the page cache, and what the form does not fit. That is a range from the first hundredth of rows that grow tenfold, one value a hundred times as large in one row and in a hundredth of them, a dimension thirty times as large as the others, rows of other lengths, and rows far from zero, on 100,000 rows of ccnews
 - Times are the median over rounds in turns, with the lowest and highest round
+
+## D072 What the bars of D071 say, and a form that they did not pick
+- Date: 2026-12-27
+- Question: whether vectors of one byte a value are worth building by D071, and in which form
+- Outcome: **the five points hold, measured with `row-offset`, which is not the form that D071's rule picks** ([tables.md](../bench-results/ann/bytes/tables.md)). Point 2 holds on laion-clip-512 only with the best scored again by float32
+  1. sift opened has 294 MB resident, where 330 are allowed. The sets of 768 values or more have 0.264 to 0.293 of what they have with float32
+  2. At `ef` 200 bytes alone are 0.0082 below float32 on sift and 0.0024 to 0.0089 on the sets of 768 values or more, which all reach 0.98. laion-clip-512 is 0.0390 below, and 0.0041 with 20 rows scored again
+  3. At recall 0.98 bytes alone answer 1.23 times float32's queries on sift, with single rounds from 0.95 to 1.37, and 2.09 to 2.99 times on the sets of 768 values or more
+  4. Beside FAISS's `HNSW32,SQ8` they answer 1.63 times the queries on sift, 1.79 on ccnews-nomic-768 and 1.42 on simplewiki-openai-1536, in 0.73, 0.91 and 0.97 times its memory. M 32 was not needed
+  5. A graph linked by bytes loses at most 0.0022 to one linked by float32 on the sets of point 2 when bytes search both, and at most 0.0036 with 20 scored again, both on laion-clip-512. 50,000 rows take 0.87 times as long to build on sift and 0.29 to 0.50 times on the others
+- The form: point 1 of D071's choice picks `dim`, with a query in float32, for one set. On laion-clip-512 it finds 0.9844 and `row-offset` 0.9521. On the other sets that count `row-offset` finds from 0.0016 less to 0.0054 more. The graphs were built with `row-offset` all the same, so points 1 to 5 say nothing of `dim`. The rule stays as written, and to depart from it needs approval. The reasons:
+  1. `dim` takes its range from the rows, and a store starts without any. With the range of the first hundredth of rows that grow tenfold it finds 0.5680 by `L2` and 0.2508 by `InnerProduct`, `row-offset` 0.9923 and 0.9904. The code of a row by `row-offset` depends on that row alone, so a log that is read again gives the same codes
+  2. By a scan `dim` loses 0.0156 on laion-clip-512, so rows would most likely have to be scored again there with it too
+- By points 2 and 3 of the choice the offset is needed, for 0.0246 on laion-clip-512 and 0.0089 on sift, and a query in float32 is not: it finds at most 0.0029 more
+- To keep 1, 2 or 4 values of a row in float32 was tried after the first tables. With 4 a scan of laion-clip-512 finds 0.9776, still more than 0.01 less than float32. So it is left out
+- What the float32 are still for, by the rule: 20 rows are scored again, from the file by read, and that is the default
+  1. 10 change nothing, since they are the hits themselves, and more than 30 add nothing. On laion-clip-512 the graph linked by bytes stays 0.0041 below float32 with 200 too, where 0.002 was asked: its links lose that, not the count
+  2. At recall 0.98 and with the file in the page cache that costs at most 6% of the queries, and on four of six sets nothing, since a smaller `ef` reaches the recall. With the file out of the page cache a search takes 2.0 to 2.9 ms, for 0.3 to 0.8
+  3. By mmap it is 1.01 to 1.14 times the queries by read, above 1.1 on some sets and below on others, which D071 did not foresee. With the file out of the page cache it takes twice as long as by read. So by read
+- Noted: point 3 holds without AVX-512 too on the three sets that were timed so, with 1.52 times float32's queries on sift, and 2.15 and 2.66 on two sets of 768 values or more. So a kernel in AVX2 and one in Go do for a first version
+- Not measured: a `Mutable` and a store over bytes, a filter, several threads, arm64
+- Open, for approval: `row-offset` in place of `dim`; and whether the first version scores again. A store that does needs a second file of float32 with rules of its own for a kill and a backup, since the vectors in a log are in a gob and cannot be read in place. One of the seven sets that count needs it
