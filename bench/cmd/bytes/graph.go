@@ -126,6 +126,9 @@ func recall(args []string) error {
 	for _, g := range []struct {
 		linked, file, searched string
 	}{{"float32", *byFloat, "float32"}, {"float32", *byFloat, *form}, {*form, *byByte, *form}} {
+		if g.linked != g.searched && !recodes {
+			continue
+		}
 		x, err := graphs(s, g.file, g.searched != "float32")
 		if err != nil {
 			return err

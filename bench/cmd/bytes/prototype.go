@@ -10,6 +10,9 @@ import (
 	"github.com/sHyanorn/vecindex/hnsw"
 )
 
+// recodes says that bytes can search a graph that float32 linked.
+const recodes = true
+
 func init() { hnsw.DotCodes, hnsw.DotCodesRows = codes.Dot, codes.DotRows }
 
 // config links by float32, by bytes or by bytes without an offset (row).

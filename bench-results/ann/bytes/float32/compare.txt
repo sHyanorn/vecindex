@@ -1,0 +1,4 @@
+sift-128	search	before 185.2 ms	after 186.2 ms	speed after over before 0.993 (0.959 to 1.046), at least 0.98 asked
+sift-128	insert	before 1787.4 ms	after 1791.9 ms	speed after over before 0.998 (0.955 to 1.014), at least 0.98 asked
+ccnews-nomic-768	search	before 532.3 ms	after 539.6 ms	speed after over before 0.972 (0.862 to 1.227), at least 0.98 asked
+ccnews-nomic-768	insert	before 7515.4 ms	after 7606.9 ms	speed after over before 0.997 (0.921 to 1.122), at least 0.98 asked
