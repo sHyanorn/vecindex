@@ -10,6 +10,7 @@ It builds an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, over rows under int32 labels.
 
 - **Speed.** At the same settings one thread of v0.11.0 was 1.05 to 1.15 times as fast as hnswlib on two servers, by the median of each dataset. On a third machine it ran at 0.86 to 1.11 times hnswlib's speed, and v0.12.0 at 1.17 to 1.66 times. v0.12.0 uses AVX-512, as hnswlib does on two of the four datasets ([numbers](#speed-and-recall)).
+- **On arm64**, such as Apple's M chips and Graviton, there is no assembly. On three machines with a Neoverse-N2 one thread answered 0.74 to 0.76 times as many queries as hnswlib at the same recall, and 0.35 to 0.39 times as many as FAISS ([numbers](bench-results/ann/arm64/table.md)).
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.

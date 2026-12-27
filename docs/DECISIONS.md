@@ -552,3 +552,18 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: `TestAnotherDirectory` moves the directory or changes that of the process, then fills the disk or saves, and compares the documents of both stores. By paths each of the four fails. Windows moves no directory with open files, which the test requires before it skips the two
 - Alternatives: `filepath.Abs` in `Open` and `os.SameFile` before a cut. A save after a move would still replace the other store, and a check before each step leaves a moment between the two
 - Limits: a symbolic link among the files that leads out of the directory is an error. If the directory is deleted, writes go on into a log without a name and are lost, as before. The next save fails and is reported
+
+## D061 When assembly for arm64 is worth its code
+- Date: 2026-12-27, before any measurement on arm64
+- Question: on arm64 `vec` runs its Go code (D045). FAISS and USearch have code for NEON there, hnswlib v0.9.0 has none. Nobody has measured vecindex on arm64
+- Rule: **if vecindex answers at least 0.8 times as many queries a second as the best of hnswlib, FAISS and USearch, at recall 0.95 and at 0.99 and on every machine measured, `vec` gets no assembly for arm64.** Otherwise the owner decides about NEON kernels
+- How it is measured, in `bench-results/ann/arm64`:
+  1. sift-128-euclidean by `L2`, M 16, `EfConstruction` 200, one thread. All 1,000,000 rows on at least two of GitHub's `ubuntu-24.04-arm`, since their 512 MB fit in no cache, as a user's rows do not. The first 200,000 on one `macos-latest`, so that it takes minutes
+  2. vecindex at the commit of the run. hnswlib v0.9.0, built by pip as in D014, faiss-cpu 1.16.1 and usearch 2.26.6 as PyPI has them. USearch gets `dtype="f32"`, as the other three hold float32: it can choose half precision by itself, which holds sift's whole numbers without loss and most other rows not
+  3. Each library searches with the smallest `ef` that reaches recall@10 of 0.95, and of 0.99, on the 10,000 queries of the set. The Python libraries get all queries in one call, which leaves out Python's cost per query. vecindex gets one call a query
+  4. All four programs stay loaded. Ten rounds, each with a pass of at least 5 s of each library at each recall, in an order that turns from round to round
+  5. The best is the library with the highest median over the rounds. The ratio to it is taken in each round. Its median counts, and its range is reported. If the range's upper end is more than a quarter above its lower, as in D042, the machine is void and one more takes its place
+  6. Each library builds its graph once on each machine. The times are reported and not judged
+- Outcome, 2026-12-27: **the line is not reached.** On three machines, each with a Neoverse-N2, vecindex at 1671bc3 answers 0.35 times as many queries as FAISS at recall 0.95, and 0.37 to 0.39 at 0.99. FAISS is the best on all, and no machine is void. Against hnswlib it is 0.74 to 0.76, and USearch is slower than both (`table.md`). A build takes 919 to 1,152 s, FAISS 456 to 551 s
+- v0.12.0 has the same figures: 1671bc3, on branch `pm-vi-r16`, holds the next version of `hnsw`, which searches as this one does where the lists of a graph lead to every row, as they do in these
+- Limits: one CPU model, the only one that GitHub gave. Graviton and Ampere were not measured. `macos-latest` had no free machine
