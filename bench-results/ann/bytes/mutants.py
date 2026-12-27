@@ -23,6 +23,7 @@ ERRORS = {
         "a and b change places where one has no sign": [("VPMADDUBSW Y7, Y6, Y7", "VPMADDUBSW Y6, Y7, Y7")],
         "half of the sums is left out": [("VPADDD Y1, Y0, Y0", "NOP")],
         "a block of 32 is left out": [(f"VPADDD Y4, Y0, Y0{MORE}ADDQ $32, AX", "ADDQ $32, AX")],
+        "a block of 16 is left out": [(f"VPADDD X4, X0, X0{MORE}ADDQ $16, AX", "ADDQ $16, AX")],
         "8 values are taken where 7 are left": [("LEAQ 8(AX), R12", "LEAQ 7(AX), R12")],
         "the last value is left out": [(f"CMPQ AX, CX{MORE}JGE  summed", f"LEAQ 1(AX), R12{MORE}CMPQ R12, CX{MORE}JGE  summed")],
         "a last value is read without its sign": [("MOVBLSX (DI)", "MOVBLZX (DI)")],
@@ -51,10 +52,10 @@ ERRORS = {
         "the head of a query is not 0": [("	clear(s.q[:headWords])\n", "")],
         "the squares of the query's codes are left out": [(" - h.self // 0", " // 0")],
         "a distance is below 0": [("if d < 0 {", "if false {")],
-        "Cosine leaves the length of a row out": [("float64(s*h.inv) * float64(row[3])", "float64(s * h.inv)")],
+        "Cosine leaves the length of a row out": [("float64(h.product(g, p)*h.inv) * float64(g.inverse())", "float64(h.product(g, p) * h.inv)")],
         "rows with the same codes are equal whatever their heads": [("slices.Equal(asBytes(a), asBytes(b))", "slices.Equal(codes(a), codes(b))")],
         "rows of one direction are not equal": [("<= 5e-7*step", "<= 0")],
-        "a head with NaN is taken": [("!(row[0] >= 0 && row[0] <= math.MaxFloat32)", "false"), ("!(math.Abs(float64(row[1])) <= math.MaxFloat32)", "false")],
+        "a head with NaN is taken": [("!(g.step >= 0 && g.step <= math.MaxFloat32)", "false"), ("!(math.Abs(float64(g.mid)) <= math.MaxFloat32)", "false")],
         "Build refuses no length": [("if _, err := inverseLength(v); err != nil {", "if _, err := inverseLength(v); false {")],
     },
     "hnsw/mutable.go": {
@@ -69,6 +70,13 @@ ERRORS = {
         "View takes rows beside the file": [("if len(data) > 0 {", "if false {")],
         "WriteTo writes a graph without its rows": [("	if x.bytes {\n		return 0, errors.New", "	if false {\n		return 0, errors.New")],
         "any metric is taken": [("!(bytes && v == int64(InnerProduct))", "!bytes")],
+        "ReadMutable looks at no head": [("err = x.checkBytes(m.used())", "err = nil")],
+    },
+    "store/file.go": {
+        "Open and OpenBytes take each other's stores": [("h.Version != s.version()", "false")],
+        "a later version is taken": [("h.Version > versionBytes", "false")],
+        "a store in bytes makes an index in float32": [(", Bytes: s.bytes})", "})")],
+        "the head of a store in bytes says version 1": [("return head{s.version(), ", "return head{version, ")],
     },
 }
 
@@ -95,8 +103,10 @@ def run(job):
         groups = "TestDotBytes$|Fuzz", "DotBytesRows", "CountEveryValue", "StayInside", "Beyond4GB", "Unaligned", "Words"
         if package == "hnsw":
             groups = "Bytes", "FuzzView|FuzzReadMutable", "TestCopies$", "Exhaustive", "Grow|MutableFrom", "WriteToAmid|InsertConcurrent", "EveryNode"
+        if package == "store":
+            groups = (".",)
         for tests in groups:
-            p = subprocess.run([*emulator, f"{d}/t", "-test.timeout", "3m", "-test.run", tests], cwd=f"{d}/{package}", capture_output=True, text=True)
+            p = subprocess.run([*emulator, f"{d}/t", "-test.timeout", "3m", "-test.run", tests], cwd=f"{d}/{package}", capture_output=True, text=True, errors="replace")
             found = re.findall(r"^--- FAIL: (\w+)", p.stdout, re.M)
             late = "test timed out" in p.stdout + p.stderr
             failed += found or ([tests + (" by its time" if late else " by a crash")] if p.returncode else [])
