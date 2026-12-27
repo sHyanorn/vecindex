@@ -30,11 +30,13 @@ import (
 const usage = `usage: inner truth DIR
        inner build FORM DIR GRAPH
        inner recall FORM DIR GRAPH
+       inner scan DIR
        inner duel ROUNDS DIR FORM=GRAPH...
 
 truth writes truth.f64, each query's tenth best inner product, which recall and
 py/inner.py read. FORM is ip, the rows as they are by InnerProduct, or l2 or cosine,
-the rows with one more value by that metric. duel times the forms and a scan in turns.`
+the rows with one more value by that metric. scan is recall for a scan of all rows in
+float32. duel times the forms and a scan in turns.`
 
 const (
 	k     = 10
@@ -130,6 +132,15 @@ func (s set) kth() []float64 {
 	return out
 }
 
+// buffers returns the ids of all rows and room for the scores of a block, for scan.
+func (s set) buffers() (ids []int32, scores []float32) {
+	ids = make([]int32, s.rows.Rows)
+	for i := range ids {
+		ids[i] = int32(i)
+	}
+	return ids, make([]float32, 1024)
+}
+
 // scan compares q with every row, a block at a time.
 func scan(q, rows []float32, ids []int32, scores []float32) []vec.Hit {
 	top := vec.NewTop(k)
@@ -174,12 +185,32 @@ func view(file string, rows ann.Matrix[float32]) (*hnsw.Index, error) {
 	return hnsw.View(b, rows.Data, rows.Cols)
 }
 
-func recall(form, dir, file string) error {
+// known loads a set and its file of truth.
+func known(dir string) (set, []float64, error) {
 	s, err := load(dir)
+	if err != nil {
+		return s, nil, err
+	}
+	truth, err := ann.ReadMatrix[float64](dir + "/truth.f64")
+	return s, truth.Data, err
+}
+
+func scanned(dir string) error {
+	s, truth, err := known(dir)
 	if err != nil {
 		return err
 	}
-	truth, err := ann.ReadMatrix[float64](dir + "/truth.f64")
+	ids, scores := s.buffers()
+	hits := make([][]vec.Hit, s.test.Rows)
+	for i := range hits {
+		hits[i] = scan(s.test.Row(i), s.rows.Data, ids, scores)
+	}
+	fmt.Printf("%s\tscan\t\t%.4f\n", s.name, s.recall(hits, truth))
+	return nil
+}
+
+func recall(form, dir, file string) error {
+	s, truth, err := known(dir)
 	if err != nil {
 		return err
 	}
@@ -196,7 +227,7 @@ func recall(form, dir, file string) error {
 		for i := range hits {
 			hits[i] = x.Search(test.Row(i), k, ef, nil)
 		}
-		fmt.Printf("%s\t%s\t%d\t%.4f\n", s.name, form, ef, s.recall(hits, truth.Data))
+		fmt.Printf("%s\t%s\t%d\t%.4f\n", s.name, form, ef, s.recall(hits, truth))
 	}
 	return nil
 }
@@ -212,10 +243,7 @@ func duel(rounds int, dir string, graphs []string) error {
 		search func(i int)
 		took   []float64
 	}
-	ids, scores := make([]int32, s.rows.Rows), make([]float32, 1024)
-	for i := range ids {
-		ids[i] = int32(i)
-	}
+	ids, scores := s.buffers()
 	all := []*runner{{name: "scan\t", search: func(i int) { scan(s.test.Row(i), s.rows.Data, ids, scores) }}}
 	for _, g := range graphs {
 		form, file, _ := strings.Cut(g, "=")
@@ -267,6 +295,8 @@ func run(args []string) error {
 		return build(args[1], args[2], args[3])
 	case len(args) == 4 && args[0] == "recall":
 		return recall(args[1], args[2], args[3])
+	case len(args) == 2 && args[0] == "scan":
+		return scanned(args[1])
 	case len(args) > 3 && args[0] == "duel":
 		rounds, err := strconv.Atoi(args[1])
 		if err != nil {
