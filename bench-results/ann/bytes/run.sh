@@ -62,6 +62,9 @@ others() { # FAISS and USearch, and graphs with M 32 for the sets of bar 4
 	for s in l2:sift-128 cosine:ccnews-nomic-768 cosine:simplewiki-openai-1536; do
 		"$S/bytes" build -link byte -m 32 -out "$S/graphs/${s#*:}-byte32" "$(at $s)"
 	done >> others.txt
+	for s in $beside; do
+		for name in faiss16 faiss32 usearch; do $duel recall "$(at $s)" "$S/graphs" $name 200,800; done
+	done >> others.txt
 }
 
 timed() {
@@ -94,6 +97,9 @@ timed() {
 		"$S/bytes" truth "$(at $s)"
 		$duel duel "$(at $s)" "$S/graphs" 15 0.95,0.98 "$S/bytes" "$S/graphs/${s#*:}-float32" "$S/graphs/${s#*:}-byte"
 	done > duel-rest.txt
+	for s in l2:sift-128 cosine:ccnews-nomic-768 cosine:simplewiki-openai-1536; do
+		GODEBUG=cpu.avx512f=off $duel duel "$(at $s)" "$S/graphs" 15 0.95,0.98 "$S/bytes" "$S/graphs/${s#*:}-float32" "$S/graphs/${s#*:}-byte"
+	done > duel-avx2.txt
 	"$S/bytes" buildtime $(for s in l2:sift-128 $long; do at $s; done) > buildtime.txt
 	for s in l2:sift-128 cosine:simplewiki-openai-1536; do "$S/bytes" cold -byte "$S/graphs/${s#*:}-byte" "$(at $s)"; done > cold.txt
 }

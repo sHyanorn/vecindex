@@ -3,6 +3,7 @@ byte a value (docs/DECISIONS.md D071), on one thread and in turns.
 
 usage: python -I bytes_duel.py build SPACE:DIR OUT
        python -I bytes_duel.py memory SPACE:DIR OUT NAME
+       python -I bytes_duel.py recall SPACE:DIR OUT NAME EF[,EF]
        python -I bytes_duel.py duel SPACE:DIR OUT ROUNDS RECALL[,RECALL] BYTES FLOATGRAPH BYTEGRAPH [NAME...]
 
 SPACE is ip, l2 or cosine, DIR as cmd/bytes takes it, with the file that its
@@ -177,5 +178,9 @@ elif command == "memory":
     before = resident()
     index = opened(s, out, sys.argv[4])
     print(f"{s.name}\t{sys.argv[4]}\t{resident() - before:.0f} MB")
+elif command == "recall":
+    run = searcher(s, out, sys.argv[4])
+    for ef in sys.argv[5].split(","):
+        print(s.name, sys.argv[4], ef, f"{run(int(ef))[1]:.4f}", sep="\t", flush=True)
 else:
     duel(s, out, int(sys.argv[4]), [float(r) for r in sys.argv[5].split(",")], *sys.argv[6:9], sys.argv[9:])
