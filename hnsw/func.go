@@ -135,5 +135,5 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 // node it marks may be found from some of the nodes where a descent can end and
 // not from the others.
 func (x *Index) StronglyConnected() bool {
-	return x.n == 0 || x.checkRing(func(int32) bool { return true }) == nil
+	return x.n == 0 || x.checkRing(func(int32) bool { return true }, func(int32) bool { return false }) == nil
 }

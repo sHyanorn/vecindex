@@ -69,7 +69,7 @@ type Store struct {
 	metric hnsw.Metric
 	index  *hnsw.Mutable
 	ef     atomic.Int64
-	hidden atomic.Uint64 // the labels in the index and not yet in the maps, which follow each other: the first times 1<<32, and how many
+	hidden atomic.Pointer[map[int32]bool] // the labels in the index that searches leave out: not yet in the maps, or no longer
 	lock   *os.File
 
 	wmu     sync.Mutex // held by a write, and guards these
@@ -206,8 +206,8 @@ func (s *Store) Close() error {
 // Put writes documents, each in place of the one with its ID, if there is one.
 // They are on the disk when it returns, after one sync for all of them. An
 // error that names a document means that none was written: an empty ID or one
-// given twice, or a vector that the store does not take. Searches find the
-// documents one after the other, and of a document either the old one or the
+// given twice, or a vector that the store does not take. Searches find up
+// to 128 of the documents at a time, and of a document either the old one or the
 // new one. A document is replaced as a whole: with a new text goes the vector of
 // that text. A Put of many documents works on all cores. It holds a copy of
 // all of them in memory and other writes wait for it, so put a few thousand at a
@@ -284,7 +284,7 @@ func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, erro
 	if len(where) == 0 && len(allowed)/links > ef { // or SearchFiltered would score all
 		found = s.index.Search(q, k, ef, func(label int32) bool {
 			h := s.hidden.Load()
-			return uint32(label)-uint32(h>>32) < uint32(h)
+			return h != nil && (*h)[label]
 		})
 	} else {
 		found = s.index.SearchFiltered(q, k, ef, allowed)
@@ -458,61 +458,100 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
 				return err
 			}
 		}
-		s.hidden.Store(uint64(s.next)<<32 | uint64(len(labels)))
+		s.hide(labels)
 		if err := s.index.InsertAll(labels, rows); err != nil {
 			return err
 		}
+		var olds, news []*entry
 		for i, d := range docs[:len(labels)] {
-			s.next = labels[i]
-			if err := s.swap(s.ids[d.ID], &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}); err != nil {
-				return err
+			if old := s.ids[d.ID]; old != nil {
+				olds = append(olds, old)
 			}
+			news = append(news, &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, labels[i]})
 		}
+		if err := s.swap(olds, news); err != nil {
+			return err
+		}
+		s.next = labels[len(labels)-1]
 		docs = docs[len(labels):]
 	}
-	for _, id := range deleted {
-		if err := s.swap(s.ids[id], nil); err != nil {
+	for ids := range slices.Chunk(deleted, putRows) {
+		var olds []*entry
+		for _, id := range ids {
+			if old := s.ids[id]; old != nil && !slices.Contains(olds, old) {
+				olds = append(olds, old)
+			}
+		}
+		if err := s.swap(olds, nil); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// swap takes old out and puts e in for all searches at once. Either may be nil.
-func (s *Store) swap(old, e *entry) error {
-	if old != nil {
-		// A search under way may have the label of old: wait for it. A search
+// hide makes searches leave out labels and no others.
+func (s *Store) hide(labels []int32) {
+	h := make(map[int32]bool, len(labels))
+	for _, label := range labels {
+		h[label] = true
+	}
+	s.hidden.Store(&h)
+}
+
+// swap takes olds out and puts news in for all searches at once. The index deletes the
+// labels of olds afterwards, while searches run, since that is when it repairs itself.
+func (s *Store) swap(olds, news []*entry) error {
+	if len(olds) > 0 {
+		// A search under way may have a label of olds: wait for it. A search
 		// that begins now waits too.
 		s.gate.Lock()
 	}
-	s.mu.Lock()
-	if old != nil {
-		delete(s.ids, old.ID)
-		delete(s.labels, old.label)
-		for _, f := range append(fields(old.Fields), field{}) {
-			i, _ := slices.BinarySearch(s.lists[f], old.label)
-			if s.lists[f] = slices.Delete(s.lists[f], i, i+1); len(s.lists[f]) == 0 {
-				delete(s.lists, f)
-			}
+	var gone []int32
+	in := map[field][]int32{}
+	for _, e := range olds {
+		gone = append(gone, e.label)
+		for _, f := range append(fields(e.Fields), field{}) {
+			in[f] = append(in[f], e.label)
 		}
 	}
-	if e != nil {
+	s.mu.Lock()
+	for _, e := range olds {
+		delete(s.ids, e.ID)
+		delete(s.labels, e.label)
+	}
+	for f, labels := range in {
+		if s.lists[f] = without(s.lists[f], labels); len(s.lists[f]) == 0 {
+			delete(s.lists, f)
+		}
+	}
+	for _, e := range news {
 		s.link(e)
 	}
 	s.mu.Unlock()
-	if e != nil {
-		s.hidden.Add(1<<32 - 1) // from the next label on, and one fewer
+	s.hide(gone)
+	if len(olds) > 0 {
+		s.gate.Unlock()
 	}
-	if old == nil {
-		return nil
+	for _, label := range gone {
+		if err := s.index.Delete(label); err != nil {
+			return err
+		}
 	}
-	err := s.index.Delete(old.label)
-	s.gate.Unlock()
-	// Searches go on during a repair, so it is not left to Delete.
-	if n := s.index.Deleted(); n > 0 && n >= s.index.Len()/9 {
-		s.index.Repair()
+	s.hide(nil)
+	return nil
+}
+
+// without takes labels, which are in list, out of it in place.
+func without(list, labels []int32) []int32 {
+	slices.Sort(labels)
+	at, _ := slices.BinarySearch(list, labels[0])
+	from := at + 1
+	for _, label := range labels[1:] {
+		to, _ := slices.BinarySearch(list, label)
+		at += copy(list[at:], list[from:to])
+		from = to + 1
 	}
-	return err
+	return append(list[:at], list[from:]...)
 }
 
 // link puts e into the maps. The caller holds mu.

@@ -341,10 +341,17 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	label := slices.Clone(m.label)
 	marks := make([]uint8, x.n)
 	for i := range marks {
-		if m.deleted[i] {
-			marks[i] = 1
-		} else if m.freed[i] {
+		if m.freed[i] {
 			marks[i] = 2
+			continue
+		}
+		if m.deleted[i] != 0 {
+			marks[i] = 1
+		}
+		// The entry point of a file is on the highest level of its nodes, and a repair
+		// under way has another if it takes such a node out.
+		if l := int(x.levels[i]); l > c.top && i < m.used() {
+			c.entry, c.top = int32(i), l
 		}
 	}
 	s := &rowSave{x: x, old: map[int32][]float32{}}
@@ -500,7 +507,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		x:       x,
 		label:   label,
 		slot:    make(map[int32]int32),
-		deleted: make([]bool, n),
+		deleted: make([]int32, n),
+		turn:    1,
 		freed:   make([]bool, n),
 		share:   share,
 		workers: max(1, workers),
@@ -511,8 +519,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	for i, k := range marks {
 		switch {
 		case k == 1:
-			m.deleted[i] = true
-			m.ndel++
+			m.deleted[i] = 1
+			m.ndel.Add(1)
 		case k == 2:
 			m.freed[i] = true
 			m.free = append(m.free, int32(i))

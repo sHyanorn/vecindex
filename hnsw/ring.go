@@ -96,10 +96,19 @@ func (x *Index) wanted(s *searcher, i int32, most int) (ok bool, n int) {
 // nearest to most and every search comes past it. The step to i is marked if it is
 // wanted. It returns the node before i.
 func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
+	e = x.spot(s, i, q, ep, x.out, nil)
+	ok, _ := x.wanted(s, i, math.MaxInt)
+	x.enter(i, e, ok)
+	return e
+}
+
+// spot returns the node behind which place puts i, none that skip names. behind holds
+// nodes that are to get marked places, by the nodes that they go behind.
+func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int32) bool, behind map[int32]int32) (e int32) {
 	if s.ring = true; s.scored == nil { // for an insert
 		s.ties = placeEf
 	}
-	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
+	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, skip)
 	s.ring, s.ties = false, -1
 	e, least := x.entry, float32(math.Inf(1))
 	for h := range s.res {
@@ -112,15 +121,15 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
 		if x.metric != L2 {
 			way = x.far(i, p)
 		}
-		if n := x.next[p]; n < 0 {
+		if n, ok := behind[p]; ok {
+			way += x.far(i, n)
+		} else if n := x.next[p]; n < 0 {
 			way += x.far(i, ^n)
 		}
 		if way < least {
 			e, least = p, way
 		}
 	}
-	ok, _ := x.wanted(s, i, math.MaxInt)
-	x.enter(i, e, ok)
 	return e
 }
 
@@ -353,10 +362,30 @@ func (x *Index) threadAll() {
 // (Tarjan 1972). With ring it puts each node that it comes to on the ring behind
 // the first of its links that is there already, mostly the nearest.
 func (x *Index) walk(s *searcher, ring bool) (low []int32, back bool) {
-	low = slices.Repeat([]int32{-1}, x.n)
-	low[x.entry] = 0
-	stack, n := []int32{x.entry}, int32(1)
-	for back = true; len(stack) > 0; {
+	w := walker{low: slices.Repeat([]int32{-1}, x.n)}
+	w.start(x.entry)
+	w.follow(x, s, ring, math.MaxInt)
+	return w.low, w.back
+}
+
+// walker is a walk that can stop between two steps. If the lists change meanwhile, what it
+// found still holds as long as each node still leads to all that it led to.
+type walker struct {
+	low, stack []int32
+	n          int32
+	back       bool
+}
+
+func (w *walker) start(entry int32) {
+	w.low[entry] = 0
+	w.stack, w.n, w.back = []int32{entry}, 1, true
+}
+
+// follow goes on for up to steps steps and returns how many are left. The walk is over
+// once the stack is empty.
+func (w *walker) follow(x *Index, s *searcher, ring bool, steps int) int {
+	low, stack, n, back := w.low, w.stack, w.n, w.back
+	for ; len(stack) > 0 && steps > 0; steps-- {
 		i := stack[len(stack)-1]
 		nb := x.links(s, i)
 		if k := slices.IndexFunc(nb, func(j int32) bool { return low[j] < 0 }); k >= 0 {
@@ -375,16 +404,18 @@ func (x *Index) walk(s *searcher, ring bool) (low []int32, back bool) {
 		for _, j := range nb {
 			first = min(first, low[j])
 		}
-		back = back && (first < low[i] || i == x.entry)
+		back = back && (first < low[i] || low[i] == 0)
 		low[i] = first
 		stack = stack[:len(stack)-1]
 	}
-	return low, back
+	w.stack, w.n, w.back = stack, n, back
+	return steps
 }
 
-// checkRing verifies that the nodes that in names are on the ring and no others,
-// and that cut is set unless the lists alone lead from each to every other.
-func (x *Index) checkRing(in func(int32) bool) error {
+// checkRing verifies that the nodes that in names are on the ring and no others but
+// those that may names, and that cut is set unless the lists alone lead from each to
+// every other.
+func (x *Index) checkRing(in, may func(int32) bool) error {
 	if !in(x.entry) {
 		return nil
 	}
@@ -407,8 +438,12 @@ func (x *Index) checkRing(in func(int32) bool) error {
 	if x.next == nil { // of an Index whose lists suffice
 		return nil
 	}
-	for i := x.entry; n > 0; n-- {
-		if i = x.follower(i); !in(i) || x.mark(i) == isCopy || (i == x.entry) != (n == 1) {
+	i := x.entry
+	for others := 0; n > 0; n-- {
+		for i = x.follower(i); may(i) && others < x.n; i = x.follower(i) {
+			others++
+		}
+		if !in(i) || x.mark(i) == isCopy || (i == x.entry) != (n == 1) {
 			return errors.New("hnsw: the ring does not hold each node once")
 		}
 	}
@@ -481,8 +516,17 @@ func (x *Index) settle(s *searcher, linked bool) {
 		s.goal = 0
 		linked = s.visited[g.to] == s.epoch
 	}
-	x.cut.Store(!linked)
+	if x.proving {
+		x.proving = linked
+	} else {
+		x.cut.Store(!linked)
+	}
 }
+
+// tracks reports whether a change of the lists has to find a way round for each link that
+// it drops: while the lists lead from each node to every other, or a repair finds out
+// whether they do.
+func (x *Index) tracks() bool { return x.vers != nil && (x.proving || !x.cut.Load()) }
 
 // link is a link on layer 0.
 type link struct{ from, to int32 }

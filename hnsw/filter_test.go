@@ -347,7 +347,7 @@ func TestMutableSearchFiltered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := rand.New(rand.NewPCG(10, 10))
+	r := rand.New(rand.NewPCG(10, 11))
 	var live, dead []int32
 	fresh, reused := int32(3), 0
 	for next := 0; next < inserts; {

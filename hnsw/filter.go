@@ -135,7 +135,7 @@ func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.
 	checkIncreasing(allowed)
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return m.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(live+m.ndel, max(ef, k), x.m))
+	return m.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(live+int(m.ndel.Load()), max(ef, k), x.m))
 }
 
 // searchFiltered is SearchFiltered on s for a q that unit returned, scanning
@@ -154,7 +154,7 @@ func (m *Mutable) searchFiltered(s *searcher, q []float32, k, ef int, allowed []
 		hits = m.x.scan(s, q, k, s.ids)
 	} else {
 		hits = m.x.search(s, q, k, ef, func(i int32) bool {
-			if m.deleted[i] {
+			if m.gone(i) {
 				return true
 			}
 			_, ok := slices.BinarySearch(allowed, m.label[i])

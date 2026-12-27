@@ -151,7 +151,7 @@ func (s *Store) load() error {
 	if err := s.readSave(f); err != nil {
 		return fmt.Errorf("%s: %w", f.Name(), err)
 	}
-	s.index.SetRepairShare(0) // swap repairs
+	s.index.SetRepairShare(0.1) // up to 0.13.0 a store repaired its index itself, and turned this off
 	before, first := f.Name(), s.head.Log
 	for s.head.Log < last {
 		if err := s.replay(before, false); err != nil {
@@ -179,7 +179,6 @@ func (s *Store) begin(last int) (err error) {
 	if err != nil {
 		return err
 	}
-	s.index.SetRepairShare(0)
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	s.save()
