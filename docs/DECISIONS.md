@@ -906,4 +906,5 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. The row kernels ask for rows ahead by the bytes of the data, as D046 has it for float32
   5. No kernel in VNNI (D072), and none for SDOT, which not every arm64 CPU has
 - One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
+- Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md))
 - Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of 19 errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)

@@ -260,6 +260,63 @@ The median of five. `int16` is `DotInt8` of today's `vec`, a row of int8 with a 
 | Go | 1536 | 32 KB | 1086.0 | 571.6 (1.90) | 566.9 (1.92) |
 | Go | 1536 | 512 MB | 1550.0 | 990.9 (1.56) | 859.6 (1.80) |
 
+## The kernels of vec, ns a row of 32 rows scored in one call
+
+`DotBytesRows` beside `Dot32Rows` (D074), the median of the runs, at random places in 32 KB and in 512 MB of rows. The amd64 machine is that of `machine.txt`, the arm64 one a Neoverse-V3.
+
+| CPU | Code | Values | Rows held | float32 | bytes | times as fast |
+|---|---|---|---|---|---|---|
+| amd64 | AVX-512 for float32, AVX2 for bytes | 100 | 32KB | 8.6 | 5.1 | 1.67 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 128 | 32KB | 7.3 | 4.0 | 1.82 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 200 | 32KB | 12.4 | 6.5 | 1.93 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 384 | 32KB | 17.6 | 9.0 | 1.97 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 768 | 32KB | 38.1 | 16.2 | 2.36 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 100 | 512MB | 77.4 | 29.0 | 2.66 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 128 | 512MB | 83.6 | 26.4 | 3.17 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 200 | 512MB | 86.0 | 36.1 | 2.38 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 384 | 512MB | 162.3 | 60.1 | 2.70 |
+| amd64 | AVX-512 for float32, AVX2 for bytes | 768 | 512MB | 353.9 | 115.4 | 3.07 |
+| amd64 | AVX2 | 100 | 32KB | 9.8 | 5.1 | 1.90 |
+| amd64 | AVX2 | 128 | 32KB | 8.5 | 4.1 | 2.09 |
+| amd64 | AVX2 | 200 | 32KB | 12.8 | 6.5 | 1.97 |
+| amd64 | AVX2 | 384 | 32KB | 20.5 | 9.0 | 2.29 |
+| amd64 | AVX2 | 768 | 32KB | 52.3 | 16.2 | 3.23 |
+| amd64 | AVX2 | 100 | 512MB | 63.4 | 28.7 | 2.21 |
+| amd64 | AVX2 | 128 | 512MB | 73.6 | 25.4 | 2.90 |
+| amd64 | AVX2 | 200 | 512MB | 109.7 | 36.9 | 2.97 |
+| amd64 | AVX2 | 384 | 512MB | 194.9 | 61.8 | 3.15 |
+| amd64 | AVX2 | 768 | 512MB | 391.9 | 115.4 | 3.39 |
+| amd64 | Go | 100 | 32KB | 72.9 | 46.9 | 1.55 |
+| amd64 | Go | 128 | 32KB | 95.8 | 57.4 | 1.67 |
+| amd64 | Go | 200 | 32KB | 148.1 | 84.4 | 1.75 |
+| amd64 | Go | 384 | 32KB | 288.7 | 151.0 | 1.91 |
+| amd64 | Go | 768 | 32KB | 563.4 | 286.4 | 1.97 |
+| amd64 | Go | 100 | 512MB | 415.9 | 304.5 | 1.37 |
+| amd64 | Go | 128 | 512MB | 405.3 | 317.2 | 1.28 |
+| amd64 | Go | 200 | 512MB | 513.4 | 349.4 | 1.47 |
+| amd64 | Go | 384 | 512MB | 777.2 | 442.1 | 1.76 |
+| amd64 | Go | 768 | 512MB | 1202.9 | 826.1 | 1.46 |
+| arm64 | NEON | 100 | 32KB | 14.4 | 8.9 | 1.61 |
+| arm64 | NEON | 128 | 32KB | 16.4 | 6.5 | 2.52 |
+| arm64 | NEON | 200 | 32KB | 24.5 | 9.5 | 2.57 |
+| arm64 | NEON | 384 | 32KB | 45.1 | 16.8 | 2.69 |
+| arm64 | NEON | 768 | 32KB | 91.7 | 31.9 | 2.88 |
+| arm64 | NEON | 100 | 512MB | 34.4 | 18.9 | 1.82 |
+| arm64 | NEON | 128 | 512MB | 39.9 | 16.3 | 2.45 |
+| arm64 | NEON | 200 | 512MB | 62.6 | 21.3 | 2.94 |
+| arm64 | NEON | 384 | 512MB | 153.3 | 38.4 | 3.99 |
+| arm64 | NEON | 768 | 512MB | 342.2 | 72.1 | 4.74 |
+| arm64 | Go | 100 | 32KB | 87.9 | 36.1 | 2.43 |
+| arm64 | Go | 128 | 32KB | 111.7 | 47.7 | 2.34 |
+| arm64 | Go | 200 | 32KB | 165.9 | 73.5 | 2.26 |
+| arm64 | Go | 384 | 32KB | 316.7 | 148.1 | 2.14 |
+| arm64 | Go | 768 | 32KB | 621.4 | 303.1 | 2.05 |
+| arm64 | Go | 100 | 512MB | 267.9 | 161.4 | 1.66 |
+| arm64 | Go | 128 | 512MB | 323.9 | 177.9 | 1.82 |
+| arm64 | Go | 200 | 512MB | 392.2 | 236.5 | 1.66 |
+| arm64 | Go | 384 | 512MB | 566.8 | 383.1 | 1.48 |
+| arm64 | Go | 768 | 512MB | 863.9 | 514.9 | 1.68 |
+
 ## Time to build 50,000 rows on one goroutine
 
 | Set | Rows | float32 | Bytes over float32 |
