@@ -18,6 +18,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 **New after v0.13.0, in no release yet:** no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
 
+**New after v0.14.0, in no release yet:** `Config.Bytes` and `store.OpenBytes` keep vectors in [one byte a value](#one-byte-a-value).
+
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
 **New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
@@ -452,6 +454,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
 - The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067). To save an index and load it is such a call too, if a [repair](#repairs) is under way (D077).
+- The same for rows in [bytes](#one-byte-a-value), on any CPU, by hash tests of their own (D075).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 - The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`, as long as no insert comes while a repair is under way. None is with `SetRepairShare(0)`, where only `Repair` repairs (D077). A store has another graph than in v0.12.0 where a `Put` had several documents (D068), and once a tenth was replaced. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv`, where inserts come amid repairs, recall@10 is 0.0018 higher in the mean at `ef` 10 and 0.0009 at `ef` 40, and at a single step up to 0.0125 lower or 0.0115 higher.
 
