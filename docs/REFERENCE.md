@@ -103,10 +103,10 @@ Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 
 
 **Two pauses of a write grow with the store.** With 1,000,000 documents of 128 values on 4 cores ([write-wait](../bench-results/ann/write-wait/times.md)):
 
-- The write that finds no slot left makes a quarter more, and copies the index: 0.5 s. So it comes once each time that the store has grown by a quarter, and once soon after it is first filled, since replaced documents keep their slots until a repair. It takes longer in proportion to the rows and to their values.
+- The write that finds no slot left makes a quarter more, and copies the index: 0.5 to 0.6 s. So it comes once each time that the store has grown by a quarter, and once soon after it is first filled, since replaced documents keep their slots until a repair. It takes longer in proportion to the rows and to their values.
 - The write by which a tenth of the documents were written since the last save begins the next one, and waits while the links are copied and the documents listed: 0.3 to 0.4 s. It takes longer in proportion to the rows.
 
-All other writes of one document took at most 30 ms there without the sync of the log, also while the index repairs itself. A write of 1,000 documents took 0.25 s in the median, and up to 0.7 s amid a repair.
+All other writes of one document took at most 30 ms there in five runs of six, and 83 ms in the sixth, without the sync of the log and also while the index repairs itself. A write of 1,000 documents took 0.25 s in the median, and up to 0.7 s amid a repair.
 
 Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 13 to 16 ms, and a `Put` of one document waited up to 0.44 s. While all 200,000 came in one `Put`, that one waited for all of it, 21 s ([fill](../bench-results/ann/fill)).
 
@@ -303,7 +303,7 @@ A repair relinks the neighbors of the deleted nodes and frees their slots, which
 
 - The `Delete` that reaches the share begins it, over the nodes deleted by then. Every eighth `Delete` after that does a part: new lists for 128 nodes, about 3 ms of one core, on `Workers` goroutines. With the default share it ends after a fifteenth as many deletes as there are slots, and after up to a third as many where the links lead to hardly any row, as among one-hot rows. The nodes deleted meanwhile are left for the next one.
 - An insert amid a repair links to none of the nodes that the repair takes out. It first gives the nodes that it links to their new lists, up to 32 of them.
-- Only deletes go on with it. If they stop amid a repair, it stands still: the deleted nodes stay in the graph, and searches go along [the ring](#rows-never-found).
+- Only deletes go on with it. If they stop amid a repair, it stands still: the deleted nodes stay in the graph, and searches go along [the ring](#rows-never-found). With 1,000,000 rows searches then ran at 0.79 to 0.90 of their rate before the writes, and at 0.87 to 1.00 where a repair had run at once ([runs](../bench-results/ann/write-wait/runs.txt)).
 - An index saved amid a repair loads as any other, also in earlier versions, and begins a new one with the next `Delete`. So its later graph differs from that of the index that went on.
 - It needs 4 bytes a slot while it finds out whether the links lead to all rows, and no copy of the graph.
 - `Repair()` does all of it at once, on `Workers` goroutines, and writes wait for it. So does an insert that finds no free slot.
@@ -312,7 +312,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 
 ### Memory
 
-- A `Mutable` takes the memory of all its slots when it is made, 4 bytes each of them for the [ring](#rows-never-found), but for 12 to 16 bytes per slot of the table that finds equal rows. `ReadMutable` makes that beside its other work, and in an index that was not loaded the first insert does: 41 ms for 50,000 rows of 384 values. `Grow` keeps it (D079).
+- A `Mutable` takes the memory of all its slots when it is made, 4 bytes each of them for the [ring](#rows-never-found), but for the table that finds equal rows. That takes 12 to 16 bytes a slot: 4 for the hash, 4 for the next row of a bucket, and 4 to 8 for the buckets, whose number is a power of 2. `ReadMutable` makes it beside its other work, and in an index that was not loaded the first insert does: 41 ms for 50,000 rows of 384 values. `Grow` keeps it (D079). A store of 1,000,000 documents of 128 values has 942 MB in use after `Open`, 20 MB more than before the table was made there, and `Open` takes as long ([open](../bench-results/ann/write-wait/open.txt)).
 - While `Grow` copies, the process holds the old arrays and the larger ones.
 - `WriteTo` copies the links and the slots' state and not the rows: 18 MB for 125,000 slots of 384 values, whose file has 210 MB (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).

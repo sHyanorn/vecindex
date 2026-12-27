@@ -886,6 +886,12 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **No row is lost**: after each call, and before each list that changes, every node that is to stay leads to every other, as D056 has it
 - The lines do not move
 - Known when this was written: the waits and rates of cbdfa86, one run each. Nothing of the change
+- **Outcome**, bf5d56d against e319a0f, which has the change merged with it ([times](../bench-results/ann/write-wait/times.md)). Of 10 lines on time 8 hold and 2 are broken:
+  - All in, the longest `Put` of one document took 0.87 s, where the line is 0.6 s. The `Put` that gave the index more slots also made the table of equal rows anew. D079 ends that. It was made after this result was known, and the same run then gave 0.61 s, which still breaks the line
+  - The longest `Put` of 1,000 documents took 2.4 times as long as the one in the middle, 0.60 s and 0.25 s, where the line is 2. The first 1,000 deletes of a round do most of its work, 125 parts of up to 10 ms
+  - The longest `Put` of one document fell from 8.7 s to 18 ms, and of 1,000 from 10.8 s to 0.60 s. To replace all of 100,000 took 0.43 times as long
+- Of 20 lines on recall and rows found 17 hold and 3 are broken (`compare.py`). At `ef` 10 recall is 0.0022 lower on groups of near copies and 0.0035 lower on rows that differ in length by a factor of 10. With two other seeds the first is 0.0008 lower and the second 0.0015 higher, so both are chance (`chance.txt`). Of the rows that differ in length searches miss 11,502 of 30,000 after 20 rounds, where it was 11,387 and 60 more were allowed. With the other seeds it is 101 more. For 8,226 of them no search returns them, however exact, since ten longer rows come first (`exact.txt`). So of those that a search can find it misses 3,276, where it was 3,161
+- No row is lost: each test that walks over the graph after each call holds
 
 ## D077 A repair goes on in parts between the writes
 - Date: 2026-12-27
@@ -934,3 +940,4 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Alternatives:
   - The old table as it is, which needs no hashes, but fits only while the number of buckets stays. That doubles with every third `Grow` or so
   - `Grow` and the save in parts, as the repair is (D077). What is left of the pauses is told in the reference. They come once for each quarter that a store grows and once for each tenth of it that is written, and a second and a third copy in parts beside searches and writes is not worth that
+- What came of it: that `Put` takes 0.61 s in the median of three rounds, 0.46 to 0.63 s ([times](../bench-results/ann/write-wait/times.md)). `Open` of a store of 1,000,000 documents takes 3.7 s, where it was 3.8 s, and leaves 942 MB in use, where it was 922 MB (`open.txt`)

@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"slices"
 	"sync"
@@ -47,7 +48,7 @@ var (
 	data  = flag.String("data", "", "directory of base.f32 and query.f32")
 	dir   = flag.String("dir", "", "the store")
 	other = flag.String("other", "", "a second store, which the writes go to in place of the one searched")
-	step  = flag.String("step", "replace", "fill, replace, new for documents with new IDs, or delete")
+	step  = flag.String("step", "replace", "fill, open, replace, new for documents with new IDs, or delete")
 	n     = flag.Int("n", 100000, "documents of the store")
 	batch = flag.Int("batch", 1, "documents of a Put")
 	count = flag.Int("count", 25000, "documents to put")
@@ -60,7 +61,18 @@ var (
 func main() {
 	flag.Parse()
 	rows, queries := matrix(*data+"/base.f32"), matrix(*data+"/query.f32")
+	start := time.Now()
 	s := open(*dir)
+	if *step == "open" { // how long that took, and the heap in use then, without the rows and queries read here
+		took := time.Since(start)
+		rows, queries = nil, nil
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		fmt.Printf("%d documents: Open took %.3f s, the live heap is %.1f MB\n", s.Len(), took.Seconds(), float64(m.HeapAlloc)/1e6)
+		check(s.Close())
+		return
+	}
 	if *step == "fill" {
 		for r := 0; r < *n; r += 1000 {
 			docs := make([]store.Doc, 1000)
@@ -105,7 +117,7 @@ func main() {
 	var puts, bare []time.Duration // bare leaves out the log, and Puts with a save or more slots
 	store.Traced = store.Parts{}
 	phase.Store(1)
-	cpu, start := used(), time.Now()
+	cpu, start := used(), time.Now() // of the writes
 	for at := 0; at < *count; at += *batch {
 		docs := make([]store.Doc, *batch)
 		for i := range docs {

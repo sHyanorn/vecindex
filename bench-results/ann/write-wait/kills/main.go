@@ -1,6 +1,6 @@
 // Command kills kills processes that replace documents of a store, at random moments,
-// and looks at what is left. Of 20,000 documents a repair takes the last 700 of each
-// 2,200 replaced. Its arguments are the directory of base.f32, that of the store and how
+// and looks at what is left. Of 20,000 documents a repair takes some 850 of each
+// 2,222 replaced. Its arguments are the directory of base.f32, that of the store and how
 // many processes to kill.
 package main
 

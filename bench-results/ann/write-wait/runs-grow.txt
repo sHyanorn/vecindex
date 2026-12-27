@@ -1,0 +1,135 @@
+== round 1, before, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 356.0 s: 421 a second, 2.0 cores used
+Puts              150000,    421 a second; ms: median 2.232, 99% 4.078, 99.9% 7.203, the five longest 295.9 487.1 497.3 964.2 10065.0
+Puts, bare        149998,    421 a second; ms: median 1.713, 99% 2.897, 99.9% 3.782, the five longest 10.8 11.7 13.5 496.5 10064.6
+searches before    20432,   4086 a second; ms: median 0.500, 99% 0.724, 99.9% 1.347, the five longest 2.4 2.6 4.8 4.8 4.9
+searches beside   653088,   1834 a second; ms: median 0.874, 99% 2.508, 99.9% 3.970, the five longest 23.8 23.9 23.9 24.0 25.0
+searches after     17767,   3553 a second; ms: median 0.557, 99% 0.929, 99.9% 1.268, the five longest 1.5 1.5 1.6 1.8 2.9
+searches a second, beside the writes / before them: 0.45, after them / before them: 0.87
+  insert, find neighbors                      150000 times,  24.9% of the time; ms: median 0.570, longest 8.8
+  insert, link                                150000 times,   1.9% of the time; ms: median 0.005, longest 6.9
+  log, write and sync                         150000 times,  23.3% of the time; ms: median 0.482, longest 294.1
+  more slots                                       1 times,   0.1% of the time; ms: median 446.080, longest 446.1
+  (of 5, the walk over the lists)                  1 times,   0.2% of the time; ms: median 774.886, longest 774.9
+  (of a save, the copy of the links)               1 times,   0.0% of the time; ms: median 117.932, longest 117.9
+  (of a save, the list of the documents)           1 times,   0.1% of the time; ms: median 363.942, longest 363.9
+  (of a save, the new log)                         1 times,   0.0% of the time; ms: median 1.867, longest 1.9
+  repair 1, look for equal rows                    1 times,   0.0% of the time; ms: median 47.803, longest 47.8
+  repair 2, copy the links                         1 times,   0.0% of the time; ms: median 94.881, longest 94.9
+  repair 3, relink                                 1 times,   2.4% of the time; ms: median 8714.226, longest 8714.2
+  repair 4, free the slots                         1 times,   0.0% of the time; ms: median 78.195, longest 78.2
+  repair 5, the ring                               1 times,   0.3% of the time; ms: median 1127.402, longest 1127.4
+  repair 6, swap                                   1 times,   0.0% of the time; ms: median 0.632, longest 0.6
+  repair, all of it                                1 times,   2.8% of the time; ms: median 10063.187, longest 10063.2
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 483.770, longest 483.8
+  swap, delete from the index                 150000 times,   0.9% of the time; ms: median 0.019, longest 1.8
+  swap, the maps                              150000 times,  20.7% of the time; ms: median 0.473, longest 4.9
+  swap, wait for searches                     150000 times,  21.9% of the time; ms: median 0.523, longest 10.7
+== round 1, after, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 352.0 s: 426 a second, 2.0 cores used
+Puts              150000,    426 a second; ms: median 2.217, 99% 5.493, 99.9% 9.012, the five longest 83.4 129.7 223.4 434.6 610.5
+Puts, bare        149998,    426 a second; ms: median 1.735, 99% 4.509, 99.9% 5.806, the five longest 18.2 22.2 26.2 35.6 82.5
+searches before    19037,   3807 a second; ms: median 0.520, 99% 0.871, 99.9% 2.442, the five longest 3.7 4.2 5.8 27.2 59.3
+searches beside   620423,   1763 a second; ms: median 0.936, 99% 2.579, 99.9% 3.600, the five longest 22.7 26.2 29.4 54.4 62.6
+searches after     15504,   3101 a second; ms: median 0.634, 99% 1.068, 99.9% 1.426, the five longest 2.0 2.1 2.2 2.4 4.1
+searches a second, beside the writes / before them: 0.46, after them / before them: 0.81
+  insert, find neighbors                      150000 times,  25.3% of the time; ms: median 0.571, longest 17.1
+  insert, link                                150000 times,   0.4% of the time; ms: median 0.004, longest 1.8
+  insert, new lists of a repair ahead          35942 times,   0.5% of the time; ms: median 0.031, longest 4.4
+  log, write and sync                         150000 times,  22.2% of the time; ms: median 0.443, longest 221.9
+  more slots                                       1 times,   0.2% of the time; ms: median 608.264, longest 608.3
+  repair 1, a part, mostly new lists            4390 times,   2.9% of the time; ms: median 2.261, longest 10.4
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 432.106, longest 432.1
+  swap, delete from the index and repair      150000 times,   3.0% of the time; ms: median 0.003, longest 10.5
+  swap, the maps                              150000 times,  22.3% of the time; ms: median 0.507, longest 12.9
+  swap, wait for searches                     150000 times,  23.0% of the time; ms: median 0.545, longest 19.1
+== round 2, after, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 365.3 s: 411 a second, 2.0 cores used
+Puts              150000,    411 a second; ms: median 2.287, 99% 5.901, 99.9% 8.974, the five longest 94.9 136.3 247.2 428.1 463.1
+Puts, bare        149998,    411 a second; ms: median 1.760, 99% 4.782, 99.9% 5.910, the five longest 9.8 10.7 11.2 18.3 23.8
+searches before    19265,   3853 a second; ms: median 0.517, 99% 0.855, 99.9% 1.459, the five longest 6.7 7.3 9.8 15.7 24.1
+searches beside   645567,   1767 a second; ms: median 0.922, 99% 2.586, 99.9% 3.619, the five longest 10.5 10.9 13.8 15.6 17.8
+searches after     15997,   3199 a second; ms: median 0.623, 99% 0.951, 99.9% 1.104, the five longest 1.3 1.4 1.5 1.5 1.9
+searches a second, beside the writes / before them: 0.46, after them / before them: 0.83
+  insert, find neighbors                      150000 times,  25.3% of the time; ms: median 0.589, longest 22.1
+  insert, link                                150000 times,   0.4% of the time; ms: median 0.004, longest 1.4
+  insert, new lists of a repair ahead          35942 times,   0.5% of the time; ms: median 0.032, longest 2.5
+  log, write and sync                         150000 times,  23.8% of the time; ms: median 0.490, longest 245.2
+  more slots                                       1 times,   0.1% of the time; ms: median 460.802, longest 460.8
+  repair 1, a part, mostly new lists            4390 times,   3.0% of the time; ms: median 2.470, longest 7.4
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 425.404, longest 425.4
+  swap, delete from the index and repair      150000 times,   3.1% of the time; ms: median 0.003, longest 7.5
+  swap, the maps                              150000 times,  21.4% of the time; ms: median 0.504, longest 9.3
+  swap, wait for searches                     150000 times,  22.2% of the time; ms: median 0.547, longest 13.9
+== round 2, before, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 372.8 s: 402 a second, 2.0 cores used
+Puts              150000,    402 a second; ms: median 2.334, 99% 4.342, 99.9% 7.945, the five longest 236.8 290.0 472.2 955.5 10101.1
+Puts, bare        149998,    402 a second; ms: median 1.776, 99% 2.985, 99.9% 4.107, the five longest 16.4 19.7 29.6 471.7 10100.8
+searches before    18763,   3753 a second; ms: median 0.530, 99% 0.870, 99.9% 2.734, the five longest 4.9 4.9 5.7 7.6 11.9
+searches beside   658722,   1767 a second; ms: median 0.908, 99% 2.587, 99.9% 4.267, the five longest 24.4 24.4 25.3 31.2 31.2
+searches after     16623,   3325 a second; ms: median 0.581, 99% 1.014, 99.9% 1.156, the five longest 1.3 1.5 1.6 1.9 2.6
+searches a second, beside the writes / before them: 0.47, after them / before them: 0.89
+  insert, find neighbors                      150000 times,  24.9% of the time; ms: median 0.600, longest 27.5
+  insert, link                                150000 times,   1.9% of the time; ms: median 0.005, longest 3.0
+  log, write and sync                         150000 times,  24.1% of the time; ms: median 0.517, longest 234.5
+  more slots                                       1 times,   0.1% of the time; ms: median 481.451, longest 481.5
+  (of 5, the walk over the lists)                  1 times,   0.2% of the time; ms: median 657.037, longest 657.0
+  (of a save, the copy of the links)               1 times,   0.0% of the time; ms: median 107.931, longest 107.9
+  (of a save, the list of the documents)           1 times,   0.0% of the time; ms: median 178.238, longest 178.2
+  (of a save, the new log)                         1 times,   0.0% of the time; ms: median 1.424, longest 1.4
+  repair 1, look for equal rows                    1 times,   0.0% of the time; ms: median 58.997, longest 59.0
+  repair 2, copy the links                         1 times,   0.0% of the time; ms: median 122.177, longest 122.2
+  repair 3, relink                                 1 times,   2.4% of the time; ms: median 9018.650, longest 9018.7
+  repair 4, free the slots                         1 times,   0.0% of the time; ms: median 73.349, longest 73.3
+  repair 5, the ring                               1 times,   0.2% of the time; ms: median 826.040, longest 826.0
+  repair 6, swap                                   1 times,   0.0% of the time; ms: median 0.338, longest 0.3
+  repair, all of it                                1 times,   2.7% of the time; ms: median 10099.603, longest 10099.6
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 287.617, longest 287.6
+  swap, delete from the index                 150000 times,   0.9% of the time; ms: median 0.020, longest 2.8
+  swap, the maps                              150000 times,  20.1% of the time; ms: median 0.477, longest 10.6
+  swap, wait for searches                     150000 times,  21.9% of the time; ms: median 0.549, longest 18.3
+== round 3, before, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 328.8 s: 456 a second, 2.0 cores used
+Puts              150000,    456 a second; ms: median 2.064, 99% 3.558, 99.9% 6.381, the five longest 224.2 378.8 418.2 891.5 9889.5
+Puts, bare        149998,    456 a second; ms: median 1.616, 99% 2.635, 99.9% 3.225, the five longest 7.4 9.4 12.3 378.3 9889.1
+searches before    18818,   3764 a second; ms: median 0.530, 99% 0.804, 99.9% 1.332, the five longest 5.3 5.4 7.2 10.7 14.4
+searches beside   639833,   1946 a second; ms: median 0.817, 99% 2.327, 99.9% 3.154, the five longest 24.1 24.3 24.6 25.0 41.4
+searches after     18898,   3780 a second; ms: median 0.535, 99% 0.779, 99.9% 1.137, the five longest 1.4 1.4 1.5 1.6 1.6
+searches a second, beside the writes / before them: 0.52, after them / before them: 1.00
+  insert, find neighbors                      150000 times,  24.8% of the time; ms: median 0.523, longest 11.2
+  insert, link                                150000 times,   1.7% of the time; ms: median 0.004, longest 2.2
+  log, write and sync                         150000 times,  21.7% of the time; ms: median 0.420, longest 223.0
+  more slots                                       1 times,   0.1% of the time; ms: median 435.477, longest 435.5
+  (of 5, the walk over the lists)                  1 times,   0.2% of the time; ms: median 732.066, longest 732.1
+  (of a save, the copy of the links)               1 times,   0.0% of the time; ms: median 112.995, longest 113.0
+  (of a save, the list of the documents)           1 times,   0.1% of the time; ms: median 302.271, longest 302.3
+  (of a save, the new log)                         1 times,   0.0% of the time; ms: median 0.701, longest 0.7
+  repair 1, look for equal rows                    1 times,   0.0% of the time; ms: median 53.672, longest 53.7
+  repair 2, copy the links                         1 times,   0.0% of the time; ms: median 109.904, longest 109.9
+  repair 3, relink                                 1 times,   2.7% of the time; ms: median 8728.326, longest 8728.3
+  repair 4, free the slots                         1 times,   0.0% of the time; ms: median 80.658, longest 80.7
+  repair 5, the ring                               1 times,   0.3% of the time; ms: median 914.713, longest 914.7
+  repair 6, swap                                   1 times,   0.0% of the time; ms: median 0.560, longest 0.6
+  repair, all of it                                1 times,   3.0% of the time; ms: median 9887.922, longest 9887.9
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 415.992, longest 416.0
+  swap, delete from the index                 150000 times,   0.9% of the time; ms: median 0.017, longest 1.3
+  swap, the maps                              150000 times,  22.5% of the time; ms: median 0.477, longest 6.7
+  swap, wait for searches                     150000 times,  21.9% of the time; ms: median 0.487, longest 6.3
+== round 3, after, -n 1000000 -count 150000 -idle 5s -batch 1; 0 other programs busy
+1000000 documents, 1 in each Put, 150000 put in 342.1 s: 438 a second, 2.0 cores used
+Puts              150000,    438 a second; ms: median 2.152, 99% 5.591, 99.9% 8.345, the five longest 70.6 174.1 236.7 405.3 627.8
+Puts, bare        149998,    438 a second; ms: median 1.691, 99% 4.636, 99.9% 5.841, the five longest 9.8 10.7 12.7 15.6 17.4
+searches before    19648,   3930 a second; ms: median 0.516, 99% 0.727, 99.9% 1.156, the five longest 4.6 5.4 8.0 8.4 15.2
+searches beside   629648,   1840 a second; ms: median 0.889, 99% 2.481, 99.9% 3.523, the five longest 9.9 11.9 13.6 17.2 18.7
+searches after     15437,   3087 a second; ms: median 0.641, 99% 1.027, 99.9% 1.380, the five longest 1.6 1.8 1.8 2.1 2.1
+searches a second, beside the writes / before them: 0.47, after them / before them: 0.79
+  insert, find neighbors                      150000 times,  25.5% of the time; ms: median 0.552, longest 6.8
+  insert, link                                150000 times,   0.4% of the time; ms: median 0.004, longest 3.4
+  insert, new lists of a repair ahead          35942 times,   0.5% of the time; ms: median 0.031, longest 1.4
+  log, write and sync                         150000 times,  21.8% of the time; ms: median 0.424, longest 234.7
+  more slots                                       1 times,   0.2% of the time; ms: median 625.433, longest 625.4
+  repair 1, a part, mostly new lists            4390 times,   3.1% of the time; ms: median 2.360, longest 7.2
+  save, all that a write waits for                 1 times,   0.1% of the time; ms: median 403.182, longest 403.2
+  swap, delete from the index and repair      150000 times,   3.2% of the time; ms: median 0.003, longest 7.2
+  swap, the maps                              150000 times,  22.9% of the time; ms: median 0.505, longest 6.2
+  swap, wait for searches                     150000 times,  22.5% of the time; ms: median 0.520, longest 15.9

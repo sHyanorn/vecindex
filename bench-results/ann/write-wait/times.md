@@ -1,4 +1,4 @@
-Made by judge.py from runs.txt. Each figure is the median of three rounds, with the lowest and the highest, in ms unless it says otherwise. A ratio is the median of those within the rounds. "Bare" leaves out the log, and the writes that begin a save or give the index more slots.
+Made by judge.py from runs.txt and runs-grow.txt. Each figure is the median of three rounds, with the lowest and the highest, in ms unless it says otherwise. A ratio is the median of those within the rounds. "Bare" leaves out the log, and the writes that begin a save or give the index more slots.
 
 1,000,000 rows, one document in each `Put`
 
@@ -41,3 +41,18 @@ Made by judge.py from runs.txt. Each figure is the median of three rounds, with 
 | longest `Put`, bare | 1,193 (1,157 to 1,356) | 473 (472 to 522) | 0.396 (0.384 to 0.408) |  |
 | longest search | 24.0 (22.7 to 25.7) | 14.4 (14.2 to 24.2) | 0.626 (0.56 to 1.01) |  |
 | searches a second, beside / before the writes | 0.600 (0.600 to 0.610) | 0.700 (0.690 to 0.720) | 1.17 (1.15 to 1.18) |  |
+
+## Once more after a change that was made when these figures were known
+
+The line of 600 ms was broken, since the insert after a `Grow` made the table of equal rows anew. `Grow` keeps it now (D079). The figures above stay, and only these were taken again, with 08bbdfc.
+
+1,000,000 rows, one document in each `Put`
+
+| | before | after | after / before | line |
+|---|---|---|---|---|
+| longest `Put`, all of it: at most 600 | 10,065 (9,890 to 10,101) | 610 (463 to 628) | 0.0607 (0.0458 to 0.0635) | **BROKEN** |
+| of these, more slots | 446 (436 to 482) | 608 (461 to 625) | 1.36 (0.957 to 1.44) |  |
+| of these, a save | 416 (288 to 484) | 425 (403 to 432) | 0.969 (0.893 to 1.48) |  |
+| longest `Put`, bare: at most 30 | 10,065 (9,889 to 10,101) | 23.8 (17.4 to 82.5) | 0.00236 (0.00176 to 0.0082) | holds |
+| 99.9% of the `Put`s, bare | 3.782 (3.225 to 4.107) | 5.841 (5.806 to 5.910) | 1.54 (1.44 to 1.81) |  |
+| documents a second: at least 0.9 times | 421 (402 to 456) | 426 (411 to 438) | 1.01 (0.961 to 1.02) | holds |

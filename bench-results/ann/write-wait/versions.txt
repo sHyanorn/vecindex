@@ -1,0 +1,16 @@
+opened by v0.11.1: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by v0.11.1: 1080 files opened and right, and 1178 of 324000 searches miss the row that they are for
+changed by v0.11.1 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by v0.11.1 and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
+opened by 711660e: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by 711660e: 1080 files opened and right, and 1178 of 324000 searches miss the row that they are for
+changed by 711660e and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by 711660e and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
+opened by bf5d56d: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by bf5d56d: 1080 files opened and right, and 496 of 324000 searches miss the row that they are for
+changed by bf5d56d and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by bf5d56d and opened again: 1080 files opened and right, and 711 of 324000 searches miss the row that they are for
+opened by 918ec90: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+opened by 918ec90: 1080 files opened and right, and 496 of 324000 searches miss the row that they are for
+changed by 918ec90 and opened again: a store of 20000 documents opened and right, and 0 of 1000 searches miss the document that they are for
+changed by 918ec90 and opened again: 1080 files opened and right, and 695 of 324000 searches miss the row that they are for

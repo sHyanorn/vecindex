@@ -35,7 +35,7 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 
 ### Known limits
 
-- By `InnerProduct`, among rows that differ in length by a factor of 10, deletes and inserts leave a few more rows that a search for themselves does not return: 105 more of 30,000 after 20 rounds that replaced a tenth, with each of three seeds. More than a third of such rows, 11,390 of the 30,000, were not returned before either. On the sets by `L2` and `Cosine` the difference is no more than chance (D076)
+- By `InnerProduct`, among rows that differ in length by a factor of 10, deletes and inserts leave a few more rows that a search for themselves does not return: about 100 more of 30,000 after 20 rounds that replaced a tenth, with each of three seeds. With repairs at once it was about 3,160. For 8,230 others no search returns them, however exact, since ten longer rows come first. On the sets by `L2` and `Cosine` the difference is no more than chance (D076)
 
 ## [0.12.0] - 2026-12-31
 
