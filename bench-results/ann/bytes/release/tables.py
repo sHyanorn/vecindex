@@ -56,6 +56,11 @@ print("Queries a second on one thread, each index at its least `ef` for the reca
 duel("duel.txt")
 print("The same on a Neoverse-N2 of GitHub's, over 20 rounds:\n")
 duel("arm64/duel.txt")
+print("Recall@10 of an exact search by float32 and by bytes, over the first 100,000 rows of ccnews-nomic-768, whose first value was made so many times as large as the largest of the others, in the queries too:\n")
+far = {}
+for r in lines("outliers.txt"):
+    far.setdefault((r[2], r[3]), {})[r[1]] = f"{r[4]} / {r[5]}"
+table(["First value over the largest other", "Its share of the squared length", "`L2`", "`Cosine`", "`InnerProduct`"], [["as given" if t == "0" else t, share, v["l2"], v["cosine"], v["ip"]] for (t, share), v in far.items()])
 print("Time with bytes over that with float32, to build an `Index` over 50,000 rows on one goroutine, and to fill a store with 200,000 rows on 4 cores:\n")
 built = {r[0]: [r[2].split(" ", 1)[1], r[3].split("float32 ")[1]] for r in lines("buildtime.txt")}
 filled = {r[0]: [r[2].split(" ", 1)[1], r[3].split("float32 ")[1]] for r in lines("fill.txt") if "rows" in r[1]}
