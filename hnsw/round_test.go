@@ -130,9 +130,9 @@ func TestAmidARound(t *testing.T) {
 		run("a Grow", func(t *testing.T, m *Mutable) error {
 			w := amid(t, p, capacity+300, data)
 			err := m.Grow(capacity + 300)
-			for l := range int32(200) {
-				for _, x := range []*Mutable{m, w} {
-					err = errors.Join(err, x.Insert(n+l, row(n+l)))
+			for _, x := range []*Mutable{m, w} {
+				err = errors.Join(err, x.InsertAll(upTo(n + 200)[n:], data[n*dim:(n+200)*dim])) // into the new slots too
+				for l := range int32(200) {
 					if _, live := x.slot[l]; live {
 						err = errors.Join(err, x.Delete(l))
 					}
@@ -255,6 +255,67 @@ func TestRepairWaitsForSearches(t *testing.T) {
 	}
 }
 
+// Rows get another place on the ring only while no search runs, which could miss them.
+func TestMovesWaitForSearches(t *testing.T) {
+	partsOf(t, 256)
+	const n = 300
+	rows := make([]float32, n*n) // one-hot: the lists lead to few
+	for i := range n {
+		rows[i*n+i] = 1
+	}
+	m, err := NewMutable(n, n, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: L2})
+	err = errors.Join(err, m.InsertAll(upTo(n), rows))
+	for l := int32(0); m.round.phase != placing; l++ {
+		err = errors.Join(err, m.Delete(l))
+	}
+	m.mu.RLock() // as a search does
+	done := make(chan struct{})
+	go func() {
+		for m.round.phase != resting {
+			m.part(partWork)
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Error("rows moved while a search ran, or none did")
+	case <-time.After(100 * time.Millisecond):
+	}
+	m.mu.RUnlock()
+	<-done
+	if err = errors.Join(err, m.Check()); err != nil {
+		t.Error(err)
+	}
+}
+
+// A search that comes to a node while a repair changes its list waits, and reads the new one.
+func TestSearchWaitsForANewList(t *testing.T) {
+	partsOf(t, 40)
+	m := amid(t, relinking, 700, hashVectors(1200, 8))
+	m.workers = 1
+	node, on, read := int32(-1), 0, make(chan []int32, 1)
+	m.x.midWrite = func(i int32, layer int) {
+		if node >= 0 {
+			return
+		}
+		node, on = i, layer
+		go func() {
+			nb, _ := m.x.neighbors(m.x.newSearcher(), i, layer)
+			read <- nb
+		}()
+		select {
+		case nb := <-read:
+			t.Errorf("a search read %v amid the change", nb)
+			read <- nb
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	m.finish()
+	if l := m.x.list(node, on); !slices.Equal(<-read, l[1:1+l[0]]) {
+		t.Error("a search did not read the new list")
+	}
+}
+
 // A search does not return a label that is deleted before its skip function takes it. By
 // this package store hides a label until Delete returned.
 func TestSearchAsksSkipFirst(t *testing.T) {
@@ -345,6 +406,41 @@ func TestListsAloneAfterARound(t *testing.T) {
 	}
 	if err = errors.Join(err, m.Check()); err != nil || alone < 11 || amid < 50 {
 		t.Errorf("%v; after %d of %d rounds searches go by the lists alone, with %d inserts during the walks", err, alone, rounds, amid)
+	}
+}
+
+// After a round searches go by the lists alone only if these suffice, also where an insert
+// dropped a link that the walk had gone along.
+func TestLinksDroppedDuringTheWalk(t *testing.T) {
+	partsOf(t, 16)
+	const n, dim, seeds = 300, 8, 150
+	alone := 0
+	for seed := range uint64(seeds) {
+		r, data := rand.New(rand.NewPCG(seed, 25)), make([]float32, 3*n/2*dim)
+		for i := range data {
+			data[i] = r.Float32()
+		}
+		m, err := NewMutable(dim, 2*n, Config{M: 4, EfConstruction: 10, Seed: seed, Metric: L2})
+		err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim]))
+		for l := int32(0); m.round.phase != walking; l++ {
+			err = errors.Join(err, m.Delete(l))
+		}
+		m.part(n)
+		for l := int32(n); l < 3*n/2; l++ {
+			err = errors.Join(err, m.Insert(l, data[l*dim:][:dim]))
+		}
+		for m.round.phase != resting {
+			m.part(partWork)
+		}
+		if err = errors.Join(err, m.Check()); err != nil {
+			t.Errorf("seed %d: %v", seed, err)
+		}
+		if !m.x.cut.Load() {
+			alone++
+		}
+	}
+	if alone < 50 {
+		t.Errorf("precondition: the lists suffice after %d of %d rounds", alone, seeds)
 	}
 }
 
