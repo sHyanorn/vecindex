@@ -922,7 +922,15 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   2. The index deletes the old rows after searches go on. Until then they leave out the old labels, as they leave out new ones that are not in the maps yet (D041)
   3. All labels of the 128 leave the list of a field in one pass over it. A label is taken out by moving what follows it, which at 1,000,000 documents took 0.4 ms each
   4. The index repairs itself at the share 0.1, as it does by itself, and no longer at the hand of the store. The files keep their form, and earlier versions turn that off when they open them
-  5. A write that gives the index more slots leaves a save that is due to the next write, so that none waits for both
 - Rationale: with 1,000 documents in each `Put` the wait for searches took 47% to 57% of the time, and the lists 29% at 1,000,000 documents ([write-wait](../bench-results/ann/write-wait))
-- Tests: those of D041, lists from which random labels are taken, and a write by which more slots and a save are due at once, with the directory as a kill leaves it before the next
+- Tests: those of D041, and lists from which random labels are taken
 - Limits: a `Put` of one document waits for the searches under way as before, and at 1,000,000 documents spends 0.4 ms on the list of all, which grows with their number
+
+## D079 Grow keeps the table that finds equal rows
+- Date: 2026-12-27
+- Question: `Grow` left out the table by which an insert finds equal rows (D036), and the next insert made it from all rows. A store grows and inserts in one `Put`, so at 1,000,000 rows of 128 values that `Put` took 0.87 s: 0.5 s for the copy of the index and the rest for the table. This is done after D076 had been judged, for its line of 0.6 s, which this wait broke
+- Decision: the table also keeps the hash of each row, 4 bytes a slot. `Grow` makes the larger table from these, in the order in which it is made from the rows, and reads no row
+- Tests: after each `Grow` among 400 rows, of which every fifth is equal to another, with deletes and amid repairs, the table equals the one made from the rows entry by entry
+- Alternatives:
+  - The old table as it is, which needs no hashes, but fits only while the number of buckets stays. That doubles with every third `Grow` or so
+  - `Grow` and the save in parts, as the repair is (D077). What is left of the pauses is told in the reference. They come once for each quarter that a store grows and once for each tenth of it that is written, and a second and a third copy in parts beside searches and writes is not worth that
