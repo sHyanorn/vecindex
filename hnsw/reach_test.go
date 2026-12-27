@@ -706,13 +706,13 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		dim    int
 		metric Metric
 		// The most that searches may miss after a build, inserts alone, one by one or all
-		// at once (D066), and five rounds of deletes and inserts, and the least that they
-		// miss by the lists alone.
-		most, lists [3]int
+		// at once (D066), five rounds of deletes and inserts, and as many where the repairs
+		// go on in parts, and the least that they miss by the lists alone.
+		most, lists [4]int
 	}{
-		{"groups", groups, 32, L2, [3]int{96, 270, 120}, [3]int{1000, 1000, 1200}},
-		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{76, 118, 103}, [3]int{600, 600, 650}},
-		{"one-hot", hot, 1000, L2, [3]int{16, 59, 30}, [3]int{960, 960, 960}},
+		{"groups", groups, 32, L2, [4]int{96, 270, 120, 120}, [4]int{1000, 1000, 1200, 1000}},
+		{"groups of unit rows by inner product", units, 32, InnerProduct, [4]int{76, 118, 103, 90}, [4]int{600, 600, 650, 600}},
+		{"one-hot", hot, 1000, L2, [4]int{16, 59, 30, 150}, [4]int{960, 960, 960, 900}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -740,8 +740,13 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 			all, err := NewMutable(c.dim, n, cfg)
 			err = errors.Join(err, all.InsertAll(upTo(n), c.data))
 			check(1, "inserts all at once", all, all.x)
-			err = rounds(m, c.data, 5)
+			err = rounds(m, c.data, 5) // each repair at once, since no slot is free
 			check(2, "rounds", m, m.x)
+			err = errors.Join(all.Grow(2*n), rounds(all, c.data, 5))
+			for all.round.phase != resting {
+				all.part(partWork)
+			}
+			check(3, "rounds with repairs in parts", all, all.x)
 		})
 	}
 }
