@@ -56,6 +56,11 @@ ERRORS = {
         "rows with the same codes are equal whatever their heads": [("slices.Equal(asBytes(a), asBytes(b))", "slices.Equal(codes(a), codes(b))")],
         "rows of one direction are not equal": [("<= 5e-7*step", "<= 0")],
         "a head with NaN is taken": [("!(g.step >= 0 && g.step <= math.MaxFloat32)", "false"), ("!(math.Abs(float64(g.mid)) <= math.MaxFloat32)", "false")],
+        "Cosine hashes the step before it is scaled": [("float32(g.step*g.inverse()) * 4096", "float32(g.step) * 4096")],
+        "Cosine hashes the middle before it is scaled": [("float32(g.mid*g.inverse()) * 4096", "float32(g.mid) * 4096")],
+        "the middle can be -0": [("(float64(lo)+float64(hi))/2+0)", "(float64(lo)+float64(hi))/2)")],
+        "rows of one value more than fits are taken": [("math.MaxInt32 / (127 * 127)", "math.MaxInt32/(127*127) + 1")],
+        "values from the 4,097th on do not come back": [("for j := range v {\n		c := int8(", "for j := range v[:min(len(v), 4096)] {\n		c := int8(")],
         "Build refuses no length": [("if _, err := inverseLength(v); err != nil {", "if _, err := inverseLength(v); false {")],
     },
     "hnsw/mutable.go": {
@@ -70,6 +75,8 @@ ERRORS = {
         "View takes rows beside the file": [("if len(data) > 0 {", "if false {")],
         "WriteTo writes a graph without its rows": [("	if x.bytes {\n		return 0, errors.New", "	if false {\n		return 0, errors.New")],
         "any metric is taken": [("!(bytes && v == int64(InnerProduct))", "!bytes")],
+        "ReadMutable takes rows of any length": [("bytes && dim > maxBytesDim || ", "")],
+        "View looks at no checksum of the file": [("crc32.ChecksumIEEE(buf[:end]), binary.LittleEndian.Uint32(buf[end:]); got != want", "crc32.ChecksumIEEE(buf[:end]), binary.LittleEndian.Uint32(buf[end:]); false && got != want")],
         "ReadMutable looks at no head": [("err = x.checkBytes(m.used())", "err = nil")],
     },
     "store/file.go": {

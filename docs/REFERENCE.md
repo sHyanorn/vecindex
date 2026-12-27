@@ -50,7 +50,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 
 ### What a search finds
 
-- **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200.
+- **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200. In a store of `OpenBytes` it is exact by the [scores of the bytes](#one-byte-a-value).
 - **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them ([store](../bench-results/ann/store)).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
 - **After many changes** a store need not be built again. Deleted and replaced documents leave the graph at a [repair](#repairs), and a new one in their place gets more links. In a `Mutable` of 100,000 GloVe rows, 20 rounds that deleted 5% of them and inserted them again took recall@10 at `ef` 100 from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)). There is no record at a store's `ef` of 200.
@@ -303,7 +303,7 @@ These rules hold for `Index` and `Mutable`.
 
 `allowed` lists the IDs a hit may have, in increasing order, such as the rows of one tenant or category. A list that is not increasing panics.
 
-- **Up to sqrt(n·max(ef, k)·M) allowed nodes**, n being the node count, it scores each one and returns their exact top k, ties to the lower ID, whatever `ef`. An empty list costs nothing.
+- **Up to sqrt(n·max(ef, k)·M) allowed nodes**, n being the node count, it scores each one and returns their exact top k, ties to the lower ID, whatever `ef`. With `Bytes` that is by the scores of the bytes. An empty list costs nothing.
 - **Above that limit** it returns what `Search` returns with the other nodes skipped (D024).
 
 The limit is where the two compute about as many inner products on uniform synthetic rows with allowed nodes drawn at random. A search with a skip function computes more the fewer nodes are allowed, up to one for every node it reaches when none is. On clustered rows it is cheaper, and the counts meet at about 0.6 of the limit. Above the limit, a filter whose nodes lie far from the query costs more, up to one inner product per node.
@@ -411,14 +411,14 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 | `Index.WriteTo` | `Read` | `recserve-hnsw-1\n` | inner product | the graph |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-1\n` | inner product | graph, rows, slots and a CRC-32 of the file |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-2\n` | `L2` or `Cosine`, recorded | graph, rows, slots and a CRC-32 of the file |
-| `Index.WriteAligned` with `Bytes` | `View`, with nil for the rows | `vecindex-hnsw-5\n` | any, recorded | the graph, the rows in bytes and their CRC-32 |
+| `Index.WriteAligned` with `Bytes` | `View`, with nil for the rows | `vecindex-hnsw-5\n` | any, recorded | the graph, the rows in bytes and a CRC-32 of the file |
 | `Mutable.WriteTo` with `Bytes` | `ReadMutable` | `vecindex-mutable-3\n` | any, recorded | as above, with the rows in bytes |
 
 v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versions before 0.15.0 refuse the files of `Bytes`.
 
 **An `Index`'s file does not hold the rows**, but for one with [`Bytes`](#one-byte-a-value). `Read` and `View` need the rows the graph was built over.
 
-- `View` compares the rows' CRC-32 with the file's and returns an error if they differ, as for the same rows in another order or with one value changed. A `vecindex-hnsw-2` file has no checksum and is viewed without this check.
+- `View` compares the rows' CRC-32 with the file's and returns an error if they differ, as for the same rows in another order or with one value changed. A `vecindex-hnsw-2` file has no checksum and is viewed without this check. The CRC-32 of `vecindex-hnsw-3` and `-4` is of the rows alone. A changed header goes unseen where it fits the rest, such as another metric in a `vecindex-hnsw-4`. That of `vecindex-hnsw-5` is of the whole file, so any changed byte is an error.
 - `Read` checks only the count and the dimension of the rows: the format of `WriteTo` is pinned and has no room for a checksum or a metric. `WriteTo` returns an error for an `L2` or `Cosine` index and for one with `Bytes`.
 - `Read` and `View` accept a row with a NaN or infinite value, which `Build` took up to v0.8.0. Searches that reach such a row score NaN or infinite (D027).
 
@@ -428,7 +428,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 - Truncating a mapped file that is in use can crash the process. Replace a file by writing a new one and renaming it.
 - `View` reads the levels, the offsets and every list before it returns, to check them.
 - `View` needs a little-endian CPU.
-- `View` checks that the graph is well formed, and has no checksum of it. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
+- `View` checks that the graph is well formed, and has no checksum of it but for a `vecindex-hnsw-5`. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
 - A viewed graph gives the same hits as the graph it was written from, also along the ring, and writes the same `WriteTo` file. A test does this from a file mapped read-only on Linux.
 
 **A `Mutable`'s file holds everything**, so a restarted service does not insert its rows again.

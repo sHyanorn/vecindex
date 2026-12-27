@@ -27,7 +27,9 @@ import (
 // dist(i) = vec.L2Sq32(q, row i) for an L2 index and
 // dist(i) = -vec.Dot32(u, row i) * inv[i] for a Cosine index, u being q after
 // vec.Normalize and inv what vec.Matrix.InvNorms returns for the rows, it
-// returns what Search(q, ef, ef, skip) returns. The float32 path keeps its own copy so
+// returns what Search(q, ef, ef, skip) returns. For an index with
+// Config.Bytes no dist over float32 does: Search scores there what the bytes of the row
+// and of the query stand for. The float32 path keeps its own copy so
 // that its code, and with it the hashes of D006, stay as they are.
 func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bool) []vec.Hit {
 	if x.n == 0 || ef <= 0 {

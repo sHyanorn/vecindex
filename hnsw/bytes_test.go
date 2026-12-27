@@ -38,7 +38,7 @@ func byteRows(r *rand.Rand, dim int) [][]float32 {
 // largest within a rounding, and the head holds what the codes add up to.
 func TestBytesRows(t *testing.T) {
 	r := rand.New(rand.NewPCG(75, 1))
-	for _, dim := range []int{1, 2, 3, 4, 5, 8, 50, 127} {
+	for _, dim := range []int{1, 2, 3, 4, 5, 8, 50, 127, 5001} {
 		for kind, v := range byteRows(r, dim) {
 			for _, metric := range []Metric{InnerProduct, L2, Cosine} {
 				x := &Index{dim: dim, metric: metric, bytes: true}
@@ -212,7 +212,8 @@ func TestBytesExtremes(t *testing.T) {
 }
 
 // Rows whose heads differ by a rounding have no distance below 0. By Cosine they are
-// copies of each other, as are rows of one direction, and by the other metrics not.
+// copies of each other, as are rows of one direction, which have one hash, and by the
+// other metrics not. 0 and -0 are alike.
 func TestBytesNearlyEqual(t *testing.T) {
 	r := rand.New(rand.NewPCG(75, 4))
 	for range 20_000 {
@@ -246,10 +247,20 @@ func TestBytesNearlyEqual(t *testing.T) {
 		if !x.equal(0, 1) || !x.equal(0, 2) {
 			t.Fatal("by Cosine a row is not equal to itself, or to twice itself")
 		}
+		if byteHash(x.vec(0), Cosine) != byteHash(x.vec(2), Cosine) {
+			t.Fatal("by Cosine a row has another hash than twice itself")
+		}
 		x.vec(2)[1] *= -1
 		if mid := math.Abs(float64(x.vec(0)[1])); mid > 0.01*float64(x.vec(0)[0]) && x.equal(0, 2) {
 			t.Fatal("by Cosine a row is equal to one with another middle")
 		}
+	}
+	x := &Index{dim: 3, n: 2, metric: L2, bytes: true, data: make([]float32, 2*(headWords+1))}
+	below := float32(math.Copysign(0, -1))
+	x.encode([]float32{0, 0, 0}, x.vec(0))
+	x.encode([]float32{below, 0, below}, x.vec(1))
+	if !x.equal(0, 1) || byteHash(x.vec(0), L2) != byteHash(x.vec(1), L2) {
+		t.Error("rows of 0 and of -0 are not equal")
 	}
 }
 
@@ -275,9 +286,9 @@ func bytesIndex(t testing.TB, metric Metric) (x *Index, queries []float32) {
 // Files and hits are the same on every CPU: these were taken on amd64 (D075).
 func TestBytesHashes(t *testing.T) {
 	for metric, want := range map[Metric][2]string{
-		InnerProduct: {"ac50b0a2ed4f27cb95da0b14fa392a0dd27381e9741c8c850b495750bde85c1d", "6bf1bd5abe97262eb2b3319112f2dc7293d1e81bdf60841be2a780b25a3d7f7e"},
-		L2:           {"6555048d96949356b62817c5070a80269f12f23e3ff8ad43b4d42a71095eec5e", "c261070457cf6111f42ec426d77454b2645c89c49e005729c1862394cb7b243e"},
-		Cosine:       {"ed949ed2285cd395450e778a370d19c501991d791c08b630c748eb8ff8cbd5bb", "dff14fc208eb92fccfcd8198b2f63766e489754d73cbb7e8c646dc52a0d0f60c"},
+		InnerProduct: {"acd7dbcf53fbf420922ca8f50152625a422ccccfb0207dac02ca08a168afef40", "6bf1bd5abe97262eb2b3319112f2dc7293d1e81bdf60841be2a780b25a3d7f7e"},
+		L2:           {"cd4b4a7b87b15a4fe906b7d7b2b9abac57ac99e508c8fab396e802fcd60472da", "c261070457cf6111f42ec426d77454b2645c89c49e005729c1862394cb7b243e"},
+		Cosine:       {"328b24854df6333caf0bb665e89a506ff82e0a8614b1d3b4968720570ef29b13", "dff14fc208eb92fccfcd8198b2f63766e489754d73cbb7e8c646dc52a0d0f60c"},
 	} {
 		x, queries := bytesIndex(t, metric)
 		var file bytes.Buffer
@@ -345,15 +356,21 @@ func TestBytesView(t *testing.T) {
 				}
 			}
 			same := func(b []byte) []byte { return b }
+			if n == 1 {
+				for i := range file.Len() {
+					refused(fmt.Sprintf("byte %d changed", i), "", nil, dim, func(b []byte) []byte {
+						b = slices.Clone(b)
+						b[i] ^= 1
+						return b
+					})
+				}
+			}
 			// damage sets a word of the last row's head, and the checksum to match.
 			damage := func(word int, v float32) func(b []byte) []byte {
 				return func(b []byte) []byte {
 					b = slices.Clone(b)
-					w := x.width()
-					binary.LittleEndian.PutUint32(b[head+4*((n-1)*w+word):], math.Float32bits(v))
-					rows, _ := inPlace[float32](b, head, n*w)
-					binary.LittleEndian.PutUint64(b[len(alignedMagic5)+headerLen:], uint64(rowsCRC(rows)))
-					return b
+					binary.LittleEndian.PutUint32(b[head+4*((n-1)*x.width()+word):], math.Float32bits(v))
+					return withCRC(b)
 				}
 			}
 			nan := float32(math.NaN())
@@ -365,12 +382,15 @@ func TestBytesView(t *testing.T) {
 				b[head+4*headWords]++
 				return b
 			})
-			refused("cut in the rows", "index of", nil, dim, func(b []byte) []byte { return b[:head+4] })
-			refused("cut", "aligned graph of", nil, dim, func(b []byte) []byte { return b[:len(b)-1] })
+			refused("cut", "CRC-32", nil, dim, func(b []byte) []byte { return b[:len(b)-1] })
+			refused("cut behind the header", "checksum", nil, dim, func(b []byte) []byte { return b[:head+3] })
+			// These have the checksum to match.
+			refused("cut in the rows", "index of", nil, dim, func(b []byte) []byte { return withCRC(b[:head+8]) })
+			refused("cut in the levels", "aligned graph of", nil, dim, func(b []byte) []byte { return withCRC(b[:len(b)-1]) })
 			refused("another metric", "metric 3", nil, dim, func(b []byte) []byte {
 				b = slices.Clone(b)
 				b[head-8] = 3
-				return b
+				return withCRC(b)
 			})
 			refused("a step of NaN", "damaged", nil, dim, damage(0, nan))
 			refused("a step below 0", "damaged", nil, dim, damage(0, -1))
@@ -411,8 +431,40 @@ func TestBytesRefuses(t *testing.T) {
 				t.Errorf("metric %d: Build of a row %v returns %v", metric, row, err)
 			}
 		}
-		if _, err := Build(nil, maxBytesDim+1, cfg); err == nil {
-			t.Errorf("Build takes rows of %d values", maxBytesDim+1)
+		if _, err := Build(nil, mostBytes+1, cfg); err == nil {
+			t.Errorf("Build takes rows of %d values", mostBytes+1)
+		}
+	}
+}
+
+// mostBytes is the most values of a row in bytes: 127*127 of each is the most that fits
+// in int32.
+const mostBytes = 133_144
+
+// Rows of the most values, with the largest codes in each, have the scores of the
+// definition, and ReadMutable refuses longer ones as Build does.
+func TestBytesLongestRows(t *testing.T) {
+	data := make([]float32, 2*mostBytes)
+	for i := range mostBytes {
+		data[i] = float32(1 - i%2*2)
+		data[mostBytes+i] = -data[i]
+	}
+	for metric, want := range map[Metric]float64{InnerProduct: -mostBytes, L2: -4 * mostBytes, Cosine: -1} {
+		m, err := NewMutable(mostBytes, 2, Config{M: 4, EfConstruction: 20, Metric: metric, Bytes: true})
+		if err = errors.Join(err, m.InsertAll(upTo(2), data)); err != nil {
+			t.Fatal(err)
+		}
+		hits := m.Search(data[:mostBytes], 2, 2, nil)
+		if len(hits) != 2 || hits[0].ID != 0 || hits[1].ID != 1 || math.Abs(hits[1].Score-want) > 1e-6*math.Abs(want) {
+			t.Errorf("metric %d: hits %v, want 0 and then 1 with the score %v", metric, hits, want)
+		}
+		file := saveMutable(t, m)
+		if _, err := ReadMutable(bytes.NewReader(file), 1); err != nil {
+			t.Error(err)
+		}
+		binary.LittleEndian.PutUint64(file[len(mutableMagic3)+8:], mostBytes+1)
+		if _, err := ReadMutable(bytes.NewReader(withCRC(file)), 1); err == nil || !strings.Contains(err.Error(), "out of range") {
+			t.Errorf("metric %d: ReadMutable of rows of %d values: %v", metric, mostBytes+1, err)
 		}
 	}
 }
@@ -507,8 +559,8 @@ func TestBytesMutableRefuses(t *testing.T) {
 			t.Errorf("an index with Bytes %v and a config with %v: %v", inBytes, !inBytes, err)
 		}
 	}
-	if _, err := NewMutable(maxBytesDim+1, 1, Config{M: 4, EfConstruction: 20, Bytes: true}); err == nil {
-		t.Errorf("NewMutable takes rows of %d values", maxBytesDim+1)
+	if _, err := NewMutable(mostBytes+1, 1, Config{M: 4, EfConstruction: 20, Bytes: true}); err == nil {
+		t.Errorf("NewMutable takes rows of %d values", mostBytes+1)
 	}
 	cfg.Bytes = true
 	m, err := NewMutable(4, 30, cfg)

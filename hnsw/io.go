@@ -37,9 +37,9 @@ const alignedMagic = "vecindex-hnsw-3\n"
 const alignedMagic4 = "vecindex-hnsw-4\n"
 
 // alignedMagic5 starts an index of any metric over rows of one byte a value:
-// alignedMagic4's layout with the coded rows between the header and links0, as
-// uint32 (bytes.go). The CRC-32 is that of these rows. Versions before it refuse
-// the magic.
+// alignedMagic4's layout with 0 for the CRC-32, the coded rows between the header
+// and links0, as uint32 (bytes.go), and behind the levels the CRC-32 of every byte
+// before it. Versions before it refuse the magic.
 const alignedMagic5 = "vecindex-hnsw-5\n"
 
 // alignedMagic2 starts a graph written by WriteAligned before v0.7.0: the
@@ -99,11 +99,11 @@ func (x *Index) WriteTo(w io.Writer) (int64, error) {
 // View reads in place, with a checksum of the rows it was built over: as
 // vecindex-hnsw-3 for an inner-product graph, as vecindex-hnsw-4 with the
 // metric for an L2 or Cosine graph. With Config.Bytes it writes the rows too, in
-// one byte a value, as vecindex-hnsw-5.
+// one byte a value, and a checksum of the whole file, as vecindex-hnsw-5.
 func (x *Index) WriteAligned(w io.Writer) (int64, error) {
 	body := []any{x.links0, x.upperOff, x.upper, x.levels}
 	if x.bytes {
-		return x.write(w, alignedMagic5, []int64{int64(rowsCRC(x.data)), int64(x.metric)}, append([]any{x.data}, body...))
+		return x.writeSummed(w, alignedMagic5, []int64{0, int64(x.metric)}, append([]any{x.data}, body...))
 	}
 	if x.metric == InnerProduct {
 		return x.write(w, alignedMagic, []int64{int64(rowsCRC(x.data))}, body)
@@ -142,6 +142,17 @@ func (x *Index) write(w io.Writer, magic string, more []int64, body []any) (int6
 		}
 	}
 	return cw.n, bw.Flush()
+}
+
+// writeSummed is write with the CRC-32 of all that it writes behind it.
+func (x *Index) writeSummed(w io.Writer, magic string, more []int64, body []any) (int64, error) {
+	h := crc32.NewIEEE()
+	n, err := x.write(io.MultiWriter(w, h), magic, more, body)
+	if err != nil {
+		return n, err
+	}
+	k, err := w.Write(binary.LittleEndian.AppendUint32(nil, h.Sum32()))
+	return n + int64(k), err
 }
 
 // chunk is the number of values writeLE encodes at a time.
@@ -243,7 +254,8 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 // vecindex-hnsw-4, whose header says which. It returns an error if the
 // CRC-32 of data differs from the one WriteAligned recorded; a graph written
 // before v0.7.0 has none and is viewed without this check. A vecindex-hnsw-5, which
-// an index with Config.Bytes writes, holds its rows, and data is nil then. The index uses
+// an index with Config.Bytes writes, holds its rows, and data is nil then. Its CRC-32 is
+// of the whole file, so any changed byte is an error. The index uses
 // buf and data in place, without copying, and for Cosine computes 4 bytes a
 // row beside them: buf must start at an address that is a
 // multiple of 4, as a mapped file does, and stay mapped and unchanged while
@@ -283,6 +295,14 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 		if len(data) > 0 {
 			return nil, errors.New("hnsw: the file holds its rows in one byte a value: View it with no data")
 		}
+		end := len(buf) - 4
+		if end < off {
+			return nil, fmt.Errorf("hnsw: %d bytes hold no header and checksum", len(buf))
+		}
+		if got, want := crc32.ChecksumIEEE(buf[:end]), binary.LittleEndian.Uint32(buf[end:]); got != want {
+			return nil, fmt.Errorf("hnsw: file has CRC-32 %08x, its contents %08x", want, got)
+		}
+		buf = buf[:end]
 		// As many as it says and can hold, or none, and then newIndex returns the error.
 		w := (&Index{dim: dim, bytes: true}).width()
 		if n := head[0]; dim > 0 && dim <= maxBytesDim && n > 0 && n <= int64((len(buf)-off)/(4*w)) {
@@ -305,7 +325,7 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 			return nil, err
 		}
 	}
-	if len(head) > 8 {
+	if len(head) > 8 && !bytes {
 		if got := int64(rowsCRC(data)); got != head[8] {
 			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
 		}
@@ -406,13 +426,7 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	if slices.Contains(marks, 3) {
 		c.leaveOut(marks)
 	}
-	h := crc32.NewIEEE()
-	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, m.savedRows(s), label, marks})
-	if err != nil {
-		return n, err
-	}
-	k, err := w.Write(binary.LittleEndian.AppendUint32(nil, h.Sum32()))
-	return n + int64(k), err
+	return c.writeSummed(w, magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, m.savedRows(s), label, marks})
 }
 
 // leaveOut makes free slots of the nodes marked 3, which a repair is taking out, and
