@@ -8,12 +8,13 @@ usage: python -I bytes_duel.py build SPACE:DIR OUT
 SPACE is ip, l2 or cosine, DIR as cmd/bytes takes it, with the file that its
 command truth writes. OUT is where build writes the indexes, one for each NAME:
 faiss16 and faiss32 (HNSW16,SQ8 and HNSW32,SQ8) and usearch. BYTES is the
-program cmd/bytes with the prototype.
+program cmd/bytes with the prototype. duel searches at the least ef that reaches
+each recall and prints a line for each index: set, recall, index, ef, recall
+there, and the milliseconds of all queries in each round.
 """
 
 import os
 import random
-import statistics
 import subprocess
 import sys
 import time
@@ -162,16 +163,9 @@ def duel(s, out, rounds, recalls, program, by_float, by_byte, names):
             for name in order:
                 took, recall[name] = runs[name](ef[name])
                 times[name].append(took)
-        n = len(s.test)
         for name, t in times.items():
-            if not t:
-                print(f"{s.name}\t{want}\t{name}\tnot reached", flush=True)
-                continue
-            line = f"{s.name}\t{want}\t{name}\tef {ef[name]}\trecall {recall[name]:.4f}\t{n / statistics.median(t):.0f} queries/s"
-            if times["float32"]:
-                r = sorted(a / b for a, b in zip(times["float32"], t))
-                line += f"\t{statistics.median(r):.2f} ({r[0]:.2f} to {r[-1]:.2f}) times float32"
-            print(line, flush=True)
+            line = [s.name, want, name] + ([ef[name], f"{recall[name]:.4f}"] + [f"{1000 * a:.1f}" for a in t] if t else ["not reached"])
+            print(*line, sep="\t", flush=True)
     go.stdin.close()
     go.wait()
 
