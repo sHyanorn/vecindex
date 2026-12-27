@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"runtime/pprof"
 	"slices"
 	"strings"
 	"sync"
@@ -57,6 +58,7 @@ var (
 	n     = flag.Int("n", 200000, "rows, or kills")
 	batch = flag.Int("batch", 1000, "documents of a Put")
 	among = flag.Bool("among", false, "two goroutines search without pause meanwhile, and one puts a document every 20 ms")
+	prof  = flag.String("prof", "", "write a CPU profile of the Puts to this file")
 	leave = flag.Bool("leave", false, "end without Close, as a kill does")
 )
 
@@ -201,6 +203,12 @@ func put(rows []float32) {
 				time.Sleep(20 * time.Millisecond)
 			}
 		})
+	}
+	if *prof != "" {
+		f, err := os.Create(*prof)
+		check(err)
+		check(pprof.StartCPUProfile(f))
+		defer pprof.StopCPUProfile()
 	}
 	t, longest := time.Now(), time.Duration(0)
 	for b := range slices.Chunk(docs, *batch) {
