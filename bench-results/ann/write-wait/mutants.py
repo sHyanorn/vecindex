@@ -62,7 +62,7 @@ faults = [
  ("rows that do not lead back count as if they did", R, "m.rest(!r.lost && r.walk.back && x.proving)", "m.rest(!r.lost && x.proving)", HN, new),
  ("links dropped during the walk are not looked at", G, "x.vers != nil && (x.proving || !x.cut.Load())", "x.vers != nil && !x.cut.Load()", HN, new),
  ("a link dropped during the walk ends the search along the ring", G, "	if x.proving {\n", "	if false {\n", HN, new),
- ("a delete of a copy does not wait for searches", M, "	if k < 0 { // a copy, or a node with copies\n", "	if false {\n", HN, "TestSearchWaitsForAChain|TestMutableConcurrent|TestMutableWritesBeside|Race"),
+ ("a delete of a copy does not wait for searches", M, "	if k < 0 { // a copy, or a node with copies\n", "	if false {\n", HN, "TestCopies|TestSearchWaitsForAChain|TestMutableConcurrent|TestMutableWritesBeside|Race"),
  ("an opened store does not repair its index", "store/file.go", "s.index.SetRepairShare(0.1)", "s.index.SetRepairShare(0)", SN, sto),
  ("a document deleted twice in one call leaves twice", ST, "old != nil && !slices.Contains(olds, old)", "old != nil", SN, sto),
  ("a label too many leaves the lists", ST, "		from = to + 1\n", "		from = to + 2\n", SN, sto),
@@ -87,7 +87,7 @@ def plant(fault):
     ends = re.findall(r"running tests:\n\s+(Test\w+)", out)
     if ends:
         return f"{name}\t{', '.join(failed + ends)}\tdoes not end"
-    failed = failed or sorted(set(re.findall(r"/(?:hnsw|store)\.(Test\w+)\(", out)))[:1]
+    failed = failed or sorted(set(re.findall(r"/(?:hnsw|store)\.(Test\w+)", out)))[:1]
     how = "" if failed else next((l for l in out.splitlines() if re.match(r"panic|fatal|.*\.go:\d+:\d+:", l)), "")
     says = re.findall(r"\w+_test\.go:\d+: (.*)", out) if failed else []
     says = ([x for x in says if not x.startswith("sha256")] or says or [""])[0]
