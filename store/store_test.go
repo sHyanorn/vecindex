@@ -195,6 +195,9 @@ func model(t *testing.T, metric hnsw.Metric) {
 			s = open(t, dir, metric)
 		}
 		wrapped = wrapped || s.next < math.MaxInt32/2
+		if all := s.lists[field{}]; len(all) > 0 && all[0] < 0 {
+			t.Fatalf("a document has label %d", all[0])
+		}
 		if s.head.Log > 1 {
 			saves++
 		}
