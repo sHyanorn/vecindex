@@ -336,7 +336,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 ## vec
 
-- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go, in AVX2 and FMA assembly and, but for `Dot`, in AVX-512 assembly they equal that definition to the bit. So the hits and files do not depend on the CPU. The form is chosen when the program starts: AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on, AVX2 on other CPUs that have it (D045).
+- `Dot32`, `L2Sq32` and `Dot` add in a fixed order that their comments define. In Go, in AVX2 and FMA assembly, in NEON assembly and, but for `Dot`, in AVX-512 assembly they equal that definition to the bit. So the hits and files do not depend on the CPU. The form is chosen when the program starts: AVX-512 on Intel's CPUs from Ice Lake on and AMD's from Zen 4 on, AVX2 on other CPUs that have it (D045), and NEON on arm64 (D063).
 - `Dot32Rows` and `L2Sq32Rows` equal `Dot32` and `L2Sq32` on every row.
 - `Normalize` scales rows to unit length in place.
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.
@@ -351,7 +351,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 - The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same inserts, deletes and repairs. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
 
-CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
+CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64 with NEON and, on Linux, with the Go code. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 
 ## Measured
 
@@ -380,6 +380,7 @@ Each ran once per machine. The runs used the code before D021's amendment of 202
 go test -race -timeout 30m ./...
 GODEBUG=cpu.avx512f=off go test ./...   # vec's AVX2 assembly in place of AVX-512
 GODEBUG=cpu.avx2=off go test ./...   # vec's Go kernels in place of the amd64 assembly
+GODEBUG=cpu.asimd=off go test ./vec ./hnsw   # and in place of the arm64 assembly; Go warns of the option
 go test -run '^$' -bench . -benchmem ./vec
 test -z "$(gofmt -l .)" && go vet ./...
 ```
