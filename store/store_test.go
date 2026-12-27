@@ -518,10 +518,12 @@ func TestWithout(t *testing.T) {
 }
 
 // A store that is put again as a whole does not get slots for its documents a second
-// time, which its files would hold: a repair frees those of the old ones.
+// time, which its files would hold: a repair frees those of the old ones, also once the
+// store has been opened again.
 func TestPutAgainTakesNoSlots(t *testing.T) {
 	const n = 2000
-	s := open(t, t.TempDir(), hnsw.L2)
+	dir := t.TempDir()
+	s := open(t, dir, hnsw.L2)
 	r := rand.New(rand.NewPCG(10, 10))
 	docs := make([]Doc, n+n/2)
 	for i := range docs {
@@ -537,5 +539,17 @@ func TestPutAgainTakesNoSlots(t *testing.T) {
 	must(t, s.Put(docs...))
 	if c := s.index.Cap(); s.Len() != len(docs) || c > len(docs)+len(docs)/4 {
 		t.Errorf("%d documents have %d slots", s.Len(), c)
+	}
+	must(t, s.Close())
+	s = open(t, dir, hnsw.L2)
+	for i := range docs { // with new vectors, or they would be copies
+		docs[i].Vector = randomVector(r)
+	}
+	for docs := range slices.Chunk(docs, 10) {
+		must(t, s.Put(docs...))
+	}
+	// A tenth of the rows are deleted when a repair begins, and more come until it ends.
+	if c := s.index.Cap(); c > len(docs)+len(docs)/3 {
+		t.Errorf("%d documents have %d slots after Open", s.Len(), c)
 	}
 }
