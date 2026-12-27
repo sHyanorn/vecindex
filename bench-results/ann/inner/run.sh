@@ -22,10 +22,10 @@ prepare() { # the files, each in a directory of its own, the sets and the progra
 		curl -sfL --retry 5 -o "$S/data/$name/$name" "$url"
 		echo "$sum  $S/data/$name/$name" | sha256sum -c
 	done < "$here/sets.txt"
-	for name in llama-128 yi-128; do
-		"$S/venv/bin/python" -I "$root/bench/py/bytes_rows.py" "$S/data/$name-ip.hdf5/$name-ip.hdf5" "$S/data/$name"
-	done
 	rows="$root/bench/py/inner_rows.py"
+	for name in llama-128 yi-128; do
+		"$S/venv/bin/python" -I "$rows" vibe "$S/data/$name-ip.hdf5/$name-ip.hdf5" "$S/data/$name"
+	done
 	texts="$S/data/collectionandqueries.tar.gz/collectionandqueries.tar.gz"
 	export HF_HOME="$S/hf"
 	"$S/torch/bin/python" -I "$rows" text sentence-transformers/msmarco-distilbert-base-tas-b b12d9352e776979147078a8975a4885042984fd1 "$texts" "$S/data/msmarco-tasb-768"

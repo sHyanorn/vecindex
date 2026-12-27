@@ -1,8 +1,7 @@
 // Command inner measures what a graph by inner product misses, and the ways around it
 // (bench-results/ann/inner). It uses no function of the library that v0.12.0 lacks.
 //
-// A set is a directory with train.f32 and test.f32, which py/bytes_rows.py and
-// py/inner_rows.py write.
+// A set is a directory with train.f32 and test.f32, which py/inner_rows.py writes.
 package main
 
 import (
