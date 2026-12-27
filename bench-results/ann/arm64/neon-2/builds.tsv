@@ -1,0 +1,5 @@
+library	rows	seconds	version
+vecindex	1000000	295.2	
+hnswlib	1000000	705.5	0.9.0
+faiss	1000000	431.9	1.16.1 OPTIMIZE DD ARM_NEON ARM_SVE
+usearch	1000000	951.9	2.26.6 sve
