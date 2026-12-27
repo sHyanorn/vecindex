@@ -795,3 +795,15 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **The rows of 3,072 values are at the line, and above it on the reader's machine.** There `View` took 5.12, 5.33, 5.35 and 5.94 µs a row longer with e4bd885, each time the least of 3 or 8 and over a graph built anew. Here it was 4.42 by `View` and 4.46 by `ReadMutable`, the least of ten. One row fills 12 KB there and most are in no cache, and the effort counts values and not time
 - Noted: inserts of rows of 1,536 values around one with M 4 and `EfConstruction` 10. The one in the middle takes 4.04 times as long as in 711660e on 3,000 rows, 4.77 on 10,000 and 4.95 on 30,000, there 0.207 ms for 0.042 (`inserts.txt`). The reader measured 4.3 times. No higher factor is known
 - hnsw/ has 3,556 lines without tests, 3 more
+
+## D061 When assembly for arm64 is worth its code
+- Date: 2026-12-27, before any measurement on arm64
+- Question: on arm64 `vec` runs its Go code (D045). FAISS and USearch have code for NEON there, hnswlib v0.9.0 has none. Nobody has measured vecindex on arm64
+- Rule: **if vecindex answers at least 0.8 times as many queries a second as the best of hnswlib, FAISS and USearch, at recall 0.95 and at 0.99 and on every machine measured, `vec` gets no assembly for arm64.** Otherwise the owner decides about NEON kernels
+- How it is measured, in `bench-results/ann/arm64`:
+  1. sift-128-euclidean by `L2`, M 16, `EfConstruction` 200, one thread. All 1,000,000 rows on at least two of GitHub's `ubuntu-24.04-arm`, since their 512 MB fit in no cache, as a user's rows do not. The first 200,000 on one `macos-latest`, so that it takes minutes
+  2. vecindex at the commit of the run. hnswlib v0.9.0, built by pip as in D014, faiss-cpu 1.16.1 and usearch 2.26.6 as PyPI has them. USearch gets `dtype="f32"`, as the other three hold float32: it can choose half precision by itself, which holds sift's whole numbers without loss and most other rows not
+  3. Each library searches with the smallest `ef` that reaches recall@10 of 0.95, and of 0.99, on the 10,000 queries of the set. The Python libraries get all queries in one call, which leaves out Python's cost per query. vecindex gets one call a query
+  4. All four programs stay loaded. Ten rounds, each with a pass of at least 5 s of each library at each recall, in an order that turns from round to round
+  5. The best is the library with the highest median over the rounds. The ratio to it is taken in each round. Its median counts, and its range is reported. If the range's upper end is more than a quarter above its lower, as in D042, the machine is void and one more takes its place
+  6. Each library builds its graph once on each machine. The times are reported and not judged
