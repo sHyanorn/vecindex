@@ -848,3 +848,19 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
 - What it changes: D039 names the first load on one core as a limit
 - Limits: a `Put` of one document takes as long as before
+
+## D076 The rule by which a repair in parts is judged
+- Date: 2026-12-27
+- Question: a repair holds every other write up until all of it is done, 0.8 s with 100,000 rows of sift and 9 s with 1,000,000 ([write-wait](../bench-results/ann/write-wait)). The change does it in parts, a few slots for each delete, and takes documents out of a store up to 128 at a time. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Compared are cbdfa86 and the change, in turns, three rounds, each run in a process of its own with nothing else running. A figure is the median of the rounds, and a ratio the median of those within the rounds
+- **Waits**, by the program of `write-wait`, beside two goroutines that search without pause:
+  1. At 1,000,000 rows, with one document in each `Put`, the longest `Put` takes at most 30 ms. The write and the sync of the log do not count, nor do a `Put` that gives the index more slots and one that begins a save. With these two the longest takes at most 0.6 s, and what each of them takes is told
+  2. At 1,000,000 rows, with 1,000 documents in each `Put`, the longest, counted in the same way, takes at most twice as long as the one in the middle
+  3. At 100,000 rows, with one document in each `Delete`, the one in the middle takes at most 1.5 times as long as with cbdfa86, and the longest at most 10 ms, without the log
+  4. The longest search beside the writes takes at most 1.1 times as long as with cbdfa86, in the runs of 1 and 2
+- **Rate**: in the runs of 1 at least 0.9 times as many documents a second as with cbdfa86, and in those of 2 at least as many
+- **Recall@10** is nowhere more than 0.002 lower, on the five sets of D066 at `ef` 10, 50 and 200, in the mean over their three draws, after 20 rounds that each delete a random tenth of the rows and insert it again under the same labels, 128 rows at a time
+- **Rows found**: after these rounds searches for themselves at `ef` 100 miss at most as many rows as with cbdfa86 and 2 in 1,000 of all rows
+- **No row is lost**: after each call, and before each list that changes, every node that is to stay leads to every other, as D056 has it
+- The lines do not move
+- Known when this was written: the waits and rates of cbdfa86, one run each. Nothing of the change
