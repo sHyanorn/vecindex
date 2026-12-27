@@ -1,0 +1,11 @@
+slots for each row	deletes and then as many inserts	whole repairs	longest insert or InsertAll, ms
+1.12	1	4	754.6
+1.12	1000	3	1291.6
+1.15	1	0	18.9
+1.15	1000	0	1012.7
+1.18	1	0	15.8
+1.18	1000	0	976.5
+1.20	1	0	9.6
+1.20	1000	0	947.3
+1.25	1	0	12.8
+1.25	1000	0	1044.1

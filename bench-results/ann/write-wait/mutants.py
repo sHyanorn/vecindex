@@ -34,6 +34,7 @@ faults = [
  ("slots are free before the lists let go of them", R, "				r.phase, r.at = clearing, 0", "				r.phase, r.at = clearing, used/2", HN, new),
  ("the free list is not in order", R, "return int(b) - int(a)", "return int(a) - int(b)", HN, new),
  ("a round begins one delete late", R, "n < m.share*(float64(len(m.slot))+n)", "n <= m.share*(float64(len(m.slot))+n)", HN, new),
+ ("a share of 0 does not stop a repair", R, "	if m.share <= 0 {\n", "	if m.share <= 0 && m.round.phase == resting {\n", HN, new),
  ("parts are as large at a small share", R, "m.part(max(partWork, int(min(0.1*float64(partWork)/m.share, math.MaxInt32))))", "m.part(partWork)", HN, new),
  ("parts by the goroutines", R, "		m.part(max(partWork,", "		m.part(100*m.workers + max(partWork,", HN, new),
  ("an insert's neighbors get their new lists later", M, "			m.relinkAhead(round)\n", "", HN, new),
