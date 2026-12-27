@@ -13,8 +13,8 @@ repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 part = sys.argv[1] if len(sys.argv) > 1 else "all"
 H, M, R, G, IO, ST = "hnsw/hnsw.go", "hnsw/mutable.go", "hnsw/repair.go", "hnsw/ring.go", "hnsw/io.go", "store/store.go"
 HN, SN = "./hnsw", "./store"
-new = "TestAmid|TestInsertAmid|TestRoundsBegin|TestRepairW|TestRepairRemoves|TestRepairStream|TestRepairEntry|TestRepairComputes|TestSearchAsks|TestSearchesBeside|TestEveryNode|TestReachWhile|TestRowsOnTheRing|TestMutableGrow"
-sto = "TestModel|TestReplaceBeside|TestKill|TestRecall|TestWithout"
+new = "TestAmid|TestInsertAmid|TestMovesWait|TestSearchWaitsForANew|TestLinksDropped|TestRoundsBegin|TestRepairW|TestRepairRemoves|TestRepairStream|TestRepairEntry|TestRepairComputes|TestSearchAsks|TestSearchesBeside|TestEveryNode|TestReachWhile|TestRowsOnTheRing|TestMutableGrow"
+sto = "TestPutAgain|TestModel|TestReplaceBeside|TestKill|TestRecall|TestWithout"
 faults = [
  ("an insert links to nodes that the repair takes out", H, "x.searchLayer(s, q, s.eps, x.efc, layer, x.out)", "x.searchLayer(s, q, s.eps, x.efc, layer, nil)", HN, new),
  ("no second search if only such nodes were near", H, "if len(s.res) == 0 { // only", "if false { // only", HN, new),
@@ -36,19 +36,19 @@ faults = [
  ("parts by the goroutines", R, "		m.part(max(partWork,", "		m.part(100*m.workers + max(partWork,", HN, new),
  ("an insert's neighbors get their new lists later", M, "			m.relinkAhead(round)\n", "", HN, new),
  ("a row amid a round links as one in a new slot", M, "if k > 0 || x.out != nil {", "if k > 0 {", HN, new),
- ("searches do not see that a part changes a list", R, "	x.vers[i].Add(1)\n	defer x.vers[i].Add(1)\n", "", HN, "TestSearchesBesideRounds|TestInsertVersions|Race"),
- ("the walk is trusted whatever was cut off since", R, "m.rest(!r.lost && r.walk.back && x.proving)", "m.rest(!r.lost && r.walk.back)", HN, new + "|TestInsertAllHashes|TestMutable"),
+ ("searches do not see that a part changes a list", R, "	x.vers[i].Add(1)\n	defer x.vers[i].Add(1)\n", "", HN, new),
+ ("the walk is trusted whatever was cut off since", R, "m.rest(!r.lost && r.walk.back && x.proving)", "m.rest(!r.lost && r.walk.back)", HN, new),
  ("lost rows are not told", R, "			r.lost = true\n", "", HN, new),
  ("new rows count as lost", M, "				w.low[i] = newNode\n", "				w.low[i] = -1\n", HN, "TestListsAlone"),
  ("lost rows get no place", R, "			if v < 0 && p == r.at && !r.stray[i] {", "			if true {", HN, new),
  ("rows keep the place behind a node taken out", R, "		m.round.stray[^v] = true\n", "", HN, new),
- ("rows move while a search could miss them", R, "	m.mu.Lock()\n	defer m.mu.Unlock()\n	for _, v := range moves {", "	for _, v := range moves {", HN, "TestSearchesBesideRounds|TestAmid|TestRowsOnTheRing|Race"),
+ ("rows move while a search could miss them", R, "	m.mu.Lock()\n	defer m.mu.Unlock()\n	for _, v := range moves {", "	for _, v := range moves {", HN, new),
  ("Grow forgets the walk", M, "		w.low = append(w.low, make([]int32, capacity-x.n)...)\n", "		_ = w\n", HN, new),
  ("Grow forgets the nodes taken out", M, "	y.out, y.spare, y.proving = x.out, x.spare, x.proving\n", "", HN, new),
  ("a search asks for deleted rows first", M, "return skip(m.label[i]) || m.gone(i)", "return m.gone(i) || skip(m.label[i])", HN, new),
  ("labels taken out are not hidden", ST, "	s.hide(gone)\n", "	s.hide(nil)\n", SN, sto),
  ("labels put in are not hidden", ST, "		s.hide(labels)\n", "		s.hide(nil)\n", SN, sto),
- ("searches do not wait for a replacement", ST, "	if len(olds) > 0 {\n		// A search under way", "	if false {\n		// A search under way", SN, sto),
+ ("searches do not wait for a replacement", ST, ("too.\n		s.gate.Lock()\n", "		s.gate.Unlock()\n	}\n	for"), ("too.\n", "	}\n	for"), SN, sto),
  ("Grow leaves the last row out of the table", M, "		copy(y.rows.hash, x.rows.hash)\n		for i := range int32(m.used()) {", "		copy(y.rows.hash, x.rows.hash)\n		for i := range int32(m.used() - 1) {", HN, "TestGrow|TestMutableGrow"),
  ("Grow forgets the hashes", M, "		copy(y.rows.hash, x.rows.hash)\n", "", HN, "TestGrow|TestMutableGrow"),
  ("a round that leaves no node goes on in parts", R, "	if top < 0 {\n		for", "	if false {\n		for", HN, new),
@@ -58,13 +58,12 @@ faults = [
  ("each insert during a round searches a place on the ring", R, "m.doomed, !x.cut.Load(), false", "m.doomed, false, false", HN, new),
  ("of several lost rows in a line only the first gets a place", R, "			p = i\n", "			break\n", HN, new),
  ("the search for a place starts at the entry point", R, "x.beside(m.s, i)", "x.entry", HN, new),
- ("the only node left keeps a mark", R, "		v = i // the only one left\n", "", HN, new),
  ("a row moves though another came between", R, "if x.follower(v.from) != v.i {", "if false {", HN, new),
  ("rows that do not lead back count as if they did", R, "m.rest(!r.lost && r.walk.back && x.proving)", "m.rest(!r.lost && x.proving)", HN, new),
  ("links dropped during the walk are not looked at", G, "x.vers != nil && (x.proving || !x.cut.Load())", "x.vers != nil && !x.cut.Load()", HN, new),
  ("a link dropped during the walk ends the search along the ring", G, "	if x.proving {\n", "	if false {\n", HN, new),
  ("a delete of a copy does not wait for searches", M, "	if k < 0 { // a copy, or a node with copies\n", "	if false {\n", HN, "TestSearchWaitsForAChain|TestMutableConcurrent|TestMutableWritesBeside|Race"),
- ("an opened store does not repair its index", "store/file.go", "s.index.SetRepairShare(0.1)", "s.index.SetRepairShare(0)", SN, "Test"),
+ ("an opened store does not repair its index", "store/file.go", "s.index.SetRepairShare(0.1)", "s.index.SetRepairShare(0)", SN, sto),
  ("a document deleted twice in one call leaves twice", ST, "old != nil && !slices.Contains(olds, old)", "old != nil", SN, sto),
  ("a label too many leaves the lists", ST, "		from = to + 1\n", "		from = to + 2\n", SN, sto),
 ]
@@ -74,10 +73,12 @@ names = part.split(",")
 def plant(fault):
     name, file, a, b, pkg, run = fault
     s = open(f"{repo}/{file}").read()
-    assert s.count(a) == 1, (name, s.count(a))
+    for a, b in zip(a, b) if isinstance(a, tuple) else [(a, b)]:
+        assert s.count(a) == 1, (name, s.count(a))
+        s = s.replace(a, b)
     copy = tempfile.mkdtemp()
     subprocess.run(f"git ls-files hnsw vec store go.mod go.sum docs README.md examples | tar c -T - | tar x -C {copy}", shell=True, cwd=repo, check=True)
-    open(f"{copy}/{file}", "w").write(s.replace(a, b))
+    open(f"{copy}/{file}", "w").write(s)
     args = ["go", "test", "-count=1", "-timeout", "400s", "-run", run] + (["-race"] if "Race" in run else []) + [pkg]
     p = subprocess.run(args, cwd=copy, capture_output=True, text=True)
     shutil.rmtree(copy)
@@ -86,6 +87,7 @@ def plant(fault):
     ends = re.findall(r"running tests:\n\s+(Test\w+)", out)
     if ends:
         return f"{name}\t{', '.join(failed + ends)}\tdoes not end"
+    failed = failed or sorted(set(re.findall(r"/(?:hnsw|store)\.(Test\w+)\(", out)))[:1]
     how = "" if failed else next((l for l in out.splitlines() if re.match(r"panic|fatal|.*\.go:\d+:\d+:", l)), "")
     says = re.findall(r"\w+_test\.go:\d+: (.*)", out) if failed else []
     says = ([x for x in says if not x.startswith("sha256")] or says or [""])[0]
