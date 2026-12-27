@@ -152,7 +152,7 @@ By inner product node 3 would come first.
 
 - **Keep your own vectors if you need them again.** The index and the store do not have them: what `Vector`, `Get` and `All` return is not what you put in, but what the bytes stand for, each value within half a step of what it was. It stays the same after a save and a load.
 
-- **Take float32 for vectors with one value far larger than the others**, such as those of CLIP. The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. On laion-clip-512 recall falls from 0.915 to 0.876 at `ef` 200, and does not reach 0.95 with an `ef` of 2,560.
+- **Take float32 for vectors with one value far larger than the others**, such as those of CLIP. The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). On laion-clip-512 recall falls from 0.915 to 0.876 at `ef` 200, and does not reach 0.95 with an `ef` of 2,560.
 - **Measure the loss on your own vectors before you choose.** The example below does.
 - A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.
 - A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.

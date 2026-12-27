@@ -20,6 +20,7 @@ count() {
 	for s in $sets; do
 		"$S/product" recall -float32 "$S/graphs/${s#*:}-float32" -byte "$S/product-graphs/${s#*:}" "$(at $s)"
 	done | awk 'NR == 1 || !/^set\t/' > recall.tsv
+	"$S/product" outliers ip:"$S/data/ccnews-nomic-768" > outliers.txt
 }
 
 timed() {
