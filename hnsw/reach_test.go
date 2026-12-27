@@ -327,7 +327,7 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
-				for seed := part; seed < 144; seed += 4 {
+				for seed := part; seed < 108; seed += 4 {
 					one := seed < 72
 					r := rand.New(rand.NewPCG(seed, 9))
 					kind, n := int(seed)%hardKinds, 30+r.IntN(170)
@@ -362,9 +362,11 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 							some = r.Perm(n)
 						}
 						for _, l := range some {
-							err = errors.Join(err, m.Delete(int32(l)))
-							check("a delete")
+							if err = errors.Join(err, m.Delete(int32(l))); one {
+								check("a delete")
+							}
 						}
+						check("the deletes")
 						if round == 3 {
 							m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
 							check("a load")

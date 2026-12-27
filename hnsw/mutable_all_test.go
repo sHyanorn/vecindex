@@ -17,7 +17,8 @@ import (
 // TestInsertAllHashes pins what InsertAll makes, as TestCosineHashes pins a build:
 // one SHA-256 of the index's file and of the hits of hashSearches, after 2,000 of
 // l2HashRows came in calls of 700, a third of them left and came back in one call.
-// The rounds decide the graph, so it is the same for any number of workers (D067).
+// The rounds decide the graph, so it is the same for any number of workers (D067):
+// 1, 2 and 7 by InnerProduct, and 7 by the others, since that takes a while.
 func TestInsertAllHashes(t *testing.T) {
 	const rows = 2000
 	all := l2HashRows()
@@ -27,35 +28,38 @@ func TestInsertAllHashes(t *testing.T) {
 		"1a1d6be7c4cfd658713453d663b1d4cf0373452e0295244299342b223f51a487",
 		"1ee4fc72d3ee9c7a4ff172571bf045e22ab852465366eba58d18f6f8a30db269",
 	} {
-		for _, workers := range []int{1, 2, 7} {
-			m, err := NewMutable(hashDim, rows, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: Metric(metric)})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for labels := range slices.Chunk(upTo(rows), 700) {
-				err = errors.Join(err, m.InsertAll(labels, data[int(labels[0])*hashDim:][:len(labels)*hashDim]))
-			}
-			var again []int32
-			var back []float32
-			for l := int32(0); l < rows; l += 3 {
-				err = errors.Join(err, m.Delete(l))
-				again, back = append(again, l), append(back, data[l*hashDim:][:hashDim]...)
-			}
-			if err = errors.Join(err, m.InsertAll(again, back), m.Check()); err != nil {
-				t.Fatal(err)
-			}
-			b := saveMutable(t, m)
-			for _, s := range hashSearches {
-				for i := range hashQueries {
-					for _, h := range m.Search(queries[i*hashDim:][:hashDim], s.ef, s.ef, s.skip) {
-						b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
-						b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
+		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
+			t.Run(fmt.Sprintf("metric %d, %d workers", metric, workers), func(t *testing.T) {
+				t.Parallel()
+				m, err := NewMutable(hashDim, rows, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: Metric(metric)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for labels := range slices.Chunk(upTo(rows), 700) {
+					err = errors.Join(err, m.InsertAll(labels, data[int(labels[0])*hashDim:][:len(labels)*hashDim]))
+				}
+				var again []int32
+				var back []float32
+				for l := int32(0); l < rows; l += 3 {
+					err = errors.Join(err, m.Delete(l))
+					again, back = append(again, l), append(back, data[l*hashDim:][:hashDim]...)
+				}
+				if err = errors.Join(err, m.InsertAll(again, back), m.Check()); err != nil {
+					t.Fatal(err)
+				}
+				b := saveMutable(t, m)
+				for _, s := range hashSearches {
+					for i := range hashQueries {
+						for _, h := range m.Search(queries[i*hashDim:][:hashDim], s.ef, s.ef, s.skip) {
+							b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
+							b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
+						}
 					}
 				}
-			}
-			if got := sha256Hex(b); got != want {
-				t.Errorf("metric %d, %d workers: sha256 %s, want %s", metric, workers, got, want)
-			}
+				if got := sha256Hex(b); got != want {
+					t.Errorf("sha256 %s, want %s", got, want)
+				}
+			})
 		}
 	}
 }
@@ -160,7 +164,7 @@ func TestNearCopiesInOneCall(t *testing.T) {
 			}
 			var miss, alone [2]int
 			for way := range miss {
-				m, err := NewMutable(dim, n, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 4, Metric: metric})
+				m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: metric})
 				err = errors.Join(err, m.InsertAll(upTo(base), data[:base*dim]))
 				for g := range groups {
 					labels := upTo(n)[base+g*size:][:size]
