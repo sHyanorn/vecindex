@@ -305,7 +305,7 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 
 ### Memory
 
-- A `Mutable` takes the memory of all its slots when it is made, 4 bytes each of them for the [ring](#rows-never-found), but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`: 41 ms for 50,000 rows of 384 values.
+- A `Mutable` takes the memory of all its slots when it is made, 4 bytes each of them for the [ring](#rows-never-found), but for 12 to 16 bytes per slot of the table that finds equal rows. `ReadMutable` makes that beside its other work, and in an index that was not loaded the first insert does: 41 ms for 50,000 rows of 384 values. `Grow` keeps it (D079).
 - While `Grow` copies, the process holds the old arrays and the larger ones.
 - `WriteTo` copies the links and the slots' state and not the rows: 18 MB for 125,000 slots of 384 values, whose file has 210 MB (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).
