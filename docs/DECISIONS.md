@@ -818,6 +818,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Results stay the same to the bit: the order of D004, no fused multiply-add for float32, no SVE. The hash tests do not change, and the tests of D045 run over these kernels too
 - Go 1.26, the oldest that go.mod allows, does not assemble the vector instructions for floats, and Go 1.27 does. The oldest Go stays, so they are `WORD`s, each with its instruction in a comment. `go test -run TestWords ./vec` has Go 1.27 assemble the comments and compares the code
 - Outcome, 2026-12-27: **the goal is reached.** The first kernel alone answered 3.80 times as many queries as the Go code at recall 0.95 and 3.75 times at 0.99 (`first-1`), so the others followed. With all of them vecindex answers 1.29 to 1.34 times as many as FAISS, the best of the three, and 2.57 to 2.71 times as many as hnswlib (`neon-1`, `neon-2`, 71f2ecb). Each kernel is 2.2 to 7.3 times as fast there as its Go code. A build takes 295 to 299 s, FAISS 427 to 432 s, and where the Go code ran beside it 296 s for 988
+- **There is no figure for a Mac.** GitHub's two were a virtual Apple M1 each, over 200,000 rows, and the ratios of both spread by more than a quarter, so D061 makes them void. No third was tried. In each round vecindex was ahead of all three, of FAISS by 1.17 to 2.02 times (`neon-mac`, `neon-mac-2`)
 
 ## D063 vec has kernels in NEON on arm64, equal to the others to the bit
 - Date: 2026-12-27
