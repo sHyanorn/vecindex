@@ -379,7 +379,8 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 // can take the place of a deleted node (find). In one to which only such nodes link a
 // search hardly finds it, and once the repair has emptied the lists it leads nowhere.
 // Those above the top level are left out in any case, since the entry point of a file is
-// on the highest level, and x's stays.
+// on the highest level, and x's stays. No deleted node is a copy or has any (D036), so the
+// first link of a node with copies stays the one to its copy.
 func (x *Index) leaveOut(marks []uint8) {
 	linked := make([]bool, x.n)
 	for i := range int32(x.n) {
