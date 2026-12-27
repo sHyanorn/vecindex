@@ -21,7 +21,8 @@ vec/neon_arm64.s: a last value is read without its sign: TestDotBytes, FuzzDotBy
 vec/neon_arm64.s: one value more is read: StayInside by a crash
 vec/neon_arm64.s: rows: the bytes of a row are taken as float32: TestDotBytesRowsEqualsDotBytes, TestRowKernelsStayInside, Beyond4GB by a crash
 hnsw/bytes.go: none: no test fails
-hnsw/bytes.go: a row has no offset: TestBytesRows, TestBytesExtremes, TestBytesHashes, TestBytesMutable, TestCopies
+hnsw/bytes.go: the codes of the row before stay: TestBytesEqualValues
+hnsw/bytes.go: a row has no offset: TestBytesRows, TestBytesExtremes, TestBytesEqualValues, TestBytesHashes, TestBytesMutable, TestCopies
 hnsw/bytes.go: a code of -128: TestBytesRows, TestBytesScores, TestBytesExtremes, TestBytesHashes, TestBytesLongestRows, TestBytesMutable, TestBytesGrowFindsCopies, TestCopies, TestBytesGrowFindsCopies
 hnsw/bytes.go: a query of NaN is coded: TestBytesRefuses
 hnsw/bytes.go: the codes come back in another order: TestBytesRows, TestBytesScores, TestBytesExtremes, TestBytesMutable, TestBytesGrowFindsCopies, TestBytesGrowFindsCopies

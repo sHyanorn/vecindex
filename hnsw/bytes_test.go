@@ -264,6 +264,33 @@ func TestBytesNearlyEqual(t *testing.T) {
 	}
 }
 
+// A row of equal values has the bytes that Build gives it, whatever row was inserted
+// before it, and a second one is its copy.
+func TestBytesEqualValues(t *testing.T) {
+	const dim = 8
+	data := hashVectors(4, dim)
+	for j := range dim {
+		data[dim+j], data[3*dim+j] = 0.5, 0.5
+	}
+	for metric := range Metric(3) {
+		cfg := Config{M: 4, EfConstruction: 20, Seed: 1, Metric: metric, Bytes: true}
+		x, err := Build(data, dim, cfg)
+		m, merr := NewMutable(dim, 4, cfg)
+		for l := range int32(4) {
+			merr = errors.Join(merr, m.Insert(l, data[l*dim:][:dim]))
+		}
+		if err = errors.Join(err, merr); err != nil {
+			t.Fatal(err)
+		}
+		if m.x.mark(3) != isCopy {
+			t.Errorf("metric %d: the second row of equal values is no copy of the first", metric)
+		}
+		if !slices.Equal(asBytes(m.x.data), asBytes(x.data)) {
+			t.Errorf("metric %d: a row has other bytes after Insert than after Build", metric)
+		}
+	}
+}
+
 // bytesIndex is an index over the rows of hashVectors, of lengths from 1 to 3.
 func bytesIndex(t testing.TB, metric Metric) (x *Index, queries []float32) {
 	all := hashVectors(hashRows+hashQueries, hashDim)

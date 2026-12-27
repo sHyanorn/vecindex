@@ -1450,7 +1450,7 @@ vecindex-BL is v0.11.0, vecindex-B2 v0.4.0. On sift vecindex-BL searches by L2, 
 
 `Config.Bytes` and `store.OpenBytes` (D075) beside float32 and FAISS 1.16.0, on one thread and in turns. Bytes take 0.26 to 0.31 of the memory of float32 from 512 values on, and 0.37 to 0.48 below. Recall and memory are of 13 sets, and seven of them were timed. On six of these bytes answer 1.46 to 2.55 times as many queries at recall 0.98. On laion-clip-512 they reach neither recall, and on ada-002-1536 not 0.98 with an `ef` of 2,560 ([recall.tsv](../bench-results/ann/bytes/release/recall.tsv)). The speed of the other six was not measured.
 
-All but the two tables of arm64 are from one Intel Xeon at 2.3 GHz with 4 cores ([machine.txt](../bench-results/ann/bytes/release/machine.txt)), on 2026-12-27. Graphs have M 16 and `EfConstruction` 200. Eleven sets and the numbers of their rows are those of D071, unless a table says otherwise. Three more came later, when a second reader had found such to lose much:
+All but the two tables of arm64 are from one Intel Xeon at 2.3 GHz with 4 cores ([machine.txt](../bench-results/ann/bytes/release/machine.txt)), on 2026-12-27. Graphs have M 16 and `EfConstruction` 200. Eleven sets and the numbers of their rows are those of D071, unless a table says otherwise. Three more came later, since such vectors lose much:
 
 - yi-128 of VIBE by `InnerProduct`, all 187,843 rows
 - ada-002-1536 by `Cosine`, OpenAI's text-embedding-ada-002 over 114,386 entries of DBpedia. The set has no queries, so 1,000 other entries of it stand for them

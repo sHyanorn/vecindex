@@ -45,6 +45,7 @@ ERRORS = {
     },
     "hnsw/bytes.go": {
         "none": [],
+        "the codes of the row before stay": [("	clear(row)\n", "")],
         "a row has no offset": [("float32((float64(lo)+float64(hi))/2+0)", "float32(0)")],
         "a code of -128": [("max(c, -127), 127)", "max(c-1, -128), 127)")],
         "a query of NaN is coded": [("n-n != 0 {", "n < 0 {")],
