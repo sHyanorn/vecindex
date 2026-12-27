@@ -407,10 +407,12 @@ func (s *Store) write(r record) error {
 		return s.cutBack(err)
 	}
 	s.end = s.end.add(b)
+	slots := s.index.Cap()
 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
 		return s.err
 	}
-	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) {
+	// A write that had to wait for more slots leaves the save to the next one.
+	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) && s.index.Cap() == slots {
 		s.save()
 	}
 	return nil
