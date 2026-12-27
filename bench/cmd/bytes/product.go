@@ -21,7 +21,9 @@ import (
 // recodes says that bytes can search a graph that float32 linked.
 const recodes = false
 
-func init() { commands["fill"], commands["held"], commands["outliers"] = fill, held, outliers }
+func init() {
+	commands["fill"], commands["held"], commands["outliers"], commands["exact"] = fill, held, outliers, exact
+}
 
 // fill times how long a new store takes to take the first rows of a set, 1,000 in each
 // Put, with float32 and with bytes in turns, and prints what the two directories hold.
@@ -169,25 +171,66 @@ func outliers(args []string) error {
 						all += vec.Dot(row, row)
 					}
 				}
-				truth, ids := s.nearest(), make([]int32, n)
-				for i := range ids {
-					ids[i] = int32(i)
-				}
+				truth := s.nearest()
 				var found [2]float64
 				for k, bytes := range []bool{false, true} {
-					// The graph is of no use: with ef at n SearchFiltered scores each row.
-					x, err := hnsw.Build(s.rows.Data, dim, hnsw.Config{M: 2, EfConstruction: 1, Workers: runtime.GOMAXPROCS(0), Metric: s.metric, Bytes: bytes})
+					hits, err := s.scanned(bytes, 10)
 					if err != nil {
 						return err
-					}
-					hits := make([][]vec.Hit, s.test.Rows)
-					for i := range hits {
-						hits[i] = x.SearchFiltered(s.test.Row(i), 10, n, ids)
 					}
 					found[k] = s.recall(hits, truth)
 				}
 				fmt.Printf("%s\t%s\t%g\t%.3f\t%.4f\t%.4f\n", s.name, name, times, first/all, found[0], found[1])
 			}
+		}
+	}
+	return nil
+}
+
+// scanned returns the r best rows for each query, by float32 or by bytes, of all rows.
+func (s set) scanned(bytes bool, r int) ([][]vec.Hit, error) {
+	// The graph is of no use: with ef at the number of rows SearchFiltered scores each.
+	x, err := hnsw.Build(s.rows.Data, s.rows.Cols, hnsw.Config{M: 2, EfConstruction: 1, Workers: runtime.GOMAXPROCS(0), Metric: s.metric, Bytes: bytes})
+	if err != nil {
+		return nil, err
+	}
+	ids, hits := make([]int32, s.rows.Rows), make([][]vec.Hit, s.test.Rows)
+	for i := range ids {
+		ids[i] = int32(i)
+	}
+	for i := range hits {
+		hits[i] = x.SearchFiltered(s.test.Row(i), r, len(ids), ids)
+	}
+	return hits, nil
+}
+
+// exact prints how many of the ten nearest an exact search by bytes finds, among the
+// first 3,000 rows and among all, and how many are among the 20, 50 and 100 best by
+// bytes, of which float32 then picks ten.
+func exact(args []string) error {
+	fmt.Println("set\trows\t10\t20\t50\t100")
+	for _, arg := range args {
+		s, err := load(arg)
+		if err != nil {
+			return err
+		}
+		for _, n := range []int{3000, s.rows.Rows} {
+			s := s
+			s.rows = ann.Matrix[float32]{Rows: n, Cols: s.rows.Cols, Data: s.rows.Data[:n*s.rows.Cols]}
+			truth := s.nearest()
+			hits, err := s.scanned(true, 100)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%s\t%d\t%.4f", s.name, n, s.recall(hits, truth))
+			for _, r := range []int{20, 50, 100} {
+				again := make([][]vec.Hit, len(hits))
+				for i, h := range hits {
+					again[i] = s.again(s.test.Row(i), slices.Clone(h[:r]), func(id int32) []float32 { return s.rows.Row(int(id)) })
+				}
+				fmt.Printf("\t%.4f", s.recall(again, truth))
+			}
+			fmt.Println()
 		}
 	}
 	return nil

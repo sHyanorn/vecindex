@@ -140,7 +140,7 @@ func recall(args []string) error {
 
 // recalls prints a line for each ef.
 func (s set) recalls(how string, truth []float64, coded bool, search func(q []float32, ef int) []vec.Hit) {
-	for _, ef := range []int{10, 20, 40, 80, 120, 200, 400, 800} {
+	for _, ef := range []int{10, 20, 40, 80, 120, 200, 400, 800, 2560} {
 		fmt.Printf("%s\t%s\t%d", s.name, how, ef)
 		hits := make([][]vec.Hit, s.test.Rows)
 		for i := range hits {

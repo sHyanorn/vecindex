@@ -11,7 +11,7 @@ Package `store` keeps documents on disk: string IDs, texts, fields to filter by,
 
 - **Speed.** At the same settings one thread of v0.11.0 was 1.05 to 1.15 times as fast as hnswlib on two servers, by the median of each dataset. On a third machine it ran at 0.86 to 1.11 times hnswlib's speed, and v0.12.0 at 1.17 to 1.66 times. v0.12.0 uses AVX-512, as hnswlib does on two of the four datasets ([numbers](#speed-and-recall)). v0.13.0 adds assembly for arm64, such as Apple's M chips and Graviton: on two machines with a Neoverse-N2 one thread answered 2.57 to 2.71 times as many queries as hnswlib and 1.29 to 1.34 times as many as FAISS ([record](bench-results/ann/arm64)).
 - **Changes while it serves.** You insert and delete rows while searches run.
-- **Filters.** A search within a few allowed rows, such as one customer's, is exact.
+- **Filters.** A search within a few allowed rows, such as one customer's, is exact, and with vectors in bytes it is so by [their scores](docs/REFERENCE.md#one-byte-a-value).
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
 - **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
 
@@ -60,7 +60,7 @@ for _, h := range hits {
 - On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, and `store` in 24 to 27 s, where v0.12.0 takes 44 to 47 s and v0.11.1 46 to 48 s ([record](bench-results/ann/store)).
 - **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values take 17 to 18 s on 4 cores, where one core takes 54 to 60 s ([record](bench-results/ann/fill)).
 - The times of these two points are of one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207). Others on this page are of other machines.
-- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. With 200,000 documents of 768 values a process in use has 504 MB, where it is 1,518 MB with float32 ([record](bench-results/ann/bytes/release/fill.txt)). It finds a little less: 0.986 of the ten nearest for 0.995 on such vectors. **Do not take it for vectors of which one value is far larger than the others**, such as those of CLIP: it finds much less there. [Measure the loss on your own vectors](docs/REFERENCE.md#one-byte-a-value) first. `Get` then returns the rounded values, so keep your vectors elsewhere if you need them again.
+- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. With 200,000 documents of 768 values and no texts a process in use has 504 MB, where it is 1,518 MB with float32 ([record](bench-results/ann/bytes/release/fill.txt)). It finds a little less: 0.986 of the ten nearest for 0.995 on such vectors. **Do not take it for vectors of which one value is far larger than the others**, such as those of CLIP: it finds much less there. [Measure the loss on your own vectors](docs/REFERENCE.md#one-byte-a-value) first. `Get` then returns the rounded values, so keep your vectors elsewhere if you need them again.
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
 
 ## Build and search an index
