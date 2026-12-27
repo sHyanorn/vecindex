@@ -12,3 +12,15 @@ simplewiki-openai-1536	float32	1655 MB	1655 MB after 1,000 searches
 simplewiki-openai-1536	byte	457 MB	457 MB after 1,000 searches
 simplewiki-openai-3072	float32	3262 MB	3263 MB after 1,000 searches
 simplewiki-openai-3072	byte	863 MB	864 MB after 1,000 searches
+glove-100	float32	661 MB	663 MB after 1,000 searches
+glove-100	byte	319 MB	322 MB after 1,000 searches
+nytimes-256	float32	350 MB	351 MB after 1,000 searches
+nytimes-256	byte	131 MB	132 MB after 1,000 searches
+yandex-200	float32	961 MB	963 MB after 1,000 searches
+yandex-200	byte	372 MB	374 MB after 1,000 searches
+llama-128	float32	179 MB	179 MB after 1,000 searches
+llama-128	byte	84 MB	85 MB after 1,000 searches
+yi-128	float32	133 MB	134 MB after 1,000 searches
+yi-128	byte	64 MB	65 MB after 1,000 searches
+ada-002-1536	float32	736 MB	736 MB after 1,000 searches
+ada-002-1536	byte	210 MB	210 MB after 1,000 searches

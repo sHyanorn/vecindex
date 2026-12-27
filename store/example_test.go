@@ -67,7 +67,7 @@ func ExampleOpenBytes() {
 		}
 		return v
 	}
-	docs := make([]store.Doc, 3000)
+	docs := make([]store.Doc, 3000) // take all of yours, or as many as you can
 	for i := range docs {
 		docs[i] = store.Doc{ID: fmt.Sprint(i), Vector: vector()}
 	}

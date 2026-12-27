@@ -28,7 +28,7 @@ type Config struct {
 	Seed           uint64 // seed of the level draw
 	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's InsertAll and repair, whose results are the same for any number
 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
-	Bytes          bool   // keep each row in one byte a value and no float32, and link and search by these (D075)
+	Bytes          bool   // keep each row in one byte a value and no float32, and link and search by these; some vectors lose much, so measure on yours first (D075)
 }
 
 // Metric is the score an index ranks rows by, higher is better.

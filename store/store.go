@@ -145,12 +145,14 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	return openStore(dir, dim, metric, false)
 }
 
-// OpenBytes is Open for a store that keeps its vectors in one byte a value and finds a
-// little less (hnsw.Config.Bytes). A process with 200,000 documents of 768 values and no
-// texts has 504 MB in use, where it is 1,518 MB with Open. Get and All return the values that the
-// bytes stand for, the same from the Put on, and the scores are those of these. If you
-// need your vectors again, keep them elsewhere. A store is of one kind for good: Open
-// and OpenBytes each refuse the other's.
+// OpenBytes is Open for a store that keeps its vectors in one byte a value (hnsw.Config.Bytes).
+// Measure on your own vectors first. With most it finds a little less, and with some
+// much less, such as those of OpenAI's ada-002 and of CLIP. A process with 200,000
+// documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB with Open.
+//
+// Get and All return the values that the bytes stand for, the same from the Put on, and
+// the scores are those of these. If you need your vectors again, keep them elsewhere. A
+// store is of one kind for good: Open and OpenBytes each refuse the other's.
 func OpenBytes(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	return openStore(dir, dim, metric, true)
 }
