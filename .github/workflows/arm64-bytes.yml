@@ -1,7 +1,6 @@
 # Times an index in bytes beside one in float32 and FAISS on GitHub's arm64
-# machines (D073, line 5). On this branch only, never merged. It runs when this
-# file changes: at 15e47ee, at cc0d758 after the last merge, where the line broke, and
-# then on three machines at once, with the program of 15e47ee in turns.
+# machines, over 100,000 rows of 768 values. On this branch only, never merged. It
+# runs when this file changes. As of 15a2180 it did the same over sift-128 (D073).
 name: arm64-bytes
 on:
   push:
@@ -22,7 +21,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -32,45 +30,24 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/env"
           "$RUNNER_TEMP/env/bin/pip" install -q numpy==2.5.3 h5py==3.16.0 faiss-cpu==1.16.0 usearch==2.26.6
           go build -C bench -o "$RUNNER_TEMP/bytes" ./cmd/bytes
-          git worktree add --detach "$RUNNER_TEMP/first" 15e47ee
-          go build -C "$RUNNER_TEMP/first/bench" -o "$RUNNER_TEMP/bytes-15e47ee" ./cmd/bytes
           mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/file" "$RUNNER_TEMP/graphs"
           { lscpu; free -h; uname -a; date -u; echo "vecindex $GITHUB_SHA"; go version; } | tee "$RUNNER_TEMP/out/machine.txt"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/file/sift-128-euclidean.hdf5" 'https://ann-benchmarks.com/sift-128-euclidean.hdf5'
-          (cd "$RUNNER_TEMP/file" && grep sift-128 "$GITHUB_WORKSPACE/bench/data.sha256" | sha256sum -c)
-          "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_rows.py "$RUNNER_TEMP/file/sift-128-euclidean.hdf5" "$RUNNER_TEMP/sift-128"
-          "$RUNNER_TEMP/bytes" truth "l2:$RUNNER_TEMP/sift-128"
+          name=ccnews-nomic-768-normalized
+          read -r sum url <<< "$(awk -v n=$name '$2 == n { print $1, $3 }' bench-results/ann/bytes/sets.txt)"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/file/$name.hdf5" "$url"
+          echo "$sum  $RUNNER_TEMP/file/$name.hdf5" | sha256sum -c
+          "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_rows.py "$RUNNER_TEMP/file/$name.hdf5" "$RUNNER_TEMP/ccnews-nomic-768" 100000
+          "$RUNNER_TEMP/bytes" truth "cosine:$RUNNER_TEMP/ccnews-nomic-768"
       - name: The indexes
         run: |
-          for link in float32 byte; do "$RUNNER_TEMP/bytes" build -link $link -out "$RUNNER_TEMP/graphs/$link" "l2:$RUNNER_TEMP/sift-128"; done | tee "$RUNNER_TEMP/out/builds.txt"
-          "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py build "l2:$RUNNER_TEMP/sift-128" "$RUNNER_TEMP/graphs" faiss16 faiss32 | tee -a "$RUNNER_TEMP/out/builds.txt"
+          for link in float32 byte; do "$RUNNER_TEMP/bytes" build -link $link -out "$RUNNER_TEMP/graphs/$link" "cosine:$RUNNER_TEMP/ccnews-nomic-768"; done | tee "$RUNNER_TEMP/out/builds.txt"
+          "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py build "cosine:$RUNNER_TEMP/ccnews-nomic-768" "$RUNNER_TEMP/graphs" faiss32 | tee -a "$RUNNER_TEMP/out/builds.txt"
       - name: The searches
         run: |
-          for off in '' cpu.asimd=off; do
-            names=$([ -n "$off" ] || echo faiss16 faiss32)
-            GODEBUG=$off taskset -c 1 "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py duel "l2:$RUNNER_TEMP/sift-128" "$RUNNER_TEMP/graphs" 20 0.95,0.98 \
-              "$RUNNER_TEMP/bytes" "$RUNNER_TEMP/graphs/float32" "$RUNNER_TEMP/graphs/byte" $names | tee "$RUNNER_TEMP/out/duel${off:+-go}.txt"
-          done
-      - name: Beside the program of 15e47ee
-        run: |
-          for i in 1 2 3 4 5 6; do
-            for of in bytes-15e47ee bytes; do
-              taskset -c 1 "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py duel "l2:$RUNNER_TEMP/sift-128" "$RUNNER_TEMP/graphs" 5 0.98 \
-                "$RUNNER_TEMP/$of" "$RUNNER_TEMP/graphs/float32" "$RUNNER_TEMP/graphs/byte" | sed "s/^/$of\t/"
-            done
-          done | tee "$RUNNER_TEMP/out/beside.txt"
-      - name: Where the time goes
-        continue-on-error: true
-        run: |
-          sudo apt-get -qq install -y "linux-tools-$(uname -r)" > /dev/null
-          for ask in 'float32 0 mmap 96' 'byte 0 mmap 120'; do
-            for i in $(seq 60); do echo "$ask"; done | sudo perf record -q -e cpu-clock -F 499 -o "$RUNNER_TEMP/perf" taskset -c 1 "$RUNNER_TEMP/bytes" serve \
-              -float32 "$RUNNER_TEMP/graphs/float32" -byte "$RUNNER_TEMP/graphs/byte" "l2:$RUNNER_TEMP/sift-128" | tail -3
-            echo "$ask"
-            sudo perf report -i "$RUNNER_TEMP/perf" --stdio --percent-limit 1 --sort symbol 2> /dev/null | grep -v '^#' | head -20
-          done | tee "$RUNNER_TEMP/out/profile.txt"
+          taskset -c 1 "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py duel "cosine:$RUNNER_TEMP/ccnews-nomic-768" "$RUNNER_TEMP/graphs" 20 0.95,0.98 \
+            "$RUNNER_TEMP/bytes" "$RUNNER_TEMP/graphs/float32" "$RUNNER_TEMP/graphs/byte" faiss32 | tee "$RUNNER_TEMP/out/duel.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: duel-${{ matrix.machine }}
+          name: long-${{ matrix.machine }}
           path: ${{ runner.temp }}/out
