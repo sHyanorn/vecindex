@@ -97,7 +97,7 @@ Writes run one at a time.
 | a `Put` that replaces, a `Delete` | the searches that run when the documents are taken out, once for up to 128 of them | the same searches |
 | a [repair](#repairs), once a tenth of the graph is deleted | as above, a few times | its part of the repair, one for each document taken out |
 | more slots for the index, a quarter more each time or as many as a larger `Put` needs | as above | the copy of the index |
-| a save | nothing | a new log, a list of the documents and the copy of the links |
+| a save | nothing | a new log, a list of the documents and the copy of the links. It does not begin with a write that made more slots |
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
 

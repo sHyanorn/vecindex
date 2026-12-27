@@ -879,7 +879,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   6. The lists of the doomed are emptied once the searches that ran when the last new list was written have ended. Each round waits for searches this once, and when it moves the entry point or rows along the ring
   7. Searches go along the ring from the beginning of a round to its end, so that every row stays in reach (D056). After that they do so only if the walk left out a node or found no way back, or if an insert since the walk began dropped a link and found no way round
   8. A row whose place on the ring was behind a doomed node gets another at the end of the round, and so does one whose place was behind such a row
-  9. `Repair` does all of it at once, as does an insert that finds no slot, and makes the ring anew as before
+  9. `Repair` does all of it at once, as does an insert that finds no slot. New lists are made in one way for both. Places on the ring are given in two: a build, a load and `Repair` lay the whole ring, with one bound on the effort for all rows (D056), and a round moves the rows that need it, a few in each part. With the second way for both a `Repair` of rows around one searched 14,867 times where a test allows 1,250
   10. A file holds no round. It names as its entry point the highest node, also if the round takes that out, so that v0.12.0 and v0.11.1 open it. An index loaded amid a round begins a new one, and its graph is not that of one that was not saved and loaded
   11. `Delete` marks its node without waiting for searches, unless the row has copies (D036)
   12. `ReadMutable` makes the table by which inserts find equal rows, beside the walk over the lists. The first insert after it made this before, and at 1,000,000 rows took about 0.6 s for it
@@ -901,6 +901,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   2. The index deletes the old rows after searches go on. Until then they leave out the old labels, as they leave out new ones that are not in the maps yet (D041)
   3. All labels of the 128 leave the list of a field in one pass over it. A label is taken out by moving what follows it, which at 1,000,000 documents took 0.4 ms each
   4. The index repairs itself at the share 0.1, as it does by itself, and no longer at the hand of the store. The files keep their form, and earlier versions turn that off when they open them
+  5. A write that gives the index more slots leaves a save that is due to the next write, so that none waits for both
 - Rationale: with 1,000 documents in each `Put` the wait for searches took 47% to 57% of the time, and the lists 29% at 1,000,000 documents ([write-wait](../bench-results/ann/write-wait))
-- Tests: those of D041, and lists from which random labels are taken
+- Tests: those of D041, lists from which random labels are taken, and a write by which more slots and a save are due at once, with the directory as a kill leaves it before the next
 - Limits: a `Put` of one document waits for the searches under way as before, and at 1,000,000 documents spends 0.4 ms on the list of all, which grows with their number
