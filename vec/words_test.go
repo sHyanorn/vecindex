@@ -1,12 +1,14 @@
 package vec
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -33,6 +35,15 @@ func TestWords(t *testing.T) {
 			t.Fatalf("%s: %d WORDs, %d with an instruction behind them", name, n, len(words))
 		}
 		for _, w := range words {
+			// Go does not know this one. Arm's manual gives its code.
+			if m := regexp.MustCompile(`^VSADALP V(\d+)\.H8, V(\d+)\.S4$`).FindStringSubmatch(w[2]); m != nil {
+				from, _ := strconv.Atoi(m[1])
+				to, _ := strconv.Atoi(m[2])
+				if code := fmt.Sprintf("%08x", 0x4e606800|from<<5|to); code != w[1] {
+					t.Errorf("%s: WORD $0x%s, and %s is 0x%s", name, w[1], w[2], code)
+				}
+				continue
+			}
 			want = append(want, w[1])
 			text += w[2] + "\n"
 		}

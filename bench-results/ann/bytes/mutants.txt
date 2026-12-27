@@ -1,0 +1,21 @@
+bytes_amd64.s: none: no test fails
+bytes_amd64.s: the sign of a is dropped in a block of 64: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+bytes_amd64.s: a and b change places where one has no sign: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+bytes_amd64.s: half of the sums is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestRowsBeyond4GB, TestKernelsUnaligned
+bytes_amd64.s: a block of 32 is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+bytes_amd64.s: 8 values are taken where 7 are left: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, StayInside by a crash, TestRowsBeyond4GB, TestKernelsUnaligned
+bytes_amd64.s: the last value is left out: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+bytes_amd64.s: a last value is read without its sign: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+bytes_amd64.s: rows: the offset is cut to 32 bits: TestRowsBeyond4GB
+bytes_amd64.s: rows: one sum more is written: TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, StayInside by a crash, TestKernelsUnaligned
+bytes_amd64.s: rows: no ids are taken for some: TestDotBytesRowsEqualsDotBytes
+neon_arm64.s: none: no test fails
+neon_arm64.s: the first products are taken without a sign: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned, TestWords
+neon_arm64.s: 16 values of b are used twice: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned, TestWords
+neon_arm64.s: four sums go to another register, which changes no result: TestWords
+neon_arm64.s: four sums are left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestRowsBeyond4GB, TestKernelsUnaligned
+neon_arm64.s: a block of 32 is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+neon_arm64.s: the last value is left out: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+neon_arm64.s: a last value is read without its sign: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+neon_arm64.s: one value more is read: StayInside by a crash
+neon_arm64.s: rows: the bytes of a row are taken as float32: TestDotBytesRowsEqualsDotBytes, TestRowKernelsStayInside, Beyond4GB by a crash
