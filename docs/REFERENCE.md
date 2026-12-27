@@ -340,6 +340,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - `Dot32Rows` and `L2Sq32Rows` equal `Dot32` and `L2Sq32` on every row.
 - `Normalize` scales rows to unit length in place.
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.
+- `DotBytes` and `DotBytesRows` are the inner product of rows of one byte a value, from -127 to 127, summed in int32. The codes of `Encode` can be -128 and are not for them (D074). They have AVX2 and NEON assembly and Go code, with the same results.
 - `SignBits` and `Hamming` are a binary code (D010).
 - `Matrix.TopK` searches IDs 1 and up: it never returns row 0.
 

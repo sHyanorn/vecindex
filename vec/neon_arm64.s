@@ -2,8 +2,9 @@
 #include "textflag.h"
 
 // The kernels in NEON (D062). Go 1.26 does not know the vector instructions
-// for floats, so they are WORDs, each with its instruction behind it.
-// TestWords compares the two.
+// for floats and for products of integers, so they are WORDs, each with its
+// instruction behind it. TestWords compares the two. VSADALP, SADALP in Arm's
+// manual, is not known to Go 1.27 either.
 //
 //	R0, R1 the values of the two rows not read yet, R2 their number
 //	V0 to V7 the partial sums, for float32 the 32 of D004, eight to a pair
@@ -64,9 +65,9 @@
 	VEOR V6.B16, V6.B16, V6.B16; \
 	VEOR V7.B16, V7.B16, V7.B16
 
-// SUM leaves in F0 the sum of the terms in the order of D004: the blocks of
+// FLOATS leaves in F0 the sum of the terms in the order of D004: the blocks of
 // 32, those of 8, the lanes, the last values.
-#define SUM(TERMS, LAST) \
+#define FLOATS(TERMS, LAST) \
 	ZERO; \
 	SUBS $32, R2; \
 	BLT  no32; \
@@ -107,12 +108,12 @@ singles: \
 	BNE  singles; \
 summed:
 
-// ONE is a kernel over two rows.
-#define ONE(TERMS, LAST) \
+// ONE is a kernel over two rows. SUM leaves the result in F0.
+#define ONE(SUM) \
 	MOVD a_base+0(FP), R0; \
 	MOVD a_len+8(FP), R2; \
 	MOVD b_base+24(FP), R1; \
-	SUM(TERMS, LAST); \
+	SUM; \
 	FMOVS F0, ret+48(FP); \
 	RET
 
@@ -141,13 +142,14 @@ near: \
 	PRFM (R11), PLDL1KEEP; \
 done:
 
-// ROWS is a kernel over the rows ids of data. It asks for the first rows, one
-// at least, and then for one more before it computes each.
+// ROWS is a kernel over the rows ids of data, whose values have 1<<SHIFT bytes.
+// It asks for the first rows, one at least, and then for one more before it
+// computes each.
 //
 //	R3 the data, R4 the next id, R5 the ids' end, R6 the next sum
 //	R7 the bytes of a row, R8 the next id to ask for, R9 how far ahead
 //	R10 to R12 scratch
-#define ROWS(TERMS, LAST) \
+#define ROWS(SHIFT, SUM) \
 	MOVD q_len+8(FP), R7; \
 	MOVD data_base+24(FP), R3; \
 	MOVD ids_base+48(FP), R4; \
@@ -155,7 +157,7 @@ done:
 	MOVD out_base+72(FP), R6; \
 	MOVD ahead+96(FP), R9; \
 	CBZ  R5, end; \
-	LSL  $2, R7; \
+	LSL  $SHIFT, R7; \
 	ADD  R5<<2, R4, R5; \
 	MOVD R4, R8; \
 	MOVD R9, R12; \
@@ -175,7 +177,7 @@ fetched: \
 	MOVD q_len+8(FP), R2; \
 	MOVW.P 4(R4), R1; \
 	MADD R7, R3, R1, R1; \
-	SUM(TERMS, LAST); \
+	SUM; \
 	FMOVS.P F0, 4(R6); \
 	CMP  R5, R4; \
 	BLO  row; \
@@ -184,19 +186,19 @@ end: \
 
 // func dot32NEON(a, b []float32) float32
 TEXT ·dot32NEON(SB), NOSPLIT, $0-52
-	ONE(DOTTERMS, DOTLAST)
+	ONE(FLOATS(DOTTERMS, DOTLAST))
 
 // func dot32RowsNEON(q, data []float32, ids []int32, out []float32, ahead int)
 TEXT ·dot32RowsNEON(SB), NOSPLIT, $0-104
-	ROWS(DOTTERMS, DOTLAST)
+	ROWS(2, FLOATS(DOTTERMS, DOTLAST))
 
 // func l2Sq32NEON(a, b []float32) float32
 TEXT ·l2Sq32NEON(SB), NOSPLIT, $0-52
-	ONE(L2TERMS, L2LAST)
+	ONE(FLOATS(L2TERMS, L2LAST))
 
 // func l2Sq32RowsNEON(q, data []float32, ids []int32, out []float32, ahead int)
 TEXT ·l2Sq32RowsNEON(SB), NOSPLIT, $0-104
-	ROWS(L2TERMS, L2LAST)
+	ROWS(2, FLOATS(L2TERMS, L2LAST))
 
 // FOUR adds the products of the next four pairs of values, widened to float64,
 // to the partial sums in LOW and HIGH. They are exact there, so fusing them
@@ -307,3 +309,80 @@ singles:
 summed:
 	MOVW R3, ret+48(FP)
 	RET
+
+// BYTES32 leaves in V20 and V21 the products of the next 32 pairs of int8, two
+// to an int16, where two of at most 127*128 fit.
+#define BYTES32 \
+	VLD1.P 32(R0), [V16.B16, V17.B16]; \
+	VLD1.P 32(R1), [V18.B16, V19.B16]; \
+	WORD $0x0e32c214 /* VSMULL V18.B8, V16.B8, V20.H8 */; \
+	WORD $0x4e32c215 /* VSMULL2 V18.B16, V16.B16, V21.H8 */; \
+	WORD $0x0e338234 /* VSMLAL V19.B8, V17.B8, V20.H8 */; \
+	WORD $0x4e338235 /* VSMLAL2 V19.B16, V17.B16, V21.H8 */
+
+// PAIRS0 and PAIRS1 add them, two neighbors to an int32, to four of the
+// partial sums. These additions wrap, so their order does not change the
+// result.
+#define PAIRS0 \
+	WORD $0x4e606a80 /* VSADALP V20.H8, V0.S4 */; \
+	WORD $0x4e606aa1 /* VSADALP V21.H8, V1.S4 */
+
+#define PAIRS1 \
+	WORD $0x4e606a82 /* VSADALP V20.H8, V2.S4 */; \
+	WORD $0x4e606aa3 /* VSADALP V21.H8, V3.S4 */
+
+// BYTES leaves in F0 the sum of the products of int8. R10 to R12 are scratch.
+#define BYTES \
+	VEOR V0.B16, V0.B16, V0.B16; \
+	VEOR V1.B16, V1.B16, V1.B16; \
+	VEOR V2.B16, V2.B16, V2.B16; \
+	VEOR V3.B16, V3.B16, V3.B16; \
+	SUBS $64, R2; \
+	BLT  no64; \
+blocks64: \
+	BYTES32; \
+	PAIRS0; \
+	BYTES32; \
+	PAIRS1; \
+	SUBS $64, R2; \
+	BGE  blocks64; \
+no64: \
+	ADDS $32, R2; \
+	BLT  no32; \
+	BYTES32; \
+	PAIRS0; \
+	SUB  $32, R2; \
+no32: \
+	ADDS $24, R2; \
+	BLT  lanes; \
+blocks8: \
+	VLD1.P 8(R0), [V16.B8]; \
+	VLD1.P 8(R1), [V18.B8]; \
+	WORD $0x0e32c214 /* VSMULL V18.B8, V16.B8, V20.H8 */; \
+	WORD $0x4e606a80 /* VSADALP V20.H8, V0.S4 */; \
+	SUBS $8, R2; \
+	BGE  blocks8; \
+lanes: \
+	VADD  V1.S4, V0.S4, V0.S4; \
+	VADD  V3.S4, V2.S4, V2.S4; \
+	VADD  V2.S4, V0.S4, V0.S4; \
+	VADDV V0.S4, V0; \
+	ADDS  $8, R2; \
+	BEQ   summed; \
+	FMOVS F0, R12; \
+singles: \
+	MOVB.P 1(R0), R10; \
+	MOVB.P 1(R1), R11; \
+	MADDW  R11, R12, R10, R12; \
+	SUBS   $1, R2; \
+	BNE    singles; \
+	FMOVS  R12, F0; \
+summed:
+
+// func dotBytesNEON(a, b []int8) int32
+TEXT ·dotBytesNEON(SB), NOSPLIT, $0-52
+	ONE(BYTES)
+
+// func dotBytesRowsNEON(q, data []int8, ids, out []int32, ahead int)
+TEXT ·dotBytesRowsNEON(SB), NOSPLIT, $0-104
+	ROWS(0, BYTES)

@@ -1,0 +1,32 @@
+# Times the kernels of DotBytes beside those of Dot32 on GitHub's arm64
+# machines (D074). On this branch only, never merged.
+name: arm64-bytes
+on:
+  push:
+    branches: [pm-vi-r18]
+    paths: [.github/workflows/arm64-bytes.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  kernels:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          mkdir "$RUNNER_TEMP/out"
+          { lscpu; uname -a; date -u; echo "vecindex $GITHUB_SHA"; go version; } | tee "$RUNNER_TEMP/out/machine.txt"
+          go test -run '^$' -bench 'DotBytesRows|Dot32Rows' -count 5 ./vec | tee "$RUNNER_TEMP/out/kernels.txt"
+          GODEBUG=cpu.asimd=off go test -run '^$' -bench 'DotBytesRows|Dot32Rows' -count 5 ./vec | tee "$RUNNER_TEMP/out/kernels-go.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kernels
+          path: ${{ runner.temp }}/out

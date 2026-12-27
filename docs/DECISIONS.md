@@ -896,3 +896,14 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - A line that breaks is not moved. Its cause is looked for, and the entry of the release tells it
 - Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
 - README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
+
+## D074 The kernels for rows of one byte a value
+- Date: 2026-12-27
+- Decision:
+  1. `vec` gets `DotBytes`, the inner product of two rows of int8 in int32, and `DotBytesRows`, the same of one with many rows, in the forms of `Dot32` and `Dot32Rows`. L2 and cosine follow from it with what a row has beside its bytes. They have assembly in AVX2 and in NEON, and Go code
+  2. The values go from -127 to 127. The product of two fits in int16 with a second one then, and AVX2 has no instruction that takes two signed operands: it gets the first without its sign and the second with the sign changed. -128 has no opposite in int8. So the codes of `Int8` (D009), which use it, are not for these functions. Where the first is 0 the second may be any, since the bytes beside a row are multiplied with zeros
+  3. The sums are whole numbers and wrap in int32, which up to 133,144 values cannot happen. So the order of the additions is free, and the three forms equal each other to the bit
+  4. The row kernels ask for rows ahead by the bytes of the data, as D046 has it for float32
+  5. No kernel in VNNI (D072), and none for SDOT, which not every arm64 CPU has
+- One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
+- Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of 19 errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)

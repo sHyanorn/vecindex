@@ -27,6 +27,17 @@ func dot32RowsNEON(q, data []float32, ids []int32, out []float32, ahead int)
 //go:noescape
 func dotInt8NEON(c []int8, v []int16) int32
 
+// dotBytesNEON is dotBytesGo in NEON; len(b) == len(a).
+//
+//go:noescape
+func dotBytesNEON(a, b []int8) int32
+
+// dotBytesRowsNEON is dotBytesRowsGo in NEON, with each row prefetched before
+// it is needed; DotBytesRows has checked its arguments.
+//
+//go:noescape
+func dotBytesRowsNEON(q, data []int8, ids, out []int32, ahead int)
+
 // l2Sq32NEON is l2Sq32Go in NEON; len(b) == len(a).
 //
 //go:noescape

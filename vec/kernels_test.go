@@ -19,7 +19,7 @@ func TestAVX512(t *testing.T) {
 
 // aKernel is one implementation of a kernel. run returns the bits of its
 // result over n values and of the Go code's: a[off:] and b[off/2:], or for
-// DotInt8 the codes and the query from there.
+// DotInt8 the codes and the query from there, or for DotBytes the bytes.
 type aKernel struct {
 	name string
 	run  func(n, off int) (got, want uint64)
@@ -29,15 +29,16 @@ type aKernel struct {
 }
 
 // pairs is the input of the kernels: float32 values for most, codes and a
-// query for DotInt8.
+// query for DotInt8, and bytes from -127 to 127 for DotBytes.
 type pairs struct {
 	a, b []float32
 	c    []int8
 	v    []int16
+	d, e []int8
 }
 
 func newPairs(n int) pairs {
-	return pairs{make([]float32, n), make([]float32, n), make([]int8, n), make([]int16, n)}
+	return pairs{make([]float32, n), make([]float32, n), make([]int8, n), make([]int16, n), make([]int8, n), make([]int8, n)}
 }
 
 // resultBits is x's bits, the same for every NaN: its sign and payload are
@@ -94,6 +95,25 @@ func kernels(p pairs) []aKernel {
 			return uint64(uint32(f(c, v))), uint64(uint32(dotInt8Go(c, v)))
 		}, 6})
 	}
+	addBytes := func(name string, f func(a, b []int8) int32) {
+		out = append(out, aKernel{"DotBytes" + name, func(n, off int) (uint64, uint64) {
+			d, e := p.d[off:][:n:n], p.e[off/2:][:n:n]
+			return uint64(uint32(f(d, e))), uint64(uint32(dotBytesGo(d, e)))
+		}, 6})
+	}
+	for name, f := range implementationsBytes() {
+		addBytes(" "+name, f)
+	}
+	for name, rows := range byteRowImplementations() {
+		ids, sum := []int32{0}, make([]int32, 1)
+		addBytes("Rows "+name, func(a, b []int8) int32 {
+			if len(a) == 0 {
+				return 0 // as above
+			}
+			rows(a, b, ids, sum)
+			return sum[0]
+		})
+	}
 	return out
 }
 
@@ -118,8 +138,10 @@ func TestKernelsUnaligned(t *testing.T) {
 		copy(p.b, randomVector(r, len(p.b)))
 		for i := range p.c {
 			p.c[i], p.v[i] = int8(r.Uint32()), int16(r.Uint32())
+			p.d[i], p.e[i] = randomByte(r), randomByte(r)
 			if ends != nil {
 				p.c[i], p.v[i] = []int8{-128, 127, 0}[r.IntN(3)], []int16{-32768, 32767, 0}[r.IntN(3)]
+				p.d[i], p.e[i] = []int8{-127, 127, 0}[r.IntN(3)], []int8{-127, 127, 0}[r.IntN(3)]
 				if r.IntN(4) > 0 {
 					p.a[i], p.b[i] = ends[r.IntN(len(ends))], ends[r.IntN(len(ends))]
 				}
@@ -149,15 +171,15 @@ func TestKernelsCountEveryValue(t *testing.T) {
 			second = 0
 		}
 		for i := range n {
-			p.b[i], p.v[i] = second, 2
+			p.b[i], p.v[i], p.e[i] = second, 2, 2
 		}
 		for m := 1; m <= n; m++ {
 			for i := range m {
-				p.a[i], p.c[i] = 3, 3
+				p.a[i], p.c[i], p.d[i] = 3, 3, 3
 				if got, _ := k.run(m, 0); got != k.three {
 					t.Fatalf("%s, %d values, all 0 but the one at %d: %x, want %x", k.name, m, i, got, k.three)
 				}
-				p.a[i], p.c[i] = 0, 0
+				p.a[i], p.c[i], p.d[i] = 0, 0, 0
 			}
 		}
 	}
