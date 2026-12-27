@@ -10,7 +10,7 @@ one() { # NAME PROGRAM STORE ARGS
 	"$2" -data "$data" -dir "$work/run" "${@:4}"
 }
 for round in 1 2 3; do
-	for args in "a1000 -n 1000000 -count 150000 -idle 5s -batch 1" "a1000 -n 1000000 -count 150000 -idle 5s -batch 1000" "a100 -n 100000 -count 25000 -idle 3s -step delete"; do
+	for args in "a1000 -n 1000000 -count 150000 -idle 5s -batch 1" "a1000 -n 1000000 -count 150000 -idle 5s -batch 1000" "a100 -n 100000 -count 25000 -idle 3s -step delete" "a100 -n 100000 -count 100000 -idle 3s -batch 1000"; do
 		if [ $round = 2 ]; then
 			one after "$4" $args
 			one before "$3" $args
