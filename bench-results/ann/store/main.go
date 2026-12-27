@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/pprof"
 	"slices"
 	"strings"
 	"sync"
@@ -153,6 +154,7 @@ func main() {
 	dir := flag.String("dir", "", "directory of the documents")
 	batch := flag.Int("batch", 1000, "documents per put")
 	kill := flag.Bool("kill", false, "put: end without a Close")
+	prof := flag.String("prof", "", "put: write a CPU profile to this file")
 	queries := flag.Int("queries", 1000, "queries of a search")
 	flag.Parse()
 	open := map[string]func(string) db{"store": openStore, "chromem": openChromem}[*lib]
@@ -163,11 +165,17 @@ func main() {
 	case "put":
 		docs := load(*data)
 		d := open(*dir)
+		if *prof != "" {
+			f, err := os.Create(*prof)
+			check(err)
+			check(pprof.StartCPUProfile(f))
+		}
 		t := time.Now()
 		for part := range slices.Chunk(docs, *batch) {
 			check(d.put(part))
 		}
 		took := time.Since(t)
+		pprof.StopCPUProfile()
 		if *kill {
 			say("%d documents, %d a put: %.1f s, no Close", len(docs), *batch, took.Seconds())
 			return
