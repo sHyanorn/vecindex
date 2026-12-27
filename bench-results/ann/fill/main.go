@@ -56,6 +56,7 @@ var (
 	step  = flag.String("step", "put", "put, build, open, writer or kill")
 	from  = flag.Int("from", 0, "the first row")
 	n     = flag.Int("n", 200000, "rows, or kills")
+	other = flag.Int("vectors", 0, "give each document the vector of a row so many further on")
 	batch = flag.Int("batch", 1000, "documents of a Put")
 	among = flag.Bool("among", false, "two goroutines search without pause meanwhile, and one puts a document every 20 ms")
 	prof  = flag.String("prof", "", "write a CPU profile of the Puts to this file")
@@ -176,6 +177,7 @@ func put(rows []float32) {
 	docs := make([]store.Doc, *n)
 	for i := range docs {
 		docs[i] = doc(rows, *from+i)
+		docs[i].Vector = doc(rows, *from+i+*other).Vector
 	}
 	runtime.GC()
 	var stop atomic.Bool
@@ -232,8 +234,17 @@ func put(rows []float32) {
 		ms := func(d time.Duration) float64 { return float64(d) / 1e6 }
 		fmt.Printf(", %d searches: median %.2f ms, 99th percentile %.2f, longest %.2f, %d other Puts: median %.1f ms, longest %.1f", len(all), ms(all[len(all)/2]), ms(all[len(all)*99/100]), ms(all[len(all)-1]), len(others), ms(others[len(others)/2]), ms(others[len(others)-1]))
 	}
-	fmt.Println()
 	if !*leave {
 		check(s.Close())
+		size := int64(0)
+		files, err := os.ReadDir(*dir)
+		check(err)
+		for _, f := range files {
+			info, err := f.Info()
+			check(err)
+			size += info.Size()
+		}
+		fmt.Printf(", files of %.0f MB after Close", float64(size)/1e6)
 	}
+	fmt.Println()
 }

@@ -4,7 +4,7 @@
 
 Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 16 GB, Linux 6.18.44-fc-v5705, ext4 on a virtual disk, go1.27.5, on 2026-12-27. The two versions took turns over three rounds, each run in a process of its own, with nothing else running but light editing. A figure is the median, with the lowest and the highest in brackets, and the last column is that of the ratios within the rounds.
 
-Into a new store, in seconds, the median of the rounds and the lowest and highest (`runs.txt`; all tables are in [times.md](times.md)):
+Into a new store, in seconds, the median of the rounds and the lowest and highest, with cbdfa86 (`runs-first.txt`; all tables are in [times.md](times.md)):
 
 | Documents in each `Put` | ff5d54b | with `InsertAll` | after / before |
 |---|---|---|---|
@@ -14,6 +14,8 @@ Into a new store, in seconds, the median of the rounds and the lowest and highes
 | one, of 40,000 | 9.91 (9.74 to 11.98) | 10.30 (9.57 to 12.25) | 1.02 (0.98 to 1.04) |
 
 `Build` makes the index alone in 8.76 to 9.12 s.
+
+`InsertAll` changed after that (D069). The new form, f98d628, was timed on another machine of the same description that is slower: `Build` takes 12.5 to 13.4 s there. It takes 20.2, 17.3 and 16.0 s for the first three lines, and ff5d54b 60.0, 55.5 and 56.4 s (`runs.txt`). In turns with cbdfa86 it takes 0.98 to 1.01 times as long (`runs-cbdfa86.txt`).
 
 In the runs beside others two goroutines search without pause and a third puts one document every 20 ms. The fill gets fewer cores there and takes 23.4 s for 36.4, 1,000 at a time. The longest search was 13 to 16 ms, and 8 to 44 with ff5d54b. The other `Put` waits for the whole `Put` before it, as with ff5d54b: up to 0.44 s for 0.50, and with all rows in one `Put` 21 s for 35.
 
