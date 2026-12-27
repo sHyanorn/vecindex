@@ -210,7 +210,7 @@ func (x *Index) byteEqual(i, j int32) bool {
 	step, mid := float64(a[0])*float64(a[3]), float64(a[1])*float64(a[3])
 	return slices.Equal(codes(a), codes(b)) &&
 		math.Abs(step-float64(b[0])*float64(b[3])) <= 5e-7*step &&
-		math.Abs(mid-float64(b[1])*float64(b[3])) <= 5e-7*(127*step+math.Abs(mid))
+		math.Abs(mid-float64(b[1])*float64(b[3])) <= 5e-7*(float64(127*step)+math.Abs(mid))
 }
 
 // byteHash hashes a coded row for bucket. For Cosine it takes the codes and what the

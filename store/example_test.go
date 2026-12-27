@@ -1,8 +1,10 @@
 package store_test
 
 import (
+	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"os"
 
 	"github.com/sHyanorn/vecindex/hnsw"
@@ -50,6 +52,58 @@ func Example() {
 	// Output:
 	// faq-2, cosine 0.98: Where to pay
 	// faq-1, cosine 0.89: How to pay
+}
+
+// How much a store in one byte a value misses, on your own vectors. A few hundred
+// queries and some 10,000 documents tell.
+func ExampleOpenBytes() {
+	defer inTemp()()
+	const dim = 64
+	r := rand.New(rand.NewPCG(1, 1))
+	vector := func() []float32 { // in place of one of yours
+		v := make([]float32, dim)
+		for i := range v {
+			v[i] = r.Float32() - 0.5
+		}
+		return v
+	}
+	docs := make([]store.Doc, 3000)
+	for i := range docs {
+		docs[i] = store.Doc{ID: fmt.Sprint(i), Vector: vector()}
+	}
+	floats, err := store.Open("floats", dim, hnsw.Cosine)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer floats.Close()
+	bytes, err := store.OpenBytes("bytes", dim, hnsw.Cosine)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer bytes.Close()
+	if err := errors.Join(floats.Put(docs...), bytes.Put(docs...)); err != nil {
+		log.Fatal(err)
+	}
+	same := 0
+	for range 200 {
+		q := vector() // and one of your queries
+		want, err := floats.Search(q, 10, nil)
+		got, berr := bytes.Search(q, 10, nil)
+		if err := errors.Join(err, berr); err != nil {
+			log.Fatal(err)
+		}
+		in := map[string]bool{}
+		for _, h := range want {
+			in[h.ID] = true
+		}
+		for _, h := range got {
+			if in[h.ID] {
+				same++
+			}
+		}
+	}
+	fmt.Printf("%.3f of the ten best are the same\n", float64(same)/2000)
+	// Output: 0.987 of the ten best are the same
 }
 
 // How many documents a customer has, and how to delete them. A loop over All is
