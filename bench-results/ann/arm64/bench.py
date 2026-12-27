@@ -163,7 +163,7 @@ def table(*machines):
         return [dict(zip(head, line)) for line in lines]
 
     title = " | ".join(LIBRARIES)
-    print(f"| Machine | CPU | Rows | Recall | {title} | vecindex over the best |\n|{'---|' * 9}")
+    print(f"| Machine | CPU | Rows | Recall | {title} | vecindex over hnswlib | over the best |\n|{'---|' * 10}")
     builds = f"| Machine | {title} |\n|{'---|' * 5}\n"
     for m in machines:
         name = os.path.basename(m.rstrip("/"))
@@ -173,11 +173,14 @@ def table(*machines):
         builds += f"| {name} | " + " | ".join(f"{float(b['seconds']):.0f} s" for b in built) + " |\n"
         for want in RECALLS:
             qps = {lib: [float(p["qps"]) for p in read(f"{m}/passes.tsv") if (float(p["want"]), p["library"]) == (want, lib)] for lib in LIBRARIES}
+
+            def over(lib):
+                r = [a / b for a, b in zip(qps["vecindex"], qps[lib])]
+                return f"{statistics.median(r):.2f} ({min(r):.2f} to {max(r):.2f})" + (", void" if max(r) > 1.25 * min(r) else "")
+
             best = max(LIBRARIES[1:], key=lambda lib: statistics.median(qps[lib]))
-            ratios = [a / b for a, b in zip(qps["vecindex"], qps[best])]
             cells = " | ".join(f"{statistics.median(qps[lib]):.0f}" for lib in LIBRARIES)
-            ratio = f"{statistics.median(ratios):.2f} ({min(ratios):.2f} to {max(ratios):.2f})" + (", void" if max(ratios) > 1.25 * min(ratios) else "")
-            print(f"| {name} | {cpu} | {int(built[0]['rows']):,} | {want} | {cells} | {ratio} |")
+            print(f"| {name} | {cpu} | {int(built[0]['rows']):,} | {want} | {cells} | {over('hnswlib')} | {best}, {over(best)} |")
     print("\n" + builds, end="")
 
 
