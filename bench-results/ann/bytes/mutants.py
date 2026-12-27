@@ -46,7 +46,7 @@ ERRORS = {
         "none": [],
         "a row has no offset": [("float32((float64(lo)+float64(hi))/2+0)", "float32(0)")],
         "a code of -128": [("max(c, -127), 127)", "max(c-1, -128), 127)")],
-        "a query of NaN is coded": [("n-n != 0 &&", "n < 0 && n > 0 &&")],
+        "a query of NaN is coded": [("n-n != 0 {", "n < 0 {")],
         "the codes come back in another order": [(">> (j % 4 * 8)", ">> (24 - j%4*8)")],
         "the head of a query is not 0": [("	clear(s.q[:headWords])\n", "")],
         "the squares of the query's codes are left out": [(" - h.self // 0", " // 0")],

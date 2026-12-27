@@ -2,7 +2,7 @@
 #include "rows_amd64.h"
 
 // SUM leaves in X0 the sum of the products of the CX values at SI and DI. It
-// takes 32 at a time, then 8, then one. VPMADDUBSW wants one operand without a
+// takes 32 at a time, then 16, then 8, then one. VPMADDUBSW wants one operand without a
 // sign, so it gets |a| and b with its sign changed where a is negative. Two
 // such products are at most 2*127*127 and fit in int16. VPMADDWD adds two of
 // these in int32, and further additions wrap. Y15 holds ones, AX is the next
@@ -48,6 +48,16 @@ lanes: \
 	VPADDD Y1, Y0, Y0; \
 	VEXTRACTI128 $1, Y0, X1; \
 	VPADDD X1, X0, X0; \
+	TESTQ $16, CX; \
+	JZ   blocks8; \
+	VMOVDQU (SI)(AX*1), X2; \
+	VPABSB X2, X3; \
+	VMOVDQU (DI)(AX*1), X4; \
+	VPSIGNB X2, X4, X4; \
+	VPMADDUBSW X4, X3, X4; \
+	VPMADDWD X15, X4, X4; \
+	VPADDD X4, X0, X0; \
+	ADDQ $16, AX; \
 blocks8: \
 	LEAQ 8(AX), R12; \
 	CMPQ R12, CX; \
