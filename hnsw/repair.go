@@ -53,8 +53,7 @@ const newNode = -2
 // round is the repair under way.
 type round struct {
 	phase phase
-	at    int32   // the next slot to look at
-	high  []int32 // the doomed above the top level, which are cleared only when they are freed
+	at    int32 // the next slot to look at
 	walk  *walker
 	owed  int            // deletes since it began
 	lost  bool           // whether the walk left out a node
@@ -142,21 +141,11 @@ func (m *Mutable) part(work int) {
 			}
 		case clearing:
 			for ; r.at < used && work > 0; r.at, work = r.at+1, work-1 {
-				switch i := r.at; {
-				case !m.doomed(i):
-				case int(x.levels[i]) > x.top:
-					r.high = append(r.high, i) // a file has one for its entry point
-				default:
-					m.clear(i)
+				if m.doomed(r.at) {
+					m.clear(r.at)
 				}
 			}
 			if r.at == used {
-				for _, i := range r.high {
-					m.clear(i)
-				}
-				for _, i := range r.high { // now that none links to another
-					m.release(i)
-				}
 				r.phase, r.at, r.walk, x.proving = freeing, used, &walker{low: make([]int32, x.n)}, true
 			}
 		case freeing:

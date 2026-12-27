@@ -1,11 +1,13 @@
 an insert links to nodes that the repair takes out	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns	does not end
 no second search if only such nodes were near	TestInsertAmidDoomedGroup	
 a row goes behind such a node on the ring	TestEveryNodeStaysInReach, TestInsertAmidDoomedGroup, TestReachWhileAnInsertRuns	seed 2, rows of kind 2, {M:9 EfConstruction:4 Seed:2 Workers:3 Metric:1}: after an insert of 1 rows: hnsw: the ring does not hold each node once
-a row takes such a node's place for an equal row	TestSearchesBesideRounds	a search for row 837 returns [{1827 0.8022721409797668}]
+a row takes such a node's place for an equal row	TestSearchesBesideRounds	hnsw: the lists do not lead from each node to every other, and searches do not go along the ring; beside 5 rounds 0 of 1094 searches missed a row that was there throughout
 the entry point stays	TestMutableGrowEqualsLarger, TestRepairEntryPointIsNoCopy	slot 6 has the mark -2 and the entry point is 36; want a copy there and the entry point 7
-any node becomes the entry point	TestAmidARound, TestEveryNodeStaysInReach, TestRepairEntryPointIsNoCopy, TestRepairRemovesDeleted, TestRepairStreamFiles, TestRepairStreamWorkers, TestRepairWaitsForSearches, TestRoundsBeginAtTheShare, TestSearchWaitsForANewList	slot 6 has the mark -2 and the entry point is 0; want a copy there and the entry point 7
-a file has the new entry point at once	TestEveryNodeStaysInReach	
-the highest nodes are cleared with the others	TestAmidARound	by the lists alone searches for themselves miss 184 of 535 rows
+any node becomes the entry point	TestAmidARound, TestEveryNodeStaysInReach, TestRepairEntryPointIsNoCopy, TestRepairRemovesDeleted, TestRepairStreamFiles, TestRepairStreamWorkers, TestRepairWaitsForSearches, TestRoundsBeginAtTheShare, TestSaveAmidARound, TestSearchWaitsForANewList	slot 6 has the mark -2 and the entry point is 0; want a copy there and the entry point 7
+a save keeps what a repair takes out as deleted rows	TestEveryNodeStaysInReach	
+a save keeps nodes to which only such nodes link	TestAmidARound, TestRepairStreamFiles, TestSaveAmidARound	loaded with 535 rows and 41 deleted, saved with 535 and 65
+a save keeps such nodes above the entry point	TestEveryNodeStaysInReach	
+a save keeps links to what it leaves out	TestEveryNodeStaysInReach	
 searches go by the lists alone during a round	TestAmidARound, TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns	seed 16, rows of kind 4, {M:5 EfConstruction:1 Seed:16 Workers:1 Metric:2}: after a delete: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
 the ring keeps the nodes taken out	TestRepairEntryPointIsNoCopy	does not end
 the ring keeps them behind a new row	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns	does not end
@@ -14,10 +16,11 @@ deletes during a round go with it	TestMutableGrowEqualsLarger	does not end
 slots are free before the lists let go of them	TestEveryNodeStaysInReach, TestMutableGrowConcurrent, TestMutableGrowEqualsLarger, TestMutableGrowWithMarks, TestRepairEntryPointIsNoCopy, TestReachWhileAnInsertRuns	does not end
 the free list is not in order	TestAmidARound, TestEveryNodeStaysInReach, TestMovesWaitForSearches, TestMutableGrowConcurrent, TestMutableGrowEqualsLarger, TestMutableGrowWithMarks, TestRepairComputesWhileSearchesRun, TestRepairEntryPointIsNoCopy, TestRepairRemovesDeleted, TestRepairStreamFiles, TestRepairStreamWorkers, TestRepairWaitsForSearches, TestRepairWithNaNDistances, TestRoundsBeginAtTheShare, TestRowsOnTheRingAreFound, TestSearchesBesideRounds	hnsw: the free list does not hold the freed slots, highest first
 a round begins one delete late	TestAmidARound, TestRepairStreamFiles, TestRepairWaitsForSearches, TestRoundsBeginAtTheShare, TestRowsOnTheRingAreFound, TestSearchWaitsForANewList	after rounds with repairs in parts searches for themselves miss 69 of 3990 rows, want at most 90; by the lists alone 588, want at least 600
+a share of 0 does not stop a repair	TestAmidARound	<nil>, and the repair went on to slot 0 of phase 0
 parts are as large at a small share	TestRoundsBeginAtTheShare	share 0.01: with 41 of 3920 nodes deleted a round began: false
 parts by the goroutines	TestRepairStreamFiles, TestRepairStreamWorkers	op 67: Delete(29): one worker and more differ: repairs at slot 7 of phase 2 and at slot 0 of phase 4
-an insert's neighbors get their new lists later	TestRepairStreamFiles	sha256 of the files amid rounds 56dd953d3ae23b1c11e92e7314a76fd077a3a16a0dcb65855433e4fa75c722b5, want c1145aee22a379f1c9f4a174dd5b28cc7e5c95e63c46fda0e28a7786be333f23
-a row amid a round links as one in a new slot	TestRepairStreamFiles	sha256 of the files amid rounds e761e62a484ee51083dc8c26d2ca34d36037c2b0125af54b3aa0d6cd24b462b8, want c1145aee22a379f1c9f4a174dd5b28cc7e5c95e63c46fda0e28a7786be333f23
+an insert's neighbors get their new lists later	TestRepairStreamFiles	sha256 of the files amid rounds 706feab74f0cdd2ed2747b48ae398c060d73a7a5a54d80289b28ab7d66e83bd7, want 4e18c7a9c5055431f0ce95d349e8f701beb72a04c879fc1a8d8a4568b8960e80
+a row amid a round links as one in a new slot	TestRepairStreamFiles	sha256 of the files amid rounds 91c5d890888f9a782807192a5e5bd1473a237c1bc18f252b495c41a1eaf9e868, want 4e18c7a9c5055431f0ce95d349e8f701beb72a04c879fc1a8d8a4568b8960e80
 searches do not see that a part changes a list	TestSearchWaitsForANewList	a search read [204 286 318 63 141 13 246 369 373 383 462] amid the change
 the walk is trusted whatever was cut off since	TestLinksDroppedDuringTheWalk	seed 8: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
 lost rows are not told	TestEveryNodeStaysInReach, TestLinksDroppedDuringTheWalk, TestMovesWaitForSearches, TestReachWhileAnInsertRuns, TestRoundsBeginAtTheShare, TestRowsOnTheRingAreFound	seed 2, rows of kind 2, {M:9 EfConstruction:4 Seed:2 Workers:3 Metric:1}: after a delete: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
@@ -41,10 +44,10 @@ each insert during a round searches a place on the ring	NOT FOUND
 of several lost rows in a line only the first gets a place	TestRowsOnTheRingAreFound	after rounds searches for themselves miss 76 of 1000 rows, want at most 30; by the lists alone 970, want at least 960
 the search for a place starts at the entry point	NOT FOUND	
 a row moves though another came between	TestMutableGrowEqualsLarger	does not end
-rows that do not lead back count as if they did	TestEveryNodeStaysInReach	seed 15, rows of kind 3, {M:5 EfConstruction:3 Seed:15 Workers:3 Metric:0}: after a delete: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
+rows that do not lead back count as if they did	TestEveryNodeStaysInReach	seed 56, rows of kind 8, {M:2 EfConstruction:4 Seed:56 Workers:1 Metric:0}: after a delete: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
 links dropped during the walk are not looked at	TestLinksDroppedDuringTheWalk	seed 8: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
 a link dropped during the walk ends the search along the ring	TestEveryNodeStaysInReach, TestLinksDroppedDuringTheWalk	seed 6, rows of kind 6, {M:2 EfConstruction:47 Seed:6 Workers:3 Metric:0}: after an insert of 1 rows: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
-a delete of a copy does not wait for searches	TestCopiesConcurrent	label 3191 returned twice, though skipped, or though deleted before the search
+a delete of a copy does not wait for searches	TestCopiesConcurrent	label 3193 returned twice, though skipped, or though deleted before the search
 an opened store does not repair its index	TestPutAgainTakesNoSlots	3000 documents have 6102 slots after Open
 a document deleted twice in one call leaves twice	TestModel	
 a label too many leaves the lists	TestKill, TestModel	round 1, kill "renames log": [0 0 0 0] writes confirmed, 0 more there

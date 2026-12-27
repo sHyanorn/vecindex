@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -520,52 +521,85 @@ func TestBytesMutableRefuses(t *testing.T) {
 	}
 }
 
-// An index in bytes that is saved amid a repair, in each of its phases, comes back
-// whole: the same labels, values and scores, and both go on with inserts, deletes and
-// the rest of the repair.
+// An index in bytes that is saved early or late in each phase of a repair comes back
+// with the same rows and copies. Rows deleted once or twice are put back in both, and
+// every row has links or is the copy of one that has.
 func TestBytesAmidARound(t *testing.T) {
 	partsOf(t, 40)
-	const n, dim, capacity = 600, 8, 700
+	const n, dim, capacity = 600, 8, 750
 	data := hashVectors(n+100, dim)
-	for i := range data {
-		data[i] *= float32(1 + i/dim%3)
+	row := func(l int32) []float32 { return data[l*dim:][:dim] }
+	for i := range int32(n + 100) {
+		for j := range row(i) {
+			row(i)[j] *= float32(1 + i%3)
+		}
+		if i%7 == 3 {
+			copy(row(i), row(i-1))
+		}
 	}
 	queries := hashVectors(n+110, dim)[(n+100)*dim:]
-	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
-		for p := relinking; p <= placing; p++ {
+	for k := range 30 {
+		metric, p, parts := Metric(k%3), relinking+phase(k/3%5), 1+k/15*7
+		t.Run(fmt.Sprintf("metric %d, phase %d, %d parts", metric, p, parts), func(t *testing.T) {
 			m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: metric, Bytes: true})
 			err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim]))
-			for l := range int32(65) { // 60 begin the round
-				err = errors.Join(err, m.Delete(9*l))
+			for l := int32(0); l < n; l += 9 { // the first 60 or so begin the round
+				if err = errors.Join(err, m.Delete(l)); l%4 == 0 {
+					err = errors.Join(err, m.Insert(l, row(l)), m.Delete(l))
+				}
 			}
 			for m.round.phase != resting && m.round.phase < p {
 				m.part(40)
 			}
-			if err = errors.Join(err, m.Check()); err != nil || m.round.phase != p {
-				t.Fatalf("metric %d: phase %d, want %d: %v", metric, m.round.phase, p, err)
+			for range parts {
+				m.part(40)
+			}
+			if err != nil || m.round.phase != p {
+				t.Fatalf("phase %d: %v", m.round.phase, err)
 			}
 			g, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
-			if err = errors.Join(err, g.Check()); err != nil {
-				t.Fatalf("metric %d, phase %d: %v", metric, p, err)
+			if err != nil {
+				t.Fatal(err)
 			}
-			same := func(when string) {
+			same := func(when string) (copies [2]int) {
 				t.Helper()
-				labels := m.Labels()
-				if !slices.Equal(labels, g.Labels()) {
-					t.Fatalf("metric %d, phase %d, %s: the labels differ", metric, p, when)
+				if !slices.Equal(m.Labels(), g.Labels()) {
+					t.Fatalf("%s: the labels differ", when)
 				}
-				for _, l := range labels {
-					a, err := m.Vector(l)
-					b, gerr := g.Vector(l)
-					if err := errors.Join(err, gerr); err != nil || !slices.Equal(a, b) {
-						t.Fatalf("metric %d, phase %d, %s: label %d is %v and %v, %v", metric, p, when, l, a, b, err)
+				for k, x := range []*Mutable{m, g} {
+					for l, i := range x.slot {
+						a, err := m.Vector(l)
+						b, berr := x.Vector(l)
+						if err = errors.Join(err, berr); err != nil || !slices.Equal(a, b) {
+							t.Fatalf("%s: label %d is %v and %v, %v", when, l, a, b, err)
+						}
+						links := int32(1)
+						if x.x.mark(i) == isCopy {
+							copies[k]++
+							i = x.x.list(i, 0)[1]
+						}
+						if x.x.mark(i) == hasCopies {
+							links++ // the first goes to a copy
+						}
+						if x.x.list(i, 0)[0] < links {
+							t.Errorf("%s: label %d has no links in slot %d of index %d", when, l, i, k)
+						}
+					}
+					if err := errors.Join(x.Check(), liveSearchIsExact(t, x, queries)); err != nil {
+						t.Fatalf("%s: %v", when, err)
 					}
 				}
-				if err := errors.Join(m.Check(), g.Check(), liveSearchIsExact(t, m, queries), liveSearchIsExact(t, g, queries)); err != nil {
-					t.Fatalf("metric %d, phase %d, %s: %v", metric, p, when, err)
+				return copies
+			}
+			if c := same("after the load"); c[0] != c[1] || c[0] < 50 {
+				t.Errorf("%d copies, and %d after the load", c[0], c[1])
+			}
+			for _, x := range []*Mutable{m, g} {
+				for l := int32(0); l < n; l += 9 {
+					err = errors.Join(err, x.Insert(l, row(l)))
 				}
 			}
-			same("after the load")
+			same("with the deleted rows put back")
 			for _, x := range []*Mutable{m, g} {
 				err = errors.Join(err, x.InsertAll(upTo(n + 50)[n:], data[n*dim:(n+50)*dim]))
 				for l := range int32(20) {
@@ -577,7 +611,7 @@ func TestBytesAmidARound(t *testing.T) {
 				t.Fatal(err)
 			}
 			same("after more writes and a Repair")
-		}
+		})
 	}
 }
 

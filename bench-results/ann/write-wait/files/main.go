@@ -17,7 +17,7 @@ import (
 	"github.com/sHyanorn/vecindex/vec"
 )
 
-const n, dim = 3000, 16
+const n, dim, twice = 3000, 16, 100
 
 func check(err error) {
 	if err != nil {
@@ -108,38 +108,72 @@ func main() {
 	if os.Args[1] == "write" {
 		// A repair takes the 100 deletes after the one by which a tenth of the nodes is deleted.
 		for seed := range uint64(20) {
-			m, err := hnsw.NewMutable(dim, n+500, hnsw.Config{M: 8, EfConstruction: 60, Metric: hnsw.L2, Seed: seed, Workers: 4})
+			links := []int{8, 4}[seed%2]
+			m, err := hnsw.NewMutable(dim, n+500, hnsw.Config{M: links, EfConstruction: 8 * links, Metric: hnsw.L2, Seed: seed, Workers: 4})
 			check(err)
 			for l := range int32(n) {
 				check(m.Insert(l, row(l)))
 			}
-			for k, i := range rand.New(rand.NewPCG(seed, 2)).Perm(n)[:n/7] {
-				check(errors.Join(m.Delete(int32(i)), m.Insert(int32(n+k), row(int32(n+k)))))
+			for range 2 {
+				for l := range int32(twice) {
+					if m.Deleted() >= twice {
+						check(m.Insert(l, row(l)))
+					}
+				}
+				for l := range int32(twice) {
+					check(m.Delete(l))
+				}
+			}
+			save(m, filepath.Join(dir, fmt.Sprintf("rest-%d-%02d", links, seed)))
+			for k, i := range rand.New(rand.NewPCG(seed, 2)).Perm(n - twice)[:n/7] {
+				check(errors.Join(m.Delete(int32(twice+i)), m.Insert(int32(n+k), row(int32(n+k)))))
 				if k%8 == 3 && m.Deleted() > 0 {
 					check(m.Check())
-					save(m, filepath.Join(dir, fmt.Sprintf("%02d-%03d", seed, k)))
+					save(m, filepath.Join(dir, fmt.Sprintf("amid-%d-%02d-%03d", links, seed, k)))
 				}
 			}
 		}
 		return
 	}
-	names, err := filepath.Glob(filepath.Join(dir, "*[0-9]"))
+	for _, links := range []string{"8", "4"} {
+		look("rest-"+links, "with M "+links+" at rest")
+		look("amid-"+links, "with M "+links+" while deletes went on, most amid a repair")
+	}
+}
+
+// look opens the files whose names begin with kind.
+func look(kind, when string) {
+	names, err := filepath.Glob(filepath.Join(os.Args[2], kind+"*[0-9]"))
 	check(err)
-	rows, missed := 0, 0
+	missed, again := 0, 0 // of the rows there, and of those that were deleted twice and come again
 	for i, name := range names {
 		if os.Args[1] == "back" {
 			name += ".back"
 		}
 		m := open(name)
+		find := func(l int32) int {
+			if slices.ContainsFunc(m.Search(row(l), 10, 50, nil), func(h vec.Hit) bool { return h.ID == l }) {
+				return 0
+			}
+			return 1
+		}
+		if os.Args[1] == "read" {
+			if m.Len() != n-twice {
+				panic(fmt.Sprintf("%s: %d rows", name, m.Len()))
+			}
+			for l := range int32(twice) {
+				check(m.Insert(l, row(l)))
+			}
+		}
 		if m.Len() != n {
 			panic(fmt.Sprintf("%s: %d rows", name, m.Len()))
 		}
-		labels := m.Labels()
+		labels := slices.DeleteFunc(m.Labels(), func(l int32) bool { return l < twice })
 		for _, l := range labels[:300] {
-			rows++
-			if !slices.ContainsFunc(m.Search(row(l), 10, 100, nil), func(h vec.Hit) bool { return h.ID == l }) {
-				missed++
-			}
+			missed += find(l)
+		}
+		for l := range int32(twice) {
+			again += find(l)
 		}
 		if os.Args[1] == "read" {
 			for _, l := range labels[:400] {
@@ -152,5 +186,5 @@ func main() {
 			save(m, name+".back")
 		}
 	}
-	fmt.Printf("%d files opened and right, and %d of %d searches miss the row that they are for\n", len(names), missed, rows)
+	fmt.Printf("%d files, saved %s, opened and right: %d of %d searches miss the row that they are for, and %d of %d one that was deleted twice and came again\n", len(names), when, missed, 300*len(names), again, twice*len(names))
 }
