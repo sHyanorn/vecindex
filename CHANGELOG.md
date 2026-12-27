@@ -15,7 +15,7 @@ Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs,
 
 ### Known limits
 
-- A graph by `InnerProduct` can miss most of the best rows without an error, in this version and all before. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib and FAISS about as many or fewer. Over two text models trained for the dot product and a recommender it finds 0.976 to 0.996. README says how to see it, and [the reference](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) what to do (D081; 160d3ae, 52d52a9)
+- A graph by `InnerProduct` can miss most of the best rows without an error, in this version as in 0.12.0. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib and FAISS about as many or fewer. Over two text models trained for the dot product and a recommender it finds 0.976 to 0.996. README says how to see it, and [the reference](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) what to do (D081; 160d3ae, 52d52a9)
 
 ## [0.14.0]
 
