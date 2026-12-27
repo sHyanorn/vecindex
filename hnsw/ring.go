@@ -134,6 +134,9 @@ func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int3
 func (x *Index) far(i, j int32) float32 {
 	switch x.metric {
 	case InnerProduct:
+		if x.bytes {
+			return x.byteBetween(i, j, L2)
+		}
 		return vec.L2Sq32(x.vec(i), x.vec(j))
 	case Cosine:
 		return 1 + float32(x.between(i, j)) // not fused with its product (D004)
@@ -268,7 +271,7 @@ func (x *Index) placeAll(s *searcher, lost, low []int32, all float64) (left floa
 			}
 		}
 		s.scored = s.scored[:0]
-		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), e)
+		low[i] = ^x.place(s, i, x.unitRow(s, i), e)
 		took = searchEffort + float64(len(s.scored)+placeEf+2)*row
 		left -= took
 		s.w = sortedNear(s.w, s.res)
@@ -507,7 +510,7 @@ func (x *Index) settle(s *searcher, linked bool) {
 		if !linked {
 			break
 		}
-		q := x.unit(s, x.vec(g.to))
+		q := x.unitRow(s, g.to)
 		s.goal = ^g.to
 		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, g.from), g.from}), 2*x.efc, 0, nil)
 		s.goal = 0

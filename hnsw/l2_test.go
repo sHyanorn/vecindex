@@ -50,17 +50,20 @@ func allIDs(n int) []int32 {
 // a Grow and inserts into the freed and the new slots, the same holds over
 // the live labels.
 func TestMetricExhaustiveSearchIsExact(t *testing.T) {
-	t.Run("L2", func(t *testing.T) { exhaustiveSearchIsExact(t, L2, 0.1, 10) })
-	t.Run("cosine", func(t *testing.T) { exhaustiveSearchIsExact(t, Cosine, 0.01, 100) })
+	t.Run("L2", func(t *testing.T) { exhaustiveSearchIsExact(t, L2, 0.1, 10, false) })
+	t.Run("cosine", func(t *testing.T) { exhaustiveSearchIsExact(t, Cosine, 0.01, 100, false) })
+	t.Run("inner product of bytes", func(t *testing.T) { exhaustiveSearchIsExact(t, InnerProduct, 1, 1, true) })
+	t.Run("L2 of bytes", func(t *testing.T) { exhaustiveSearchIsExact(t, L2, 0.1, 10, true) })
+	t.Run("cosine of bytes", func(t *testing.T) { exhaustiveSearchIsExact(t, Cosine, 0.01, 100, true) })
 }
 
 // exhaustiveSearchIsExact searches rows of lengths from lo to hi.
-func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64) {
+func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inBytes bool) {
 	const n, nq, dim = 2000, 20, 8
 	all := spread(5, n+nq, dim, lo, hi)
 	given := slices.Clone(all)
 	data, queries := all[:n*dim], all[n*dim:]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
+	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +82,7 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64) {
 		}
 	}
 
-	m, err := NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
+	m, err := NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes})
 	if err != nil {
 		t.Fatal(err)
 	}

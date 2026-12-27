@@ -374,7 +374,7 @@ func (m *Mutable) placeLost(work int) int {
 			if ok, _ := x.wanted(m.s, i, math.MaxInt); !ok {
 				break
 			}
-			to := x.spot(m.s, i, x.unit(m.s, x.vec(i)), x.beside(m.s, i), func(j int32) bool { return j == i })
+			to := x.spot(m.s, i, x.unitRow(m.s, i), x.beside(m.s, i), func(j int32) bool { return j == i })
 			moves = append(moves, move{r.at, i, to})
 			work -= placeWork
 			p = i
@@ -417,7 +417,7 @@ func (m *Mutable) repair() {
 	}
 	x := m.x
 	g := &Index{dim: x.dim, n: x.n, data: x.data, m: x.m, m0: x.m0, levels: x.levels, upperOff: x.upperOff,
-		links0: x.links0, upper: x.upper, metric: x.metric, inv: x.inv, entry: x.entry, top: x.top}
+		links0: x.links0, upper: x.upper, metric: x.metric, bytes: x.bytes, inv: x.inv, entry: x.entry, top: x.top}
 	g.chained.Store(x.chained.Load())
 	old := slices.Clone(x.next)
 	for i, v := range old {

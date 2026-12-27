@@ -85,7 +85,7 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 	if err := checkSlots(int64(dim), int64(capacity)); err != nil {
 		return nil, err
 	}
-	if err := cfg.check(); err != nil {
+	if err := cfg.check(dim); err != nil {
 		return nil, err
 	}
 	return newMutable(dim, drawLevels(capacity, cfg.M, cfg.Seed), cfg)
@@ -94,7 +94,8 @@ func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 // newMutable returns an empty index of a slot per level.
 func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 	capacity := len(levels)
-	x := &Index{dim: dim, n: capacity, data: make([]float32, capacity*dim), m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), levels: levels, metric: cfg.Metric}
+	x := &Index{dim: dim, n: capacity, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), levels: levels, metric: cfg.Metric, bytes: cfg.Bytes}
+	x.data = make([]float32, capacity*x.width())
 	if err := x.allocate(); err != nil {
 		return nil, err
 	}
@@ -126,7 +127,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 // NewMutableFrom returns an index of capacity slots that holds x's graph
 // and a copy of its rows, row i under label i, so that a built index takes
 // inserts and deletes without inserting its rows again (D031). cfg is the
-// Config x was built with: its M, EfConstruction and Metric must be x's.
+// Config x was built with: its M, EfConstruction, Metric and Bytes must be x's.
 // The slots from x.Len() on get the levels NewMutable draws for them from
 // cfg.Seed, and InsertAll and a repair run on cfg.Workers goroutines, so for an index
 // built on one goroutine the result is NewMutable(x.Dim(), capacity, cfg)
@@ -145,8 +146,13 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 		return nil, fmt.Errorf("hnsw: config of M %d, efConstruction %d and metric %d; the index has M %d, Mmax0 %d, efConstruction %d and metric %d",
 			cfg.M, max(cfg.EfConstruction, cfg.M), cfg.Metric, x.m, x.m0, x.efc, x.metric)
 	}
-	if err := checkRows(x.data, x.dim); err != nil {
-		return nil, err
+	if cfg.Bytes != x.bytes {
+		return nil, fmt.Errorf("hnsw: config with Bytes %v, for an index built with %v", cfg.Bytes, x.bytes)
+	}
+	if !x.bytes { // Build and View have checked coded rows
+		if err := checkRows(x.data, x.dim); err != nil {
+			return nil, err
+		}
 	}
 	levels := drawLevels(capacity, cfg.M, cfg.Seed)
 	copy(levels, x.levels)
@@ -214,7 +220,7 @@ func (m *Mutable) Grow(capacity int) error {
 	}
 	levels := drawLevels(capacity, x.m, m.seed)
 	copy(levels, x.levels)
-	g, err := newMutable(x.dim, levels, Config{M: x.m, EfConstruction: x.efc, Metric: x.metric})
+	g, err := newMutable(x.dim, levels, Config{M: x.m, EfConstruction: x.efc, Metric: x.metric, Bytes: x.bytes})
 	if err != nil {
 		return err
 	}
@@ -362,8 +368,8 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
 		entry = first || int(x.levels[i]) > x.top
 		// No list links to slot i yet: a search reads its row and label after
 		// reading a link to it, or its slot under smu.
-		m.setRow(i, rows[n*x.dim:][:x.dim])
-		if x.metric == Cosine {
+		m.setRow(i, x.kept(m.s, rows[n*x.dim:][:x.dim]))
+		if x.inv != nil {
 			x.inv[i], _ = inverseLength(x.vec(i))
 		}
 		m.label[i] = labels[n]
@@ -489,7 +495,7 @@ func (m *Mutable) move(i, j int32) {
 		x.remove(j)
 	}
 	m.setRow(j, x.vec(i))
-	if x.metric == Cosine {
+	if x.inv != nil {
 		x.inv[j] = x.inv[i]
 	}
 	if node {
@@ -577,10 +583,14 @@ func (m *Mutable) Repair() {
 }
 
 // tangled reports whether two live nodes on the same top layer have one row.
-// From v0.10.0 on a row gets a second node only if that lives on more layers.
+// From v0.10.0 on a row gets a second node only if that lives on more layers, and
+// before there were no coded rows.
 func (m *Mutable) tangled() bool {
-	m.makeTable()
 	x := m.x
+	if x.bytes {
+		return false
+	}
+	m.makeTable()
 	for i := range int32(m.used()) {
 		if m.deleted[i] != 0 || m.freed[i] || x.mark(i) == isCopy {
 			continue
@@ -652,8 +662,8 @@ func (m *Mutable) Deleted() int {
 	return int(m.ndel.Load())
 }
 
-// Vector returns a copy of the row of label, as it was inserted. A label
-// that is deleted or was never inserted is an error, as in Delete.
+// Vector returns a copy of the row of label, as it was inserted, or with
+// Config.Bytes the values that its bytes stand for. A label that is deleted or was never inserted is an error, as in Delete.
 func (m *Mutable) Vector(label int32) ([]float32, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -662,6 +672,9 @@ func (m *Mutable) Vector(label int32) ([]float32, error) {
 	m.smu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("hnsw: label %d is not in the index", label)
+	}
+	if m.x.bytes {
+		return m.x.decode(m.x.vec(i)), nil
 	}
 	return slices.Clone(m.x.vec(i)), nil
 }
@@ -744,7 +757,7 @@ func (m *Mutable) Check() error {
 // The caller holds lmu and mu, or alone has m.
 func (m *Mutable) check() error {
 	x := m.x
-	if m.used() < 0 || m.used() > x.n || len(x.data) != x.n*x.dim || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
+	if m.used() < 0 || m.used() > x.n || len(x.data) != x.n*x.width() || len(m.label) != x.n || len(m.deleted) != x.n || len(m.freed) != x.n ||
 		len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n || len(x.vers) != x.n {
 		return errors.New("hnsw: array sizes do not match the capacity")
 	}
@@ -868,7 +881,7 @@ func (m *Mutable) usedGraph() *Index {
 		}
 	}
 	g := &Index{
-		dim: x.dim, n: m.used(), data: x.data[:m.used()*x.dim], m: x.m, m0: x.m0, efc: x.efc,
+		dim: x.dim, n: m.used(), data: x.data[:m.used()*x.width()], bytes: x.bytes, m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels[:m.used()], links0: x.links0[:m.used()*(1+x.m0)], upperOff: x.upperOff[:m.used()], upper: x.upper[:end],
 		entry: x.entry, top: x.top, next: x.next,
 	}

@@ -68,10 +68,11 @@ func TestMutableFromIndex(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(hashRows+hashQueries, hashDim), InnerProduct}, {"L2", l2HashRows(), L2}} {
+		bytes  bool
+	}{{"inner product", hashVectors(hashRows+hashQueries, hashDim), InnerProduct, false}, {"L2", l2HashRows(), L2, false}} {
 		data, queries := c.all[:hashRows*hashDim], c.all[hashRows*hashDim:]
 		for _, workers := range []int{1, 4} {
-			cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: c.metric}
+			cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: c.metric, Bytes: c.bytes}
 			ix, err := Build(data, hashDim, cfg)
 			if err != nil {
 				t.Fatal(err)
@@ -103,10 +104,11 @@ func TestMutableFromEqualsInserts(t *testing.T) {
 		name   string
 		all    []float32
 		metric Metric
-	}{{"inner product", hashVectors(n+ops+nq, dim), InnerProduct}, {"L2", spread(11, n+ops+nq, dim, 0.1, 10), L2}, {"cosine", spread(11, n+ops+nq, dim, 0.01, 100), Cosine}} {
+		bytes  bool
+	}{{"inner product", hashVectors(n+ops+nq, dim), InnerProduct, false}, {"L2", spread(11, n+ops+nq, dim, 0.1, 10), L2, false}, {"cosine", spread(11, n+ops+nq, dim, 0.01, 100), Cosine, false}, {"bytes", spread(11, n+ops+nq, dim, 0.01, 100), Cosine, true}} {
 		rows, queries := c.all[:(n+ops)*dim], c.all[(n+ops)*dim:]
 		data := slices.Clone(rows[:n*dim])
-		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 1, Metric: c.metric}
+		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 1, Metric: c.metric, Bytes: c.bytes}
 		ix, err := Build(data, dim, cfg)
 		if err != nil {
 			t.Fatal(err)
