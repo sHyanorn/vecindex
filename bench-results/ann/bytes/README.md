@@ -16,7 +16,7 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 
 ## What was run
 
-`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at ff5d54b with `bench/cmd/bytes/prototype.patch`. No product code has changed.
+`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at ff5d54b with `bench/cmd/bytes/prototype.patch`. All figures are of this prototype, with its kernel in VNNI unless they say otherwise. No product code had changed.
 
 | File | What it holds |
 |---|---|
@@ -34,6 +34,7 @@ The scans, `recall.tsv`, `builds.txt` and the first line of `others.txt` were ma
 
 - A row that is scored again comes from a file of float32. `cold.txt` has the file out of the page cache: 20 reads take about 2 ms, and by mmap 4 to 6 ms.
 - Without AVX-512 bytes alone answer 1.52 times float32's queries on sift at recall 0.98, 2.15 on ccnews-nomic-768 and 2.66 on simplewiki-openai-1536. `duel-avx2.txt` was added after the other tables and decides nothing.
+- `avx2.py` times the prototype's kernels in AVX2 and in VNNI in turns (`avx2.txt`). By AVX2 it answers 1.24 times the queries on sift, 1.02 on ccnews-nomic-768 and 0.84 on simplewiki-openai-1536.
 - USearch reaches neither recall. For i8 it scales each row to length 1, by L2 too, so a row of many values uses few of the 256 steps, and by L2 its length is lost.
 - `int16` in the kernel table is called row by row and does not ask for the next rows ahead, as the other two do.
 - Not measured: the time and memory of `dim`, a `Mutable` or a store over bytes, searches with a filter, more than one thread, arm64, and builds of all rows with nothing else running.

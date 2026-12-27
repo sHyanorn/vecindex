@@ -1,0 +1,3 @@
+sift-128	ef 120	VNNI 192.9 ms	AVX2 157.5 ms	queries by AVX2 over VNNI 1.24 (1.12 to 1.69)
+ccnews-nomic-768	ef 107	VNNI 278.6 ms	AVX2 278.6 ms	queries by AVX2 over VNNI 1.02 (0.82 to 1.22)
+simplewiki-openai-1536	ef 88	VNNI 372.6 ms	AVX2 438.7 ms	queries by AVX2 over VNNI 0.84 (0.81 to 1.07)
