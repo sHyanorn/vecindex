@@ -13,10 +13,19 @@ import (
 // -127 to 127 for each, which stands for mid + step*c, in 255 steps from the
 // smallest to the largest value of the row. The codes lie four to a word in the
 // []float32 that holds the rows, so that what copies, grows and saves rows is the
-// same for both kinds. Before them each row has headWords words: step, mid, the
-// sum of the codes as an int32, and the sum of their squares as an int32 or, for
-// Cosine, the inverse of the row's length.
+// same for both kinds. Before them each row has a head of headWords words.
 const headWords = 4
+
+type head struct {
+	step, mid float32
+	sum       int32 // of the codes
+	last      int32 // the sum of their squares, or for Cosine the bits of the inverse of the row's length
+}
+
+// headOf returns the head of the coded row that begins at first.
+func headOf(first *float32) *head { return (*head)(unsafe.Pointer(first)) }
+
+func (g *head) inverse() float32 { return math.Float32frombits(uint32(g.last)) }
 
 // maxBytesDim is the most values for which the sum of the squares fits in int32.
 const maxBytesDim = math.MaxInt32 / (127 * 127)
@@ -41,8 +50,11 @@ func codes(row []float32) []int8 { return asBytes(row[headWords:]) }
 // gives a row whose distances are NaN.
 func (x *Index) encode(v, row []float32) {
 	clear(row)
-	if n := vec.Dot32(v, v); n-n != 0 && nonFinite(v) >= 0 {
-		row[0], row[1] = float32(math.NaN()), float32(math.NaN())
+	g := headOf(&row[0])
+	// A float64 holds the sum of the squares of any finite values. Dot32 would run on
+	// AVX-512, which lowers the clock for the search that follows, all of it in AVX2.
+	if n := vec.Dot(v, v); n-n != 0 {
+		*g = head{step: float32(math.NaN()), mid: float32(math.NaN())}
 		return
 	}
 	lo, hi := v[0], v[0]
@@ -71,11 +83,10 @@ func (x *Index) encode(v, row []float32) {
 			row[headWords+j/4] = math.Float32frombits(word)
 		}
 	}
-	row[0], row[1], row[2], row[3] = step, mid, math.Float32frombits(uint32(sum)), math.Float32frombits(uint32(squares))
+	*g = head{step, mid, sum, squares}
 	if x.metric == Cosine {
-		h := x.head(row, InnerProduct)
-		n := float64(h.step*(float64(h.step*float64(squares))+float64(h.mid*float64(sum)))) + float64(h.mid*h.all)
-		row[3] = float32(1 / math.Sqrt(n))
+		h := newScorer(g, x.dim, InnerProduct)
+		g.last = int32(math.Float32bits(float32(1 / math.Sqrt(h.product(g, float64(squares))))))
 	}
 }
 
@@ -97,10 +108,10 @@ func (x *Index) encodeAll(data []float32) error {
 
 // decode returns the values that a row stands for.
 func (x *Index) decode(row []float32) []float32 {
-	v := make([]float32, x.dim)
+	v, g := make([]float32, x.dim), headOf(&row[0])
 	for j := range v {
 		c := int8(math.Float32bits(row[headWords+j/4]) >> (j % 4 * 8))
-		a := float64(row[1]) + float64(float64(row[0])*float64(c))
+		a := float64(g.mid) + float64(float64(g.step)*float64(c))
 		v[j] = float32(min(max(a, -math.MaxFloat32), math.MaxFloat32))
 	}
 	return v
@@ -124,54 +135,52 @@ func (x *Index) asQuery(s *searcher, row []float32) []float32 {
 	return s.q
 }
 
-// head is what the scores of a row take from its head.
-type head struct {
-	step, mid, inv float64
-	all            float64 // the sum of the values
-	self           float64 // for L2 what score computes for the row itself
+// scorer scores rows against the one whose head it was made of. Each product that is
+// not exact is converted, so that no CPU fuses it with an addition (D004).
+type scorer struct {
+	step, mid, inv, dim float64
+	all                 float64 // the sum of the values
+	self                float64 // for L2 what square returns for the row itself
 }
 
-// head returns that of a coded row for its scores by metric.
-func (x *Index) head(row []float32, metric Metric) head {
-	h := head{step: float64(row[0]), mid: float64(row[1]), inv: float64(row[3])}
-	h.all = float64(h.step*whole(row[2])) + float64(float64(x.dim)*h.mid)
+func newScorer(g *head, dim int, metric Metric) scorer {
+	h := scorer{step: float64(g.step), mid: float64(g.mid), inv: float64(g.inverse()), dim: float64(dim)}
+	h.all = float64(h.step*float64(g.sum)) + float64(h.dim*h.mid)
 	if metric == L2 {
-		h.self = h.squared(row, float64(h.step*whole(row[3])), float64(x.dim))
+		h.self = h.square(g, float64(g.last))
 	}
 	return h
 }
 
-// whole returns the whole number whose bits v holds.
-func whole(v float32) float64 { return float64(int32(math.Float32bits(v))) }
-
-// squared is the squared distance of h's row from another of dim values, but for the
-// squared length of h's. p is h.step times the product of their codes. Each product is
-// converted, so that no CPU fuses it with the addition (D004).
-func (h *head) squared(row []float32, p, dim float64) float64 {
-	step, mid := float64(row[0]), float64(row[1])
-	return float64(step*(float64(step*whole(row[3]))+2*(float64((mid-h.mid)*whole(row[2]))-p))) + float64(mid*(float64(dim*mid)-2*h.all))
+// product is the inner product of h's row and g's, whose codes have the product p.
+func (h *scorer) product(g *head, p float64) float64 {
+	return float64(float64(g.step)*(float64(h.step*p)+float64(h.mid*float64(g.sum)))) + float64(float64(g.mid)*h.all)
 }
 
-// score writes into out the scores by metric of h's row and the rows ids of rows,
-// where sums holds the products of their codes.
-func (x *Index) score(h *head, rows []float32, ids, sums []int32, metric Metric, out []float32) {
-	w, dim := x.width(), float64(x.dim)
+// square is the squared distance of h's row and g's but for the squared length of h's.
+func (h *scorer) square(g *head, p float64) float64 {
+	step, mid := float64(g.step), float64(g.mid)
+	return float64(step*(float64(step*float64(g.last))+2*(float64((mid-h.mid)*float64(g.sum))-float64(h.step*p)))) + float64(mid*(float64(h.dim*mid)-2*h.all))
+}
+
+// score writes into out the scores by metric of the rows ids of rows, of w words each,
+// where sums holds the products of their codes with those of h's row.
+func (h *scorer) score(rows []float32, w int, ids, sums []int32, metric Metric, out []float32) {
+	sums, out = sums[:len(ids)], out[:len(ids)]
 	for k, id := range ids {
-		row := rows[int(id)*w:][:headWords:headWords]
-		p := float64(h.step * float64(sums[k]))
-		if metric == L2 {
-			d := h.squared(row, p, dim) - h.self // 0 for equal rows
+		g, p := headOf(&rows[int(id)*w]), float64(sums[k])
+		switch metric {
+		case L2:
+			d := h.square(g, p) - h.self // 0 for equal rows
 			if d < 0 {
 				d = 0
 			}
 			out[k] = -float32(d)
-			continue
+		case Cosine:
+			out[k] = float32(float64(h.product(g, p)*h.inv) * float64(g.inverse()))
+		default:
+			out[k] = float32(h.product(g, p))
 		}
-		s := float64(float64(row[0])*(p+float64(h.mid*whole(row[2])))) + float64(float64(row[1])*h.all)
-		if metric == Cosine {
-			s = float64(s*h.inv) * float64(row[3])
-		}
-		out[k] = float32(s)
 	}
 }
 
@@ -179,8 +188,8 @@ func (x *Index) score(h *head, rows []float32, ids, sums []int32, metric Metric,
 func (x *Index) byteDots(q []float32, ids, sums []int32, out []float32) {
 	w, rows := x.width(), x.usedRows()
 	vec.DotBytesRows(asBytes(q[:w]), asBytes(rows), ids, sums)
-	h := x.head(q[w:], x.metric)
-	x.score(&h, rows, ids, sums, x.metric, out)
+	h := newScorer(headOf(&q[w]), x.dim, x.metric)
+	h.score(rows, w, ids, sums, x.metric, out)
 }
 
 // byteDist is dist over coded rows.
@@ -194,9 +203,9 @@ func (x *Index) byteDist(q []float32, i int32) float32 {
 // byteBetween is the distance of the coded rows i and j by metric.
 func (x *Index) byteBetween(i, j int32, metric Metric) float32 {
 	a := x.vec(i)
-	h := x.head(a, metric)
+	h := newScorer(headOf(&a[0]), x.dim, metric)
 	var dot [1]float32
-	x.score(&h, x.data, []int32{j}, []int32{vec.DotBytes(codes(a), codes(x.vec(j)))}, metric, dot[:])
+	h.score(x.data, len(a), []int32{j}, []int32{vec.DotBytes(codes(a), codes(x.vec(j)))}, metric, dot[:])
 	return -dot[0]
 }
 
@@ -207,10 +216,11 @@ func (x *Index) byteEqual(i, j int32) bool {
 	if x.metric != Cosine {
 		return slices.Equal(asBytes(a), asBytes(b))
 	}
-	step, mid := float64(a[0])*float64(a[3]), float64(a[1])*float64(a[3])
+	g, h := headOf(&a[0]), headOf(&b[0])
+	step, mid := float64(g.step)*float64(g.inverse()), float64(g.mid)*float64(g.inverse())
 	return slices.Equal(codes(a), codes(b)) &&
-		math.Abs(step-float64(b[0])*float64(b[3])) <= 5e-7*step &&
-		math.Abs(mid-float64(b[1])*float64(b[3])) <= 5e-7*(float64(127*step)+math.Abs(mid))
+		math.Abs(step-float64(h.step)*float64(h.inverse())) <= 5e-7*step &&
+		math.Abs(mid-float64(h.mid)*float64(h.inverse())) <= 5e-7*(float64(127*step)+math.Abs(mid))
 }
 
 // byteHash hashes a coded row for bucket. For Cosine it takes the codes and what the
@@ -218,8 +228,9 @@ func (x *Index) byteEqual(i, j int32) bool {
 func byteHash(row []float32, metric Metric) (h uint64) {
 	add := func(b uint32) { h = (h ^ uint64(b)) * 0x9e3779b97f4a7c15 }
 	if metric == Cosine {
-		add(uint32(int32(float32(row[0]*row[3]) * 4096)))
-		add(uint32(int32(float32(row[1]*row[3]) * 4096)))
+		g := headOf(&row[0])
+		add(uint32(int32(float32(g.step*g.inverse()) * 4096)))
+		add(uint32(int32(float32(g.mid*g.inverse()) * 4096)))
 		row = row[headWords:]
 	}
 	for _, v := range row {
@@ -232,9 +243,9 @@ func byteHash(row []float32, metric Metric) (h uint64) {
 // makes: its distances could be NaN, which no search can order.
 func (x *Index) checkBytes(rows int) error {
 	for i := range int32(rows) {
-		row := x.vec(i)
-		if !(row[0] >= 0 && row[0] <= math.MaxFloat32) || !(math.Abs(float64(row[1])) <= math.MaxFloat32) ||
-			x.metric == Cosine && !(row[3] > 0 && row[3] <= math.MaxFloat32) {
+		g := headOf(&x.vec(i)[0])
+		if !(g.step >= 0 && g.step <= math.MaxFloat32) || !(math.Abs(float64(g.mid)) <= math.MaxFloat32) ||
+			x.metric == Cosine && !(g.inverse() > 0 && g.inverse() <= math.MaxFloat32) {
 			return fmt.Errorf("hnsw: row %d of one byte a value is damaged", i)
 		}
 	}
