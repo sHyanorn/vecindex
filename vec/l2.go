@@ -18,6 +18,9 @@ func L2Sq32(a, b []float32) float32 {
 	if useAVX2 {
 		return l2Sq32AVX2(a, b)
 	}
+	if useNEON {
+		return l2Sq32NEON(a, b)
+	}
 	return l2Sq32Go(a, b)
 }
 
@@ -79,6 +82,10 @@ func L2Sq32Rows(q, data []float32, ids []int32, out []float32) {
 	}
 	if useAVX2 {
 		l2Sq32RowsAVX2(q, data, ids, out, rowsAhead(len(data), ids))
+		return
+	}
+	if useNEON {
+		l2Sq32RowsNEON(q, data, ids, out, rowsAhead(len(data), ids))
 		return
 	}
 	l2Sq32RowsGo(q, data, ids, out)
