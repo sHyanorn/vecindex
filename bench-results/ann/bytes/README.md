@@ -1,4 +1,16 @@
-# Vectors of one byte a value (D071, D072)
+# Vectors of one byte a value (D071 to D075)
+
+Two things are measured here. The release, `Config.Bytes` and `store.OpenBytes`, has its records in `release/`, `float32/` and `versions/`, and [its tables](release/tables.md) are in docs/BENCHMARKS.md. A prototype before it said whether this is worth building, and the rest of this page is about it.
+
+| Of the release | What it holds |
+|---|---|
+| `release/` | `run.sh` makes all of it but `arm64/`, which is by `.github/workflows/arm64-bytes.yml`. `lines.txt` has lines 1 to 3 of D073, by `lines.py`, `fill.txt` line 4 and `arm64/duel.txt` line 5 |
+| `float32/` | line 6 of D073, by `compare.py`. `compare.txt` and `again.txt` are from before the last merge, `compare-merged.txt` and `again-merged.txt` from after it |
+| `versions/` | which versions open the files of which, by `versions.sh` |
+| `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` (D074): `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there. Those of arm64 are at b672fae, by the workflow above |
+| `mutants.py`, `mutants.txt` | errors planted in `vec`, `hnsw` and `store`, and the tests that catch them |
+
+## The prototype
 
 One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 values and more, and 44% on sift. On one thread it answers 2.1 to 3.0 times as many queries at recall 0.98 on the sets of 768 values and more, and 1.2 times as many on sift. **It passes the five points of D071.** On one set, laion-clip-512, that takes the best 20 rows scored again by float32: bytes alone do not reach recall 0.95 there with `ef` up to 2,560.
 
@@ -14,9 +26,9 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 
 [tables.md](tables.md) has all figures, and `tables.py` makes it from the files here. The bytes are those of `row-offset`: 256 steps from the smallest to the largest value of the row, and 16 bytes beside each row. D071's rule picks another form, `dim`, for laion-clip-512. It needs no row scored again there, but it needs to see the rows before it codes the first. D072 has both.
 
-## What was run
+### What was run
 
-`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at ff5d54b with `bench/cmd/bytes/prototype.patch`. All figures are of this prototype, with its kernel in VNNI unless they say otherwise. No product code had changed.
+`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at ff5d54b with `bench/cmd/bytes/prototype.patch`. All figures are of this prototype, with its kernel in VNNI unless they say otherwise. No code of the library had changed.
 
 | File | What it holds |
 |---|---|
@@ -27,12 +39,10 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 | `builds.txt` | time to build the graphs. Two ran at once, so these times decide nothing |
 | `others.txt` | FAISS 1.16.0 and USearch 2.26.6: size, time to build on four threads, recall at `ef` 200 and 800 |
 | `memory.txt`, `duel*.txt`, `buildtime.txt`, `cold.txt`, `kernels.txt` | the timed stage, with nothing else running, on the machine of `machine.txt` |
-| `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` that the release has (D074), at b672fae: `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there, on arm64 by `.github/workflows/arm64-bytes.yml` |
-| `mutants.py`, `mutants.txt` | errors planted in these kernels, and the tests that catch them |
 
 The scans, `recall.tsv`, `builds.txt` and the first line of `others.txt` were made on a Xeon at 2.10 GHz, all else on the machine of `machine.txt`. Recall does not depend on the CPU, and no time of one machine is compared with one of the other.
 
-## Notes
+### Notes
 
 - A row that is scored again comes from a file of float32. `cold.txt` has the file out of the page cache: 20 reads take about 2 ms, and by mmap 4 to 6 ms.
 - Without AVX-512 bytes alone answer 1.52 times float32's queries on sift at recall 0.98, 2.15 on ccnews-nomic-768 and 2.66 on simplewiki-openai-1536. `duel-avx2.txt` was added after the other tables and decides nothing.
