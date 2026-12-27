@@ -25,7 +25,8 @@ and over graphs (graph.go):
 
 and without the tag prototype:
   fill     the time to fill a store with float32 and with bytes
-  outliers the recall where one value of each row is far larger than the others`
+  outliers the recall where one value of each row is far larger than the others
+  exact    the recall of an exact search by bytes, and with more hits scored again`
 
 var commands = map[string]func([]string) error{"scan": scanSets, "misfits": misfits, "truth": truthFile}
 
