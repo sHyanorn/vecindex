@@ -48,6 +48,17 @@ llama-128-unit	faiss32	80	0.6413
 llama-128-unit	faiss32	200	0.8153
 llama-128-unit	faiss32	400	0.9075
 llama-128-unit	faiss32	2560	0.9966
+llama-128	0.12.0 ip	43 s
+llama-128	0.12.0 ip	80	0.0527
+llama-128	0.12.0 ip	200	0.0699
+llama-128	0.12.0 ip	400	0.0833
+llama-128	0.12.0 ip	2560	0.1507
+llama-128	0.12.0 l2	70 s
+llama-128	0.12.0 l2	80	0.4661
+llama-128	0.12.0 l2	200	0.6583
+llama-128	0.12.0 l2	400	0.8075
+llama-128	0.12.0 l2	2560	0.9831
+llama-128	scan		1.0000
 yi-128	ip	79 s
 yi-128	ip	80	0.1976
 yi-128	ip	200	0.2713
@@ -98,6 +109,17 @@ yi-128-unit	faiss32	80	0.5169
 yi-128-unit	faiss32	200	0.6914
 yi-128-unit	faiss32	400	0.7977
 yi-128-unit	faiss32	2560	0.9728
+yi-128	0.12.0 ip	31 s
+yi-128	0.12.0 ip	80	0.1791
+yi-128	0.12.0 ip	200	0.2431
+yi-128	0.12.0 ip	400	0.2788
+yi-128	0.12.0 ip	2560	0.3596
+yi-128	0.12.0 l2	38 s
+yi-128	0.12.0 l2	80	0.5764
+yi-128	0.12.0 l2	200	0.7474
+yi-128	0.12.0 l2	400	0.8528
+yi-128	0.12.0 l2	2560	0.9785
+yi-128	scan		1.0000
 msmarco-tasb-768	ip	102 s
 msmarco-tasb-768	ip	80	0.9448
 msmarco-tasb-768	ip	200	0.9758
@@ -148,6 +170,17 @@ msmarco-tasb-768-unit	faiss32	80	0.9655
 msmarco-tasb-768-unit	faiss32	200	0.9849
 msmarco-tasb-768-unit	faiss32	400	0.9921
 msmarco-tasb-768-unit	faiss32	2560	0.9987
+msmarco-tasb-768	0.12.0 ip	92 s
+msmarco-tasb-768	0.12.0 ip	80	0.9448
+msmarco-tasb-768	0.12.0 ip	200	0.9758
+msmarco-tasb-768	0.12.0 ip	400	0.9884
+msmarco-tasb-768	0.12.0 ip	2560	0.9980
+msmarco-tasb-768	0.12.0 l2	92 s
+msmarco-tasb-768	0.12.0 l2	80	0.8678
+msmarco-tasb-768	0.12.0 l2	200	0.9254
+msmarco-tasb-768	0.12.0 l2	400	0.9518
+msmarco-tasb-768	0.12.0 l2	2560	0.9862
+msmarco-tasb-768	scan		1.0000
 msmarco-mpnet-768	ip	88 s
 msmarco-mpnet-768	ip	80	0.9535
 msmarco-mpnet-768	ip	200	0.9834
@@ -198,6 +231,17 @@ msmarco-mpnet-768-unit	faiss32	80	0.9782
 msmarco-mpnet-768-unit	faiss32	200	0.9947
 msmarco-mpnet-768-unit	faiss32	400	0.9980
 msmarco-mpnet-768-unit	faiss32	2560	0.9998
+msmarco-mpnet-768	0.12.0 ip	89 s
+msmarco-mpnet-768	0.12.0 ip	80	0.9535
+msmarco-mpnet-768	0.12.0 ip	200	0.9834
+msmarco-mpnet-768	0.12.0 ip	400	0.9931
+msmarco-mpnet-768	0.12.0 ip	2560	0.9997
+msmarco-mpnet-768	0.12.0 l2	98 s
+msmarco-mpnet-768	0.12.0 l2	80	0.9453
+msmarco-mpnet-768	0.12.0 l2	200	0.9804
+msmarco-mpnet-768	0.12.0 l2	400	0.9906
+msmarco-mpnet-768	0.12.0 l2	2560	0.9996
+msmarco-mpnet-768	scan		1.0000
 yambda-als-128	ip	148 s
 yambda-als-128	ip	80	0.9864
 yambda-als-128	ip	200	0.9964
@@ -248,13 +292,14 @@ yambda-als-128-unit	faiss32	80	0.9782
 yambda-als-128-unit	faiss32	200	0.9885
 yambda-als-128-unit	faiss32	400	0.9950
 yambda-als-128-unit	faiss32	2560	0.9995
-llama-128	0.12.0	86 s
-llama-128	0.12.0	80	0.0527
-llama-128	0.12.0	200	0.0699
-llama-128	0.12.0	400	0.0833
-llama-128	0.12.0	2560	0.1507
-yambda-als-128	0.12.0	96 s
-yambda-als-128	0.12.0	80	0.9857
-yambda-als-128	0.12.0	200	0.9962
-yambda-als-128	0.12.0	400	0.9985
-yambda-als-128	0.12.0	2560	0.9992
+yambda-als-128	0.12.0 ip	42 s
+yambda-als-128	0.12.0 ip	80	0.9857
+yambda-als-128	0.12.0 ip	200	0.9962
+yambda-als-128	0.12.0 ip	400	0.9985
+yambda-als-128	0.12.0 ip	2560	0.9992
+yambda-als-128	0.12.0 l2	34 s
+yambda-als-128	0.12.0 l2	80	0.9026
+yambda-als-128	0.12.0 l2	200	0.9681
+yambda-als-128	0.12.0 l2	400	0.9873
+yambda-als-128	0.12.0 l2	2560	0.9984
+yambda-als-128	scan		1.0000
