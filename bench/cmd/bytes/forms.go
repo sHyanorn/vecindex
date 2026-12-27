@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"math"
+	"slices"
 
 	"github.com/sHyanorn/vecindex/vec"
 )
@@ -40,6 +42,34 @@ var forms = []form{
 	{"row-offset", func([]float32, int) func([]float32) {
 		return func(x []float32) { lo, hi := ends(x); steps(x, lo, hi) }
 	}},
+}
+
+// apartForms were added after the first tables, in which one dimension of
+// CLIP's vectors sets the range of nearly each row.
+var apartForms = []form{forms[0], forms[5], rowApart(1), rowApart(2), rowApart(4)}
+
+// rowApart is row-offset with n values of the row kept in float32, one after
+// the other the smallest or the largest, whichever leaves the smaller range.
+func rowApart(n int) form {
+	return form{fmt.Sprintf("row-offset, %d apart", n), func([]float32, int) func([]float32) {
+		return func(x []float32) {
+			sorted := slices.Clone(x)
+			slices.Sort(sorted)
+			for range n {
+				if last := len(sorted) - 1; sorted[1]-sorted[0] > sorted[last]-sorted[last-1] {
+					sorted = sorted[1:]
+				} else {
+					sorted = sorted[:last]
+				}
+			}
+			lo, hi := sorted[0], sorted[len(sorted)-1]
+			for j := range x {
+				if x[j] >= lo && x[j] <= hi {
+					steps(x[j:j+1], lo, hi)
+				}
+			}
+		}
+	}}
 }
 
 func largest(x []float32) float32 {
