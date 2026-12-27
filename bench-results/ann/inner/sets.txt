@@ -1,4 +1,4 @@
 43c6a366d1e7dfd9e331e712708a664f91f8dbda1928c9923ef730d6718a2f52 llama-128-ip.hdf5 https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/llama-128-ip.hdf5
 23d76fdbb0808909d02be83f95c074c3ccf54018b03a80d54e8e31ad1815071e yi-128-ip.hdf5 https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/yi-128-ip.hdf5
 decac356eb8cc5b9cea2e30b8738dc6f367e4147aaefe8fc7526ddda382fd2fc collectionandqueries.tar.gz https://msmarco.z22.web.core.windows.net/msmarcoranking/collectionandqueries.tar.gz
-9c85525758597dca76e8d98cebb9c13e018c2317b09a0878b6d383179526e385 ratings.csv https://huggingface.co/datasets/terkyz/ML-25m/resolve/f72c8b6e98526db22a5686fac99e75ea35a584dc/ratings.csv
+b92f6c97277a554c8a7d6cfea900eca51639fd53a3e6c4fa58b82e35fd35804d multi_event.parquet https://huggingface.co/datasets/yandex/yambda/resolve/4dcfdd370180347ac75f6ece07d76cac196e3da4/flat/50m/multi_event.parquet

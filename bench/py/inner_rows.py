@@ -2,14 +2,16 @@
 and test.f32, and say what they are like (bench-results/ann/inner).
 
 usage: python -I inner_rows.py text MODEL REVISION collectionandqueries.tar.gz DIR
-       python -I inner_rows.py ratings ratings.csv DIR
+       python -I inner_rows.py plays multi_event.parquet DIR
        python -I inner_rows.py unit DIR OUT
        python -I inner_rows.py about DIR...
 
 text embeds 100,000 passages of MS MARCO, drawn at random, and as queries the
-first 1,000 of its small dev set. ratings factors MovieLens' ratings with ALS:
-the rows are the films and the queries 1,000 users, drawn at random. unit
-scales the rows of DIR to length 1. about prints a line for each set.
+first 1,000 of its small dev set. plays factors with ALS which users of
+Yambda-50M liked a track or played half of it or more: the rows are the
+200,000 tracks with the most such users, and the queries 1,000 users, drawn at
+random. unit scales the rows of DIR to length 1. about prints a line for each
+set.
 """
 
 import os
@@ -18,7 +20,7 @@ import tarfile
 
 import numpy as np
 
-ROWS, QUERIES, K = 100_000, 1000, 10
+ROWS, TRACKS, QUERIES, K = 100_000, 200_000, 1000, 10
 
 
 def write(path, x):
@@ -63,14 +65,21 @@ def text(model, revision, archive, out):
     save(out, embed(rows), embed(queries))
 
 
-def ratings(csv, out):
+def plays(events, out):
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
     from implicit.als import AlternatingLeastSquares
     from scipy.sparse import csr_matrix
 
-    user, film, stars = np.loadtxt(csv, np.float32, delimiter=",", skiprows=1, usecols=(0, 1, 2), unpack=True)
-    film = np.unique(film, return_inverse=True)[1]
+    t = pq.read_table(events, columns=["uid", "item_id", "event_type", "played_ratio_pct"])
+    liked = pc.equal(pc.cast(t["event_type"], "string"), "like")
+    t = t.filter(pc.or_(liked, pc.fill_null(pc.greater_equal(t["played_ratio_pct"], 50), False)))
+    user, track = (np.unique(t[c].to_numpy(), return_inverse=True)[1] for c in ("uid", "item_id"))
+    pairs = csr_matrix((np.ones(len(user), np.float32), (user, track)))
+    pairs.data[:] = 1  # one for each pair, however often it was played
+    most = np.argsort(-np.asarray(pairs.sum(0)).ravel(), kind="stable")[:TRACKS]
     als = AlternatingLeastSquares(factors=128, random_state=1)  # else the package's defaults
-    als.fit(csr_matrix((stars, (user.astype(int) - 1, film))))
+    als.fit(pairs[:, np.sort(most)])
     save(out, als.item_factors, als.user_factors[np.random.default_rng(1).choice(len(als.user_factors), QUERIES, replace=False)])
 
 
@@ -101,8 +110,8 @@ def about(path):
 command, args = sys.argv[1], sys.argv[2:]
 if command == "text":
     text(*args)
-elif command == "ratings":
-    ratings(*args)
+elif command == "plays":
+    plays(*args)
 elif command == "unit":
     rows = read(args[0] + "/train.f32")
     save(args[1], rows / lengths(rows)[:, None], read(args[0] + "/test.f32"))

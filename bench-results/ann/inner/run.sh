@@ -6,14 +6,14 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 S=$(realpath "$1")
-sets="llama-128 yi-128 msmarco-tasb-768 msmarco-mpnet-768 movielens-als-128"
-old="llama-128 movielens-als-128" # the sets of 0.12.0
+sets="llama-128 yi-128 msmarco-tasb-768 msmarco-mpnet-768 yambda-als-128"
+old="llama-128 yambda-als-128" # the sets of 0.12.0
 export OPENBLAS_NUM_THREADS=1
 
 prepare() { # the files, each in a directory of its own, the sets and the programs
 	mkdir -p "$S/data" "$S/graphs"
 	python3 -m venv "$S/venv"
-	"$S/venv/bin/pip" install -q numpy==2.5.3 h5py==3.16.0 faiss-cpu==1.16.0 scipy==1.18.1 implicit==0.7.3 \
+	"$S/venv/bin/pip" install -q numpy==2.5.3 h5py==3.16.0 faiss-cpu==1.16.0 scipy==1.18.1 implicit==0.7.3 pyarrow==27.0.0 \
 		"git+https://github.com/nmslib/hnswlib@d9b3608c83d83b46c96e25088cb1d729b29dcfe9"
 	python3 -m venv "$S/torch"
 	"$S/torch/bin/pip" install -q torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
@@ -31,7 +31,7 @@ prepare() { # the files, each in a directory of its own, the sets and the progra
 	export HF_HOME="$S/hf"
 	"$S/torch/bin/python" -I "$rows" text sentence-transformers/msmarco-distilbert-base-tas-b b12d9352e776979147078a8975a4885042984fd1 "$texts" "$S/data/msmarco-tasb-768"
 	"$S/torch/bin/python" -I "$rows" text sentence-transformers/multi-qa-mpnet-base-dot-v1 17997f24dca0df1a4fed68894fb0e1e133e60482 "$texts" "$S/data/msmarco-mpnet-768"
-	"$S/venv/bin/python" -I "$rows" ratings "$S/data/ratings.csv/ratings.csv" "$S/data/movielens-als-128"
+	"$S/venv/bin/python" -I "$rows" plays "$S/data/multi_event.parquet/multi_event.parquet" "$S/data/yambda-als-128"
 	go build -C "$root/bench" -o "$S/inner" ./cmd/inner
 	git -C "$root" worktree add --detach "$S/v0.12.0" 814112bf8c1e99c67847863a4661805d9e4e8a0b
 	cp "$root/bench/go.mod" "$S/old.mod"
