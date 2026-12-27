@@ -13,7 +13,7 @@ repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 part = sys.argv[1] if len(sys.argv) > 1 else "all"
 H, M, R, G, IO, ST = "hnsw/hnsw.go", "hnsw/mutable.go", "hnsw/repair.go", "hnsw/ring.go", "hnsw/io.go", "store/store.go"
 HN, SN = "./hnsw", "./store"
-new = "TestAmid|TestInsertAmid|TestMovesWait|TestSearchWaitsForANew|TestLinksDropped|TestRoundsBegin|TestRepairW|TestRepairRemoves|TestRepairStream|TestRepairEntry|TestRepairComputes|TestSearchAsks|TestSearchesBeside|TestEveryNode|TestReachWhile|TestRowsOnTheRing|TestMutableGrow"
+new = "TestAmid|TestSaveAmid|TestInsertAmid|TestMovesWait|TestSearchWaitsForANew|TestLinksDropped|TestRoundsBegin|TestRepairW|TestRepairRemoves|TestRepairStream|TestRepairEntry|TestRepairComputes|TestSearchAsks|TestSearchesBeside|TestEveryNode|TestReachWhile|TestRowsOnTheRing|TestMutableGrow"
 sto = "TestPutAgain|TestModel|TestReplaceBeside|TestKill|TestRecall|TestWithout"
 faults = [
  ("an insert links to nodes that the repair takes out", H, "x.searchLayer(s, q, s.eps, x.efc, layer, x.out)", "x.searchLayer(s, q, s.eps, x.efc, layer, nil)", HN, new),
@@ -22,8 +22,10 @@ faults = [
  ("a row takes such a node's place for an equal row", "hnsw/copies.go", "if x.out != nil && x.out(j) || !x.equal(i, j) {", "if !x.equal(i, j) {", HN, new + "|TestCopies"),
  ("the entry point stays", R, "	if !m.doomed(x.entry) {\n		return", "	if true {\n		return", HN, new),
  ("any node becomes the entry point", R, "if int(x.levels[i]) > top && m.inGraph(i)", "if top < 0 && m.inGraph(i)", HN, new),
- ("a file has the new entry point at once", IO, "if l := int(x.levels[i]); l > c.top && i < m.used() {", "if l := int(x.levels[i]); false && l > c.top {", HN, new),
- ("the highest nodes are cleared with the others", R, "case int(x.levels[i]) > x.top:", "case false:", HN, new),
+ ("a save keeps what a repair takes out as deleted rows", IO, "			marks[i] = 3\n", "			marks[i] = 1\n", HN, new),
+ ("a save keeps nodes to which only such nodes link", IO, "marks[i] != 3 && layer", "layer", HN, new),
+ ("a save keeps such nodes above the entry point", IO, "(!linked[i] || int(x.levels[i]) > x.top)", "!linked[i]", HN, new),
+ ("a save keeps links to what it leaves out", IO, "return out(i) || out(j)", "return out(i)", HN, new),
  ("searches go by the lists alone during a round", R, "	x.cut.Store(true)\n	if !m.doomed", "	if !m.doomed", HN, new),
  ("the ring keeps the nodes taken out", R, "					m.skipDoomed(r.at)\n", "", HN, new),
  ("the ring keeps them behind a new row", M, "				m.skipDoomed(r.slot)\n", "", HN, new),
