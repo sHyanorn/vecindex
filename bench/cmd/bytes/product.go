@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
@@ -20,7 +21,7 @@ import (
 // recodes says that bytes can search a graph that float32 linked.
 const recodes = false
 
-func init() { commands["fill"], commands["outliers"] = fill, outliers }
+func init() { commands["fill"], commands["held"], commands["outliers"] = fill, held, outliers }
 
 // fill times how long a new store takes to take the first rows of a set, 1,000 in each
 // Put, with float32 and with bytes in turns, and prints what the two directories hold.
@@ -68,6 +69,13 @@ func fill(args []string) error {
 						size[kind] += float64(info.Size()) / 1e6
 					}
 				}
+				if round == *rounds-1 {
+					out, err := exec.Command(os.Args[0], "held", dir, arg, strconv.Itoa(kind)).Output()
+					if err != nil {
+						return err
+					}
+					fmt.Print(string(out))
+				}
 				os.RemoveAll(dir)
 			}
 			ratios, floats = append(ratios, t[1]/t[0]), append(floats, t[0])
@@ -96,6 +104,43 @@ func openCoded(s set, graph, _ string) (*hnsw.Index, error) {
 		return nil, err
 	}
 	return viewCoded(s, b)
+}
+
+// held opens the store in a directory that fill made of a set and prints what the
+// process has resident then, and after a tenth of the documents was put again beside
+// searches.
+func held(args []string) error {
+	s, err := load(args[1])
+	if err != nil {
+		return err
+	}
+	name, open := "float32", store.Open
+	if args[2] == "1" {
+		name, open = "bytes", store.OpenBytes
+	}
+	before := resident()
+	st, err := open(args[0], s.rows.Cols, s.metric)
+	if err != nil {
+		return err
+	}
+	opened, n := resident()-before, st.Len()
+	for i := 0; i < n/10; i += 100 {
+		docs := make([]store.Doc, 100)
+		for k := range docs {
+			docs[k] = store.Doc{ID: strconv.Itoa(i + k), Vector: slices.Clone(s.rows.Row(i + k))}
+		}
+		if err := st.Put(docs...); err != nil {
+			return err
+		}
+		if _, err := st.Search(s.test.Row(i/100%s.test.Rows), k, nil); err != nil {
+			return err
+		}
+	}
+	if err := unmap(s); err != nil {
+		return err
+	}
+	fmt.Printf("%s\t%s store of %d documents\t%.0f MB once open\t%.0f MB in use\n", s.name, name, n, opened, resident()-before)
+	return st.Close()
 }
 
 // outliers makes the first value of each row and query so many times as large as the
