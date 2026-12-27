@@ -69,7 +69,7 @@ type Store struct {
 	metric hnsw.Metric
 	index  *hnsw.Mutable
 	ef     atomic.Int64
-	hidden atomic.Int32 // a label that is in the index and not yet in the maps, or -1
+	hidden atomic.Uint64 // the labels in the index and not yet in the maps, which follow each other: the first times 1<<32, and how many
 	lock   *os.File
 
 	wmu     sync.Mutex // held by a write, and guards these
@@ -115,7 +115,10 @@ func fields(m map[string]string) []field {
 	return fs
 }
 
-const links = 16 // hnsw.Config.M
+const (
+	links   = 16  // hnsw.Config.M
+	putRows = 128 // documents that go into the index at once, a round of hnsw's InsertAll
+)
 
 var saveEvery = 1000 // writes at least, fewer in tests
 
@@ -161,7 +164,6 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
 	s.saved = sync.NewCond(&s.wmu)
 	s.ef.Store(200)
-	s.hidden.Store(-1)
 	if err := s.load(); err != nil {
 		s.log.Close()
 		lock.Close()
@@ -207,8 +209,9 @@ func (s *Store) Close() error {
 // given twice, or a vector that the store does not take. Searches find the
 // documents one after the other, and of a document either the old one or the
 // new one. A document is replaced as a whole: with a new text goes the vector of
-// that text. A Put holds a copy of all its documents in memory and other writes
-// wait for it, so put a few thousand at a time.
+// that text. A Put of many documents works on all cores. It holds a copy of
+// all of them in memory and other writes wait for it, so put a few thousand at a
+// time.
 //
 // If the disk or a quota is full, errors.Is finds syscall.ENOSPC in the error,
 // on Windows too. Nothing was written then, and the store takes writes again
@@ -279,7 +282,10 @@ func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, erro
 	ef := max(int(s.ef.Load()), k)
 	var found []vec.Hit
 	if len(where) == 0 && len(allowed)/links > ef { // or SearchFiltered would score all
-		found = s.index.Search(q, k, ef, func(label int32) bool { return label == s.hidden.Load() })
+		found = s.index.Search(q, k, ef, func(label int32) bool {
+			h := s.hidden.Load()
+			return uint32(label)-uint32(h>>32) < uint32(h)
+		})
 	} else {
 		found = s.index.SearchFiltered(q, k, ef, allowed)
 	}
@@ -434,23 +440,35 @@ func (s *Store) fail(err error) {
 // apply changes the index and the maps. The caller holds wmu.
 func (s *Store) apply(docs []Doc, deleted []string) error {
 	s.logged += len(docs) + len(deleted)
-	for _, d := range docs {
+	for len(docs) > 0 {
 		for s.labels[s.next] != nil {
 			s.next = (s.next + 1) & math.MaxInt32
 		}
-		e := &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}
-		if n := s.index.Cap(); s.index.Len()+s.index.Deleted() == n {
-			if err := s.index.Grow(n + n/4); err != nil {
+		var labels []int32 // that follow each other
+		var rows []float32
+		for _, d := range docs[:min(putRows, len(docs))] {
+			label := s.next + int32(len(labels))
+			if label < 0 || s.labels[label] != nil {
+				break
+			}
+			labels, rows = append(labels, label), append(rows, d.Vector...)
+		}
+		if n, used := s.index.Cap(), s.index.Len()+s.index.Deleted(); used+len(labels) > n {
+			if err := s.index.Grow(max(n+n/4, used+len(docs))); err != nil {
 				return err
 			}
 		}
-		s.hidden.Store(e.label)
-		if err := s.index.Insert(e.label, d.Vector); err != nil {
+		s.hidden.Store(uint64(s.next)<<32 | uint64(len(labels)))
+		if err := s.index.InsertAll(labels, rows); err != nil {
 			return err
 		}
-		if err := s.swap(s.ids[d.ID], e); err != nil {
-			return err
+		for i, d := range docs[:len(labels)] {
+			s.next = labels[i]
+			if err := s.swap(s.ids[d.ID], &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}); err != nil {
+				return err
+			}
 		}
+		docs = docs[len(labels):]
 	}
 	for _, id := range deleted {
 		if err := s.swap(s.ids[id], nil); err != nil {
@@ -482,7 +500,9 @@ func (s *Store) swap(old, e *entry) error {
 		s.link(e)
 	}
 	s.mu.Unlock()
-	s.hidden.Store(-1)
+	if e != nil {
+		s.hidden.Add(1<<32 - 1) // from the next label on, and one fewer
+	}
 	if old == nil {
 		return nil
 	}
