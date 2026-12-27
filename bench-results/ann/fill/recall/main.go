@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"os"
 	"runtime"
@@ -97,10 +98,10 @@ func groups(r *rand.Rand, shuffled bool) set {
 	return set{flat, moved(r, flat), c}
 }
 
-func lengths(r *rand.Rand) set {
+func lengths(r *rand.Rand, length func() float64) set {
 	var flat []float32
 	for range 30000 {
-		v := normal(r, 1+9*r.Float32())
+		v := normal(r, float32(length()))
 		flat = append(flat, v[:]...)
 	}
 	return set{flat, moved(r, flat), calls(30000)}
@@ -122,10 +123,10 @@ func each(n int, f func(i int)) {
 
 func main() {
 	small := len(os.Args) > 2
-	params, ways := [][2]int{{16, 200}}, 2
+	ways := 2
 	var base, sift []float32
 	if small {
-		params, ways = [][2]int{{4, 20}, {16, 40}}, 3
+		ways = 3
 	} else {
 		base, sift = matrix(os.Args[1]+"/base.f32"), matrix(os.Args[1]+"/query.f32")
 	}
@@ -142,10 +143,23 @@ func main() {
 		}},
 		{"groups", 64, hnsw.Cosine, func(draw int) set { return groups(rand.New(rand.NewPCG(uint64(101+draw), 3)), false) }},
 		{"shuffled", 64, hnsw.Cosine, func(draw int) set { return groups(rand.New(rand.NewPCG(uint64(101+draw), 4)), true) }},
-		{"lengths", 64, hnsw.InnerProduct, func(draw int) set { return lengths(rand.New(rand.NewPCG(uint64(101+draw), 5))) }},
+		{"lengths", 64, hnsw.InnerProduct, func(draw int) set {
+			r := rand.New(rand.NewPCG(uint64(101+draw), 5))
+			return lengths(r, func() float64 { return float64(1 + 9*r.Float32()) })
+		}},
+		{"spread", 64, hnsw.InnerProduct, func(draw int) set {
+			r := rand.New(rand.NewPCG(uint64(101+draw), 6))
+			return lengths(r, func() float64 { return math.Pow(1000, r.Float64()) })
+		}},
 	}
+	type run struct{ set, m, efc int }
+	var runs []run
 	if small {
-		sets = sets[2:]
+		runs = []run{{2, 4, 20}, {3, 4, 20}, {4, 4, 20}, {2, 16, 40}, {3, 16, 40}, {4, 16, 40}, {5, 2, 4}}
+	} else {
+		for i := range 5 {
+			runs = append(runs, run{i, 16, 200})
+		}
 	}
 	efs := []int{10, 50, 200}
 	lines, broken := 0, 0
@@ -154,11 +168,11 @@ func main() {
 		head = "M\tEfConstruction\t" + head + "\tof other levels"
 	}
 	fmt.Println(head)
-	for at := range len(params) * len(sets) {
-		c, p := sets[at%len(sets)], params[at/len(sets)]
+	for _, p := range runs {
+		c := sets[p.set]
 		row := func(draw string, ef int, recall []float64, verdict string) {
 			if small {
-				fmt.Printf("%d\t%d\t", p[0], p[1])
+				fmt.Printf("%d\t%d\t", p.m, p.efc)
 			}
 			fmt.Printf("%s\t%s\t%d\t%.4f\t%.4f\t%+.4f", c.name, draw, ef, recall[0], recall[1], recall[1]-recall[0])
 			if small {
@@ -172,7 +186,7 @@ func main() {
 			n := len(s.rows) / c.dim
 			ix := make([]*hnsw.Mutable, ways)
 			each(ways, func(way int) {
-				m, err := hnsw.NewMutable(c.dim, n, hnsw.Config{M: p[0], EfConstruction: p[1], Seed: uint64(1 + draw + way/2*10), Workers: 3, Metric: c.metric})
+				m, err := hnsw.NewMutable(c.dim, n, hnsw.Config{M: p.m, EfConstruction: p.efc, Seed: uint64(1 + draw + way/2*10), Workers: 3, Metric: c.metric})
 				check(err)
 				ix[way] = m
 				from := 0
@@ -223,10 +237,14 @@ func main() {
 			for way := range mean {
 				mean[way] = (got[0][e][way] + got[1][e][way] + got[2][e][way]) / 3
 			}
-			verdict := "\tholds"
-			if lines++; mean[1] < mean[0]-.003 {
-				verdict = "\tBROKEN"
-				broken++
+			verdict := "\tnoted"
+			if c.name != "spread" {
+				verdict = "\tholds"
+				lines++
+				if mean[1] < mean[0]-.003 {
+					verdict = "\tBROKEN"
+					broken++
+				}
 			}
 			row("mean", ef, mean[:], verdict)
 		}
