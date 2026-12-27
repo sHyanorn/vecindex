@@ -147,10 +147,10 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 
 // OpenBytes is Open for a store that keeps its vectors in one byte a value, which
 // takes about a quarter of the memory and finds a little less (hnsw.Config.Bytes).
-// The float32 are in the log until the next save and then gone, so to go back put
-// the documents again with their vectors. Get and All return the values that the
-// bytes stand for, the same from the Put on, and the scores are those of these. A
-// store is of one kind for good: Open and OpenBytes each refuse the other's.
+// Get and All do not return the vectors that were put but the values that the bytes
+// stand for, the same from the Put on, and the scores are those of these. If you need
+// your vectors again, keep them elsewhere. A store is of one kind for good: Open and
+// OpenBytes each refuse the other's.
 func OpenBytes(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	return openStore(dir, dim, metric, true)
 }

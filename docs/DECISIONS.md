@@ -969,6 +969,9 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - A line that breaks is not moved. Its cause is looked for, and the entry of the release tells it
 - Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
 - README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
+- Outcome: to be measured again after the last merge, by `bench-results/ann/bytes/release/run.sh` and `float32/compare.py`. Known before it:
+  - Line 5 holds. On a Neoverse-N2 bytes answer 1.01 times float32's queries at recall 0.98, and 1.64 times those of FAISS's `HNSW32,SQ8`
+  - Line 6 is open. In a first run single searches over ccnews-nomic-768 ran at 0.972 of the speed before this work, with rounds from 0.86 to 1.23 (`float32/compare.txt`). With new processes in each round it was 0.992, and the version before beside itself 1.007 (`float32/again.txt`)
 
 ## D074 The kernels for rows of one byte a value
 - Date: 2026-12-27
@@ -981,6 +984,26 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
 - Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md))
 - Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of 19 errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)
+
+## D075 Rows of one byte a value in hnsw and store
+- Date: 2026-12-27
+- Decision:
+  1. `hnsw.Config.Bytes` makes `Build`, `NewMutable` and `NewMutableFrom` keep each row in one byte a value and no float32, for each metric. `store.OpenBytes` opens a store of such vectors. It is a function, since a store takes its dimension and metric as arguments and has no `Config` (D039)
+  2. A row has 255 steps from its smallest to its largest value. A code from -127 to 127 stands for the middle plus so many steps. Beside the codes a row has 16 bytes: the step, the middle, the sum of the codes, and the sum of their squares or for `Cosine` the inverse of the row's length. A query is coded as the rows are
+  3. A score is that of the values that the bytes stand for. It is computed in float64 from the whole sums, with each product converted (D004), so it is the same on every CPU. By `L2` equal rows are at distance 0
+  4. The coded rows lie in the `[]float32` that holds the rows otherwise, four codes to a word. So what copies, grows, saves, moves and repairs rows is one code for both. Only what computes a distance, hashes or compares a row, takes a row or returns one has a case for bytes
+  5. `Mutable.Vector`, `Get` and `All` return the values that the bytes stand for, from the insert on. They do not change with a save
+  6. An `Index` writes `vecindex-hnsw-5` with its rows, since nobody else has them, and `View` takes no rows with it. A `Mutable` writes `vecindex-mutable-3`. `Index.WriteTo` returns an error: its format is pinned and has no rows. Files of float32 are the same to the byte
+  7. The head of a store's files says version 2 where the vectors are in bytes. Earlier versions refuse that and say that vecindex must be updated. The head gets no field for it: a gob names its fields, so each head of a float32 store would change too
+  8. The log of such a store keeps float32. A code depends on its row alone, so the writes of a log give the same bytes again. Bytes in the log would need a second kind of record for less writing until the next save, and more code
+  9. `Open` and `OpenBytes` refuse each other's stores with an error that names the function to use. Nothing converts a store. To change its kind, put the documents into a new one with their vectors
+- Rationale: D072
+- Tests: those of a `Mutable` and a store that compare with a model run with bytes too: reach after each step, copies, `Grow`, saves amid writes, searches beside inserts under `-race`, random writes to a store, processes killed amid writes, and a full disk. The scores are compared with the definition, and hashes pin files and hits. The errors planted in this code and the tests that catch them are in `bench-results/ann/bytes/mutants.txt`
+- What a query is coded with matters for the whole search. A first form looked for NaN with `Dot32`, which runs on AVX-512 where the CPU has it, and all that follows is in AVX2. On a Xeon with AVX-512 it answered 0.92 to 0.93 times the prototype's queries on sift for that alone, since 512 bits lower the clock for a while (D045). `Dot` has no such form, and with it the release is as fast as the prototype
+- Alternatives:
+  - The codes and what is beside them in arrays of their own, as the prototype had the codes: each place that moves a row needs a second case, and searches read one more cache line a row
+  - A field of `head` or a file of its own for the kind of the store: changes the files of float32, or adds one that can be lost
+- Limits: rows of up to 133,144 values, beyond which the sum of the squares does not fit in int32. Vectors of which one value is far larger than the others lose most, as laion-clip-512 (D072)
 
 ## D076 The rule by which a repair in parts is judged
 - Date: 2026-12-27

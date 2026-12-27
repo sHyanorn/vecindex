@@ -10,6 +10,8 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 
 ### Added
 
+- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise, and finds a little less, much less with vectors like those of CLIP. `Get` and `Vector` return rounded values. Earlier versions refuse the files of both, and those of float32 stay the same to the byte (D072, D075; 1aa9a37, 8124c66, 99ab41a)
+- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; b672fae)
 - `Mutable.InsertAll(labels, rows)` inserts many rows on several goroutines. The graph is the same for any number of them and about as good as that of an `Insert` per row, but not the same. If one of the rows is refused, none is in the index (D067; 2f9e665)
 
 ### Fixed
