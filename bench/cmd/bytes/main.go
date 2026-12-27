@@ -20,8 +20,11 @@ commands:
   misfits  the same on rows that were changed to fit badly
   truth    write each query's tenth best score for py/bytes_duel.py
 
-and with the prototype (graph.go):
-  build, buildtime, recall, open, serve, cold`
+and over graphs (graph.go):
+  build, buildtime, recall, open, serve, cold
+
+and without the tag prototype:
+  fill     the time to fill a store with float32 and with bytes`
 
 var commands = map[string]func([]string) error{"scan": scanSets, "misfits": misfits, "truth": truthFile}
 

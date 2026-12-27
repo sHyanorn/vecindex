@@ -1,11 +1,14 @@
-"""Plants one error at a time in the kernels of DotBytes and says which tests of vec fail.
+"""Plants one error at a time in the kernels of DotBytes and in what hnsw does with
+rows of one byte a value, and says which tests fail.
 
-usage: python3 mutants.py > mutants.txt    on amd64 with AVX2, where qemu-aarch64 runs the arm64 tests
+usage: python3 mutants.py [WORDS] > mutants.txt    on amd64 with AVX2, where qemu-aarch64 runs the arm64
+                                                   tests; WORDS picks the errors that have them
 """
 
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -14,7 +17,7 @@ MORE = "; \\\n\t"  # the end of a line of a macro and the start of the next
 
 # The file, and the errors in it: the texts to replace, each found once or as often as the third value says.
 ERRORS = {
-    "bytes_amd64.s": {
+    "vec/bytes_amd64.s": {
         "none": [],
         "the sign of a is dropped in a block of 64": [("VPSIGNB Y5, Y7, Y7", "NOP")],
         "a and b change places where one has no sign": [("VPMADDUBSW Y7, Y6, Y7", "VPMADDUBSW Y6, Y7, Y7")],
@@ -27,7 +30,7 @@ ERRORS = {
         "rows: one sum more is written": [("VMOVD X0, (R11)", "VMOVQ X0, (R11)")],
         "rows: no ids are taken for some": [("JGE  rowsret", "NOP")],
     },
-    "neon_arm64.s": {
+    "vec/neon_arm64.s": {
         "none": [],
         "the first products are taken without a sign": [("$0x0e32c214", "$0x2e32c214", 2)],
         "16 values of b are used twice": [("$0x4e338235", "$0x4e328235")],
@@ -39,31 +42,69 @@ ERRORS = {
         "one value more is read": [(f"MOVB.P 1(R0), R10{MORE}", f"MOVB.P 1(R0), R10{MORE}MOVB (R0), R11{MORE}")],
         "rows: the bytes of a row are taken as float32": [("ROWS(0, BYTES)", "ROWS(2, BYTES)")],
     },
+    "hnsw/bytes.go": {
+        "none": [],
+        "a row has no offset": [("float32((float64(lo)+float64(hi))/2+0)", "float32(0)")],
+        "a code of -128": [("max(c, -127), 127)", "max(c-1, -128), 127)")],
+        "a query of NaN is coded": [("n-n != 0 &&", "n < 0 && n > 0 &&")],
+        "the codes come back in another order": [(">> (j % 4 * 8)", ">> (24 - j%4*8)")],
+        "the head of a query is not 0": [("	clear(s.q[:headWords])\n", "")],
+        "the squares of the query's codes are left out": [(" - h.self // 0", " // 0")],
+        "a distance is below 0": [("if d < 0 {", "if false {")],
+        "Cosine leaves the length of a row out": [("float64(s*h.inv) * float64(row[3])", "float64(s * h.inv)")],
+        "rows with the same codes are equal whatever their heads": [("slices.Equal(asBytes(a), asBytes(b))", "slices.Equal(codes(a), codes(b))")],
+        "rows of one direction are not equal": [("<= 5e-7*step", "<= 0")],
+        "a head with NaN is taken": [("!(row[0] >= 0 && row[0] <= math.MaxFloat32)", "false"), ("!(math.Abs(float64(row[1])) <= math.MaxFloat32)", "false")],
+        "Build refuses no length": [("if _, err := inverseLength(v); err != nil {", "if _, err := inverseLength(v); false {")],
+    },
+    "hnsw/mutable.go": {
+        "Grow makes a float32 index": [("Metric: x.metric, Bytes: x.bytes})", "Metric: x.metric})")],
+        "Vector returns the words": [("	if m.x.bytes {\n		return m.x.decode", "	if false {\n		return m.x.decode")],
+        "NewMutableFrom takes any config": [("if cfg.Bytes != x.bytes {", "if false {")],
+    },
+    "hnsw/repair.go": {"Repair makes the ring over float32": [("bytes: x.bytes, ", "")]},
+    "hnsw/ring.go": {"the ring goes by the inner product": [("return x.byteBetween(i, j, L2)", "return x.byteBetween(i, j, InnerProduct)")]},
+    "hnsw/io.go": {
+        "a save counts float32": [("w := s.x, s.x.width()", "w := s.x, s.x.dim")],
+        "View takes rows beside the file": [("if len(data) > 0 {", "if false {")],
+        "WriteTo writes a graph without its rows": [("	if x.bytes {\n		return 0, errors.New", "	if false {\n		return 0, errors.New")],
+        "any metric is taken": [("!(bytes && v == int64(InnerProduct))", "!bytes")],
+    },
 }
 
 
 def run(job):
     file, error = job
-    with open(f"{ROOT}/vec/{file}") as f:
+    with open(f"{ROOT}/{file}") as f:
         source = f.read()
     for old, new, *n in ERRORS[file][error]:
         if source.count(old) != (n or [1])[0]:
             return f"{file}: {error}: {old!r} is there {source.count(old)} times"
         source = source.replace(old, new)
     with tempfile.TemporaryDirectory() as d:
-        subprocess.run(f"cp -r go.mod go.sum vec {d}", shell=True, cwd=ROOT, check=True)
-        with open(f"{d}/vec/{file}", "w") as f:
+        subprocess.run(f"cp -r go.mod go.sum README.md docs vec hnsw store {d}", shell=True, cwd=ROOT, check=True)
+        with open(f"{d}/{file}", "w") as f:
             f.write(source)
-        arch, emulator = ("amd64", []) if "amd64" in file else ("arm64", ["qemu-aarch64"])
-        subprocess.run(["go", "test", "-c", "-o", "t", "./vec"], cwd=d, env=os.environ | {"GOOS": "linux", "GOARCH": arch, "CGO_ENABLED": "0"}, check=True)
+        package = os.path.dirname(file)
+        arch, emulator = ("arm64", ["qemu-aarch64"]) if "arm64" in file else ("amd64", [])
+        built = subprocess.run(["go", "test", "-c", "-vet=off", "-o", "t", f"./{package}"], cwd=d, env=os.environ | {"GOOS": "linux", "GOARCH": arch, "CGO_ENABLED": "0"}, capture_output=True, text=True)
+        if built.returncode:
+            return f"{file}: {error}: does not build: {built.stderr}"
         # A crash ends the program, so each group of tests has its own.
         failed = []
-        for tests in "TestDotBytes$|Fuzz", "DotBytesRows", "CountEveryValue", "StayInside", "Beyond4GB", "Unaligned", "Words":
-            p = subprocess.run([*emulator, f"{d}/t", "-test.run", tests], cwd=f"{d}/vec", capture_output=True, text=True)
+        groups = "TestDotBytes$|Fuzz", "DotBytesRows", "CountEveryValue", "StayInside", "Beyond4GB", "Unaligned", "Words"
+        if package == "hnsw":
+            groups = "Bytes", "FuzzView|FuzzReadMutable", "TestCopies$", "Exhaustive", "Grow|MutableFrom", "WriteToAmid|InsertConcurrent", "EveryNode"
+        for tests in groups:
+            p = subprocess.run([*emulator, f"{d}/t", "-test.timeout", "3m", "-test.run", tests], cwd=f"{d}/{package}", capture_output=True, text=True)
             found = re.findall(r"^--- FAIL: (\w+)", p.stdout, re.M)
-            failed += found or ([tests + " by a crash"] if p.returncode else [])
+            late = "test timed out" in p.stdout + p.stderr
+            failed += found or ([tests + (" by its time" if late else " by a crash")] if p.returncode else [])
+            if late:
+                break
     return f"{file}: {error}: {', '.join(failed) or 'no test fails'}"
 
 
 with ThreadPoolExecutor(os.cpu_count()) as pool:
-    print(*pool.map(run, [(file, error) for file in ERRORS for error in ERRORS[file]]), sep="\n")
+    for line in pool.map(run, [(file, error) for file in ERRORS for error in ERRORS[file] if " ".join(sys.argv[1:]) in f"{file} {error}"]):
+        print(line, flush=True)

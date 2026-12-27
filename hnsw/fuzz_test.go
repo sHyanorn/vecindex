@@ -50,6 +50,13 @@ func FuzzRead(f *testing.F) {
 // checksum lets mutations reach the graph's checks.
 func FuzzView(f *testing.F) {
 	data, ixs := fuzzGraphs(f)
+	for _, metric := range []Metric{InnerProduct, Cosine} {
+		ix, err := Build(data, fuzzDim, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: true})
+		if err != nil {
+			f.Fatal(err)
+		}
+		ixs = append(ixs, ix)
+	}
 	for _, ix := range ixs {
 		var file bytes.Buffer
 		if _, err := ix.WriteAligned(&file); err != nil {
@@ -57,13 +64,17 @@ func FuzzView(f *testing.F) {
 		}
 		b := file.Bytes()
 		f.Add(b)
-		if ix.metric == InnerProduct {
+		if ix.metric == InnerProduct && !ix.bytes {
 			f.Add(append([]byte(alignedMagic2+string(b[len(alignedMagic):len(alignedMagic)+headerLen])), b[len(alignedMagic)+headerLen+8:]...))
 		}
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		buf, _ := aligned(b)
-		ix, err := View(buf, data, fuzzDim)
+		rows := data
+		if bytes.HasPrefix(b, []byte(alignedMagic5)) {
+			rows = nil
+		}
+		ix, err := View(buf, rows, fuzzDim)
 		if err != nil {
 			return
 		}
@@ -83,8 +94,8 @@ func FuzzReadMutable(f *testing.F) {
 	f.Add(saveMutable(f, empty))
 	f.Add(smallSaved(f))
 	rows := hashVectors(8, fuzzDim)
-	for _, metric := range []Metric{L2, Cosine} {
-		m, err := NewMutable(fuzzDim, 10, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric})
+	for kind, metric := range []Metric{L2, Cosine, InnerProduct, Cosine} {
+		m, err := NewMutable(fuzzDim, 10, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: kind >= 2})
 		if err != nil {
 			f.Fatal(err)
 		}
@@ -107,6 +118,9 @@ func FuzzReadMutable(f *testing.F) {
 				continue
 			}
 			q := m.x.data[:m.x.dim]
+			if m.x.bytes {
+				q = m.x.decode(m.x.vec(0))
+			}
 			m.Search(q, 3, 10, nil)
 			m.Insert(math.MinInt32, q)
 			for l := range m.slot {

@@ -1,5 +1,3 @@
-//go:build prototype
-
 package main
 
 import (
@@ -18,21 +16,14 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/sHyanorn/vecindex/bench/codes"
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/vec"
 )
 
-// These commands need prototype.patch, which gives hnsw rows of one byte a
-// value; run.sh applies it to a copy of the repository.
+// These commands run over hnsw as it is, or with the tag prototype over a copy of
+// the repository that has prototype.patch, which run.sh makes (prototype.go).
 func init() {
-	hnsw.DotCodes, hnsw.DotCodesRows = codes.Dot, codes.DotRows
 	commands["build"], commands["recall"], commands["buildtime"], commands["open"], commands["serve"], commands["cold"] = build, recall, buildTime, open, serve, cold
-}
-
-func config(m int, metric hnsw.Metric, link string) hnsw.Config {
-	hnsw.NoOffset = link == "row"
-	return hnsw.Config{M: m, EfConstruction: 200, Seed: 1, Workers: 1, Metric: metric, Bytes: link != "float32"}
 }
 
 // build writes a graph linked by float32, by bytes or by bytes without an
@@ -104,7 +95,7 @@ func graphs(s set, file string, coded bool) (*hnsw.Index, error) {
 	if !coded {
 		return hnsw.View(b, s.rows.Data, s.rows.Cols)
 	}
-	return hnsw.ViewCodes(b, hnsw.Codes(s.rows.Data, s.rows.Cols, s.metric), s.rows.Cols)
+	return viewCoded(s, b)
 }
 
 // recall prints the recall of searches by float32, by bytes over the graph
@@ -237,39 +228,24 @@ func (s set) again(q []float32, hits []vec.Hit, row func(int32) []float32) []vec
 func open(args []string) error {
 	fs := flag.NewFlagSet("open", flag.ExitOnError)
 	file := fs.String("graph", "", "graph")
-	coded := fs.String("codes", "", "file of the coded rows, written if it is not there; none for float32")
+	coded := fs.String("codes", "", "for bytes: the prototype's file of the coded rows, written if it is not there, or any word where the graph's file holds them")
 	fs.Parse(args)
 	s, err := load(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	dim := s.rows.Cols
 	var x *hnsw.Index
-	if *coded != "" {
-		if _, err := os.Stat(*coded); err != nil {
-			c := hnsw.Codes(s.rows.Data, dim, s.metric)
-			return os.WriteFile(*coded, unsafe.Slice((*byte)(unsafe.Pointer(&c[0])), len(c)), 0o644)
-		}
-	}
-	g, err := os.ReadFile(*file)
-	if err != nil {
-		return err
-	}
 	what := "float32"
 	if *coded != "" {
 		what = "byte"
-		b, err := os.ReadFile(*coded)
-		if err != nil {
-			return err
-		}
-		if x, err = hnsw.ViewCodes(g, unsafe.Slice((*int8)(unsafe.Pointer(&b[0])), len(b)), dim); err != nil {
-			return err
-		}
+		x, err = openCoded(s, *file, *coded)
+	} else if g, e := os.ReadFile(*file); e != nil {
+		err = e
 	} else {
-		rows := slices.Clone(s.rows.Data)
-		if x, err = hnsw.View(g, rows, dim); err != nil {
-			return err
-		}
+		x, err = hnsw.View(g, slices.Clone(s.rows.Data), s.rows.Cols)
+	}
+	if x == nil || err != nil {
+		return err
 	}
 	if err := unmap(s); err != nil {
 		return err

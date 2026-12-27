@@ -238,12 +238,23 @@ func score(m Metric, q, row []float32) float64 {
 	return float64(vec.Dot32(q, row))
 }
 
+// scores returns what gives a node its score for q. TestBytesScores compares that
+// of a coded row with the definition.
+func scores(x *Index, q []float32) func(i int32) float64 {
+	if x.bytes {
+		u := x.unit(x.newSearcher(), q)
+		return func(i int32) float64 { return float64(-x.dist(u, i)) }
+	}
+	return func(i int32) float64 { return score(x.metric, q, x.vec(i)) }
+}
+
 // exactAmong returns the top k of ids by their score for q by ix's metric,
 // ties to the lower ID.
 func exactAmong(ix *Index, q []float32, ids []int32, k int) []vec.Hit {
 	all := make([]vec.Hit, 0, len(ids))
+	score := scores(ix, q)
 	for _, id := range ids {
-		all = append(all, vec.Hit{ID: id, Score: score(ix.metric, q, ix.vec(id))})
+		all = append(all, vec.Hit{ID: id, Score: score(id)})
 	}
 	slices.SortFunc(all, func(a, b vec.Hit) int {
 		if vec.Better(a, b) {

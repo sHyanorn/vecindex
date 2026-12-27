@@ -36,6 +36,12 @@ const alignedMagic = "vecindex-hnsw-3\n"
 // so they never read such a graph as an inner-product one.
 const alignedMagic4 = "vecindex-hnsw-4\n"
 
+// alignedMagic5 starts an index of any metric over rows of one byte a value:
+// alignedMagic4's layout with the coded rows between the header and links0, as
+// uint32 (bytes.go). The CRC-32 is that of these rows. Versions before it refuse
+// the magic.
+const alignedMagic5 = "vecindex-hnsw-5\n"
+
 // alignedMagic2 starts a graph written by WriteAligned before v0.7.0: the
 // same layout without the ninth int64. View reads it without checking the
 // rows.
@@ -52,6 +58,11 @@ const mutableMagic = "vecindex-mutable-1\n"
 // mutableMagic2 starts an L2 or Cosine Mutable: mutableMagic's layout with an
 // int64 after the repair share, the metric.
 const mutableMagic2 = "vecindex-mutable-2\n"
+
+// mutableMagic3 starts a Mutable of any metric over rows of one byte a value:
+// mutableMagic2's layout with the coded rows as uint32 (bytes.go) in place of the
+// float32.
+const mutableMagic3 = "vecindex-mutable-3\n"
 
 const headerLen = 8 * 8
 
@@ -72,8 +83,12 @@ func rowsCRC(data []float32) uint32 {
 
 // WriteTo writes the graph, without the vectors. Its format, pinned since
 // v0.1.0, has no room for the metric: for an L2 or Cosine index it writes
-// nothing and returns an error; WriteAligned saves one.
+// nothing and returns an error; WriteAligned saves one. So it does for an index
+// with Config.Bytes, whose rows no one else has.
 func (x *Index) WriteTo(w io.Writer) (int64, error) {
+	if x.bytes {
+		return 0, errors.New("hnsw: WriteTo has no room for rows of one byte a value; save the index with WriteAligned")
+	}
 	if x.metric != InnerProduct {
 		return 0, errors.New("hnsw: WriteTo saves inner-product graphs only; save an L2 or Cosine graph with WriteAligned")
 	}
@@ -83,9 +98,13 @@ func (x *Index) WriteTo(w io.Writer) (int64, error) {
 // WriteAligned writes the graph, without the vectors, in the layout that
 // View reads in place, with a checksum of the rows it was built over: as
 // vecindex-hnsw-3 for an inner-product graph, as vecindex-hnsw-4 with the
-// metric for an L2 or Cosine graph.
+// metric for an L2 or Cosine graph. With Config.Bytes it writes the rows too, in
+// one byte a value, as vecindex-hnsw-5.
 func (x *Index) WriteAligned(w io.Writer) (int64, error) {
 	body := []any{x.links0, x.upperOff, x.upper, x.levels}
+	if x.bytes {
+		return x.write(w, alignedMagic5, []int64{int64(rowsCRC(x.data)), int64(x.metric)}, append([]any{x.data}, body...))
+	}
 	if x.metric == InnerProduct {
 		return x.write(w, alignedMagic, []int64{int64(rowsCRC(x.data))}, body)
 	}
@@ -147,17 +166,19 @@ func writeLE[T int64 | int32 | float32](w io.Writer, buf []byte, s []T) error {
 
 // newIndex checks the header that follows a magic against data and dim and
 // returns an index without its arrays.
-func newIndex(head []int64, data []float32, dim int) (*Index, error) {
+func newIndex(head []int64, data []float32, dim int, bytes bool) (*Index, error) {
 	n, d, m, m0, efc, entry, top := head[0], head[1], head[2], head[3], head[4], head[5], head[6]
+	x := &Index{dim: dim, data: data, bytes: bytes}
 	// The row count is compared with the data's, not multiplied by dim: a
 	// product could wrap around to the data's length.
-	switch {
-	case int64(dim) != d || dim <= 0 || len(data)%dim != 0 || n != int64(len(data)/dim):
+	switch w := x.width(); {
+	case int64(dim) != d || dim <= 0 || len(data)%w != 0 || n != int64(len(data)/w):
 		return nil, fmt.Errorf("hnsw: index of %d rows of %d values, data has %d values of rows of %d", n, d, len(data), dim)
 	case !headerInRange(head):
 		return nil, errors.New("hnsw: header values out of range")
 	}
-	return &Index{dim: dim, n: int(n), data: data, m: int(m), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top)}, nil
+	x.n, x.m, x.m0, x.efc, x.entry, x.top = int(n), int(m), int(m0), int(efc), int32(entry), int(top)
+	return x, nil
 }
 
 // headerInRange checks M, Mmax0, efConstruction, the top level and
@@ -193,7 +214,7 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 	if err := binary.Read(br, binary.LittleEndian, head); err != nil {
 		return nil, fmt.Errorf("hnsw: header: %w", err)
 	}
-	x, err := newIndex(head, data, dim)
+	x, err := newIndex(head, data, dim, false)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +242,8 @@ func Read(r io.Reader, data []float32, dim int) (*Index, error) {
 // file records: inner product for vecindex-hnsw-2 and -3, L2 or Cosine for
 // vecindex-hnsw-4, whose header says which. It returns an error if the
 // CRC-32 of data differs from the one WriteAligned recorded; a graph written
-// before v0.7.0 has none and is viewed without this check. The index uses
+// before v0.7.0 has none and is viewed without this check. A vecindex-hnsw-5, which
+// an index with Config.Bytes writes, holds its rows, and data is nil then. The index uses
 // buf and data in place, without copying, and for Cosine computes 4 bytes a
 // row beside them: buf must start at an address that is a
 // multiple of 4, as a mapped file does, and stay mapped and unchanged while
@@ -238,7 +260,7 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	}
 	off := len(alignedMagic) + headerLen
 	switch magic := string(buf[:len(alignedMagic)]); magic {
-	case alignedMagic4:
+	case alignedMagic4, alignedMagic5:
 		off += 16
 	case alignedMagic:
 		off += 8
@@ -256,7 +278,18 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 	for i := range head {
 		head[i] = int64(binary.LittleEndian.Uint64(buf[len(alignedMagic)+8*i:]))
 	}
-	x, err := newIndex(head, data, dim)
+	bytes := string(buf[:len(alignedMagic)]) == alignedMagic5
+	if bytes {
+		if len(data) > 0 {
+			return nil, errors.New("hnsw: the file holds its rows in one byte a value: View it with no data")
+		}
+		// As many as it says and can hold, or none, and then newIndex returns the error.
+		w := (&Index{dim: dim, bytes: true}).width()
+		if n := head[0]; dim > 0 && dim <= maxBytesDim && n > 0 && n <= int64((len(buf)-off)/(4*w)) {
+			data, off = inPlace[float32](buf, off, int(n)*w)
+		}
+	}
+	x, err := newIndex(head, data, dim, bytes)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +301,7 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 		return nil, fmt.Errorf("hnsw: aligned graph of %d bytes, want %d", len(buf), want)
 	}
 	if len(head) > 9 {
-		if x.metric, err = readMetric(head[9]); err != nil {
+		if x.metric, err = readMetric(head[9], bytes); err != nil {
 			return nil, err
 		}
 	}
@@ -277,34 +310,40 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
 			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
 		}
 	}
-	if err := x.invert(x.n); err != nil {
+	if bytes {
+		err = x.checkBytes(x.n)
+	} else {
+		err = x.invert(x.n)
+	}
+	if err != nil {
 		return nil, err
 	}
-	x.links0, off = int32s(buf, off, int(n0))
-	x.upperOff, off = int32s(buf, off, int(n))
-	x.upper, off = int32s(buf, off, int(nUp))
+	x.links0, off = inPlace[int32](buf, off, int(n0))
+	x.upperOff, off = inPlace[int32](buf, off, int(n))
+	x.upper, off = inPlace[int32](buf, off, int(nUp))
 	x.levels = buf[off:]
 	return x.ready()
 }
 
 // readMetric returns the metric of a vecindex-hnsw-4 or vecindex-mutable-2
 // header, which only an L2 or Cosine index writes: an inner-product index
-// writes the versions before them, so any other value is an error.
-func readMetric(v int64) (Metric, error) {
-	if v != int64(L2) && v != int64(Cosine) {
+// writes the versions before them, so any other value is an error. A file of rows
+// of one byte a value has each metric.
+func readMetric(v int64, bytes bool) (Metric, error) {
+	if v != int64(L2) && v != int64(Cosine) && !(bytes && v == int64(InnerProduct)) {
 		return 0, fmt.Errorf("hnsw: metric %d in a file written for L2 (%d) and Cosine (%d) only", v, L2, Cosine)
 	}
 	return Metric(v), nil
 }
 
-// int32s returns the n int32 at byte offset off of buf, in place, and the
+// inPlace returns the n values at byte offset off of buf, in place, and the
 // offset after them; the caller has checked that buf holds them. With n 0,
 // off may be len(buf), where &buf[off] would panic.
-func int32s(buf []byte, off, n int) ([]int32, int) {
+func inPlace[T int32 | float32](buf []byte, off, n int) ([]T, int) {
 	if n == 0 {
 		return nil, off
 	}
-	return unsafe.Slice((*int32)(unsafe.Pointer(&buf[off])), n), off + 4*n
+	return unsafe.Slice((*T)(unsafe.Pointer(&buf[off])), n), off + 4*n
 }
 
 type countWriter struct {
@@ -319,9 +358,9 @@ func (c *countWriter) Write(p []byte) (int, error) {
 }
 
 // WriteTo writes the index, its rows and the state of every slot, with a
-// CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index and
-// vecindex-mutable-2 with the metric for an L2 or Cosine index; ReadMutable
-// reads both back. It writes the index as it is when WriteTo is called, or
+// CRC-32 of all of it, as vecindex-mutable-1 for an inner-product index,
+// vecindex-mutable-2 with the metric for an L2 or Cosine index, and
+// vecindex-mutable-3 with Config.Bytes; ReadMutable reads them back. It writes the index as it is when WriteTo is called, or
 // after an insert it waits for. It holds the read lock, as Search does, while
 // it copies the links and the slots' state, and writes them after releasing
 // it, and the rows from the index itself, so searches run meanwhile, and
@@ -335,7 +374,9 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	c := &Index{dim: x.dim, n: x.n, m: x.m, m0: x.m0, efc: x.efc,
 		levels: x.levels, links0: slices.Clone(x.links0), upperOff: x.upperOff, upper: slices.Clone(x.upper), entry: x.entry, top: x.top}
 	magic, more := mutableMagic, []int64{int64(m.used()), int64(math.Float64bits(m.share))}
-	if x.metric != InnerProduct {
+	if x.bytes {
+		magic, more = mutableMagic3, append(more, int64(x.metric))
+	} else if x.metric != InnerProduct {
 		magic, more = mutableMagic2, append(more, int64(x.metric))
 	}
 	label := slices.Clone(m.label)
@@ -385,16 +426,16 @@ type rowSave struct {
 // savedRows yields the rows as they were when s began, a few at a time.
 func (m *Mutable) savedRows(s *rowSave) iter.Seq[[]float32] {
 	return func(yield func([]float32) bool) {
-		x := s.x
-		step := 1 + chunk/x.dim
-		part := make([]float32, 0, step*x.dim)
+		x, w := s.x, s.x.width()
+		step := 1 + chunk/w
+		part := make([]float32, 0, step*w)
 		for int(s.next) < x.n {
 			end := int32(min(int(s.next)+step, x.n))
 			m.rmu.Lock()
-			part = append(part[:0], x.data[int(s.next)*x.dim:int(end)*x.dim]...)
+			part = append(part[:0], x.data[int(s.next)*w:int(end)*w]...)
 			for i := s.next; i < end; i++ {
 				if v, ok := s.old[i]; ok {
-					copy(part[int(i-s.next)*x.dim:], v)
+					copy(part[int(i-s.next)*w:], v)
 					delete(s.old, i)
 				}
 			}
@@ -422,7 +463,8 @@ func (m *Mutable) setRow(i int32, v []float32) {
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
 // file records: inner product for vecindex-mutable-1, L2 or Cosine for
-// vecindex-mutable-2, whose header says which. InsertAll and
+// vecindex-mutable-2, whose header says which, and any for vecindex-mutable-3,
+// which an index with Config.Bytes writes. InsertAll and
 // repairs run on workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
@@ -444,7 +486,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	head := make([]int64, 10)
 	switch string(magic) {
 	case mutableMagic:
-	case mutableMagic2:
+	case mutableMagic2, mutableMagic3:
 		head = append(head, 0)
 	default:
 		return nil, fmt.Errorf("hnsw: not a saved mutable index: magic %q, want %q", magic, mutableMagic)
@@ -453,9 +495,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, fmt.Errorf("hnsw: header: %w", err)
 	}
 	var metric Metric
+	bytes := string(magic) == mutableMagic3
 	if len(head) > 10 {
 		var err error
-		if metric, err = readMetric(head[10]); err != nil {
+		if metric, err = readMetric(head[10], bytes); err != nil {
 			return nil, err
 		}
 	}
@@ -464,10 +507,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err := checkSlots(dim, n); err != nil {
 		return nil, err
 	}
-	if !headerInRange(head) || m0 != 2*mm || efc < mm || entry < 0 || entry >= n || used < 0 || used > n || !(share >= 0) {
+	if bytes && dim > maxBytesDim || !headerInRange(head) || m0 != 2*mm || efc < mm || entry < 0 || entry >= n || used < 0 || used > n || !(share >= 0) {
 		return nil, errors.New("hnsw: header values out of range")
 	}
-	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top), metric: metric}
+	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top), metric: metric, bytes: bytes}
 	var label []int32
 	var marks []uint8
 	a := &arrayReader{r: tr, left: left, buf: make([]byte, 1<<16)}
@@ -476,7 +519,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		func() error { return readN(a, n, &x.upperOff) },
 		func() error { return readN(a, nUpper, &x.upper) },
 		func() error { return readN(a, n, &x.levels) },
-		func() error { return readN(a, n*dim, &x.data) },
+		func() error { return readN(a, n*int64(x.width()), &x.data) },
 		func() error { return readN(a, n, &label) },
 		func() error { return readN(a, n, &marks) },
 	} {
@@ -533,10 +576,12 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	slices.Reverse(m.free)
 	x.pool.New = func() any { return x.newSearcher() }
 	x.vers = make([]atomic.Uint32, n)
-	if err := checkRows(x.data, x.dim); err != nil {
-		return nil, err
+	if x.bytes {
+		err = x.checkBytes(m.used())
+	} else if err = checkRows(x.data, x.dim); err == nil {
+		err = x.invert(m.used())
 	}
-	if err := x.invert(m.used()); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	err = m.check()

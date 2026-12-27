@@ -161,14 +161,31 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 // scales its own query.
 func TestMutableInsertConcurrent(t *testing.T) {
 	const labels, dim = 400, 8
-	t.Run("inner product", func(t *testing.T) { insertConcurrent(t, hashVectors(labels+1, dim), labels, dim, InnerProduct) })
-	t.Run("cosine", func(t *testing.T) { insertConcurrent(t, spread(14, labels+1, dim, 0.01, 100), labels, dim, Cosine) })
+	t.Run("inner product", func(t *testing.T) { insertConcurrent(t, hashVectors(labels+1, dim), labels, dim, InnerProduct, false) })
+	t.Run("cosine", func(t *testing.T) {
+		insertConcurrent(t, spread(14, labels+1, dim, 0.01, 100), labels, dim, Cosine, false)
+	})
+	t.Run("L2 of bytes", func(t *testing.T) { insertConcurrent(t, spread(14, labels+1, dim, 0.1, 10), labels, dim, L2, true) })
 }
 
-func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metric Metric) {
+func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metric Metric, inBytes bool) {
 	const start, step = 32, 37 // label l's row is row l; 0 is never inserted
 	row := func(l int32) []float32 { return rows[int(l)*dim : (int(l)+1)*dim] }
-	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2, Metric: metric})
+	scoreOf := func(q []float32, l int32) float64 {
+		if inBytes { // that of an index over the row alone
+			x, _ := Build(row(l), dim, Config{M: 3, EfConstruction: 1, Metric: metric, Bytes: true})
+			return x.Search(q, 1, 1, nil)[0].Score
+		}
+		return score(metric, q, row(l))
+	}
+	kept := func(l int32) []float32 { // what Vector returns
+		if inBytes {
+			x := &Index{dim: dim, metric: metric, bytes: true}
+			return x.decode(x.kept(&searcher{}, row(l)))
+		}
+		return row(l)
+	}
+	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2, Metric: metric, Bytes: inBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,8 +278,8 @@ func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metri
 				return fmt.Errorf("%s returned label %d, deleted before it began", name, l)
 			case !allowed(l):
 				return fmt.Errorf("%s returned label %d, which it skips", name, l)
-			case h.Score != score(metric, q, row(l)):
-				return fmt.Errorf("%s scored label %d %v, its row %v", name, l, h.Score, score(metric, q, row(l)))
+			case h.Score != scoreOf(q, l):
+				return fmt.Errorf("%s scored label %d %v, its row %v", name, l, h.Score, scoreOf(q, l))
 			}
 			seen[l] = true
 		}
@@ -300,7 +317,7 @@ func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metri
 			}
 			if len(ls) > 0 {
 				l := ls[i%len(ls)]
-				if v, err := m.Vector(l); err == nil && !slices.Equal(v, row(l)) {
+				if v, err := m.Vector(l); err == nil && !slices.Equal(v, kept(l)) {
 					errs[8] = fmt.Errorf("Vector(%d) is not its row", l)
 					return
 				}

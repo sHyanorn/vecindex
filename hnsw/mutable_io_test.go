@@ -201,11 +201,15 @@ func (f writeFunc) Write(p []byte) (int, error) { return f(p) }
 // save that is written amid more of them. Each file is that of a save made
 // where its own began, to the byte.
 func TestWriteToAmidWrites(t *testing.T) {
-	for _, metric := range []Metric{InnerProduct, Cosine} {
-		const dim, most = 128, 500
+	for kind, metric := range []Metric{InnerProduct, Cosine, Cosine} {
+		const most = 500
+		dim := 128
+		if kind == 2 {
+			dim = 512 // in bytes, so that the rows take as many writes
+		}
 		r := rand.New(rand.NewPCG(3, uint64(metric)))
 		rows := hashVectors(1000, dim)
-		m, err := NewMutable(dim, most, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric})
+		m, err := NewMutable(dim, most, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: kind == 2})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -478,7 +482,7 @@ func TestReadMutableRejects(t *testing.T) {
 		b[i] ^= 0xff
 		load(fmt.Sprintf("byte %d flipped", i), b, "hnsw: ")
 	}
-	for _, magic := range []string{alignedMagic, "vecindex-mutable-3\n"} {
+	for _, magic := range []string{alignedMagic, "vecindex-mutable-4\n"} {
 		load(magic, slices.Concat([]byte(magic), saved[len(mutableMagic):]), "magic")
 	}
 	// The header: n, dim, M, Mmax0, efConstruction, entry, top, len(upper),

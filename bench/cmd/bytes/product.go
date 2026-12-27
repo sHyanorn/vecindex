@@ -1,0 +1,93 @@
+//go:build !prototype
+
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/sHyanorn/vecindex/hnsw"
+	"github.com/sHyanorn/vecindex/store"
+)
+
+func init() { commands["fill"] = fill }
+
+// fill times how long a new store takes to take the first rows of a set, 1,000 in each
+// Put, with float32 and with bytes in turns, and prints what the two directories hold.
+func fill(args []string) error {
+	fs := flag.NewFlagSet("fill", flag.ExitOnError)
+	n := fs.Int("n", 200_000, "rows")
+	rounds := fs.Int("rounds", 5, "rounds")
+	fs.Parse(args)
+	for _, arg := range fs.Args() {
+		s, err := load(arg)
+		if err != nil {
+			return err
+		}
+		docs := make([]store.Doc, min(*n, s.rows.Rows))
+		for i := range docs {
+			docs[i] = store.Doc{ID: strconv.Itoa(i), Vector: slices.Clone(s.rows.Row(i))}
+		}
+		var ratios, floats []float64
+		for round := range *rounds {
+			var t, size [2]float64
+			for k := range 2 {
+				kind := (round + k) % 2
+				dir, err := os.MkdirTemp("", "fill")
+				if err != nil {
+					return err
+				}
+				defer os.RemoveAll(dir)
+				began := time.Now()
+				st, err := []func(string, int, hnsw.Metric) (*store.Store, error){store.Open, store.OpenBytes}[kind](dir, s.rows.Cols, s.metric)
+				if err != nil {
+					return err
+				}
+				for part := range slices.Chunk(docs, 1000) {
+					if err := st.Put(part...); err != nil {
+						return err
+					}
+				}
+				t[kind] = time.Since(began).Seconds()
+				if err := st.Close(); err != nil {
+					return err
+				}
+				files, _ := os.ReadDir(dir)
+				for _, f := range files {
+					if info, err := f.Info(); err == nil {
+						size[kind] += float64(info.Size()) / 1e6
+					}
+				}
+				os.RemoveAll(dir)
+			}
+			ratios, floats = append(ratios, t[1]/t[0]), append(floats, t[0])
+			fmt.Printf("%s\tround %d\tfloat32 %.1f s, %.0f MB on the disk\tbytes %.1f s, %.0f MB\n", s.name, round, t[0], size[0], t[1], size[1])
+		}
+		slices.Sort(ratios)
+		slices.Sort(floats)
+		mid := len(ratios) / 2
+		fmt.Printf("%s\t%d rows\tfloat32 %.1f s\tbytes over float32 %.3f (%.3f to %.3f)\n", s.name, len(docs), floats[mid], ratios[mid], ratios[0], ratios[len(ratios)-1])
+	}
+	return nil
+}
+
+// config links by float32 or by bytes.
+func config(m int, metric hnsw.Metric, link string) hnsw.Config {
+	return hnsw.Config{M: m, EfConstruction: 200, Seed: 1, Workers: 1, Metric: metric, Bytes: link != "float32"}
+}
+
+// viewCoded returns the index in b, which holds its rows.
+func viewCoded(s set, b []byte) (*hnsw.Index, error) { return hnsw.View(b, nil, s.rows.Cols) }
+
+// openCoded reads such an index.
+func openCoded(s set, graph, _ string) (*hnsw.Index, error) {
+	b, err := os.ReadFile(graph)
+	if err != nil {
+		return nil, err
+	}
+	return viewCoded(s, b)
+}
