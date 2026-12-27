@@ -1,0 +1,108 @@
+1	v0.11.1	store	put	100000 documents, 1000 a put: 48.3 s, close 0.57 s, 3 files, 266 MB
+1	v0.11.1	store	search	open: 0.61 s, 100000 documents, heap 319 MB, resident 377 MB
+1	v0.11.1	store	search	where null, 100000 documents: recall@10 0.9955	p50 1.002 ms	p99 1.623 ms	longest 4.1 ms	6747 queries/s of 4 clients
+1	v0.11.1	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.593 ms	p99 8.712 ms	longest 10.2 ms	2155 queries/s of 4 clients
+1	v0.11.1	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.638 ms	p99 1.014 ms	longest 1.7 ms	5969 queries/s of 4 clients
+1	v0.11.1	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.159 ms	p99 3.695 ms	longest 4.2 ms	2915 queries/s of 4 clients
+1	v0.11.1	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.170 ms	p99 0.276 ms	longest 0.6 ms	31326 queries/s of 4 clients
+1	v0.11.1	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.009 ms	p99 0.032 ms	longest 0.2 ms	163087 queries/s of 4 clients
+1	v0.11.1	done
+1	711660e	store	put	100000 documents, 1000 a put: 47.0 s, close 0.65 s, 3 files, 266 MB
+1	711660e	store	search	open: 0.64 s, 100000 documents, heap 319 MB, resident 371 MB
+1	711660e	store	search	where null, 100000 documents: recall@10 0.9955	p50 0.985 ms	p99 1.427 ms	longest 1.5 ms	6361 queries/s of 4 clients
+1	711660e	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.608 ms	p99 8.467 ms	longest 10.4 ms	2251 queries/s of 4 clients
+1	711660e	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.713 ms	p99 0.858 ms	longest 1.5 ms	5326 queries/s of 4 clients
+1	711660e	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.136 ms	p99 3.905 ms	longest 4.3 ms	2863 queries/s of 4 clients
+1	711660e	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.159 ms	p99 0.251 ms	longest 0.4 ms	34473 queries/s of 4 clients
+1	711660e	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.027 ms	longest 0.1 ms	306540 queries/s of 4 clients
+1	711660e	done
+1	new	store	put	100000 documents, 1000 a put: 25.7 s, close 0.59 s, 3 files, 248 MB
+1	new	store	search	open: 0.68 s, 100000 documents, heap 301 MB, resident 356 MB
+1	new	store	search	where null, 100000 documents: recall@10 0.9956	p50 1.008 ms	p99 1.541 ms	longest 4.1 ms	4198 queries/s of 4 clients
+1	new	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9968	p50 1.520 ms	p99 8.253 ms	longest 9.9 ms	2074 queries/s of 4 clients
+1	new	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.755 ms	p99 0.969 ms	longest 1.8 ms	6040 queries/s of 4 clients
+1	new	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.245 ms	p99 3.523 ms	longest 3.7 ms	2961 queries/s of 4 clients
+1	new	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.154 ms	p99 0.252 ms	longest 0.5 ms	36292 queries/s of 4 clients
+1	new	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.029 ms	longest 0.1 ms	317713 queries/s of 4 clients
+1	new	done
+1	chromem	chromem	put	100000 documents, 1000 a put: 1.9 s, close 0.00 s, 99998 files, 295 MB
+1	chromem	chromem	search	open: 3.54 s, 99997 documents, heap 255 MB, resident 481 MB
+1	chromem	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 61.884 ms	p99 76.102 ms	longest 77.1 ms	37 queries/s of 4 clients
+1	chromem	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 127.501 ms	p99 145.273 ms	longest 146.5 ms	29 queries/s of 4 clients
+1	chromem	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 97.928 ms	p99 109.728 ms	longest 112.0 ms	44 queries/s of 4 clients
+1	chromem	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 101.692 ms	p99 114.039 ms	longest 114.2 ms	43 queries/s of 4 clients
+1	chromem	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 99.003 ms	p99 116.234 ms	longest 116.6 ms	42 queries/s of 4 clients
+1	chromem	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 100.931 ms	p99 118.268 ms	longest 118.6 ms	43 queries/s of 4 clients
+1	chromem	done
+2	711660e	store	put	100000 documents, 1000 a put: 46.5 s, close 0.60 s, 3 files, 266 MB
+2	711660e	store	search	open: 0.63 s, 100000 documents, heap 319 MB, resident 368 MB
+2	711660e	store	search	where null, 100000 documents: recall@10 0.9955	p50 0.976 ms	p99 1.522 ms	longest 3.3 ms	6758 queries/s of 4 clients
+2	711660e	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.535 ms	p99 8.035 ms	longest 9.3 ms	2216 queries/s of 4 clients
+2	711660e	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.659 ms	p99 0.841 ms	longest 4.4 ms	5609 queries/s of 4 clients
+2	711660e	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.195 ms	p99 4.022 ms	longest 4.6 ms	2017 queries/s of 4 clients
+2	711660e	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.165 ms	p99 0.348 ms	longest 0.6 ms	27053 queries/s of 4 clients
+2	711660e	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.024 ms	longest 0.1 ms	252791 queries/s of 4 clients
+2	711660e	done
+2	new	store	put	100000 documents, 1000 a put: 26.6 s, close 0.61 s, 3 files, 248 MB
+2	new	store	search	open: 0.68 s, 100000 documents, heap 301 MB, resident 346 MB
+2	new	store	search	where null, 100000 documents: recall@10 0.9956	p50 0.947 ms	p99 1.429 ms	longest 3.8 ms	7139 queries/s of 4 clients
+2	new	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9968	p50 1.516 ms	p99 8.169 ms	longest 9.6 ms	2506 queries/s of 4 clients
+2	new	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.757 ms	p99 0.919 ms	longest 1.5 ms	5386 queries/s of 4 clients
+2	new	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.080 ms	p99 3.280 ms	longest 3.4 ms	2629 queries/s of 4 clients
+2	new	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.164 ms	p99 0.253 ms	longest 0.4 ms	17669 queries/s of 4 clients
+2	new	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.026 ms	longest 0.1 ms	305312 queries/s of 4 clients
+2	new	done
+2	chromem	chromem	put	100000 documents, 1000 a put: 1.8 s, close 0.00 s, 99998 files, 295 MB
+2	chromem	chromem	search	open: 3.49 s, 99997 documents, heap 255 MB, resident 490 MB
+2	chromem	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 60.005 ms	p99 72.464 ms	longest 72.8 ms	36 queries/s of 4 clients
+2	chromem	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 124.296 ms	p99 138.780 ms	longest 143.7 ms	28 queries/s of 4 clients
+2	chromem	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 95.081 ms	p99 104.684 ms	longest 104.8 ms	45 queries/s of 4 clients
+2	chromem	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 101.819 ms	p99 115.532 ms	longest 121.8 ms	40 queries/s of 4 clients
+2	chromem	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 97.820 ms	p99 109.283 ms	longest 113.4 ms	46 queries/s of 4 clients
+2	chromem	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 95.581 ms	p99 110.853 ms	longest 111.8 ms	47 queries/s of 4 clients
+2	chromem	done
+2	v0.11.1	store	put	100000 documents, 1000 a put: 46.3 s, close 0.59 s, 3 files, 266 MB
+2	v0.11.1	store	search	open: 0.60 s, 100000 documents, heap 319 MB, resident 383 MB
+2	v0.11.1	store	search	where null, 100000 documents: recall@10 0.9955	p50 0.925 ms	p99 1.351 ms	longest 3.6 ms	7107 queries/s of 4 clients
+2	v0.11.1	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.493 ms	p99 7.870 ms	longest 9.5 ms	2279 queries/s of 4 clients
+2	v0.11.1	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.647 ms	p99 0.820 ms	longest 1.5 ms	6050 queries/s of 4 clients
+2	v0.11.1	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 2.885 ms	p99 3.342 ms	longest 4.0 ms	2901 queries/s of 4 clients
+2	v0.11.1	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.171 ms	p99 0.261 ms	longest 0.4 ms	35282 queries/s of 4 clients
+2	v0.11.1	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.025 ms	longest 0.1 ms	383177 queries/s of 4 clients
+2	v0.11.1	done
+3	new	store	put	100000 documents, 1000 a put: 23.9 s, close 0.51 s, 3 files, 248 MB
+3	new	store	search	open: 0.67 s, 100000 documents, heap 301 MB, resident 356 MB
+3	new	store	search	where null, 100000 documents: recall@10 0.9956	p50 0.909 ms	p99 1.413 ms	longest 5.1 ms	7917 queries/s of 4 clients
+3	new	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9968	p50 1.495 ms	p99 7.919 ms	longest 9.5 ms	2401 queries/s of 4 clients
+3	new	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.717 ms	p99 0.850 ms	longest 1.5 ms	5659 queries/s of 4 clients
+3	new	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 2.707 ms	p99 3.350 ms	longest 11.1 ms	2835 queries/s of 4 clients
+3	new	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.170 ms	p99 0.260 ms	longest 0.4 ms	30839 queries/s of 4 clients
+3	new	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.032 ms	longest 0.1 ms	343887 queries/s of 4 clients
+3	new	done
+3	chromem	chromem	put	100000 documents, 1000 a put: 1.9 s, close 0.00 s, 99998 files, 295 MB
+3	chromem	chromem	search	open: 3.36 s, 99997 documents, heap 255 MB, resident 502 MB
+3	chromem	chromem	search	where null, 100000 documents: recall@10 1.0000	p50 58.524 ms	p99 69.973 ms	longest 71.6 ms	38 queries/s of 4 clients
+3	chromem	chromem	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 1.0000	p50 124.493 ms	p99 138.457 ms	longest 145.6 ms	29 queries/s of 4 clients
+3	chromem	chromem	search	where {"product":"Mortgage"}, 4695 documents: recall@10 0.9995	p50 95.760 ms	p99 107.109 ms	longest 107.7 ms	47 queries/s of 4 clients
+3	chromem	chromem	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 99.253 ms	p99 109.945 ms	longest 112.3 ms	41 queries/s of 4 clients
+3	chromem	chromem	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 97.435 ms	p99 108.646 ms	longest 109.0 ms	46 queries/s of 4 clients
+3	chromem	chromem	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 95.926 ms	p99 108.387 ms	longest 110.7 ms	48 queries/s of 4 clients
+3	chromem	done
+3	v0.11.1	store	put	100000 documents, 1000 a put: 46.4 s, close 0.62 s, 3 files, 266 MB
+3	v0.11.1	store	search	open: 0.63 s, 100000 documents, heap 319 MB, resident 369 MB
+3	v0.11.1	store	search	where null, 100000 documents: recall@10 0.9955	p50 0.924 ms	p99 1.358 ms	longest 2.6 ms	6962 queries/s of 4 clients
+3	v0.11.1	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.514 ms	p99 8.102 ms	longest 10.1 ms	2245 queries/s of 4 clients
+3	v0.11.1	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.676 ms	p99 0.860 ms	longest 1.5 ms	5430 queries/s of 4 clients
+3	v0.11.1	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 3.003 ms	p99 3.315 ms	longest 3.8 ms	2813 queries/s of 4 clients
+3	v0.11.1	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.153 ms	p99 0.226 ms	longest 0.3 ms	35895 queries/s of 4 clients
+3	v0.11.1	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.026 ms	longest 0.1 ms	370508 queries/s of 4 clients
+3	v0.11.1	done
+3	711660e	store	put	100000 documents, 1000 a put: 43.5 s, close 0.61 s, 3 files, 266 MB
+3	711660e	store	search	open: 0.61 s, 100000 documents, heap 319 MB, resident 374 MB
+3	711660e	store	search	where null, 100000 documents: recall@10 0.9955	p50 0.930 ms	p99 1.369 ms	longest 3.0 ms	6655 queries/s of 4 clients
+3	711660e	store	search	where {"product":"Credit reporting, credit repair services, or other personal consumer reports"}, 50924 documents: recall@10 0.9967	p50 1.484 ms	p99 8.217 ms	longest 9.1 ms	2354 queries/s of 4 clients
+3	711660e	store	search	where {"product":"Mortgage"}, 4695 documents: recall@10 1.0000	p50 0.674 ms	p99 1.328 ms	longest 2.0 ms	6088 queries/s of 4 clients
+3	711660e	store	search	where {"state":"CA"}, 11168 documents: recall@10 1.0000	p50 2.592 ms	p99 3.590 ms	longest 4.4 ms	2848 queries/s of 4 clients
+3	711660e	store	search	where {"product":"Mortgage","state":"CA"}, 668 documents: recall@10 1.0000	p50 0.171 ms	p99 0.262 ms	longest 0.3 ms	36994 queries/s of 4 clients
+3	711660e	store	search	where {"state":"WY"}, 60 documents: recall@10 1.0000	p50 0.006 ms	p99 0.023 ms	longest 0.1 ms	337862 queries/s of 4 clients
+3	711660e	done

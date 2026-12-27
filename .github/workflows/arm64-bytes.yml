@@ -1,5 +1,6 @@
 # Times an index in bytes beside one in float32 and FAISS on GitHub's arm64
-# machines (D073, line 5). On this branch only, never merged.
+# machines (D073, line 5). On this branch only, never merged. It runs when this
+# file changes: at 15e47ee, and again after the last merge.
 name: arm64-bytes
 on:
   push:

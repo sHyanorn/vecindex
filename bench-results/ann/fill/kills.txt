@@ -1,101 +1,101 @@
-kill 1 after 1.646s, calls of 1000: 0 there before, 29000 confirmed since, 30000 there: all there, and the call under way
-kill 2 after 750ms, calls of 10000: 30000 there before, 0 confirmed since, 40000 there: all there, and the call under way
-kill 3 after 415ms, calls of 1000: 40000 there before, 0 confirmed since, 41000 there: all there, and the call under way
-kill 4 after 1.646s, calls of 100: 41000 there before, 21900 confirmed since, 63000 there: all there, and the call under way
-kill 5 after 1.118s, calls of 100: 63000 there before, 10800 confirmed since, 73900 there: all there, and the call under way
-kill 6 after 1.219s, calls of 1000: 73900 there before, 12000 confirmed since, 86900 there: all there, and the call under way
-kill 7 after 2.727s, calls of 100: 86900 there before, 30900 confirmed since, 117900 there: all there, and the call under way
-kill 8 after 2.414s, calls of 1000: 117900 there before, 26000 confirmed since, 144900 there: all there, and the call under way
-kill 9 after 930ms, calls of 1000: 144900 there before, 5000 confirmed since, 150900 there: all there, and the call under way
-kill 10 after 2.762s, calls of 100: 150900 there before, 26100 confirmed since, 177000 there: all there
-kill 11 after 1.606s, calls of 10000: 177000 there before, 10000 confirmed since, 197000 there: all there, and the call under way
-kill 12 after 1.267s, calls of 1000: 197000 there before, 3000 confirmed since, 200000 there: all there
-kill 13 after 1.173s, calls of 1000: 0 there before, 20000 confirmed since, 21000 there: all there, and the call under way
-kill 14 after 1.414s, calls of 1000: 21000 there before, 21000 confirmed since, 42000 there: all there
-kill 15 after 2.585s, calls of 1000: 42000 there before, 36000 confirmed since, 79000 there: all there, and the call under way
-kill 16 after 2.636s, calls of 100: 79000 there before, 31900 confirmed since, 111000 there: all there, and the call under way
-kill 17 after 1.226s, calls of 1000: 111000 there before, 10000 confirmed since, 122000 there: all there, and the call under way
-kill 18 after 2.455s, calls of 10000: 122000 there before, 20000 confirmed since, 152000 there: all there, and the call under way
-kill 19 after 1.298s, calls of 10000: 152000 there before, 10000 confirmed since, 172000 there: all there, and the call under way
-kill 20 after 1.439s, calls of 100: 172000 there before, 9000 confirmed since, 181100 there: all there, and the call under way
-kill 21 after 505ms, calls of 1000: 181100 there before, 0 confirmed since, 181100 there: all there
-kill 22 after 1.476s, calls of 1000: 181100 there before, 11000 confirmed since, 193100 there: all there, and the call under way
-kill 23 after 2.209s, calls of 10000: 0 there before, 40000 confirmed since, 50000 there: all there, and the call under way
-kill 24 after 817ms, calls of 100: 50000 there before, 8700 confirmed since, 58800 there: all there, and the call under way
-kill 25 after 2.114s, calls of 100: 58800 there before, 25400 confirmed since, 84300 there: all there, and the call under way
-kill 26 after 617ms, calls of 100: 84300 there before, 3000 confirmed since, 87400 there: all there, and the call under way
-kill 27 after 2.471s, calls of 1000: 87400 there before, 31000 confirmed since, 119400 there: all there, and the call under way
-kill 28 after 889ms, calls of 1000: 119400 there before, 5000 confirmed since, 125400 there: all there, and the call under way
-kill 29 after 1.593s, calls of 1000: 125400 there before, 16000 confirmed since, 142400 there: all there, and the call under way
-kill 30 after 355ms, calls of 100: 142400 there before, 0 confirmed since, 142400 there: all there
-kill 31 after 1.796s, calls of 10000: 142400 there before, 10000 confirmed since, 162400 there: all there, and the call under way
-kill 32 after 2.18s, calls of 100: 162400 there before, 19900 confirmed since, 182400 there: all there, and the call under way
-kill 33 after 2.538s, calls of 100: 182400 there before, 17600 confirmed since, 200000 there: all there
-kill 34 after 1.161s, calls of 10000: 0 there before, 20000 confirmed since, 30000 there: all there, and the call under way
-kill 35 after 2.788s, calls of 1000: 30000 there before, 44000 confirmed since, 75000 there: all there, and the call under way
-kill 36 after 2.041s, calls of 100: 75000 there before, 23900 confirmed since, 99000 there: all there, and the call under way
-kill 37 after 712ms, calls of 10000: 99000 there before, 0 confirmed since, 109000 there: all there, and the call under way
-kill 38 after 397ms, calls of 10000: 109000 there before, 0 confirmed since, 109000 there: all there
-kill 39 after 1.24s, calls of 100: 109000 there before, 10800 confirmed since, 119900 there: all there, and the call under way
-kill 40 after 2.254s, calls of 100: 119900 there before, 24200 confirmed since, 144200 there: all there, and the call under way
-kill 41 after 1.829s, calls of 10000: 144200 there before, 10000 confirmed since, 164200 there: all there, and the call under way
-kill 42 after 794ms, calls of 1000: 164200 there before, 3000 confirmed since, 168200 there: all there, and the call under way
-kill 43 after 1.766s, calls of 1000: 168200 there before, 15000 confirmed since, 184200 there: all there, and the call under way
-kill 44 after 535ms, calls of 10000: 184200 there before, 0 confirmed since, 184200 there: all there
-kill 45 after 1.806s, calls of 1000: 184200 there before, 15000 confirmed since, 199200 there: all there
-kill 46 after 739ms, calls of 100: 199200 there before, 400 confirmed since, 199700 there: all there, and the call under way
-kill 47 after 477ms, calls of 10000: 0 there before, 0 confirmed since, 10000 there: all there, and the call under way
-kill 48 after 2.269s, calls of 10000: 10000 there before, 30000 confirmed since, 50000 there: all there, and the call under way
-kill 49 after 994ms, calls of 10000: 50000 there before, 10000 confirmed since, 70000 there: all there, and the call under way
-kill 50 after 1.233s, calls of 10000: 70000 there before, 10000 confirmed since, 90000 there: all there, and the call under way
-kill 51 after 2.04s, calls of 10000: 90000 there before, 20000 confirmed since, 120000 there: all there, and the call under way
-kill 52 after 2.514s, calls of 10000: 120000 there before, 20000 confirmed since, 150000 there: all there, and the call under way
-kill 53 after 1.598s, calls of 100: 150000 there before, 13000 confirmed since, 163100 there: all there, and the call under way
-kill 54 after 759ms, calls of 1000: 163100 there before, 1000 confirmed since, 165100 there: all there, and the call under way
-kill 55 after 2.654s, calls of 10000: 165100 there before, 20000 confirmed since, 195100 there: all there, and the call under way
-kill 56 after 2.71s, calls of 10000: 0 there before, 40000 confirmed since, 50000 there: all there, and the call under way
-kill 57 after 1.169s, calls of 10000: 50000 there before, 10000 confirmed since, 70000 there: all there, and the call under way
-kill 58 after 1.8s, calls of 10000: 70000 there before, 20000 confirmed since, 100000 there: all there, and the call under way
-kill 59 after 1.836s, calls of 1000: 100000 there before, 20000 confirmed since, 121000 there: all there, and the call under way
-kill 60 after 698ms, calls of 100: 121000 there before, 1300 confirmed since, 122400 there: all there, and the call under way
-kill 61 after 2.559s, calls of 10000: 122400 there before, 20000 confirmed since, 152400 there: all there, and the call under way
-kill 62 after 1.011s, calls of 100: 152400 there before, 5000 confirmed since, 157400 there: all there
-kill 63 after 2.649s, calls of 10000: 157400 there before, 20000 confirmed since, 187400 there: all there, and the call under way
-kill 64 after 1.344s, calls of 100: 187400 there before, 7300 confirmed since, 194800 there: all there, and the call under way
-kill 65 after 799ms, calls of 1000: 194800 there before, 1000 confirmed since, 196800 there: all there, and the call under way
-kill 66 after 1.281s, calls of 1000: 196800 there before, 3000 confirmed since, 199800 there: all there
-kill 67 after 1.082s, calls of 1000: 0 there before, 19000 confirmed since, 20000 there: all there, and the call under way
-kill 68 after 1.575s, calls of 10000: 20000 there before, 20000 confirmed since, 50000 there: all there, and the call under way
-kill 69 after 1.605s, calls of 1000: 50000 there before, 20000 confirmed since, 71000 there: all there, and the call under way
-kill 70 after 487ms, calls of 1000: 71000 there before, 1000 confirmed since, 73000 there: all there, and the call under way
-kill 71 after 582ms, calls of 10000: 73000 there before, 0 confirmed since, 83000 there: all there, and the call under way
-kill 72 after 921ms, calls of 10000: 83000 there before, 0 confirmed since, 93000 there: all there, and the call under way
-kill 73 after 2.125s, calls of 10000: 93000 there before, 20000 confirmed since, 123000 there: all there, and the call under way
-kill 74 after 555ms, calls of 10000: 123000 there before, 0 confirmed since, 133000 there: all there, and the call under way
-kill 75 after 2.237s, calls of 100: 133000 there before, 21800 confirmed since, 154900 there: all there, and the call under way
-kill 76 after 2.473s, calls of 1000: 154900 there before, 24000 confirmed since, 179900 there: all there, and the call under way
-kill 77 after 2.689s, calls of 10000: 179900 there before, 20000 confirmed since, 199900 there: all there
-kill 78 after 2.234s, calls of 10000: 0 there before, 40000 confirmed since, 50000 there: all there, and the call under way
-kill 79 after 1.023s, calls of 1000: 50000 there before, 11000 confirmed since, 62000 there: all there, and the call under way
-kill 80 after 1.384s, calls of 1000: 62000 there before, 15000 confirmed since, 78000 there: all there, and the call under way
-kill 81 after 1.736s, calls of 10000: 78000 there before, 20000 confirmed since, 98000 there: all there
-kill 82 after 1.651s, calls of 100: 98000 there before, 17100 confirmed since, 115200 there: all there, and the call under way
-kill 83 after 1.984s, calls of 100: 115200 there before, 19700 confirmed since, 135000 there: all there, and the call under way
-kill 84 after 1.453s, calls of 1000: 135000 there before, 14000 confirmed since, 150000 there: all there, and the call under way
-kill 85 after 1.083s, calls of 100: 150000 there before, 6300 confirmed since, 156300 there: all there
-kill 86 after 545ms, calls of 10000: 156300 there before, 0 confirmed since, 156300 there: all there
-kill 87 after 2.741s, calls of 1000: 156300 there before, 29000 confirmed since, 186300 there: all there, and the call under way
-kill 88 after 894ms, calls of 10000: 186300 there before, 0 confirmed since, 196300 there: all there, and the call under way
-kill 89 after 1.199s, calls of 10000: 0 there before, 20000 confirmed since, 30000 there: all there, and the call under way
-kill 90 after 1.65s, calls of 1000: 30000 there before, 24000 confirmed since, 55000 there: all there, and the call under way
-kill 91 after 1.999s, calls of 1000: 55000 there before, 25000 confirmed since, 81000 there: all there, and the call under way
-kill 92 after 1.955s, calls of 10000: 81000 there before, 20000 confirmed since, 111000 there: all there, and the call under way
-kill 93 after 359ms, calls of 10000: 111000 there before, 0 confirmed since, 111000 there: all there
-kill 94 after 2.535s, calls of 100: 111000 there before, 27700 confirmed since, 138800 there: all there, and the call under way
-kill 95 after 2.187s, calls of 1000: 138800 there before, 22000 confirmed since, 161800 there: all there, and the call under way
-kill 96 after 2.753s, calls of 10000: 161800 there before, 20000 confirmed since, 191800 there: all there, and the call under way
-kill 97 after 2.39s, calls of 100: 191800 there before, 8200 confirmed since, 200000 there: all there
-kill 98 after 1.531s, calls of 10000: 0 there before, 30000 confirmed since, 30000 there: all there
-kill 99 after 343ms, calls of 100: 30000 there before, 0 confirmed since, 30100 there: all there, and the call under way
-kill 100 after 1.375s, calls of 10000: 30100 there before, 20000 confirmed since, 60100 there: all there, and the call under way
-100 kills over 10 stores: 0 lost a confirmed document, 0 left a call in part, 82 left the whole call under way, 15 came before the first call was confirmed
+kill 1 after 1.646s, calls of 1000: 0 there before, 17000 confirmed since, 17000 there: all there
+kill 2 after 750ms, calls of 10000: 17000 there before, 0 confirmed since, 27000 there: all there, and the call under way
+kill 3 after 415ms, calls of 1000: 27000 there before, 0 confirmed since, 28000 there: all there, and the call under way
+kill 4 after 1.646s, calls of 100: 28000 there before, 10900 confirmed since, 39000 there: all there, and the call under way
+kill 5 after 1.118s, calls of 100: 39000 there before, 6800 confirmed since, 45900 there: all there, and the call under way
+kill 6 after 1.219s, calls of 1000: 45900 there before, 8000 confirmed since, 54900 there: all there, and the call under way
+kill 7 after 2.727s, calls of 100: 54900 there before, 13800 confirmed since, 68800 there: all there, and the call under way
+kill 8 after 2.414s, calls of 1000: 68800 there before, 13000 confirmed since, 82800 there: all there, and the call under way
+kill 9 after 930ms, calls of 1000: 82800 there before, 3000 confirmed since, 86800 there: all there, and the call under way
+kill 10 after 2.762s, calls of 100: 86800 there before, 16100 confirmed since, 103000 there: all there, and the call under way
+kill 11 after 1.606s, calls of 10000: 103000 there before, 0 confirmed since, 113000 there: all there, and the call under way
+kill 12 after 1.267s, calls of 1000: 113000 there before, 3000 confirmed since, 117000 there: all there, and the call under way
+kill 13 after 1.173s, calls of 1000: 117000 there before, 5000 confirmed since, 123000 there: all there, and the call under way
+kill 14 after 1.414s, calls of 1000: 123000 there before, 6000 confirmed since, 130000 there: all there, and the call under way
+kill 15 after 2.585s, calls of 1000: 130000 there before, 16000 confirmed since, 147000 there: all there, and the call under way
+kill 16 after 2.636s, calls of 100: 147000 there before, 13900 confirmed since, 161000 there: all there, and the call under way
+kill 17 after 1.226s, calls of 1000: 161000 there before, 4000 confirmed since, 166000 there: all there, and the call under way
+kill 18 after 2.455s, calls of 10000: 166000 there before, 10000 confirmed since, 186000 there: all there, and the call under way
+kill 19 after 1.298s, calls of 10000: 186000 there before, 0 confirmed since, 196000 there: all there, and the call under way
+kill 20 after 1.439s, calls of 100: 196000 there before, 4000 confirmed since, 200000 there: all there
+kill 21 after 505ms, calls of 1000: 0 there before, 4000 confirmed since, 5000 there: all there, and the call under way
+kill 22 after 1.476s, calls of 1000: 5000 there before, 16000 confirmed since, 22000 there: all there, and the call under way
+kill 23 after 2.209s, calls of 10000: 22000 there before, 20000 confirmed since, 52000 there: all there, and the call under way
+kill 24 after 817ms, calls of 100: 52000 there before, 4700 confirmed since, 56800 there: all there, and the call under way
+kill 25 after 2.114s, calls of 100: 56800 there before, 15300 confirmed since, 72200 there: all there, and the call under way
+kill 26 after 617ms, calls of 100: 72200 there before, 1500 confirmed since, 73800 there: all there, and the call under way
+kill 27 after 2.471s, calls of 1000: 73800 there before, 19000 confirmed since, 93800 there: all there, and the call under way
+kill 28 after 889ms, calls of 1000: 93800 there before, 3000 confirmed since, 97800 there: all there, and the call under way
+kill 29 after 1.593s, calls of 1000: 97800 there before, 9000 confirmed since, 107800 there: all there, and the call under way
+kill 30 after 355ms, calls of 100: 107800 there before, 0 confirmed since, 107800 there: all there
+kill 31 after 1.796s, calls of 10000: 107800 there before, 10000 confirmed since, 127800 there: all there, and the call under way
+kill 32 after 2.18s, calls of 100: 127800 there before, 12500 confirmed since, 140300 there: all there
+kill 33 after 2.538s, calls of 100: 140300 there before, 10200 confirmed since, 150600 there: all there, and the call under way
+kill 34 after 1.161s, calls of 10000: 150600 there before, 0 confirmed since, 160600 there: all there, and the call under way
+kill 35 after 2.788s, calls of 1000: 160600 there before, 12000 confirmed since, 173600 there: all there, and the call under way
+kill 36 after 2.041s, calls of 100: 173600 there before, 6900 confirmed since, 180600 there: all there, and the call under way
+kill 37 after 712ms, calls of 10000: 180600 there before, 0 confirmed since, 180600 there: all there
+kill 38 after 397ms, calls of 10000: 180600 there before, 0 confirmed since, 180600 there: all there
+kill 39 after 1.24s, calls of 100: 180600 there before, 2200 confirmed since, 182900 there: all there, and the call under way
+kill 40 after 2.254s, calls of 100: 182900 there before, 7000 confirmed since, 190000 there: all there, and the call under way
+kill 41 after 1.829s, calls of 10000: 190000 there before, 0 confirmed since, 200000 there: all there, and the call under way
+kill 42 after 794ms, calls of 1000: 0 there before, 6000 confirmed since, 7000 there: all there, and the call under way
+kill 43 after 1.766s, calls of 1000: 7000 there before, 13000 confirmed since, 21000 there: all there, and the call under way
+kill 44 after 535ms, calls of 10000: 21000 there before, 0 confirmed since, 31000 there: all there, and the call under way
+kill 45 after 1.806s, calls of 1000: 31000 there before, 12000 confirmed since, 44000 there: all there, and the call under way
+kill 46 after 739ms, calls of 100: 44000 there before, 2500 confirmed since, 46600 there: all there, and the call under way
+kill 47 after 477ms, calls of 10000: 46600 there before, 0 confirmed since, 56600 there: all there, and the call under way
+kill 48 after 2.269s, calls of 10000: 56600 there before, 10000 confirmed since, 76600 there: all there, and the call under way
+kill 49 after 994ms, calls of 10000: 76600 there before, 0 confirmed since, 86600 there: all there, and the call under way
+kill 50 after 1.233s, calls of 10000: 86600 there before, 0 confirmed since, 96600 there: all there, and the call under way
+kill 51 after 2.04s, calls of 10000: 96600 there before, 10000 confirmed since, 116600 there: all there, and the call under way
+kill 52 after 2.514s, calls of 10000: 116600 there before, 10000 confirmed since, 136600 there: all there, and the call under way
+kill 53 after 1.598s, calls of 100: 136600 there before, 6800 confirmed since, 143500 there: all there, and the call under way
+kill 54 after 759ms, calls of 1000: 143500 there before, 0 confirmed since, 144500 there: all there, and the call under way
+kill 55 after 2.654s, calls of 10000: 144500 there before, 10000 confirmed since, 164500 there: all there, and the call under way
+kill 56 after 2.71s, calls of 10000: 164500 there before, 10000 confirmed since, 184500 there: all there, and the call under way
+kill 57 after 1.169s, calls of 10000: 184500 there before, 0 confirmed since, 194500 there: all there, and the call under way
+kill 58 after 1.8s, calls of 10000: 0 there before, 20000 confirmed since, 30000 there: all there, and the call under way
+kill 59 after 1.836s, calls of 1000: 30000 there before, 17000 confirmed since, 48000 there: all there, and the call under way
+kill 60 after 698ms, calls of 100: 48000 there before, 2600 confirmed since, 50700 there: all there, and the call under way
+kill 61 after 2.559s, calls of 10000: 50700 there before, 20000 confirmed since, 80700 there: all there, and the call under way
+kill 62 after 1.011s, calls of 100: 80700 there before, 4800 confirmed since, 85600 there: all there, and the call under way
+kill 63 after 2.649s, calls of 10000: 85600 there before, 20000 confirmed since, 105600 there: all there
+kill 64 after 1.344s, calls of 100: 105600 there before, 6600 confirmed since, 112300 there: all there, and the call under way
+kill 65 after 799ms, calls of 1000: 112300 there before, 2000 confirmed since, 115300 there: all there, and the call under way
+kill 66 after 1.281s, calls of 1000: 115300 there before, 6000 confirmed since, 122300 there: all there, and the call under way
+kill 67 after 1.082s, calls of 1000: 122300 there before, 4000 confirmed since, 127300 there: all there, and the call under way
+kill 68 after 1.575s, calls of 10000: 127300 there before, 0 confirmed since, 137300 there: all there, and the call under way
+kill 69 after 1.605s, calls of 1000: 137300 there before, 7000 confirmed since, 145300 there: all there, and the call under way
+kill 70 after 487ms, calls of 1000: 145300 there before, 0 confirmed since, 145300 there: all there
+kill 71 after 582ms, calls of 10000: 145300 there before, 0 confirmed since, 145300 there: all there
+kill 72 after 921ms, calls of 10000: 145300 there before, 0 confirmed since, 155300 there: all there, and the call under way
+kill 73 after 2.125s, calls of 10000: 155300 there before, 10000 confirmed since, 175300 there: all there, and the call under way
+kill 74 after 555ms, calls of 10000: 175300 there before, 0 confirmed since, 175300 there: all there
+kill 75 after 2.237s, calls of 100: 175300 there before, 7800 confirmed since, 183100 there: all there
+kill 76 after 2.473s, calls of 1000: 183100 there before, 9000 confirmed since, 193100 there: all there, and the call under way
+kill 77 after 2.689s, calls of 10000: 0 there before, 20000 confirmed since, 30000 there: all there, and the call under way
+kill 78 after 2.234s, calls of 10000: 30000 there before, 10000 confirmed since, 50000 there: all there, and the call under way
+kill 79 after 1.023s, calls of 1000: 50000 there before, 6000 confirmed since, 57000 there: all there, and the call under way
+kill 80 after 1.384s, calls of 1000: 57000 there before, 8000 confirmed since, 66000 there: all there, and the call under way
+kill 81 after 1.736s, calls of 10000: 66000 there before, 0 confirmed since, 76000 there: all there, and the call under way
+kill 82 after 1.651s, calls of 100: 76000 there before, 6000 confirmed since, 82100 there: all there, and the call under way
+kill 83 after 1.984s, calls of 100: 82100 there before, 9600 confirmed since, 91800 there: all there, and the call under way
+kill 84 after 1.453s, calls of 1000: 91800 there before, 5000 confirmed since, 97800 there: all there, and the call under way
+kill 85 after 1.083s, calls of 100: 97800 there before, 3500 confirmed since, 101400 there: all there, and the call under way
+kill 86 after 545ms, calls of 10000: 101400 there before, 0 confirmed since, 111400 there: all there, and the call under way
+kill 87 after 2.741s, calls of 1000: 111400 there before, 17000 confirmed since, 129400 there: all there, and the call under way
+kill 88 after 894ms, calls of 10000: 129400 there before, 0 confirmed since, 139400 there: all there, and the call under way
+kill 89 after 1.199s, calls of 10000: 139400 there before, 0 confirmed since, 149400 there: all there, and the call under way
+kill 90 after 1.65s, calls of 1000: 149400 there before, 6000 confirmed since, 156400 there: all there, and the call under way
+kill 91 after 1.999s, calls of 1000: 156400 there before, 9000 confirmed since, 166400 there: all there, and the call under way
+kill 92 after 1.955s, calls of 10000: 166400 there before, 0 confirmed since, 176400 there: all there, and the call under way
+kill 93 after 359ms, calls of 10000: 176400 there before, 0 confirmed since, 176400 there: all there
+kill 94 after 2.535s, calls of 100: 176400 there before, 10300 confirmed since, 186800 there: all there, and the call under way
+kill 95 after 2.187s, calls of 1000: 186800 there before, 8000 confirmed since, 195800 there: all there, and the call under way
+kill 96 after 2.753s, calls of 10000: 0 there before, 30000 confirmed since, 40000 there: all there, and the call under way
+kill 97 after 2.39s, calls of 100: 40000 there before, 18900 confirmed since, 59000 there: all there, and the call under way
+kill 98 after 1.531s, calls of 10000: 59000 there before, 0 confirmed since, 69000 there: all there, and the call under way
+kill 99 after 343ms, calls of 100: 69000 there before, 0 confirmed since, 69000 there: all there
+kill 100 after 1.375s, calls of 10000: 69000 there before, 0 confirmed since, 79000 there: all there, and the call under way
+100 kills over 6 stores: 0 lost a confirmed document, 0 left a call in part, 87 left the whole call under way, 29 came before the first call was confirmed

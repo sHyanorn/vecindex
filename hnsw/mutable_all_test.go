@@ -376,7 +376,8 @@ func TestSeekLeavesTheRound(t *testing.T) {
 }
 
 // A row that takes the node of a deleted one changes its label and its marks while
-// no search reads them. The race detector tells if one does.
+// no search reads them. Only the race detector tells if one does: without -race, with
+// which CI runs it, this test passes either way.
 func TestInsertAllTakesNodesBesideSearches(t *testing.T) {
 	const n, dim = 60, 4
 	data := hashVectors(n, dim)

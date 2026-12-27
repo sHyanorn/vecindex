@@ -6,6 +6,23 @@ Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GH
 
 The documents are consumer complaints: texts cut at 500 characters, three fields, and vectors of 384 values from all-MiniLM-L6-v2, 82,456 of them different and the largest group 572. 1,000 others are the queries, 200 for chromem-go. `docs.py` makes them. SHA-256 of `docs.jsonl` 5b002d4333131bbc8144b8772a0e0a22b902c1de7b80d156cf5976151e00e42b, of `rows.f32` ae73c9ec468b6b3ef968b06b11eb0a211f283a5bcfe713e50e6c35b74432a751, of `q.f32` 7967053752d99d5523f73d16c53f6b709cb0fb28ef3aff4df8d3ef9e78290673.
 
+## Since a Put works on all cores
+
+`versions.tsv`, by `versions.sh`, on 2026-12-27: v0.11.1, 0.12.0 (711660e), bf5d56d, whose `Put` inserts on all cores (D068), and chromem-go took turns over three rounds, with nothing else running. The machine has 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz" (family 6, model 207), 16 GB and go1.27.5. It is another than those of the sections below, so times compare within this table alone. 1,000 documents are in each `Put`.
+
+| | bf5d56d | 0.12.0 | v0.11.1 | chromem-go |
+|---|---|---|---|---|
+| Put 100,000 documents | 23.9 to 26.6 s | 43.5 to 47.0 s | 46.3 to 48.3 s | 1.8 to 1.9 s |
+| Open after a `Close` | 0.67 to 0.68 s | 0.61 to 0.64 s | 0.60 to 0.63 s | 3.4 to 3.5 s |
+| Files after a `Close` | 248 MB | 266 MB | 266 MB | 295 MB |
+| Resident memory after opening | 346 to 356 MB | 368 to 374 MB | 369 to 383 MB | 481 to 502 MB |
+| A search without a filter, median | 0.91 to 1.01 ms | 0.93 to 0.99 ms | 0.92 to 1.00 ms | 59 to 62 ms |
+| Recall@10 of these | 0.9956 | 0.9955 | 0.9955 | 1 |
+
+These documents gain less than the rows of sift, which take a third of the time ([fill](../fill)). Many are nearly equal, and the links of the index do not lead to all of them. Each that they cut off gets a place on the ring, on one core: that is 10.8 of the 25.2 s of a run (`place` in `profile.txt`, the lines on hnsw and store of `go tool pprof -top -cum` for `-step put -prof`).
+
+All that follows was measured on 2026-12-23, before that change and on other machines.
+
 ## Where chromem-go is better
 
 | | store | chromem-go |
@@ -80,4 +97,5 @@ The live heap was 316 to 322 MB each time. By default Go collects garbage once t
 ```bash
 python docs.py DIR          # 28 minutes on the 4 cores
 ./run.sh DIR runs.txt       # 13 minutes a round, and 4 for each of the last section
+./versions.sh DIR WORK versions.tsv   # 20 minutes, on 2026-12-27
 ```
