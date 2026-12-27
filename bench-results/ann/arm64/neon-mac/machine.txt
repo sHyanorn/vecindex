@@ -1,0 +1,21 @@
+Apple M1 (Virtual)
+hw.model: VirtualMac2,1
+hw.ncpu: 3
+hw.memsize: 7516192768
+hw.perflevel0.l2cachesize: 12582912
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+Darwin sat12-bq165-0d44c419-f33c-41d8-8c3c-41cefd3db86d-76E8AC6D5A2A.local 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE arm64
+Sun Dec 27 03:47:16 UTC 2026
+vecindex 71f2ecbc48daa8fb85a597b9649b67288f166be8
+go version go1.27.3 darwin/arm64
+Python 3.14.11
+faiss-cpu==1.16.1
+h5py==3.16.0
+hnswlib @ git+https://github.com/nmslib/hnswlib@d9b3608c83d83b46c96e25088cb1d729b29dcfe9
+numkong==7.8.7
+numpy==2.5.5
+packaging==26.4
+tqdm==4.70.2
+usearch==2.26.6

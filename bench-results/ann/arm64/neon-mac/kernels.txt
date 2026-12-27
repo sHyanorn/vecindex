@@ -1,0 +1,43 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/sHyanorn/vecindex/vec
+cpu: Apple M1 (Virtual)
+BenchmarkDot/64-3       	71424900	        16.34 ns/op
+BenchmarkDot/100-3      	61736598	        18.82 ns/op
+BenchmarkDot32/64-3     	95462864	        13.25 ns/op
+BenchmarkDot32/100-3    	66804606	        18.10 ns/op
+BenchmarkDot32/128-3    	80222617	        15.27 ns/op
+BenchmarkDot32/200-3    	66753661	        18.21 ns/op
+BenchmarkDot32/384-3    	43438257	        27.90 ns/op
+BenchmarkDot32/768-3    	23223895	        52.49 ns/op
+BenchmarkL2Sq32/64-3    	92805334	        13.33 ns/op
+BenchmarkL2Sq32/100-3   	61585834	        19.79 ns/op
+BenchmarkL2Sq32/128-3   	80329124	        15.14 ns/op
+BenchmarkL2Sq32/200-3   	66013862	        18.56 ns/op
+BenchmarkL2Sq32/384-3   	39749083	        31.59 ns/op
+BenchmarkL2Sq32/768-3   	20588869	        57.35 ns/op
+BenchmarkDot32Rows/32KB/100-3         	 2458330	       483.5 ns/op
+BenchmarkDot32Rows/32KB/128-3         	 3078355	       388.2 ns/op
+BenchmarkDot32Rows/32KB/200-3         	 2036307	       571.8 ns/op
+BenchmarkDot32Rows/32KB/384-3         	 1000000	      1029 ns/op
+BenchmarkDot32Rows/32KB/768-3         	  582201	      2145 ns/op
+BenchmarkDot32Rows/512MB/100-3        	  919171	      1209 ns/op
+BenchmarkDot32Rows/512MB/128-3        	  827784	      1465 ns/op
+BenchmarkDot32Rows/512MB/200-3        	  475186	      2299 ns/op
+BenchmarkDot32Rows/512MB/384-3        	  271768	      4283 ns/op
+BenchmarkDot32Rows/512MB/768-3        	  147780	      8001 ns/op
+BenchmarkL2Sq32Rows/32KB/100-3        	 2511492	       474.0 ns/op
+BenchmarkL2Sq32Rows/32KB/128-3        	 3139556	       384.2 ns/op
+BenchmarkL2Sq32Rows/32KB/200-3        	 2114410	       575.2 ns/op
+BenchmarkL2Sq32Rows/32KB/384-3        	 1000000	      1161 ns/op
+BenchmarkL2Sq32Rows/32KB/768-3        	  583737	      2089 ns/op
+BenchmarkL2Sq32Rows/512MB/100-3       	 1041022	      1210 ns/op
+BenchmarkL2Sq32Rows/512MB/128-3       	  828416	      1458 ns/op
+BenchmarkL2Sq32Rows/512MB/200-3       	  450920	      2315 ns/op
+BenchmarkL2Sq32Rows/512MB/384-3       	  317847	      4120 ns/op
+BenchmarkL2Sq32Rows/512MB/768-3       	  143366	      7320 ns/op
+BenchmarkDotInt8/384-3                	42454520	        27.57 ns/op
+BenchmarkDotInt8/768-3                	22357053	        50.20 ns/op
+BenchmarkDotInt8/1024-3               	17130039	        71.47 ns/op
+PASS
+ok  	github.com/sHyanorn/vecindex/vec	44.400s

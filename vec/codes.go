@@ -102,9 +102,9 @@ func QueryMax(dim int) int {
 // int32. len(v) must be at least len(c). The sum is exact unless it
 // overflows, which a query from Query with codes from Encode of the same
 // dimension cannot; int32 addition wraps around and is associative, so the
-// assembly, which runs on amd64 CPUs with AVX-512 or with AVX2 and FMA (the
-// checks of the other kernels), and the Go code give the same result to the
-// bit in any case.
+// assembly, which runs on arm64 and on amd64 CPUs with AVX-512 or with AVX2
+// and FMA (the checks of the other kernels), and the Go code give the same
+// result to the bit in any case.
 func DotInt8(c []int8, v []int16) int32 {
 	v = v[:len(c)]
 	if useAVX512 {
@@ -112,6 +112,9 @@ func DotInt8(c []int8, v []int16) int32 {
 	}
 	if useAVX2 {
 		return dotInt8AVX2(c, v)
+	}
+	if useNEON {
+		return dotInt8NEON(c, v)
 	}
 	return dotInt8Go(c, v)
 }

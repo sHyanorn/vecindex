@@ -224,6 +224,9 @@ func implementationsInt8() map[string]func(c []int8, v []int16) int32 {
 	if useAVX512 {
 		m["AVX512"] = func(c []int8, v []int16) int32 { return dotInt8AVX512(c, v[:len(c)]) }
 	}
+	if useNEON {
+		m["NEON"] = func(c []int8, v []int16) int32 { return dotInt8NEON(c, v[:len(c)]) }
+	}
 	return m
 }
 

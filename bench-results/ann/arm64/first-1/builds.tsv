@@ -1,0 +1,4 @@
+library	rows	seconds	version
+vecindex	1000000	296.0	
+go	1000000	988.1	
+faiss	1000000	458.2	1.16.1 OPTIMIZE DD ARM_NEON ARM_SVE
