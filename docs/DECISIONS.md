@@ -863,7 +863,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 ## D072 What the bars of D071 say, and a form that they did not pick
 - Date: 2026-12-27
 - Question: whether vectors of one byte a value are worth building by D071, and in which form
-- Outcome: **the five points hold, measured with `row-offset`, which is not the form that D071's rule picks** ([tables.md](../bench-results/ann/bytes/tables.md)). Point 2 holds on laion-clip-512 only with the best scored again by float32
+- Outcome: **the five points hold, measured with `row-offset`, which is not the form that D071's rule picks** ([tables.md](../bench-results/ann/bytes/tables.md)). Point 2 holds on laion-clip-512 only with the best scored again by float32. All figures are of the prototype, with its kernel in VNNI unless they say otherwise, and not of what a release has
   1. sift opened has 294 MB resident, where 330 are allowed. The sets of 768 values or more have 0.264 to 0.293 of what they have with float32
   2. At `ef` 200 bytes alone are 0.0082 below float32 on sift and 0.0024 to 0.0089 on the sets of 768 values or more, which all reach 0.98. laion-clip-512 is 0.0390 below, and 0.0041 with 20 rows scored again
   3. At recall 0.98 bytes alone answer 1.23 times float32's queries on sift, with single rounds from 0.95 to 1.37, and 2.09 to 2.99 times on the sets of 768 values or more
@@ -873,13 +873,26 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   1. For `dim`: it needs no row scored again. Over the graphs linked by float32, at `ef` 200, it is 0.0100 below float32 on sift, 0.0094 on laion-clip-512 and 0.0027 to 0.0073 on the others, so it holds point 2 by itself (`recall-dim.tsv`, added after the other tables). Its points 1 and 3 to 5 were not measured
   2. Against `dim`: it takes its range from the rows, and a store starts without any. With the range of the first hundredth of rows that grow tenfold it finds 0.5680 by `L2` and 0.2508 by `InnerProduct`, `row-offset` 0.9923 and 0.9904. The product of two rows coded by it has a weight for each dimension, which a kernel for bytes does not give, and an insert needs such products
   3. For `row-offset`: the code of a row depends on that row alone. So a store can begin with it, and a log that is read again gives the same codes
-  4. Proposed is `row-offset`, since a `Mutable` and a store are what cannot be done by hand today. An index that is built once can have `dim` with `Int8` and `SearchFunc` (D009). The rule stays as written, and to depart from it needs approval
+  4. **Decided, by the project manager: `row-offset`**, since a `Mutable` and a store are what this is for, and they begin empty. The rule stays as it was written, and this departs from it. An index that is built once can have `dim` by hand, with `Int8` and `SearchFunc` (D009)
 - By points 2 and 3 of the choice the offset is needed, for 0.0246 on laion-clip-512 and 0.0089 on sift, and a query in float32 is not: it finds at most 0.0029 more
 - To keep 1, 2 or 4 values of a row in float32 was tried after the first tables. With 4 a scan of laion-clip-512 finds 0.9776, still more than 0.01 less than float32. So it is left out
-- What the float32 are still for, by the rule: 20 rows are scored again, from the file by read, and that is the default
+- What the float32 are still for: by the rule 20 rows are scored again, from the file by read, and that is the default. **Decided, by the project manager: the first version scores nothing again.** One of the seven sets that count needs it. A store would need a second file of float32 with rules of its own for a kill and a backup, since the vectors in a log are in a gob and cannot be read in place. So sets like laion-clip-512 are for float32, and the documents say so and show how to measure the loss on queries of one's own
   1. 10 change nothing, since they are the hits themselves, and more than 30 add nothing. On laion-clip-512 the graph linked by bytes stays 0.0041 below float32 with 200 too, where 0.002 was asked: its links lose that, not the count
   2. At recall 0.98 and with the file in the page cache that costs at most 6% of the queries, and on four of six sets nothing, since a smaller `ef` reaches the recall. With the file out of the page cache a search takes 2.0 to 2.9 ms, for 0.3 to 0.8
   3. By mmap it is 1.01 to 1.14 times the queries by read, above 1.1 on some sets and below on others, which D071 did not foresee. With the file out of the page cache it takes twice as long as by read. So by read
-- Noted: point 3 holds without AVX-512 too on the three sets that were timed so, with 1.52 times float32's queries on sift, and 2.15 and 2.66 on two sets of 768 values or more. So a kernel in AVX2 and one in Go do for a first version
+- Noted: point 3 holds without AVX-512 too on the three sets that were timed so, with 1.52 times float32's queries on sift, and 2.15 and 2.66 on two sets of 768 values or more. So the first version has no kernel in VNNI. In turns over 20 rounds the prototype by AVX2 answered 1.24 times the queries of VNNI on sift, 1.02 on ccnews-nomic-768 and 0.84 on simplewiki-openai-1536 (`avx2.txt`), so one in VNNI would be for long rows alone
 - Not measured: a `Mutable` and a store over bytes, a filter, several threads, arm64
-- Open, for approval: `row-offset` in place of `dim`; and whether the first version scores again. A store that does needs a second file of float32 with rules of its own for a kill and a backup, since the vectors in a log are in a gob and cannot be read in place. One of the seven sets that count needs it
+
+## D073 The lines that vectors of one byte a value hold before they are released
+- Date: 2026-12-27, before any of the code is written
+- What is built: the form `row-offset` of D072 for `Build`, `Mutable` and `store`, chosen by one field of `hnsw.Config` and by a function that opens a store. Nothing is scored again. The kernels are in AVX2, in NEON with the instructions that every arm64 CPU has, and in Go, and equal each other to the bit. What a store returns for a document, its vector and its score, is the same before and after a save and after the store is opened again
+- **The lines.** The prototype is `bench/cmd/bytes` at 3f0ab23 with `GODEBUG=cpu.avx512f=off`, since the release has no kernel in VNNI. Graphs have M 16, `EfConstruction` 200 and one goroutine. Times are the median ratio of 20 rounds in turns
+  1. Memory: an `Index` over 1,000,000 rows of sift, opened as in `memory.txt`, has at most 1.05 times what the prototype has
+  2. Recall at `ef` 80, 200 and 400 is at most 0.002 from the prototype's on sift, ccnews-nomic-768 and simplewiki-openai-1536
+  3. Speed: at recall 0.98 at least 0.95 times the prototype's queries on these three sets
+  4. Filling a store with 200,000 rows takes at most 1.2 times as long as with float32, on sift and on ccnews-nomic-768
+  5. On GitHub's `ubuntu-24.04-arm`, over the 1,000,000 rows of sift and measured as in D061, bytes answer at least 0.9 times float32's queries at recall 0.98
+  6. float32 stays as it is: `hnsw/hash_test.go` does not change, and against the commit before this work a single search and a bulk insert run at no less than 0.98 times the speed
+- A line that breaks is not moved. Its cause is looked for, and the entry of the release tells it
+- Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
+- README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
