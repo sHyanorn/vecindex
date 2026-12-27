@@ -19,7 +19,7 @@ sto = "TestModel|TestReplaceBeside|TestKill|TestRecall"
 faults = [
  ("rows of a round do not see each other", M, "x.entry, x.top, r.before)", "x.entry, x.top, nil)", HN, new),
  ("a row links to nodes of its round above their level", H, "k < x.efc && int(x.levels[it.id]) >= layer {", "k < x.efc {", HN, new),
- ("a layer's search begins at rows of the round, which count twice", H, "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n", "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n		s.eps = append(s.eps[:0], s.w...)\n", HN, "TestSeek"),
+ ("a layer's search begins at rows of the round, which count twice", H, "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n", "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n		s.eps = append(s.eps[:0], s.w...)\n", HN, "TestSeekLeaves"),
  ("the results of a layer grow past efConstruction", H, "k < x.efc && int(x.levels[it.id]) >= layer {\n				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)", "int(x.levels[it.id]) >= layer {\n				s.w = slices.Insert(s.w, k, it)", HN, new),
  ("a row takes a deleted node without the lock", M, "			m.mu.Lock()\n			m.move(i, gone)\n			m.deleted[gone] = false\n			m.ndel--\n			m.mu.Unlock()\n", "			m.move(i, gone)\n			m.deleted[gone] = false\n			m.ndel--\n", HN, "TestInsertAllTakes|Race"),
  ("a searcher keeps the ring of a search", M, "s.writer, s.ring = true, false", "s.writer = true", HN, new),
