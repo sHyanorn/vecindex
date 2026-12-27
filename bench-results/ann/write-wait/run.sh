@@ -6,7 +6,9 @@ one() { # NAME PROGRAM STORE ARGS
 	rm -rf "$work/run"
 	cp -r "$work/$3" "$work/run"
 	sync
-	echo "== round $round, $1, ${*:4}"
+	sleep 5
+	busy=$(ps -eo pcpu,comm --sort=-pcpu --no-headers | awk '$1 > 5 && $2 != "ps"' | wc -l)
+	echo "== round $round, $1, ${*:4}; $busy other programs busy"
 	"$2" -data "$data" -dir "$work/run" "${@:4}"
 }
 for round in 1 2 3; do

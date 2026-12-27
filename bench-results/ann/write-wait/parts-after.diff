@@ -1,5 +1,5 @@
 diff --git a/hnsw/mutable.go b/hnsw/mutable.go
-index d4daa9f..cabc447 100644
+index b6f33dd..3273a51 100644
 --- a/hnsw/mutable.go
 +++ b/hnsw/mutable.go
 @@ -8,10 +8,21 @@ import (
@@ -24,21 +24,25 @@ index d4daa9f..cabc447 100644
  // Mutable is an HNSW graph that takes inserts and deletes after it is made
  // (docs/DECISIONS.md D019). It copies each inserted row into the next of
  // its slots, allocated at once and raised by Grow (D032), and maps the
-@@ -403,9 +414,12 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
+@@ -406,12 +417,16 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
  		}
  		round = append(round, r)
  	}
 +	t := time.Now()
  	if !first {
  		m.seekAll(round)
++		trace("insert, find neighbors", &t)
+ 		if m.round.phase == relinking {
+ 			m.relinkAhead(round)
++			trace("insert, new lists of a repair ahead", &t)
+ 		}
  	}
-+	trace("insert, find neighbors", &t)
 +	defer func() { trace("insert, link", &t) }()
  	for k, r := range round {
  		last := k == len(round)-1
  		if entry && last {
 diff --git a/hnsw/repair.go b/hnsw/repair.go
-index 0cec367..bf8202e 100644
+index 28cafe5..bcf99a3 100644
 --- a/hnsw/repair.go
 +++ b/hnsw/repair.go
 @@ -5,6 +5,7 @@ import (
@@ -48,20 +52,20 @@ index 0cec367..bf8202e 100644
 +	"time"
  )
  
- // A repair goes over the graph in rounds of small parts, one for every partEvery
-@@ -119,6 +120,8 @@ func (m *Mutable) owe() {
+ // A repair goes over the graph in rounds of small parts, one for eight deletes, and other
+@@ -116,6 +117,8 @@ func (m *Mutable) owe() {
+ 		m.begin()
  	}
- 	r.owed = 0
- 	if r.phase != resting {
-+		t, name := time.Now(), []string{"", "repair 1, a part, mostly new lists", "repair 2, a part, empties lists", "repair 3, a part, frees slots", "repair 4, a part, walks over the lists", "repair 5, a part, places lost rows"}[r.phase]
+ 	if m.round.owed++; m.round.phase != resting && m.round.owed%partEvery == 1%partEvery {
++		t, name := time.Now(), []string{"", "repair 1, a part, mostly new lists", "repair 2, a part, empties lists", "repair 3, a part, frees slots", "repair 4, a part, walks over the lists", "repair 5, a part, places lost rows"}[m.round.phase]
 +		defer trace(name, &t)
  		m.part(max(partWork, int(min(0.1*float64(partWork)/m.share, math.MaxInt32))))
  	}
  }
-@@ -139,8 +142,10 @@ func (m *Mutable) part(work int) {
- 				}
+@@ -136,8 +139,10 @@ func (m *Mutable) part(work int) {
  			}
- 			if r.at = to; to == used {
+ 			work -= m.relinkAll(nodes) * relinkWork
+ 			if r.at == used {
 +				t := time.Now()
  				m.mu.Lock() // a search under way may have a doomed node at hand
  				m.mu.Unlock()
@@ -69,7 +73,7 @@ index 0cec367..bf8202e 100644
  				r.phase, r.at = clearing, 0
  			}
  		case clearing:
-@@ -376,8 +381,10 @@ func (m *Mutable) placeLost(work int) int {
+@@ -384,8 +389,10 @@ func (m *Mutable) placeLost(work int) int {
  		return work
  	}
  	// A search beside it could miss a node that moves along the ring.
@@ -152,7 +156,7 @@ index 0000000..1d65cc5
 +	}
 +}
 diff --git a/store/store.go b/store/store.go
-index dde947d..6c067c5 100644
+index 2eb1c49..bbdcfa2 100644
 --- a/store/store.go
 +++ b/store/store.go
 @@ -37,6 +37,7 @@ import (
@@ -163,7 +167,7 @@ index dde947d..6c067c5 100644
  
  	"github.com/sHyanorn/vecindex/hnsw"
  	"github.com/sHyanorn/vecindex/vec"
-@@ -403,15 +404,19 @@ func (s *Store) write(r record) error {
+@@ -403,9 +404,11 @@ func (s *Store) write(r record) error {
  	if s.err != nil {
  		return s.err
  	}
@@ -173,29 +177,31 @@ index dde947d..6c067c5 100644
  	}
 +	part("log, write and sync", &t)
  	s.end = s.end.add(b)
+ 	slots := s.index.Cap()
  	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
- 		return s.err
+@@ -413,7 +416,9 @@ func (s *Store) write(r record) error {
  	}
- 	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) {
+ 	// A write that had to wait for more slots leaves the save to the next one.
+ 	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) && s.index.Cap() == slots {
 +		t := time.Now()
  		s.save()
 +		part("save, all that a write waits for", &t)
  	}
  	return nil
  }
-@@ -454,9 +459,11 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
- 			labels, rows = append(labels, label), append(rows, d.Vector...)
- 		}
- 		if n, used := s.index.Cap(), s.index.Len()+s.index.Deleted(); used+len(labels) > n {
+@@ -462,9 +467,11 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
+ 					added++
+ 				}
+ 			}
 +			t := time.Now()
- 			if err := s.index.Grow(max(n+n/4, used+len(docs))); err != nil {
+ 			if err := s.index.Grow(max(n+n/4, used+len(labels), used+added)); err != nil {
  				return err
  			}
 +			part("more slots", &t)
  		}
  		s.hide(labels)
  		if err := s.index.InsertAll(labels, rows); err != nil {
-@@ -501,11 +508,13 @@ func (s *Store) hide(labels []int32) {
+@@ -509,11 +516,13 @@ func (s *Store) hide(labels []int32) {
  // swap takes olds out and puts news in for all searches at once. The index deletes the
  // labels of olds afterwards, while searches run, since that is when it repairs itself.
  func (s *Store) swap(olds, news []*entry) error {
@@ -209,7 +215,7 @@ index dde947d..6c067c5 100644
  	var gone []int32
  	in := map[field][]int32{}
  	for _, e := range olds {
-@@ -532,6 +541,8 @@ func (s *Store) swap(olds, news []*entry) error {
+@@ -540,6 +549,8 @@ func (s *Store) swap(olds, news []*entry) error {
  	if len(olds) > 0 {
  		s.gate.Unlock()
  	}

@@ -223,7 +223,7 @@ index 0000000..1d65cc5
 +	}
 +}
 diff --git a/store/store.go b/store/store.go
-index eafdac1..a3b1a03 100644
+index e8e2b94..93a7c7e 100644
 --- a/store/store.go
 +++ b/store/store.go
 @@ -37,6 +37,7 @@ import (
@@ -254,19 +254,19 @@ index eafdac1..a3b1a03 100644
  	}
  	return nil
  }
-@@ -454,9 +459,11 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
- 			labels, rows = append(labels, label), append(rows, d.Vector...)
- 		}
- 		if n, used := s.index.Cap(), s.index.Len()+s.index.Deleted(); used+len(labels) > n {
+@@ -460,9 +465,11 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
+ 					added++
+ 				}
+ 			}
 +			t := time.Now()
- 			if err := s.index.Grow(max(n+n/4, used+len(docs))); err != nil {
+ 			if err := s.index.Grow(max(n+n/4, used+len(labels), used+added)); err != nil {
  				return err
  			}
 +			part("more slots", &t)
  		}
  		s.hidden.Store(uint64(s.next)<<32 | uint64(len(labels)))
  		if err := s.index.InsertAll(labels, rows); err != nil {
-@@ -480,11 +487,13 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
+@@ -486,11 +493,13 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
  
  // swap takes old out and puts e in for all searches at once. Either may be nil.
  func (s *Store) swap(old, e *entry) error {
@@ -280,7 +280,7 @@ index eafdac1..a3b1a03 100644
  	s.mu.Lock()
  	if old != nil {
  		delete(s.ids, old.ID)
-@@ -506,11 +515,14 @@ func (s *Store) swap(old, e *entry) error {
+@@ -512,11 +521,14 @@ func (s *Store) swap(old, e *entry) error {
  	if old == nil {
  		return nil
  	}
