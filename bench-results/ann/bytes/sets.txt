@@ -1,0 +1,10 @@
+dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984 sift-128-euclidean https://ann-benchmarks.com/sift-128-euclidean.hdf5
+544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4 glove-100-angular https://ann-benchmarks.com/glove-100-angular.hdf5
+6ad5d2cde6d6a6f21528d541901304ebfd40885d6ce6afae37bccbe278254a93 nytimes-256-angular https://ann-benchmarks.com/nytimes-256-angular.hdf5
+6026207dfe23ef0730d227f8269744fbf24c4052989feecffaeb12ce22264af5 yandex-200-cosine https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/yandex-200-cosine.hdf5
+c3a498239eea772b7b736f31c25f8dff089f349352ec523b0d9cb694c71f1df3 ccnews-nomic-768-normalized https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/ccnews-nomic-768-normalized.hdf5
+5b012e832cc6ffd72c248ce5e8ac12d34441c7692a4546e2a5672ebe2d4d4aa3 simplewiki-openai-3072-normalized https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/simplewiki-openai-3072-normalized.hdf5
+43c6a366d1e7dfd9e331e712708a664f91f8dbda1928c9923ef730d6718a2f52 llama-128-ip https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/llama-128-ip.hdf5
+b13bf651afbc5963fa2ecca73fa78bac9fe68889528935bdcf26ab333dd792d2 landmark-dino-768-cosine https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/landmark-dino-768-cosine.hdf5
+acb2712c1717e1309e316c20701e534bc4d3015917e6b7667baed2b3592218d0 agnews-mxbai-1024-euclidean https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/agnews-mxbai-1024-euclidean.hdf5
+a152088cefc13ac9fdfaa1722ae40a67a3a3b6598d764bf01ab162a61a2d1be9 laion-clip-512-normalized https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/laion-clip-512-normalized.hdf5

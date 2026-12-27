@@ -1,0 +1,217 @@
+set	metric	rows	values	form	query	top10	top20	top30	top50	top100	top200
+as given	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset	float32	0.9918	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset	byte	0.9901	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 1 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 1 apart	byte	0.9940	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 2 apart	float32	0.9942	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 2 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 4 apart	float32	0.9934	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	l2	100000	768	row-offset, 4 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset	float32	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 1 apart	float32	0.9951	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 1 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 2 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	cosine	100000	768	row-offset, 4 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset	float32	0.9888	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset	byte	0.9868	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 1 apart	float32	0.9933	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 1 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 2 apart	float32	0.9921	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 2 apart	byte	0.9907	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 4 apart	float32	0.9921	1.0000	1.0000	1.0000	1.0000	1.0000
+as given	ip	100000	768	row-offset, 4 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset	float32	0.9933	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset	byte	0.9923	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 1 apart	float32	0.9950	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 1 apart	byte	0.9936	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 2 apart	float32	0.9956	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 2 apart	byte	0.9949	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 4 apart	float32	0.9964	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	l2	100000	768	row-offset, 4 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset	float32	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 1 apart	float32	0.9951	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 1 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 2 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	cosine	100000	768	row-offset, 4 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset	float32	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset	byte	0.9904	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 1 apart	float32	0.9935	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 1 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 2 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 4 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of all	ip	100000	768	row-offset, 4 apart	byte	0.9931	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset	float32	0.9933	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset	byte	0.9923	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 1 apart	float32	0.9950	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 1 apart	byte	0.9936	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 2 apart	float32	0.9956	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 2 apart	byte	0.9949	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 4 apart	float32	0.9964	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	l2	100000	768	row-offset, 4 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset	float32	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 1 apart	float32	0.9951	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 1 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 2 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	cosine	100000	768	row-offset, 4 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset	float32	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset	byte	0.9904	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 1 apart	float32	0.9935	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 1 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 2 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 4 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+grows tenfold, range of the first 1%	ip	100000	768	row-offset, 4 apart	byte	0.9931	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset	float32	0.9918	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset	byte	0.9901	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 1 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 1 apart	byte	0.9940	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 2 apart	float32	0.9942	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 2 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 4 apart	float32	0.9934	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	l2	100000	768	row-offset, 4 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset	float32	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 1 apart	float32	0.9951	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 1 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 2 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	cosine	100000	768	row-offset, 4 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset	float32	0.9883	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset	byte	0.9868	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 1 apart	float32	0.9930	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 1 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 2 apart	float32	0.9923	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 2 apart	byte	0.9905	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 4 apart	float32	0.9920	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in one row	ip	100000	768	row-offset, 4 apart	byte	0.9923	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset	float32	0.9916	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 1 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 1 apart	byte	0.9937	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 2 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 2 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 4 apart	float32	0.9935	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	l2	100000	768	row-offset, 4 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset	float32	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 1 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 1 apart	byte	0.9942	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 2 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 2 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	cosine	100000	768	row-offset, 4 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset	float32	0.9761	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset	byte	0.9763	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 1 apart	float32	0.9988	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 1 apart	byte	0.9943	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 2 apart	float32	0.9995	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 2 apart	byte	0.9948	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 4 apart	float32	0.9996	1.0000	1.0000	1.0000	1.0000	1.0000
+one value x100 in 1% of rows	ip	100000	768	row-offset, 4 apart	byte	0.9954	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset	float32	0.9789	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset	byte	0.9748	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 1 apart	float32	0.9938	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 1 apart	byte	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 2 apart	float32	0.9964	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 2 apart	byte	0.9954	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 4 apart	float32	0.9957	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	l2	100000	768	row-offset, 4 apart	byte	0.9948	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset	float32	0.9755	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset	byte	0.9711	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 1 apart	float32	0.9928	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 1 apart	byte	0.9891	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 2 apart	float32	0.9954	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 2 apart	byte	0.9938	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 4 apart	float32	0.9949	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	cosine	100000	768	row-offset, 4 apart	byte	0.9936	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset	float32	0.9729	0.9998	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset	byte	0.9725	0.9998	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 1 apart	float32	0.9979	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 1 apart	byte	0.9970	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 2 apart	float32	0.9987	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 2 apart	byte	0.9983	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 4 apart	float32	0.9985	1.0000	1.0000	1.0000	1.0000	1.0000
+one dimension x30	ip	100000	768	row-offset, 4 apart	byte	0.9984	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset	float32	0.9934	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset	byte	0.9920	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 1 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 1 apart	byte	0.9931	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 2 apart	float32	0.9968	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 2 apart	byte	0.9943	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 4 apart	float32	0.9956	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	l2	100000	768	row-offset, 4 apart	byte	0.9934	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset	float32	0.9926	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset	byte	0.9902	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 1 apart	float32	0.9951	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 1 apart	byte	0.9946	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 2 apart	byte	0.9925	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 4 apart	float32	0.9945	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	cosine	100000	768	row-offset, 4 apart	byte	0.9927	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset	float32	0.9975	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset	byte	0.9963	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 1 apart	float32	0.9990	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 1 apart	byte	0.9985	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 2 apart	float32	0.9992	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 2 apart	byte	0.9987	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 4 apart	float32	0.9987	1.0000	1.0000	1.0000	1.0000	1.0000
+lengths exp(N(0,1))	ip	100000	768	row-offset, 4 apart	byte	0.9981	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	float32	float32	1.0000	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset	float32	0.9918	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset	byte	0.9901	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 1 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 1 apart	byte	0.9939	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 2 apart	float32	0.9942	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 2 apart	byte	0.9922	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 4 apart	float32	0.9934	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	l2	100000	768	row-offset, 4 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	float32	float32	0.9988	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset	float32	0.9923	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset	byte	0.9903	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 1 apart	float32	0.9944	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 1 apart	byte	0.9936	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 2 apart	float32	0.9941	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 2 apart	byte	0.9918	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 4 apart	float32	0.9942	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	cosine	100000	768	row-offset, 4 apart	byte	0.9929	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	ip	100000	768	float32	float32	0.9991	1.0000	1.0000	1.0000	1.0000	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset	float32	0.7635	0.9366	0.9740	0.9927	0.9991	0.9997
+far from zero, all values + 1	ip	100000	768	row-offset	byte	0.7632	0.9368	0.9741	0.9927	0.9990	0.9997
+far from zero, all values + 1	ip	100000	768	row-offset, 1 apart	float32	0.8311	0.9728	0.9933	0.9992	1.0000	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset, 1 apart	byte	0.8311	0.9732	0.9935	0.9992	1.0000	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset, 2 apart	float32	0.8380	0.9813	0.9954	0.9991	0.9999	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset, 2 apart	byte	0.8378	0.9807	0.9954	0.9991	0.9999	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset, 4 apart	float32	0.8540	0.9852	0.9976	0.9997	0.9999	1.0000
+far from zero, all values + 1	ip	100000	768	row-offset, 4 apart	byte	0.8536	0.9855	0.9976	0.9997	1.0000	1.0000

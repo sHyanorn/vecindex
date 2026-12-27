@@ -259,7 +259,7 @@ func resident() float64 {
 // serve answers lines "graph again source ef" on standard input with the
 // nanoseconds that a pass over all queries on one thread took and its recall:
 // graph float32 or byte, again how many hits are scored again by float32, and
-// source memory or read, from the page cache.
+// source mmap or read, both from the page cache.
 func serve(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	byFloat := fs.String("float32", "", "graph linked by float32")
@@ -285,7 +285,7 @@ func serve(args []string) error {
 	}
 	runtime.LockOSThread()
 	debug.SetGCPercent(-1)
-	rows := map[string]func(int32) []float32{"memory": func(id int32) []float32 { return s.rows.Row(int(id)) }, "read": fromFile(f, s.rows.Cols)}
+	rows := map[string]func(int32) []float32{"mmap": func(id int32) []float32 { return s.rows.Row(int(id)) }, "read": fromFile(f, s.rows.Cols)}
 	fmt.Println("ready")
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
