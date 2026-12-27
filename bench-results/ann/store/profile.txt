@@ -1,0 +1,12 @@
+Duration: 25.75s, Total samples = 56.38s (218.97%)
+Showing nodes accounting for 52.73s, 93.53% of 56.38s total
+      flat  flat%   sum%        cum   cum%
+     2.67s  4.74%  4.74%     41.19s 73.06%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+     0.07s  0.12%  4.90%     37.08s 65.77%  github.com/sHyanorn/vecindex/hnsw.(*Index).seek
+         0     0% 64.77%     24.11s 42.76%  github.com/sHyanorn/vecindex/store.(*Store).write
+     0.01s 0.018% 64.79%     21.94s 38.91%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).insertRound
+     0.01s 0.018% 64.81%     11.87s 21.05%  github.com/sHyanorn/vecindex/hnsw.(*Index).join
+     0.01s 0.018% 64.83%     10.76s 19.08%  github.com/sHyanorn/vecindex/hnsw.(*Index).place
+         0     0% 64.83%      9.45s 16.76%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).seekAll
+         0     0% 65.57%      3.54s  6.28%  github.com/sHyanorn/vecindex/store.(*Store).save.func2
+     0.17s   0.3% 84.89%      1.02s  1.81%  github.com/sHyanorn/vecindex/hnsw.(*Index).connect
