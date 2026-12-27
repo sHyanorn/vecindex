@@ -53,7 +53,6 @@ const newNode = -2
 type round struct {
 	phase phase
 	at    int32   // the next slot to look at
-	work  int     // units that are due, below 0 those done ahead
 	high  []int32 // the doomed above the top level, which are cleared only when they are freed
 	walk  *walker
 	lost  bool           // whether the walk left out a node
@@ -119,10 +118,9 @@ func (m *Mutable) owe() {
 	}
 }
 
-// part does work more units of the round, less those that inserts have done ahead.
+// part does the next work units of the round.
 func (m *Mutable) part(work int) {
 	x, r := m.x, &m.round
-	work += r.work
 	for work > 0 && r.phase != resting {
 		used := int32(m.used())
 		switch r.phase {
@@ -182,9 +180,6 @@ func (m *Mutable) part(work int) {
 				m.rest(!r.lost && r.walk.back && x.proving)
 			}
 		}
-	}
-	if r.phase != resting {
-		r.work = min(work, 0)
 	}
 }
 
@@ -347,7 +342,7 @@ func (m *Mutable) relinkAhead(round []joining) {
 		}
 	}
 	slices.Sort(nodes)
-	m.round.work -= m.relinkAll(slices.Compact(nodes)) * relinkWork
+	m.relinkAll(slices.Compact(nodes))
 }
 
 // placeLost looks at the nodes from the round's slot on and the steps from them along

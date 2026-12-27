@@ -72,7 +72,7 @@ func roundSlots(used int) int {
 // the same ring, and sameState.
 func sameRound(a, b *Mutable) error {
 	switch p, q := a.round, b.round; {
-	case p.phase != q.phase || p.at != q.at || p.work != q.work || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
+	case p.phase != q.phase || p.at != q.at || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
 		return fmt.Errorf("repairs at slot %d of phase %d and at slot %d of phase %d", p.at, p.phase, q.at, q.phase)
 	case !slices.Equal(a.x.next[:min(a.x.n, b.x.n)], b.x.next[:min(a.x.n, b.x.n)]):
 		return fmt.Errorf("rings differ")
@@ -634,7 +634,7 @@ func TestRepairStreamFiles(t *testing.T) {
 	}
 	partsOf(t, 512)
 	step := 0
-	const parts = "949fe0b71a70d4e77a2e8923a3228eb6836fa2247593f9a32e70daf7ea3d07ba"
+	const parts = "c1145aee22a379f1c9f4a174dd5b28cc7e5c95e63c46fda0e28a7786be333f23"
 	if _, got = files(0.1, func(*Mutable, int) bool { step++; return step%10 == 0 }); got != parts {
 		t.Errorf("sha256 of the files amid rounds %s, want %s", got, parts)
 	}
