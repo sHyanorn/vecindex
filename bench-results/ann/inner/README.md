@@ -55,4 +55,5 @@ Each has the first 1,000 queries of its source, or 1,000 drawn at random with a 
 - Mahalanobis' distance counts the length of a query, on which the order by inner product does not depend. So read it beside the cosines.
 - The times come from a shared machine, and single rounds lie up to 1.8 times from the median. A commit was pushed from it while the first set was timed.
 - MovieLens 25M was measured first and left out, since its licence does not let it be passed on and only a copy could be loaded.
+- The seconds of the builds in `recall.tsv` compare nothing. Four ran at once, some beside other work.
 - Not looked at: more than 257,000 rows, a `Mutable`, filters, rows in bytes, several threads, and M above 16 for vecindex.

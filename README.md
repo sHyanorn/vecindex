@@ -121,6 +121,8 @@ A higher score is better under each metric.
 
 `InnerProduct` does not check lengths. On rows meant for the cosine it ranks long ones too high: above, node 2 would come first.
 
+A graph by `InnerProduct` can miss most of the best rows without an error, so compare its hits with a scan by `vec.Dot32Rows` on queries of your own, and [add a value to each row](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) if it does. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib 0.07 and 0.24. Over passages by two text models trained for the dot product, and over the tracks of a recommender, it finds 0.976 to 0.996 ([record](bench-results/ann/inner)).
+
 `Cosine` keeps your rows as they are and adds 4 bytes a row. It refuses a row of zeros. It searches 4% slower than `InnerProduct` ([record](bench-results/ann/cosine)). To avoid that, scale rows and queries with `vec.Normalize` and use `InnerProduct`.
 
 ## Inserts and deletes

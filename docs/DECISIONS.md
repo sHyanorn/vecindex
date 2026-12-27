@@ -1098,3 +1098,17 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - The old table as it is, which needs no hashes, but fits only while the number of buckets stays. That doubles with every third `Grow` or so
   - `Grow` and the save in parts, as the repair is (D077). What is left of the pauses is told in the reference. They come once for each quarter that a store grows and once for each tenth of it that is written, and a second and a third copy in parts beside searches and writes is not worth that
 - What came of it: that `Put` takes 0.61 s in the median of three rounds, 0.46 to 0.63 s ([times](../bench-results/ann/write-wait/times.md)). `Open` of a store of 1,000,000 documents takes 3.7 s, where it was 3.8 s, and leaves 942 MB in use, where it was 922 MB (`open.txt`)
+
+## D081 A graph by InnerProduct stays as it is, and the documents say that it can miss
+- Date: 2026-12-27
+- Question: over llama-128 (VIBE) a graph by `InnerProduct` finds 0.08 of the ten nearest at `ef` 200, and over yi-128 0.27, without an error. How far does this go, do others do better, and should the index change?
+- What was measured: recall@10 at `ef` 80 to 2,560 with M 16, beside hnswlib 0.9.0 and FAISS 1.16.0, on these two sets, passages of MS MARCO by two text models trained for the dot product, and tracks of Yambda factored by ALS. The sets, the programs and what is told were written down before the first figure ([inner](../bench-results/ann/inner))
+  1. The two sets are keys and queries of the attention in language models. hnswlib finds 0.07 and 0.24 there and FAISS's `HNSW16` 0.05 and 0.17, so it is not a fault of this code
+  2. On the other three `InnerProduct` finds 0.976 to 0.996 at `ef` 200, within 0.004 of both
+  3. The cause is the distance by which a graph links and searches. With one more value a row, sqrt(max² - |x|²), the rows and the answers stay and `L2` gives the same order. Then llama-128 goes from 0.080 to 0.658 at `ef` 200, and to 0.983 at 2,560
+  4. The lengths do not tell which set it hits. They differ most in the ALS factors, up to 10.9 times the median at the 99th percentile, and those lose nothing. What the two sets share is queries far from all rows: the cosine to the nearest is 0.08 and 0.05 in the median, and 0.59 to 0.84 on the others. **Five sets show that and make no rule of it.** Why such queries fail was not looked into
+- **Decided, by the project manager: the index does not change.** What people search by inner product is found, a user who has the other kind can add the value without a new version, and another form of the index would have to be kept for good
+- The advice stays too: `InnerProduct` for vectors trained for the dot product. The added value is no better default, since at `ef` 200 it finds 0.927 for 0.976, 0.980 for 0.983 and 0.969 for 0.996 on the three. README, the reference and the comment of `InnerProduct` now say that a graph by it can miss, and to compare with a scan
+- Alternatives, none of them built or measured: links chosen by another distance than the search's, as a new `Metric` or in place of what `InnerProduct` does, which `hnsw/hash_test.go` pins, and the graphs of ip-NSW and what followed it
+- To be looked at again if someone searches with such queries, or if a way is found that mends them and costs the other sets no recall and no speed
+- Limits: up to 257,000 rows, an `Index` in float32, one thread. A `Mutable`, filters, rows in bytes and M above 16 were not measured

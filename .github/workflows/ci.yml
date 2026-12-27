@@ -127,7 +127,7 @@ jobs:
             go run ./cmd/annbench report -builds "$m/builds.tsv" -in "$(ls -d "$m"slot-*/rec | paste -sd, -)" -out "$m/all" > "$m/all.txt"
             tables+=("$m/all/tables.md")
           done
-          for d in ../bench-results/ann/bytes ../bench-results/ann/bytes/release; do
+          for d in ../bench-results/ann/bytes ../bench-results/ann/bytes/release ../bench-results/ann/inner; do
             python3 -I "$d/tables.py" > "$d/tables.md"
           done
           tables+=(../bench-results/ann/bytes/release/tables.md)

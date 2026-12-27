@@ -36,7 +36,9 @@ type Metric uint8
 
 const (
 	// InnerProduct scores a row by its float32 inner product with the
-	// query, vec.Dot32: the only metric up to v0.8.0.
+	// query, vec.Dot32: the only metric up to v0.8.0. A graph by it can miss
+	// most of the best rows without an error, so compare its hits with a scan
+	// on queries of your own (D081).
 	InnerProduct Metric = iota
 	// L2 scores a row by minus its squared Euclidean distance from the
 	// query, vec.L2Sq32, so the nearest row scores highest (D029).
