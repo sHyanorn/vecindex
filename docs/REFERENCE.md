@@ -176,12 +176,12 @@ The speeds are of one Intel Xeon at 2.3 GHz, on one thread. On arm64 long vector
 |---|---|---|---|
 | OpenAI's ada-002, 1,536 values | 0.976 | 0.998, 0.975 | 0.999 |
 | CLIP, laion-clip-512 | 0.948 | 0.915, 0.876 | 0.911 |
-| llama-128, by inner product | 0.850 | 0.080, 0.078 | 0.078 |
-| yi-128, by inner product | 0.934 | 0.271, 0.273 | 0.273 |
+| llama-128, by inner product | 0.850 | | |
+| yi-128, by inner product | 0.934 | | |
 | Covertype by `L2`, a table with 10 columns of different units | 0.949 | | |
 | The same with each column scaled to standard deviation 1 | 0.985 | | |
 
-- **To get back what the rounding costs**, ask for 20 hits, score them again with your own vectors, and take the best ten. That gave recall@10 to within 0.005 of float32's at `ef` 200 on all 13 sets, and 50 or 100 hits gave at most 0.0002 more. An exact search has 0.989 of the ten nearest of llama-128 among its first 20 and all among its first 50. What the graph itself misses does not come back: on llama-128 and yi-128 it misses most with float32 too.
+- **To get back what the rounding costs**, ask for 20 hits, score them again with your own vectors, and take the best ten. That gave recall@10 to within 0.005 of float32's at `ef` 200 on the eleven sets by cosine and `L2`, and 50 or 100 hits gave at most 0.0002 more. An exact search has 0.989 of the ten nearest of llama-128 among its first 20 and all among its first 50.
 - **Scale the columns of a table whose units differ** before you put it in. Otherwise the one with the largest numbers decides, with float32 too.
 - One value far larger than the others is one cause. That of ada-002 with index 194 is 3.3 times as large as the next, in the median, and one of CLIP 2.5 times ([record](../bench-results/ann/bytes/release/largest.tsv)). The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). It is not the only one: in llama-128 the largest is 1.5 times the next, and in agnews-mxbai-1024, which loses little, 2.1 times.
 - **Keep your own vectors if you need them again.** The index and the store do not have them. `Vector`, `Get` and `All` return what the bytes stand for, each value within half a step of yours. It stays the same after a save and a load.
