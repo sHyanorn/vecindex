@@ -40,11 +40,10 @@ jobs:
       # macOS's race tests of hnsw took up to 595 s, near go test's default
       # timeout of 600 s.
       - run: go test -race -timeout 30m ./...
-      # The Go code of the kernels too: the hash tests hold on both paths. On
-      # arm64 on Linux alone, as macOS machines are short.
-      - name: Tests without AVX2 or NEON
-        if: runner.arch == 'X64' || runner.os == 'Linux'
-        run: GODEBUG=${{ runner.arch == 'X64' && 'cpu.avx2=off' || 'cpu.asimd=off' }} go test ./...
+      # The Go code of the kernels on amd64 too: the hash tests hold on both paths.
+      - name: Tests without AVX2
+        if: runner.arch == 'X64'
+        run: GODEBUG=cpu.avx2=off go test ./...
       # And AVX2's on a machine with AVX-512, whose tests above took that:
       # vec's kernels, and the hashes of the graphs, files and hits.
       - name: Kernels and hashes without AVX-512
@@ -52,6 +51,12 @@ jobs:
         run: |
           GODEBUG=cpu.avx512f=off go test ./vec
           GODEBUG=cpu.avx512f=off go test -run Hash ./hnsw
+      # And the Go code on arm64, on Linux alone, as macOS machines are short.
+      # Go warns that it does not know this option, which golang.org/x/sys/cpu
+      # reads, and tests of other packages that start programs trip over that.
+      - name: Kernels and hashes without NEON
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: GODEBUG=cpu.asimd=off go test ./vec ./hnsw
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
       - name: README's install command in an empty module

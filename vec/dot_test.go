@@ -68,6 +68,9 @@ func implementations() map[string]func(a, b []float32) float64 {
 	if useAVX2 {
 		m["AVX2"] = func(a, b []float32) float64 { return dotAVX2(a, b[:len(a)]) }
 	}
+	if useNEON {
+		m["NEON"] = func(a, b []float32) float64 { return dotNEON(a, b[:len(a)]) }
+	}
 	return m
 }
 
@@ -196,6 +199,9 @@ func implementations32() map[string]func(a, b []float32) float32 {
 	if useAVX512 {
 		m["AVX512"] = func(a, b []float32) float32 { return dot32AVX512(a, b[:len(a)]) }
 	}
+	if useNEON {
+		m["NEON"] = func(a, b []float32) float32 { return dot32NEON(a, b[:len(a)]) }
+	}
 	return m
 }
 
@@ -279,6 +285,9 @@ func rowImplementations() map[string]rowsFunc {
 	}
 	if useAVX512 {
 		addRows(m, "AVX512", dot32RowsAVX512)
+	}
+	if useNEON {
+		addRows(m, "NEON", dot32RowsNEON)
 	}
 	return m
 }
