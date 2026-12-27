@@ -146,8 +146,8 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 }
 
 // OpenBytes is Open for a store that keeps its vectors in one byte a value and finds a
-// little less (hnsw.Config.Bytes). A process with 200,000 documents of 768 values has
-// 504 MB in use, where it is 1,518 MB with Open. Get and All return the values that the
+// little less (hnsw.Config.Bytes). A process with 200,000 documents of 768 values and no
+// texts has 504 MB in use, where it is 1,518 MB with Open. Get and All return the values that the
 // bytes stand for, the same from the Put on, and the scores are those of these. If you
 // need your vectors again, keep them elsewhere. A store is of one kind for good: Open
 // and OpenBytes each refuse the other's.
@@ -276,7 +276,9 @@ func (s *Store) Get(id string) (Doc, bool) {
 //
 // The result is exact while few documents match, up to about 18,000 of 100,000
 // at the default ef, and in a store of up to 3,200 documents. Above that a
-// search can miss some of the nearest (SetEf). It returns fewer than k hits if
+// search can miss some of the nearest (SetEf). With OpenBytes it is exact by the
+// scores of the bytes, and can miss some of the nearest by the vectors that were put,
+// however few the documents are. It returns fewer than k hits if
 // fewer documents match, and an error for k below 1 or a query that is no
 // vector of the store.
 func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, error) {

@@ -69,11 +69,11 @@ func FuzzView(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		buf, _ := aligned(b)
 		rows := data
 		if bytes.HasPrefix(b, []byte(alignedMagic5)) {
-			rows = nil
+			rows, b = nil, withCRC(b) // or no mutation passes the checksum
 		}
+		buf, _ := aligned(b)
 		ix, err := View(buf, rows, fuzzDim)
 		if err != nil {
 			return
