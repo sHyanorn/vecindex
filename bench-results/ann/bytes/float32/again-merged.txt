@@ -1,0 +1,4 @@
+sift-128	search	before 259.9 ms	the same again 261.3 ms	speed of the same again over before 0.997 (0.874 to 1.107)
+sift-128	search	before 259.9 ms	after 262.3 ms	speed of after over before 1.012 (0.929 to 1.135)
+ccnews-nomic-768	search	before 766.7 ms	the same again 780.1 ms	speed of the same again over before 0.981 (0.904 to 1.203)
+ccnews-nomic-768	search	before 766.7 ms	after 764.9 ms	speed of after over before 1.003 (0.892 to 1.136)
