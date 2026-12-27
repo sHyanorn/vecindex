@@ -795,3 +795,19 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **The rows of 3,072 values are at the line, and above it on the reader's machine.** There `View` took 5.12, 5.33, 5.35 and 5.94 µs a row longer with e4bd885, each time the least of 3 or 8 and over a graph built anew. Here it was 4.42 by `View` and 4.46 by `ReadMutable`, the least of ten. One row fills 12 KB there and most are in no cache, and the effort counts values and not time
 - Noted: inserts of rows of 1,536 values around one with M 4 and `EfConstruction` 10. The one in the middle takes 4.04 times as long as in 711660e on 3,000 rows, 4.77 on 10,000 and 4.95 on 30,000, there 0.207 ms for 0.042 (`inserts.txt`). The reader measured 4.3 times. No higher factor is known
 - hnsw/ has 3,556 lines without tests, 3 more
+
+## D066 The rule by which inserts of many rows at once are judged
+- Date: 2026-12-27
+- Question: a `Put` of many documents inserts one row after the other on one core. 200,000 rows of sift go into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` takes 9 s. 93% to 97% of that is the graph. A trial let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Compared are two indexes over the same rows with the same levels, by M 16 and `EfConstruction` 200 as in a store: one that `Insert` made row by row, whose graph stays that of ff5d54b, and one that took the rows in calls of 1,000
+- **Recall@10 is nowhere more than 0.003 lower**, on five sets at `ef` 10, 50 and 200, in the mean over three draws. A hit counts if its score is at least that of the tenth best row
+  1. `sift`: the first 200,000 rows by `L2`, with its 10,000 queries. The draws are of the levels, by `Seed` 1, 2 and 3
+  2. `synth`: 100,000 unit rows of 100 values from `ann.Synth`, by `InnerProduct`
+  3. `groups`: 50,000 rows of 64 values by `Cosine`, 100 times 300 near copies of one row, moved by a thousandth, and 200 random rows. Each group of near copies is a call of its own, and so are the 200 rows
+  4. `shuffled`: rows as in 3, in random order
+  5. `lengths`: 30,000 rows of 64 values by `InnerProduct` that differ in length by a factor of 10
+  - 2 to 5 are drawn from seeds 101, 102 and 103, with 5,000 queries: rows of the set, every other one moved by 0.001 and the rest by 0.3, times a draw of N(0, 1) for each value. For 2 they are 5,000 more rows of the draw
+- **No row is lost.** After each call every node leads to every other, as D056 has it, on the twelve kinds of rows of `TestEveryNodeStaysInReach`, from `EfConstruction` 1 on and after rounds of deletes and inserts. In `TestRowsOnTheRingAreFound` searches for themselves miss at most as many rows as the test allows after inserts one by one: 270, 118 and 59
+- **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
+- The lines do not move. A form that breaks one is not adopted
+- Known when this was written, all of the trial: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
