@@ -25,7 +25,11 @@ var depths = []int{10, 20, 30, 50, 100, 200} // how many of the best by code are
 
 func scanSets(args []string) error {
 	fs := flag.NewFlagSet("scan", flag.ExitOnError)
+	apart := fs.Bool("apart", false, "the forms that keep some values of a row in float32")
 	fs.Parse(args)
+	if *apart {
+		forms = apartForms
+	}
 	head()
 	for _, arg := range fs.Args() {
 		s, err := load(arg)
@@ -252,7 +256,11 @@ func keep(h []vec.Hit, x vec.Hit, n int) []vec.Hit {
 // seen no more, and otherwise from all.
 func misfits(args []string) error {
 	fs := flag.NewFlagSet("misfits", flag.ExitOnError)
+	apart := fs.Bool("apart", false, "the forms that keep some values of a row in float32")
 	fs.Parse(args)
+	if *apart {
+		forms = apartForms
+	}
 	base, err := load(fs.Arg(0))
 	if err != nil {
 		return err

@@ -308,29 +308,23 @@ index 9810783..3ec40a7 100644
  	s.back = s.back[:0]
  	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
 diff --git a/hnsw/io.go b/hnsw/io.go
-index 1d3be29..e8c21e8 100644
+index 1d3be29..5a4bd2e 100644
 --- a/hnsw/io.go
 +++ b/hnsw/io.go
-@@ -255,10 +255,18 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
- 	for i := range head {
+@@ -256,6 +256,12 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
  		head[i] = int64(binary.LittleEndian.Uint64(buf[len(alignedMagic)+8*i:]))
  	}
-+	if viewed != nil {
-+		data = make([]float32, 0)
-+		head[0], head[8] = 0, 0
-+	}
  	x, err := newIndex(head, data, dim)
++	if viewed != nil {
++		x = &Index{dim: dim, n: int(head[0]), codes: viewed, m: int(head[2]), m0: int(head[3]), efc: int(head[4]), entry: int32(head[5]), top: int(head[6])}
++		if err = nil; !headerInRange(head) || int64(len(viewed)) != head[0]*int64(headLen+dim) {
++			err = errors.New("hnsw: the codes are not the graph's")
++		}
++	}
  	if err != nil {
  		return nil, err
  	}
-+	if x.codes = viewed; viewed != nil {
-+		head[0] = int64(len(viewed) / (headLen + dim))
-+		x.n = int(head[0])
-+	}
- 	// newIndex bounds n by the data, M and Mmax0 by 2^11 and len(upper) by
- 	// n·31·2^10, so the size cannot wrap around in int64; once it equals
- 	// len(buf), every count fits in an int.
-@@ -271,13 +279,15 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
+@@ -271,13 +277,15 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
  			return nil, err
  		}
  	}
