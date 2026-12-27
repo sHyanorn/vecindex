@@ -504,7 +504,7 @@ func (m *Mutable) move(i, j int32) {
 // Delete removes label from the index. Its node stays in the graph, where
 // searches and inserts still go through it, until a repair takes it out: Delete
 // begins one once deleted nodes reach the repair share of the nodes in the graph.
-// The repair takes out the nodes deleted by then, a part of the work in each
+// The repair takes out the nodes deleted by then, a part of the work in every eighth
 // Delete, while other writes and searches run between the parts (D077). Of
 // equal rows only one is a node that others link to: while there are more,
 // a copy takes the place of the row deleted and leaves its own slot, at once.
