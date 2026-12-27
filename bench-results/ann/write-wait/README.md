@@ -41,9 +41,9 @@ So cores and caches took 5% to 10%, a graph that changes about as much again, an
 
 ## Other checks
 
-- **Kills** (`kills.txt`): 101 processes that replaced documents were killed at random moments. Every confirmed document was there, and those of the `Put` under way whole or not at all.
-- **Versions** (`versions.txt`): indexes and a store saved amid repairs open in v0.11.1, 0.12.0 (711660e) and bf5d56d. What these change and save opens again.
-- **Faults** (`mutants.txt`): 50, each planted alone, with the tests that fail. Two are not found, since they cost time alone: a search for a place on the ring in each insert amid a repair, and one that starts at the entry point.
+- **Kills** (`kills.txt`): 101 processes that replaced documents were killed at random moments. Every confirmed document was there, and those of the `Put` under way whole or not at all. No vector came a second time, so this does not tell what becomes of a row that is deleted and put again.
+- **Versions** (`versions.txt`): indexes and a store saved amid repairs open in v0.11.1, 0.12.0 (711660e) and 0.13.0 (c93c8f8). What these change and save opens again. After the load 100 rows that were deleted twice come again. With M 8 0.12.0 does not find 7 of 54,000 of them. In files of 4b55db6, which had every node that a repair takes out as a deleted row, it was 1,545 (`versions-4b55db6.txt`). Before that the program put no row again, and showed nothing.
+- **Faults** (`mutants.txt`): 52, each planted alone, with the tests that fail. Two are not found, since they cost time alone: a search for a place on the ring in each insert amid a repair, and one that starts at the entry point.
 - **Recall after rounds of deletes**: `rounds-before.txt`, `rounds-after.txt`, `chance.txt` with other seeds, and `exact.txt`, the rows of `lengths` that no search for them returns. `cycle.txt` has the cycle test of D021 on four draws.
 - **Rows of one round** that link to each other alone: `mates.txt`, by the program that `mates.diff` adds to the tests.
 - **`Open`** (`open.txt`): as fast as before, with 20 MB more in use at 1,000,000 documents.
@@ -72,7 +72,7 @@ python compare.py rounds-before.txt rounds-after.txt
 ./cycle.sh WORK bf5d56d 3e59dbb e319a0f > cycle.txt
 ./open.sh DATA WORK BEFORE/waits AFTER/waits > open.txt
 ./kills DATA WORK/killed 101 > kills.txt                      # 7 minutes
-./versions.sh WORK v0.11.1 711660e bf5d56d 918ec90 > versions.txt
+./versions.sh WORK v0.11.1 711660e c93c8f8 2a35a17 > versions.txt
 python mutants.py > mutants.txt                               # 30 minutes
 ./small.sh DATA WORK ./waits > small.txt                      # with cbdfa86, as big.sh and why.sh
 ```
