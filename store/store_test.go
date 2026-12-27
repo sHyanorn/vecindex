@@ -496,3 +496,23 @@ func TestOpenFindsLostDocuments(t *testing.T) {
 		must(t, s.Close())
 	}
 }
+
+// without takes the labels out of a list and leaves the others as they were.
+func TestWithout(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 4))
+	for range 2000 {
+		var list, labels, want []int32
+		for l := range int32(1 + r.IntN(40)) {
+			if l == 0 || r.IntN(3) == 0 {
+				labels = append(labels, l*3)
+			} else {
+				want = append(want, l*3)
+			}
+			list = append(list, l*3)
+		}
+		r.Shuffle(len(labels), func(i, j int) { labels[i], labels[j] = labels[j], labels[i] })
+		if got := without(list, slices.Clone(labels)); !slices.Equal(got, want) {
+			t.Fatalf("%v taken out leave %v, want %v", labels, got, want)
+		}
+	}
+}
