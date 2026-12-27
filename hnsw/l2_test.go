@@ -263,7 +263,7 @@ func repairOrdersByMetric(t *testing.T, metric Metric, dist func(a, b []float32)
 		var changed []int32 // live nodes with a deleted neighbor on layer 0
 		for i := range int32(n) {
 			l := m.x.list(i, 0)
-			if !m.deleted[i] && slices.ContainsFunc(l[1:1+l[0]], func(j int32) bool { return m.deleted[j] }) {
+			if !m.gone(i) && slices.ContainsFunc(l[1:1+l[0]], func(j int32) bool { return m.gone(j) }) {
 				changed = append(changed, i)
 			}
 		}

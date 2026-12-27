@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 )
@@ -323,10 +324,9 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // reads both back. It writes the index as it is when WriteTo is called, or
 // after an insert it waits for. It holds the read lock, as Search does, while
 // it copies the links and the slots' state, and writes them after releasing
-// it, and the rows from the index itself, so searches and a repair's
-// computation run meanwhile, and inserts, deletes and the swaps of a repair
-// or a Grow wait only for that copy. A row overwritten before it is written
-// is kept for the save.
+// it, and the rows from the index itself, so searches run meanwhile, and
+// inserts, deletes, the parts of a repair and a Grow wait only for that copy.
+// A row overwritten before it is written is kept for the save.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.lmu.RLock()
 	m.mu.RLock()
@@ -341,10 +341,17 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	label := slices.Clone(m.label)
 	marks := make([]uint8, x.n)
 	for i := range marks {
-		if m.deleted[i] {
-			marks[i] = 1
-		} else if m.freed[i] {
+		if m.freed[i] {
 			marks[i] = 2
+			continue
+		}
+		if m.deleted[i] != 0 {
+			marks[i] = 1
+		}
+		// The entry point of a file is on the highest level of its nodes, and a repair
+		// under way has another if it takes such a node out.
+		if l := int(x.levels[i]); l > c.top && i < m.used() {
+			c.entry, c.top = int32(i), l
 		}
 	}
 	s := &rowSave{x: x, old: map[int32][]float32{}}
@@ -415,8 +422,8 @@ func (m *Mutable) setRow(i int32, v []float32) {
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
 // file records: inner product for vecindex-mutable-1, L2 or Cosine for
-// vecindex-mutable-2, whose header says which. Its repairs run on
-// workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
+// vecindex-mutable-2, whose header says which. InsertAll and
+// repairs run on workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
 // it. From an *os.File of a regular file or a *bytes.Reader, whose length is
@@ -500,7 +507,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		x:       x,
 		label:   label,
 		slot:    make(map[int32]int32),
-		deleted: make([]bool, n),
+		deleted: make([]int32, n),
+		turn:    1,
 		freed:   make([]bool, n),
 		share:   share,
 		workers: max(1, workers),
@@ -511,8 +519,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	for i, k := range marks {
 		switch {
 		case k == 1:
-			m.deleted[i] = true
-			m.ndel++
+			m.deleted[i] = 1
+			m.ndel.Add(1)
 		case k == 2:
 			m.freed[i] = true
 			m.free = append(m.free, int32(i))
@@ -548,7 +556,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, err
 	}
 	x.seeCopies()
+	var wg sync.WaitGroup
+	wg.Go(m.makeTable) // which the first insert would have to wait for
 	x.thread(m.s, nil, m.inGraph)
+	wg.Wait()
 	return m, nil
 }
 

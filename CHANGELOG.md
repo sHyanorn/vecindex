@@ -4,9 +4,13 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
-Changes since 0.12.0. The graphs and files are those of 0.12.0 to the byte, whatever the rows are, and both versions open each other's files and stores.
+Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are those of 0.12.0 to the byte, whatever the rows are. A store gets another graph where a `Put` has several documents, with the same recall. Both versions open each other's files and stores.
 
 **What to do.** Nothing. An index or a store that 0.12.0 or earlier built can lack rows that no search finds, and finds them once this version opens it. If you called `Repair` or built an index again for that alone, you need not any more.
+
+### Added
+
+- `Mutable.InsertAll(labels, rows)` inserts many rows on several goroutines. The graph is the same for any number of them and about as good as that of an `Insert` per row, but not the same. If one of the rows is refused, none is in the index (D067; 2f9e665)
 
 ### Fixed
 
@@ -16,6 +20,7 @@ Changes since 0.12.0. The graphs and files are those of 0.12.0 to the byte, what
 ### Changed
 
 - Searches and builds are faster on arm64, such as Apple's M chips and Graviton, and graphs, files and hits stay the same to the bit. On a Neoverse-N2, over 1,000,000 rows of sift, one thread answers 3.75 to 3.80 times as many queries as with the Go code that ran there until now, and builds the index in 296 s, where it was 988 s. `Dot`, `Dot32`, `L2Sq32`, `Dot32Rows`, `L2Sq32Rows` and `DotInt8` of `vec` have assembly in NEON. `GODEBUG=cpu.asimd=off` turns it off (D061 to D063; 94efd95, 061a87f)
+- A `Put` of many documents inserts them on all cores. 200,000 rows of sift go into a new store in 12 to 14 s on 4 cores, 1,000 at a time, and beside 200,000 others in 16 to 20 s. One core took 35 to 38 s and 49 to 52 s. A `Put` of one document takes as long as before. `Open` after a kill makes a large `Put` again in the same way: with one of 20,000 beside 200,000 others it takes 1.9 s, and took 5.0 s on one core. While a store is filled searches have fewer cores (D066, D068; b1aeb81)
 - Searches of an index that lacked rows return other hits, since they come to these too. Beside groups of 300 nearly equal rows a search for something else finds up to 0.013 less at the same number of distances, as the rows of the group take places. Where the links lose less than 1% of the rows a search takes up to 1.032 times as long, and where they lose 4.8% of 100,000 random rows 1.07 to 1.10 times. Among 4,000 one-hot rows, of which they lose nearly all, a search at `ef` 100 takes 2.3 ms, where it was 0.025 ms. Hits and speed of an index that lacked none stay the same (D056, D060)
 - An `Insert` into an index whose links do not lead to every row takes longer, since it searches a place on the ring. On 31 inputs, most of them such, the `Insert` in the middle costs 0.91 to 2.17 times as much as in 0.12.0, and the one that costs most 0.96 to 1.82 times. With a small M and `EfConstruction` it is more: with 4 and 10 the one in the middle takes up to 4.95 times as long, 0.21 ms for 0.04, among 30,000 rows of 1,536 values around one. A `Mutable` takes 4 bytes more a slot, and an `Index` whose links do not suffice 4 bytes more a row (D056, D057, D060)
 - `ReadMutable`, `Read` and `View` make the ring, since no file holds it. On 42 inputs that takes up to 0.52 µs a row where the links lead to all, and up to 4.26 µs where they do not. On one more, 50,000 rows of 3,072 values around one, it takes 4.5 µs, and 5.1 to 5.9 on another machine. For 1,000,000 rows of sift `View` takes 0.8 s, where it was 0.3 s, and `ReadMutable` 1.6 s, where it was 1.1 s. For 499,000 rows of which 0.12.0 loses every sixth it is 0.6 s and 0.9 s, where it was 0.05 s and 0.3 s (D058, D060)

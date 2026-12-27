@@ -69,7 +69,7 @@ type Store struct {
 	metric hnsw.Metric
 	index  *hnsw.Mutable
 	ef     atomic.Int64
-	hidden atomic.Int32 // a label that is in the index and not yet in the maps, or -1
+	hidden atomic.Pointer[map[int32]bool] // the labels in the index that searches leave out: not yet in the maps, or no longer
 	lock   *os.File
 
 	wmu     sync.Mutex // held by a write, and guards these
@@ -115,7 +115,10 @@ func fields(m map[string]string) []field {
 	return fs
 }
 
-const links = 16 // hnsw.Config.M
+const (
+	links   = 16  // hnsw.Config.M
+	putRows = 128 // documents that go into the index at once, a round of hnsw's InsertAll
+)
 
 var saveEvery = 1000 // writes at least, fewer in tests
 
@@ -135,7 +138,7 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 //
 // After a Close Open takes 1 s for 100,000 documents of 384 values. After a
 // kill it also inserts the documents written since the last save again, each in
-// 0.4 to 1.2 ms there. That is up to 1,000 of them, or a tenth of the store if
+// 0.4 to 1.2 ms there, and those of a large Put on all cores. That is up to 1,000 of them, or a tenth of the store if
 // that is more, and still more after a larger Put or a save that failed.
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
@@ -161,7 +164,6 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
 	s.saved = sync.NewCond(&s.wmu)
 	s.ef.Store(200)
-	s.hidden.Store(-1)
 	if err := s.load(); err != nil {
 		s.log.Close()
 		lock.Close()
@@ -204,11 +206,12 @@ func (s *Store) Close() error {
 // Put writes documents, each in place of the one with its ID, if there is one.
 // They are on the disk when it returns, after one sync for all of them. An
 // error that names a document means that none was written: an empty ID or one
-// given twice, or a vector that the store does not take. Searches find the
-// documents one after the other, and of a document either the old one or the
+// given twice, or a vector that the store does not take. Searches find up
+// to 128 of the documents at a time, and of a document either the old one or the
 // new one. A document is replaced as a whole: with a new text goes the vector of
-// that text. A Put holds a copy of all its documents in memory and other writes
-// wait for it, so put a few thousand at a time.
+// that text. A Put of many documents works on all cores. It holds a copy of
+// all of them in memory and other writes wait for it, so put a few thousand at a
+// time.
 //
 // If the disk or a quota is full, errors.Is finds syscall.ENOSPC in the error,
 // on Windows too. Nothing was written then, and the store takes writes again
@@ -279,7 +282,10 @@ func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, erro
 	ef := max(int(s.ef.Load()), k)
 	var found []vec.Hit
 	if len(where) == 0 && len(allowed)/links > ef { // or SearchFiltered would score all
-		found = s.index.Search(q, k, ef, func(label int32) bool { return label == s.hidden.Load() })
+		found = s.index.Search(q, k, ef, func(label int32) bool {
+			h := s.hidden.Load()
+			return h != nil && (*h)[label]
+		})
 	} else {
 		found = s.index.SearchFiltered(q, k, ef, allowed)
 	}
@@ -401,10 +407,12 @@ func (s *Store) write(r record) error {
 		return s.cutBack(err)
 	}
 	s.end = s.end.add(b)
+	slots := s.index.Cap()
 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
 		return s.err
 	}
-	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) {
+	// A write that had to wait for more slots leaves the save to the next one.
+	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) && s.index.Cap() == slots {
 		s.save()
 	}
 	return nil
@@ -434,65 +442,124 @@ func (s *Store) fail(err error) {
 // apply changes the index and the maps. The caller holds wmu.
 func (s *Store) apply(docs []Doc, deleted []string) error {
 	s.logged += len(docs) + len(deleted)
-	for _, d := range docs {
+	for len(docs) > 0 {
 		for s.labels[s.next] != nil {
 			s.next = (s.next + 1) & math.MaxInt32
 		}
-		e := &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}
-		if n := s.index.Cap(); s.index.Len()+s.index.Deleted() == n {
-			if err := s.index.Grow(n + n/4); err != nil {
+		var labels []int32 // that follow each other
+		var rows []float32
+		for _, d := range docs[:min(putRows, len(docs))] {
+			label := s.next + int32(len(labels))
+			if label < 0 || s.labels[label] != nil {
+				break
+			}
+			labels, rows = append(labels, label), append(rows, d.Vector...)
+		}
+		if n, used := s.index.Cap(), s.index.Len()+s.index.Deleted(); used+len(labels) > n {
+			added := 0 // of all documents left, those that replace none
+			for _, d := range docs {
+				if s.ids[d.ID] == nil {
+					added++
+				}
+			}
+			if err := s.index.Grow(max(n+n/4, used+len(labels), used+added)); err != nil {
 				return err
 			}
 		}
-		s.hidden.Store(e.label)
-		if err := s.index.Insert(e.label, d.Vector); err != nil {
+		s.hide(labels)
+		if err := s.index.InsertAll(labels, rows); err != nil {
 			return err
 		}
-		if err := s.swap(s.ids[d.ID], e); err != nil {
+		var olds, news []*entry
+		for i, d := range docs[:len(labels)] {
+			if old := s.ids[d.ID]; old != nil {
+				olds = append(olds, old)
+			}
+			news = append(news, &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, labels[i]})
+		}
+		if err := s.swap(olds, news); err != nil {
 			return err
 		}
+		s.next = labels[len(labels)-1]
+		docs = docs[len(labels):]
 	}
-	for _, id := range deleted {
-		if err := s.swap(s.ids[id], nil); err != nil {
+	for ids := range slices.Chunk(deleted, putRows) {
+		var olds []*entry
+		for _, id := range ids {
+			if old := s.ids[id]; old != nil && !slices.Contains(olds, old) {
+				olds = append(olds, old)
+			}
+		}
+		if err := s.swap(olds, nil); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// swap takes old out and puts e in for all searches at once. Either may be nil.
-func (s *Store) swap(old, e *entry) error {
-	if old != nil {
-		// A search under way may have the label of old: wait for it. A search
+// hide makes searches leave out labels and no others.
+func (s *Store) hide(labels []int32) {
+	h := make(map[int32]bool, len(labels))
+	for _, label := range labels {
+		h[label] = true
+	}
+	s.hidden.Store(&h)
+}
+
+// swap takes olds out and puts news in for all searches at once. The index deletes the
+// labels of olds afterwards, while searches run, since that is when it repairs itself.
+func (s *Store) swap(olds, news []*entry) error {
+	if len(olds) > 0 {
+		// A search under way may have a label of olds: wait for it. A search
 		// that begins now waits too.
 		s.gate.Lock()
 	}
-	s.mu.Lock()
-	if old != nil {
-		delete(s.ids, old.ID)
-		delete(s.labels, old.label)
-		for _, f := range append(fields(old.Fields), field{}) {
-			i, _ := slices.BinarySearch(s.lists[f], old.label)
-			if s.lists[f] = slices.Delete(s.lists[f], i, i+1); len(s.lists[f]) == 0 {
-				delete(s.lists, f)
-			}
+	var gone []int32
+	in := map[field][]int32{}
+	for _, e := range olds {
+		gone = append(gone, e.label)
+		for _, f := range append(fields(e.Fields), field{}) {
+			in[f] = append(in[f], e.label)
 		}
 	}
-	if e != nil {
+	s.mu.Lock()
+	for _, e := range olds {
+		delete(s.ids, e.ID)
+		delete(s.labels, e.label)
+	}
+	for f, labels := range in {
+		if s.lists[f] = without(s.lists[f], labels); len(s.lists[f]) == 0 {
+			delete(s.lists, f)
+		}
+	}
+	for _, e := range news {
 		s.link(e)
 	}
 	s.mu.Unlock()
-	s.hidden.Store(-1)
-	if old == nil {
-		return nil
+	s.hide(gone)
+	if len(olds) > 0 {
+		s.gate.Unlock()
 	}
-	err := s.index.Delete(old.label)
-	s.gate.Unlock()
-	// Searches go on during a repair, so it is not left to Delete.
-	if n := s.index.Deleted(); n > 0 && n >= s.index.Len()/9 {
-		s.index.Repair()
+	for _, label := range gone {
+		if err := s.index.Delete(label); err != nil {
+			return err
+		}
 	}
-	return err
+	s.hide(nil)
+	return nil
+}
+
+// without takes labels, which are in list, out of it in place.
+func without(list, labels []int32) []int32 {
+	slices.Sort(labels)
+	at, _ := slices.BinarySearch(list, labels[0])
+	from := at + 1
+	for _, label := range labels[1:] {
+		to, _ := slices.BinarySearch(list, label)
+		at += copy(list[at:], list[from:to])
+		from = to + 1
+	}
+	return append(list[:at], list[from:]...)
 }
 
 // link puts e into the maps. The caller holds mu.
