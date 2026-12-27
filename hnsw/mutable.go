@@ -232,7 +232,7 @@ func (m *Mutable) Grow(capacity int) error {
 	copy(g.label, m.label)
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
-	y.out, y.proving = x.out, x.proving
+	y.out, y.spare, y.proving = x.out, x.spare, x.proving
 	if w := m.round.walk; w != nil {
 		w.low = append(w.low, make([]int32, capacity-x.n)...)
 	}

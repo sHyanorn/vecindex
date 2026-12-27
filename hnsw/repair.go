@@ -74,8 +74,8 @@ func (m *Mutable) begin() {
 	x := m.x
 	m.turn = 3 - m.turn
 	m.round = round{phase: relinking, stray: map[int32]bool{}}
+	x.out, x.spare, x.proving = m.doomed, !x.cut.Load(), false
 	x.cut.Store(true)
-	x.out, x.proving = m.doomed, false
 	if !m.doomed(x.entry) {
 		return
 	}
@@ -98,7 +98,7 @@ func (m *Mutable) begin() {
 
 // rest ends a round. whole says that the lists lead from each node to every other.
 func (m *Mutable) rest(whole bool) {
-	m.round, m.x.out, m.x.proving = round{}, nil, false
+	m.round, m.x.out, m.x.spare, m.x.proving = round{}, nil, false, false
 	m.x.cut.Store(!whole)
 }
 
