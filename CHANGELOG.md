@@ -33,6 +33,10 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 - A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
 - `Reachable` and `StronglyConnected` tell what searches come to along the ring as well, so they mark all nodes and return true for every index that this version builds or reads (D056)
 
+### Known limits
+
+- By `InnerProduct`, among rows that differ in length by a factor of 10, deletes and inserts leave a few more rows that a search for themselves does not return: 105 more of 30,000 after 20 rounds that replaced a tenth, with each of three seeds. More than a third of such rows, 11,390 of the 30,000, were not returned before either. On the sets by `L2` and `Cosine` the difference is no more than chance (D076)
+
 ## [0.12.0] - 2026-12-31
 
 Changes since 0.11.1. The graphs, files and hits are those of 0.11.1 to the bit, and both versions open each other's files and stores.
