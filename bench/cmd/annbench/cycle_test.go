@@ -14,8 +14,9 @@ import (
 // The cycle test of D021 on 20,000 synthetic unit rows of 32 values and
 // 2,000 queries, `annbench synth -n 20000 -q 2000 -dim 32 -seed 7`: 20
 // rounds of 5% and 5 rounds of 50%, repair at the share 0.1 on 25,000
-// slots. Every round must pass Check (cycle runs it) and leave no live node
-// unreachable, and recall@10 at ef 40 after the last round may lose at
+// slots. Every round must pass Check (cycle runs it), leave no live node
+// unreachable, and hold at most a ninth more nodes than live ones and those
+// deleted during a round of the repair (D077), and recall@10 at ef 40 after the last round may lose at
 // most 0.005 against the static build after 20 rounds of 5% and at most
 // 0.02 after 5 rounds of 50%. Before D021's amendment of 2026-12-20 the 5%
 // cycle ended at 0.8626 against 0.8799 after the build. Since it, the
@@ -75,7 +76,7 @@ func TestCycle(t *testing.T) {
 				base = recall
 			}
 			repairs += rep
-			if (round == c.rounds && (recall < base-c.loss || recall < base+c.gain)) || unreachable != 0 || float64(slots) > rows/0.9+1 {
+			if (round == c.rounds && (recall < base-c.loss || recall < base+c.gain)) || unreachable != 0 || float64(slots) > rows/0.9+rows/10 {
 				t.Errorf("%s round %d: recall@10 %.4f after %.4f at the build, %d unreachable, %d nodes in the graph", c.frac, round, recall, base, unreachable, slots)
 			}
 		}

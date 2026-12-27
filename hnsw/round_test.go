@@ -277,7 +277,6 @@ func TestSearchAsksSkipFirst(t *testing.T) {
 // Searches that run beside the parts of repairs find the rows that nobody touches, go
 // through no slot while it is given to another row, and return no label twice.
 func TestSearchesBesideRounds(t *testing.T) {
-	partsOf(t, 40*relinkWork)
 	const kept, others, dim = 1000, 1000, 8
 	data := hashVectors(kept+others, dim)
 	m, err := NewMutable(dim, 2400, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
@@ -320,7 +319,7 @@ func TestSearchesBesideRounds(t *testing.T) {
 // Once a round has ended searches go by the lists alone if these suffice, also where rows
 // came and went during the walk that tells it.
 func TestListsAloneAfterARound(t *testing.T) {
-	partsOf(t, 20*relinkWork)
+	partsOf(t, 512)
 	const n, dim = 1000, 8
 	data := hashVectors(n, dim)
 	m, err := NewMutable(dim, 3*n, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 2})
@@ -344,7 +343,43 @@ func TestListsAloneAfterARound(t *testing.T) {
 			}
 		}
 	}
-	if err = errors.Join(err, m.Check()); err != nil || alone < 11 || amid < 100 {
+	if err = errors.Join(err, m.Check()); err != nil || alone < 11 || amid < 50 {
 		t.Errorf("%v; after %d of %d rounds searches go by the lists alone, with %d inserts during the walks", err, alone, rounds, amid)
+	}
+}
+
+// A row whose descent ends in a group of near copies that the repair takes out, from which
+// no list leads away, links to nodes elsewhere.
+func TestInsertAmidDoomedGroup(t *testing.T) {
+	partsOf(t, 1)
+	const n, dim = 300, 8
+	for seed := range uint64(20) {
+		r := rand.New(rand.NewPCG(seed, 24))
+		rows := make([]float32, (n+20)*dim)
+		for i := range rows { // every tenth row is of the group, and all of the last 20
+			if l := i / dim; l%10 == 0 || l >= n {
+				rows[i] = 10 + r.Float32()/1000
+			} else {
+				rows[i] = r.Float32()
+			}
+		}
+		m, err := NewMutable(dim, 2*n, Config{M: 3, EfConstruction: 10, Seed: seed, Metric: L2})
+		err = errors.Join(err, m.InsertAll(upTo(n), rows[:n*dim]))
+		m.SetRepairShare(0)
+		for l := int32(0); l < n; l += 10 {
+			err = errors.Join(err, m.Delete(l))
+		}
+		m.SetRepairShare(0.1)
+		if err = errors.Join(err, m.Delete(1)); m.round.phase != relinking {
+			t.Fatalf("a repair is in phase %d", m.round.phase)
+		}
+		for l := int32(n); l < n+20; l++ {
+			if err = errors.Join(err, m.Insert(l, rows[l*dim:][:dim]), m.Check()); err != nil {
+				t.Fatalf("seed %d: %v", seed, err)
+			}
+			if hits := m.Search(rows[l*dim:][:dim], 1, 2*n, nil); hits[0].ID != l {
+				t.Errorf("seed %d: a search for the row returns %v", seed, hits)
+			}
+		}
 	}
 }

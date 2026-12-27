@@ -322,7 +322,7 @@ func insertAll(m *Mutable, data []float32, labels []int32, one bool, r *rand.Ran
 // grown, after each step every node leads to every other, at any M and
 // EfConstruction, and Check agrees.
 func TestEveryNodeStaysInReach(t *testing.T) {
-	partsOf(t, 20*relinkWork) // of 20 slots
+	partsOf(t, 256)
 	cuts := [2]atomic.Int64{}
 	phases := [placing + 1]atomic.Int64{}
 	t.Run("", func(t *testing.T) {
@@ -467,7 +467,7 @@ func TestRingOverNaN(t *testing.T) {
 // that begin go along the ring if the lists will not lead to a node any more. In a round
 // of InsertAll these are the rows linked before.
 func TestReachWhileAnInsertRuns(t *testing.T) {
-	partsOf(t, 20*relinkWork) // of 20 slots
+	partsOf(t, 256)
 	var steps, lost, byRing, relinks atomic.Int64
 	t.Run("", func(t *testing.T) {
 		for seed := range uint64(120) {

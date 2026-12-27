@@ -129,7 +129,7 @@ An `Index` never changes. A `Mutable` takes inserts and deletes under labels you
 - `NewMutable` allocates all its slots at once. An insert into a full index is an error, and `Grow` adds slots.
 - `NewMutableFrom` turns a built index into a `Mutable`, in about 0.1 s for 100,000 rows of 100 values, where an `Insert` per row took 53 to 70 s.
 - Searches run during inserts. Writes run one at a time.
-- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes wait for it: 1.0 to 1.2 s with `Workers: 4` on 100,000 rows of 384 values ([record](bench-results/ann/mutable-load)). Searches go on.
+- Deleted rows stay in the graph until they are a tenth of it. From then on each `Delete` does a part of a repair that takes them out, so that no write waits for all of it. Searches go on.
 
 [The reference](docs/REFERENCE.md#mutable) lists every method and says who waits for whom.
 
