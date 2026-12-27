@@ -1,12 +1,16 @@
-sift-128	round 0	float32 12.9 s, 149 MB on the disk	bytes 11.0 s, 67 MB
-sift-128	round 1	float32 12.8 s, 149 MB on the disk	bytes 11.1 s, 67 MB
-sift-128	round 2	float32 12.6 s, 149 MB on the disk	bytes 10.8 s, 67 MB
-sift-128	round 3	float32 12.7 s, 149 MB on the disk	bytes 10.9 s, 67 MB
-sift-128	round 4	float32 12.5 s, 149 MB on the disk	bytes 10.7 s, 67 MB
-sift-128	200000 rows	float32 12.7 s	bytes over float32 0.856 (0.854 to 0.864)
-ccnews-nomic-768	round 0	float32 60.7 s, 717 MB on the disk	bytes 27.8 s, 209 MB
-ccnews-nomic-768	round 1	float32 59.8 s, 717 MB on the disk	bytes 25.8 s, 209 MB
-ccnews-nomic-768	round 2	float32 59.0 s, 717 MB on the disk	bytes 25.8 s, 209 MB
-ccnews-nomic-768	round 3	float32 54.2 s, 717 MB on the disk	bytes 25.6 s, 209 MB
-ccnews-nomic-768	round 4	float32 55.7 s, 717 MB on the disk	bytes 25.4 s, 209 MB
-ccnews-nomic-768	200000 rows	float32 59.0 s	bytes over float32 0.456 (0.432 to 0.472)
+sift-128	round 0	float32 15.5 s, 149 MB on the disk	bytes 13.9 s, 68 MB
+sift-128	round 1	float32 15.9 s, 149 MB on the disk	bytes 13.8 s, 67 MB
+sift-128	round 2	float32 17.8 s, 149 MB on the disk	bytes 15.2 s, 67 MB
+sift-128	round 3	float32 16.3 s, 149 MB on the disk	bytes 16.1 s, 68 MB
+sift-128	float32 store of 200000 documents	203 MB once open	365 MB in use
+sift-128	bytes store of 200000 documents	124 MB once open	240 MB in use
+sift-128	round 4	float32 18.2 s, 149 MB on the disk	bytes 14.7 s, 68 MB
+sift-128	200000 rows	float32 16.3 s	bytes over float32 0.871 (0.806 to 0.989)
+ccnews-nomic-768	round 0	float32 83.2 s, 717 MB on the disk	bytes 38.3 s, 218 MB
+ccnews-nomic-768	round 1	float32 98.5 s, 717 MB on the disk	bytes 41.2 s, 209 MB
+ccnews-nomic-768	round 2	float32 91.3 s, 726 MB on the disk	bytes 39.4 s, 218 MB
+ccnews-nomic-768	round 3	float32 80.9 s, 726 MB on the disk	bytes 37.6 s, 209 MB
+ccnews-nomic-768	float32 store of 200000 documents	828 MB once open	1518 MB in use
+ccnews-nomic-768	bytes store of 200000 documents	261 MB once open	504 MB in use
+ccnews-nomic-768	round 4	float32 78.8 s, 726 MB on the disk	bytes 39.4 s, 209 MB
+ccnews-nomic-768	200000 rows	float32 83.2 s	bytes over float32 0.460 (0.418 to 0.501)

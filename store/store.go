@@ -16,8 +16,8 @@
 //
 // Texts and vectors are held in memory: with 100,000 documents of 384 values
 // and up to 500 characters a process in use has 700 to 780 MB, 320 MB of them
-// for the documents and the index. A directory belongs to one process at a
-// time.
+// for the documents and the index. OpenBytes holds the vectors in less. A
+// directory belongs to one process at a time.
 //
 // To back a directory up, copy it and open the copy once. If a file was gone
 // before it could be copied, or Open refuses the copy, as happens when a save
@@ -145,12 +145,12 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	return openStore(dir, dim, metric, false)
 }
 
-// OpenBytes is Open for a store that keeps its vectors in one byte a value, which
-// takes about a quarter of the memory and finds a little less (hnsw.Config.Bytes).
-// Get and All do not return the vectors that were put but the values that the bytes
-// stand for, the same from the Put on, and the scores are those of these. If you need
-// your vectors again, keep them elsewhere. A store is of one kind for good: Open and
-// OpenBytes each refuse the other's.
+// OpenBytes is Open for a store that keeps its vectors in one byte a value and finds a
+// little less (hnsw.Config.Bytes). A process with 200,000 documents of 768 values has
+// 504 MB in use, where it is 1,518 MB with Open. Get and All return the values that the
+// bytes stand for, the same from the Put on, and the scores are those of these. If you
+// need your vectors again, keep them elsewhere. A store is of one kind for good: Open
+// and OpenBytes each refuse the other's.
 func OpenBytes(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	return openStore(dir, dim, metric, true)
 }

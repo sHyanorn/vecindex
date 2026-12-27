@@ -1,0 +1,7 @@
+sift-128	50000 rows	float32 6.9 s	bytes over float32 0.935 (0.788 to 1.027)
+laion-clip-512	50000 rows	float32 23.9 s	bytes over float32 0.435 (0.408 to 0.496)
+ccnews-nomic-768	50000 rows	float32 42.9 s	bytes over float32 0.358 (0.333 to 0.370)
+landmark-dino-768	50000 rows	float32 37.8 s	bytes over float32 0.370 (0.332 to 0.413)
+agnews-mxbai-1024	50000 rows	float32 57.0 s	bytes over float32 0.340 (0.332 to 0.380)
+simplewiki-openai-1536	50000 rows	float32 86.6 s	bytes over float32 0.335 (0.314 to 0.357)
+simplewiki-openai-3072	50000 rows	float32 187.0 s	bytes over float32 0.300 (0.280 to 0.329)
