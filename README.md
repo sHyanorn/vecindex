@@ -59,7 +59,7 @@ for _, h := range hits {
 - A write that returned nil is there after a kill. The store saves itself in the background.
 - On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 2.7 to 4.7 s, `store` took 70 to 83 s in v0.11.0 ([record](bench-results/ann/store)).
 - **To fill a store**, `Put` a thousand documents or more at a time. 200,000 rows of 128 values take 12 to 14 s on 4 cores, a third of what one core takes ([record](bench-results/ann/fill)).
-- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value, about a quarter of what float32 takes from 512 values on, and finds a little less. It is not for every model: [measure the loss on your own vectors](docs/REFERENCE.md#one-byte-a-value). `Get` then returns the rounded values, so keep your vectors elsewhere if you need them again.
+- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value, about a quarter of what float32 takes from 512 values on, and finds a little less. **Do not take it for vectors of which one value is far larger than the others**, such as those of CLIP: it finds much less there. [Measure the loss on your own vectors](docs/REFERENCE.md#one-byte-a-value) first. `Get` then returns the rounded values, so keep your vectors elsewhere if you need them again.
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
 
 ## Build and search an index

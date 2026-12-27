@@ -519,3 +519,106 @@ func TestBytesMutableRefuses(t *testing.T) {
 		t.Errorf("a row whose middle is NaN: %v", err)
 	}
 }
+
+// An index in bytes that is saved amid a repair, in each of its phases, comes back
+// whole: the same labels, values and scores, and both go on with inserts, deletes and
+// the rest of the repair.
+func TestBytesAmidARound(t *testing.T) {
+	partsOf(t, 40)
+	const n, dim, capacity = 600, 8, 700
+	data := hashVectors(n+100, dim)
+	for i := range data {
+		data[i] *= float32(1 + i/dim%3)
+	}
+	queries := hashVectors(n+110, dim)[(n+100)*dim:]
+	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+		for p := relinking; p <= placing; p++ {
+			m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: metric, Bytes: true})
+			err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim]))
+			for l := range int32(65) { // 60 begin the round
+				err = errors.Join(err, m.Delete(9*l))
+			}
+			for m.round.phase != resting && m.round.phase < p {
+				m.part(40)
+			}
+			if err = errors.Join(err, m.Check()); err != nil || m.round.phase != p {
+				t.Fatalf("metric %d: phase %d, want %d: %v", metric, m.round.phase, p, err)
+			}
+			g, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
+			if err = errors.Join(err, g.Check()); err != nil {
+				t.Fatalf("metric %d, phase %d: %v", metric, p, err)
+			}
+			same := func(when string) {
+				t.Helper()
+				labels := m.Labels()
+				if !slices.Equal(labels, g.Labels()) {
+					t.Fatalf("metric %d, phase %d, %s: the labels differ", metric, p, when)
+				}
+				for _, l := range labels {
+					a, err := m.Vector(l)
+					b, gerr := g.Vector(l)
+					if err := errors.Join(err, gerr); err != nil || !slices.Equal(a, b) {
+						t.Fatalf("metric %d, phase %d, %s: label %d is %v and %v, %v", metric, p, when, l, a, b, err)
+					}
+				}
+				if err := errors.Join(m.Check(), g.Check(), liveSearchIsExact(t, m, queries), liveSearchIsExact(t, g, queries)); err != nil {
+					t.Fatalf("metric %d, phase %d, %s: %v", metric, p, when, err)
+				}
+			}
+			same("after the load")
+			for _, x := range []*Mutable{m, g} {
+				err = errors.Join(err, x.InsertAll(upTo(n + 50)[n:], data[n*dim:(n+50)*dim]))
+				for l := range int32(20) {
+					err = errors.Join(err, x.Delete(9*l+1))
+				}
+				x.Repair()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			same("after more writes and a Repair")
+		}
+	}
+}
+
+// Before and after a Grow a row that codes to the bytes of another is its copy, also if
+// its values differ, and one with the same codes and another head is not.
+func TestBytesGrowFindsCopies(t *testing.T) {
+	const n, dim = 40, 16
+	data := hashVectors(n, dim)
+	for _, metric := range []Metric{InnerProduct, L2} {
+		m, err := NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: true})
+		if err = errors.Join(err, m.InsertAll(upTo(n), data)); err != nil {
+			t.Fatal(err)
+		}
+		high := upTo(n) // the highest levels first, since a row gets a node of its own on a higher one
+		slices.SortStableFunc(high, func(a, b int32) int { return int(m.x.levels[b]) - int(m.x.levels[a]) })
+		for round, first := range high[:3] {
+			if err := m.Grow(m.Cap() + 4); err != nil {
+				t.Fatal(err)
+			}
+			v := data[int(first)*dim:][:dim]
+			// The values that the bytes stand for, but for the ends of the range.
+			other, err := m.Vector(first)
+			for j := range other {
+				if v[j] == slices.Min(v) || v[j] == slices.Max(v) {
+					other[j] = v[j]
+				}
+			}
+			twice := slices.Clone(v)
+			for j := range twice {
+				twice[j] *= 2
+			}
+			label := int32(100 + 10*round)
+			if err = errors.Join(err, m.Insert(label, other), m.Insert(label+1, twice), m.Check()); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Equal(other, v) || !slices.Equal(asBytes(m.x.vec(first)), asBytes(m.x.vec(m.slot[label]))) {
+				t.Fatal("precondition: the values are the same, or the bytes are not")
+			}
+			if m.x.mark(m.slot[label]) != isCopy || m.x.mark(m.slot[label+1]) == isCopy {
+				t.Errorf("metric %d, Grow %d: a row with the same bytes has the mark %d, and one of twice the length %d", metric, round, m.x.mark(m.slot[label]), m.x.mark(m.slot[label+1]))
+			}
+		}
+	}
+}
