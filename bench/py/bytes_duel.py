@@ -151,7 +151,7 @@ def duel(s, out, rounds, recalls, program, by_float, by_byte, names):
 
         return run
 
-    runs = {"float32": ours("float32 0 memory"), "byte": ours("byte 0 memory"), "byte, 20 again from memory": ours("byte 20 memory"), "byte, 20 again by read": ours("byte 20 read")}
+    runs = {"float32": ours("float32 0 mmap"), "byte": ours("byte 0 mmap"), "byte, 20 again by mmap": ours("byte 20 mmap"), "byte, 20 again by read": ours("byte 20 read")}
     runs |= {name: searcher(s, out, name) for name in names}
     for want in recalls:
         ef = {name: least(run, want) for name, run in runs.items()}
