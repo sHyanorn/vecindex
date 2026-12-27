@@ -110,5 +110,22 @@ for (cpu, dim, kb), k in runs.items():
     rows.append([cpu, dim, "32 KB" if kb == 32 else "512 MB", f"{k['float32']:.1f}"] + [f"{k[n]:.1f} ({k['float32'] / k[n]:.2f})" for n in ("byte-int16", byte[cpu])])
 table(["CPU", "Values", "Rows held", "float32", "int16", "byte"], rows)
 
+print("## The kernels of vec, ns a row of 32 rows scored in one call\n")
+print("`DotBytesRows` beside `Dot32Rows` (D074), the median of the runs, at random places in 32 KB and in 512 MB of rows. The amd64 machine is that of `machine.txt`, the arm64 one a Neoverse-V3.\n")
+names = {"": "best", "cpu.avx512f=off": "AVX2", "cpu.avx2=off": "Go", "cpu.asimd=off": "Go"}
+rows = []
+for cpu, best in ("amd64", "AVX-512 for float32, AVX2 for bytes"), ("arm64", "NEON"):
+    runs = {}
+    for line in open(f"vec-{cpu}.txt"):
+        if line.startswith("GODEBUG="):
+            code = names[line.strip()[8:]].replace("best", best)
+        elif b := re.match(r"Benchmark(\w+)/(\w+)/(\d+)-\d+\s+\d+\s+([\d.]+) ns/op", line):
+            runs.setdefault((code, b[2], b[3]), {}).setdefault(b[1], []).append(float(b[4]) / 32)
+    for (code, held, dim), k in runs.items():
+        if len(k) == 2:
+            f, b = median(k["Dot32Rows"]), median(k["DotBytesRows"])
+            rows.append([cpu, code, dim, held, f"{f:.1f}", f"{b:.1f}", f"{f / b:.2f}"])
+table(["CPU", "Code", "Values", "Rows held", "float32", "bytes", "times as fast"], rows)
+
 print("## Time to build 50,000 rows on one goroutine\n")
 table(["Set", "Rows", "float32", "Bytes over float32"], [[r[0], r[1].split()[0], r[2].split(" ", 1)[1], r[3].split("float32 ")[1]] for r in lines("buildtime.txt")])

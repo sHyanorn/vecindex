@@ -27,6 +27,8 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 | `builds.txt` | time to build the graphs. Two ran at once, so these times decide nothing |
 | `others.txt` | FAISS 1.16.0 and USearch 2.26.6: size, time to build on four threads, recall at `ef` 200 and 800 |
 | `memory.txt`, `duel*.txt`, `buildtime.txt`, `cold.txt`, `kernels.txt` | the timed stage, with nothing else running, on the machine of `machine.txt` |
+| `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` that the release has (D074), at b672fae: `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there, on arm64 by `.github/workflows/arm64-bytes.yml` |
+| `mutants.py`, `mutants.txt` | errors planted in these kernels, and the tests that catch them |
 
 The scans, `recall.tsv`, `builds.txt` and the first line of `others.txt` were made on a Xeon at 2.10 GHz, all else on the machine of `machine.txt`. Recall does not depend on the CPU, and no time of one machine is compared with one of the other.
 
