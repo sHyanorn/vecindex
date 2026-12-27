@@ -31,6 +31,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 Package `store` keeps documents in a directory: a string ID, a text, fields and a vector each (D039). It holds a `Mutable` with `M` 16 and efConstruction 200. The README has [an example](../README.md#search-documents).
 
 - `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it. The store keeps to this directory if it is moved, or if dir is relative and the process changes its own (D052). Messages go on naming the path that it had.
+- `OpenBytes(dir, dim, metric)` is `Open` for a store that keeps its vectors in [one byte a value](#one-byte-a-value). Each of the two refuses the other's stores and names the one to use.
 - `Put(docs...)` writes documents, each in place of the one with its ID. All of one call are on the disk after one sync, or none. A document is replaced as a whole, so with a new text goes the vector of that text. An empty ID, an ID given twice and a vector that the store does not take are errors that name the document, and nothing is written. The store copies the fields and the vector.
 - `Delete(ids...)` removes documents, with one sync. An ID that the store does not have is no error.
 - `Get(id)` returns a copy of a document, and false if there is none.
@@ -138,6 +139,78 @@ for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
 
 By inner product node 3 would come first.
 
+## One byte a value
+
+`Config.Bytes` makes an `Index` or a `Mutable` keep each row in one byte a value and no float32, and `store.OpenBytes` does so for a store (D075). It is for vectors that do not fit in memory otherwise.
+
+| Set | Values | Memory of an `Index`: float32, bytes | Recall@10 at `ef` 200: float32, bytes |
+|---|---|---|---|
+| sift-128, 1,000,000 rows | 128 | to be measured again after the merge | 0.9961, 0.9879 |
+| ccnews-nomic-768 | 768 | | 0.9947, 0.9862 |
+| simplewiki-openai-1536 | 1,536 | | 0.9921, 0.9897 |
+| laion-clip-512 | 512 | | 0.9152, 0.8759 |
+
+- **Keep your own vectors if you need them again.** The index and the store do not have them: what `Vector`, `Get` and `All` return is not what you put in, but what the bytes stand for, each value within half a step of what it was. It stays the same after a save and a load.
+
+- **Take float32 for vectors with one value far larger than the others**, such as those of CLIP. The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. On laion-clip-512 recall falls from 0.915 to 0.876 at `ef` 200, and does not reach 0.95 with an `ef` of 2,560.
+- **Measure the loss on your own vectors before you choose.** The example below does.
+- A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.
+- A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.
+- If the best few have to be in the exact order, ask for 20 and score them again with your own vectors.
+- A store of one kind is not turned into the other. Put the documents into a new one with their vectors.
+- Rows have up to 133,144 values.
+
+`ExampleOpenBytes` in [example_test.go](../store/example_test.go) fills a store of each kind and tells how many of the ten best are the same:
+
+```go
+const dim = 64
+r := rand.New(rand.NewPCG(1, 1))
+vector := func() []float32 { // in place of one of yours
+	v := make([]float32, dim)
+	for i := range v {
+		v[i] = r.Float32() - 0.5
+	}
+	return v
+}
+docs := make([]store.Doc, 3000)
+for i := range docs {
+	docs[i] = store.Doc{ID: fmt.Sprint(i), Vector: vector()}
+}
+floats, err := store.Open("floats", dim, hnsw.Cosine)
+if err != nil {
+	log.Fatal(err)
+}
+defer floats.Close()
+bytes, err := store.OpenBytes("bytes", dim, hnsw.Cosine)
+if err != nil {
+	log.Fatal(err)
+}
+defer bytes.Close()
+if err := errors.Join(floats.Put(docs...), bytes.Put(docs...)); err != nil {
+	log.Fatal(err)
+}
+same := 0
+for range 200 {
+	q := vector() // and one of your queries
+	want, err := floats.Search(q, 10, nil)
+	got, berr := bytes.Search(q, 10, nil)
+	if err := errors.Join(err, berr); err != nil {
+		log.Fatal(err)
+	}
+	in := map[string]bool{}
+	for _, h := range want {
+		in[h.ID] = true
+	}
+	for _, h := range got {
+		if in[h.ID] {
+			same++
+		}
+	}
+}
+fmt.Printf("%.3f of the ten best are the same\n", float64(same)/2000)
+// 0.987 of the ten best are the same
+```
+
 ## Equal rows
 
 Rows are equal if the metric sees no difference. By `InnerProduct` and `L2` they have the same values, 0 and -0 alike. By `Cosine` rows that differ in length only are equal. Scaling to length one rounds, so there each value may differ by 5e-7 of its size, and rows that are almost that close count as equal too.
@@ -187,7 +260,7 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 
 `Build` makes an `Index`, and `Read` and `View` load one. It takes no inserts or deletes: `NewMutableFrom` makes a [Mutable](#mutable) of it. Any number of goroutines may search it at once.
 
-- `Build(data, dim, cfg)` keeps `data` without copying it, as `Read` and `View` do. With `Workers` 1 or less the same rows and `Config` give the same graph. With more, the graph can differ each time. A row with a NaN or infinite value is an error that names the row, the dimension and the value (D027).
+- `Build(data, dim, cfg)` keeps `data` without copying it, as `Read` and `View` do, but for an index with [`Bytes`](#one-byte-a-value), which needs it no more. With `Workers` 1 or less the same rows and `Config` give the same graph. With more, the graph can differ each time. A row with a NaN or infinite value is an error that names the row, the dimension and the value (D027).
 - `Search(q, k, ef, skip)` returns the best k of the nodes it finds, ties to the lower ID. `ef` is the size of the result list of the search on layer 0, raised to k if it is smaller. A larger `ef` is slower and finds more of the true neighbors. The search goes through the nodes that `skip` leaves out, so it computes more the more they are. See [Queries](#queries).
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
@@ -320,13 +393,15 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 | `Index.WriteTo` | `Read` | `recserve-hnsw-1\n` | inner product | the graph |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-1\n` | inner product | graph, rows, slots and a CRC-32 of the file |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-2\n` | `L2` or `Cosine`, recorded | graph, rows, slots and a CRC-32 of the file |
+| `Index.WriteAligned` with `Bytes` | `View`, with nil for the rows | `vecindex-hnsw-5\n` | any, recorded | the graph, the rows in bytes and their CRC-32 |
+| `Mutable.WriteTo` with `Bytes` | `ReadMutable` | `vecindex-mutable-3\n` | any, recorded | as above, with the rows in bytes |
 
-v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
+v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versions before 0.15.0 refuse the files of `Bytes`.
 
-**An `Index`'s file does not hold the rows.** `Read` and `View` need the rows the graph was built over.
+**An `Index`'s file does not hold the rows**, but for one with [`Bytes`](#one-byte-a-value). `Read` and `View` need the rows the graph was built over.
 
 - `View` compares the rows' CRC-32 with the file's and returns an error if they differ, as for the same rows in another order or with one value changed. A `vecindex-hnsw-2` file has no checksum and is viewed without this check.
-- `Read` checks only the count and the dimension of the rows: the format of `WriteTo` is pinned and has no room for a checksum or a metric. `WriteTo` returns an error for an `L2` or `Cosine` index.
+- `Read` checks only the count and the dimension of the rows: the format of `WriteTo` is pinned and has no room for a checksum or a metric. `WriteTo` returns an error for an `L2` or `Cosine` index and for one with `Bytes`.
 - `Read` and `View` accept a row with a NaN or infinite value, which `Build` took up to v0.8.0. Searches that reach such a row score NaN or infinite (D027).
 
 **`View` uses the buffer in place**, without reading it into the heap. The buffer can be a file mapped into memory, for example with `syscall.Mmap`.
