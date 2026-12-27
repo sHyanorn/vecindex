@@ -256,9 +256,6 @@ func (m *Mutable) skipDoomed(i int32) {
 	for m.doomed(max(v, ^v)) {
 		v = x.next[max(v, ^v)]
 	}
-	if v == ^i {
-		v = i // the only one left
-	}
 	if v < 0 {
 		m.round.stray[^v] = true
 	}

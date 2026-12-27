@@ -1,6 +1,7 @@
 // Command rounds counts for D076 what searches find after 20 rounds that each delete a
-// random tenth of the rows and insert it again. Its argument is the directory of base.f32
-// and query.f32. compare.py puts the tables of two versions side by side.
+// random tenth of the rows and insert it again. Its arguments are the directory of
+// base.f32 and query.f32 and, for the size of chance, the name of a set and what to add to
+// the seeds of the levels. compare.py puts the tables of two versions side by side.
 package main
 
 import (
@@ -136,12 +137,38 @@ func main() {
 		{"lengths", 64, hnsw.InnerProduct, func(draw int) set { return lengths(rand.New(rand.NewPCG(uint64(101+draw), 5))) }},
 	}
 	efs := []int{10, 50, 200}
+	if len(os.Args) == 3 && os.Args[2] == "exact" {
+		// How many rows no search for them returns, however exact it is: by InnerProduct
+		// ten longer ones can come first.
+		for draw := range 3 {
+			rows, d := sets[4].draw(draw).rows, sets[4].dim
+			var none atomic.Int64
+			each(len(rows)/d, func(i int) {
+				q, better := rows[i*d:][:d], 0
+				own := vec.Dot32(q, q)
+				for j := 0; j < len(rows) && better < 10; j += d {
+					if vec.Dot32(q, rows[j:][:d]) > own {
+						better++
+					}
+				}
+				none.Add(int64(better / 10))
+			})
+			fmt.Printf("%s, draw %d: %d of %d rows have ten better ones\n", sets[4].name, draw+1, none.Load(), len(rows)/d)
+		}
+		return
+	}
 	fmt.Println("set\tdraw\tright at ef 10\t50\t200\tof\trows missed\tand amid the next repair\tof")
+	other := 0
 	for _, c := range sets {
+		if len(os.Args) > 3 {
+			if _, err := fmt.Sscan(os.Args[3], &other); err != nil || c.name != os.Args[2] {
+				continue
+			}
+		}
 		for draw := range 3 {
 			s := c.draw(draw)
 			n := len(s.rows) / c.dim
-			m, err := hnsw.NewMutable(c.dim, n+n/4, hnsw.Config{M: 16, EfConstruction: 200, Seed: uint64(1 + draw), Workers: runtime.GOMAXPROCS(0), Metric: c.metric})
+			m, err := hnsw.NewMutable(c.dim, n+n/4, hnsw.Config{M: 16, EfConstruction: 200, Seed: uint64(1 + draw + other), Workers: runtime.GOMAXPROCS(0), Metric: c.metric})
 			check(err)
 			all := make([]int32, n)
 			for i := range all {

@@ -318,8 +318,8 @@ func readAlloc(r io.Reader) (*Mutable, uint64, error) {
 }
 
 // ReadMutable allocates each array once when it reads a regular file: at
-// most 1.3 times the index in all, where growing the arrays and a buffer per
-// chunk took 4 times it. A pipe, whose length is not known, loads the same
+// most 1.3 times the index in all, but for the table that finds equal rows,
+// where growing the arrays and a buffer per chunk took 4 times it. A pipe, whose length is not known, loads the same
 // index.
 func TestReadMutableMemory(t *testing.T) {
 	saved := saveMutable(t, manySlots(t))
@@ -327,6 +327,7 @@ func TestReadMutableMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	alloc -= uint64(4 * (len(m.x.rows.first) + len(m.x.rows.next) + len(m.x.rows.hash)))
 	if float64(alloc) > 1.3*float64(len(saved)) {
 		t.Errorf("ReadMutable allocated %d bytes for an index of %d, %.2f times", alloc, len(saved), float64(alloc)/float64(len(saved)))
 	}

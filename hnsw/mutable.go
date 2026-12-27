@@ -239,6 +239,15 @@ func (m *Mutable) Grow(capacity int) error {
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
 	y.out, y.spare, y.proving = x.out, x.spare, x.proving
+	if x.rows != nil {
+		y.newTable()
+		copy(y.rows.hash, x.rows.hash)
+		for i := range int32(m.used()) {
+			if !m.freed[i] && y.mark(i) != isCopy {
+				y.add(y.rows.bucket(i), i)
+			}
+		}
+	}
 	if w := m.round.walk; w != nil {
 		w.low = append(w.low, make([]int32, capacity-x.n)...)
 	}
@@ -474,7 +483,7 @@ func (m *Mutable) seekAll(round []joining) {
 }
 
 // makeTable enters the graph's nodes, live and deleted but no copies, into
-// x.rows, if a load or a Grow has left it out.
+// x.rows, if there is no table.
 func (m *Mutable) makeTable() {
 	if x := m.x; x.rows == nil {
 		x.newTable()

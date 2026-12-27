@@ -379,3 +379,43 @@ func TestMutableGrowConcurrent(t *testing.T) {
 		t.Fatalf("Len %d, want %d; %d grows to %d slots", m.Len(), live, grows.Load(), m.Cap())
 	}
 }
+
+// Grow keeps the table that finds equal rows, for all rows inserted before it, between
+// others, after deletes and amid a repair: it is the one made anew from the rows.
+func TestGrowKeepsTable(t *testing.T) {
+	partsOf(t, 512)
+	const n, dim = 400, 4
+	data := hashVectors(n, dim)
+	for kind := range Metric(6) {
+		metric := kind % 3
+		m, err := NewMutable(dim, 50, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: kind >= 3})
+		phases := map[phase]bool{}
+		for l := int32(0); l < n; l++ {
+			row := data[l*dim:][:dim]
+			if l%5 == 4 { // equal to an earlier one
+				row = data[(l-3)*dim:][:dim]
+			}
+			err = errors.Join(err, m.Insert(l, row))
+			if l%3 == 2 {
+				err = errors.Join(err, m.Delete(l-1))
+			}
+			if len(m.free) > 0 || m.used() < m.x.n && l%10 > 0 {
+				continue
+			}
+			phases[m.round.phase] = true
+			if err = errors.Join(err, m.Grow(m.x.n+m.x.n/4)); err != nil {
+				t.Fatal(err)
+			}
+			got := m.x.rows
+			m.x.rows = nil
+			m.makeTable()
+			if want := m.x.rows; got == nil || !slices.Equal(got.first, want.first) || !slices.Equal(got.next, want.next) {
+				t.Fatalf("metric %d, bytes %v: after %d rows and Grow to %d slots amid phase %d the table is not that of the rows", metric, kind >= 3, l+1, m.x.n, m.round.phase)
+			}
+			m.x.rows = got
+		}
+		if err = errors.Join(err, m.Check()); err != nil || len(phases) < 2 {
+			t.Errorf("metric %d, bytes %v: %v; Grow ran in phases %v", metric, kind >= 3, err, phases)
+		}
+	}
+}

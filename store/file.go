@@ -170,7 +170,7 @@ func (s *Store) load() error {
 	if err := s.readSave(f); err != nil {
 		return fmt.Errorf("%s: %w", f.Name(), err)
 	}
-	s.index.SetRepairShare(0.1) // up to 0.13.0 a store repaired its index itself, and turned this off
+	s.index.SetRepairShare(0.1) // earlier versions repaired the index themselves, and turned this off
 	before, first := f.Name(), s.head.Log
 	for s.head.Log < last {
 		if err := s.replay(before, false); err != nil {
