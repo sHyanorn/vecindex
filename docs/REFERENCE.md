@@ -294,7 +294,7 @@ A goroutine that inserted without pause left three searching goroutines 0.67 to 
 
 A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). It goes on in parts, so that no write waits for all of it (D077).
 
-- The `Delete` that reaches the share begins it, over the nodes deleted by then. Each `Delete` after that does a part: new lists for 16 nodes, about 0.4 ms of one core, on `Workers` goroutines. With the default share it ends after a fifteenth as many deletes as there are slots, and after up to a third as many where the links lead to hardly any row, as among one-hot rows. The nodes deleted meanwhile are left for the next one.
+- The `Delete` that reaches the share begins it, over the nodes deleted by then. Every eighth `Delete` after that does a part: new lists for 128 nodes, about 3 ms of one core, on `Workers` goroutines. With the default share it ends after a fifteenth as many deletes as there are slots, and after up to a third as many where the links lead to hardly any row, as among one-hot rows. The nodes deleted meanwhile are left for the next one.
 - An insert amid a repair links to none of the nodes that the repair takes out. It first gives the nodes that it links to their new lists, up to 32 of them.
 - Only deletes go on with it. If they stop amid a repair, it stands still: the deleted nodes stay in the graph, and searches go along [the ring](#rows-never-found).
 - An index saved amid a repair loads as any other, also in earlier versions, and begins a new one with the next `Delete`. So its later graph differs from that of the index that went on.
