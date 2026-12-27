@@ -1,0 +1,77 @@
+diff --git a/hnsw/mates_test.go b/hnsw/mates_test.go
+new file mode 100644
+index 0000000..0365149
+--- /dev/null
++++ b/hnsw/mates_test.go
+@@ -0,0 +1,71 @@
++package hnsw
++
++import (
++	"errors"
++	"testing"
++)
++
++// TestMates counts the rows that link only to rows of the same round of InsertAll. Of 60
++// groups of 100 near copies six are deleted, and new versions of them come, each group in
++// one call: where the old rows are deleted and there, after a repair of them, and amid one.
++func TestMates(t *testing.T) {
++	const n, dim = 6000, 32
++	base, noise := hashVectors(n/100, dim), hashVectors(2*n, dim)
++	var rows []float32
++	for l := range 2 * n {
++		for j := range dim {
++			rows = append(rows, base[l%n/100*dim+j]+.001*noise[l*dim+j])
++		}
++	}
++	for _, cfg := range []Config{{M: 16, EfConstruction: 200}, {M: 4, EfConstruction: 20}} {
++		for _, when := range []string{"old rows deleted", "after a repair", "amid a repair"} {
++			cfg.Seed, cfg.Metric, cfg.Workers = 1, L2, 4
++			m, err := NewMutable(dim, 2*n, cfg)
++			err = errors.Join(err, m.InsertAll(upTo(n), rows[:n*dim]))
++			m.SetRepairShare(0)
++			for l := range int32(n / 10) {
++				err = errors.Join(err, m.Delete(l))
++			}
++			switch when {
++			case "after a repair":
++				m.Repair()
++			case "amid a repair":
++				m.SetRepairShare(0.1)
++				if err = errors.Join(err, m.Delete(n-1)); m.round.phase != relinking {
++					t.Fatal("no repair is under way")
++				}
++			}
++			mates, alone, lost, missed := 0, 0, 0, 0
++			for g := range 6 {
++				labels := upTo(n + g*100 + 100)[n+g*100:]
++				err = errors.Join(err, m.InsertAll(labels, rows[int(labels[0])*dim:][:100*dim]))
++				in := map[int32]bool{}
++				for _, l := range labels {
++					in[m.slot[l]] = true
++				}
++				low, _ := m.x.walk(m.s, false)
++				out := false
++				for _, l := range labels {
++					only := true
++					for _, j := range m.x.links(m.s, m.slot[l]) {
++						only = only && in[j]
++					}
++					if out = out || !only; only {
++						mates++
++					}
++					if low[m.slot[l]] < 0 {
++						lost++
++					}
++				}
++				if !out {
++					alone++
++				}
++				missed += own(m, rows, dim, labels)
++			}
++			if err = errors.Join(err, m.Check()); err != nil {
++				t.Fatal(err)
++			}
++			t.Logf("M %d, EfConstruction %d, %s: %d of 600 rows link to their round alone, %d of 6 groups have no link to others, the lists do not lead to %d rows, and searches miss %d", cfg.M, cfg.EfConstruction, when, mates, alone, lost, missed)
++		}
++	}
++}
