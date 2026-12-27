@@ -78,8 +78,9 @@ def plays(events, out):
     pairs = csr_matrix((np.ones(len(user), np.float32), (user, track)))
     pairs.data[:] = 1  # one for each pair, however often it was played
     most = np.argsort(-np.asarray(pairs.sum(0)).ravel(), kind="stable")[:TRACKS]
+    pairs = pairs[:, np.sort(most)]
     als = AlternatingLeastSquares(factors=128, random_state=1)  # else the package's defaults
-    als.fit(pairs[:, np.sort(most)])
+    als.fit(pairs[pairs.getnnz(1) > 0])  # a user without any of these tracks has no vector
     save(out, als.item_factors, als.user_factors[np.random.default_rng(1).choice(len(als.user_factors), QUERIES, replace=False)])
 
 
