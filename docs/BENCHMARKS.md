@@ -1448,9 +1448,15 @@ vecindex-BL is v0.11.0, vecindex-B2 v0.4.0. On sift vecindex-BL searches by L2, 
 
 ## One byte a value
 
-`Config.Bytes` and `store.OpenBytes` (D075) beside float32 and FAISS 1.16.0, on one thread and in turns. Bytes take 0.26 to 0.31 of the memory of float32 from 512 values on and 0.44 on sift. At recall 0.98 they answer 1.46 to 2.55 times as many queries on six sets. On laion-clip-512 they reach neither recall.
+`Config.Bytes` and `store.OpenBytes` (D075) beside float32 and FAISS 1.16.0, on one thread and in turns. Bytes take 0.26 to 0.31 of the memory of float32 from 512 values on, and 0.37 to 0.48 below. Recall and memory are of 13 sets, and seven of them were timed. On six of these bytes answer 1.46 to 2.55 times as many queries at recall 0.98. On laion-clip-512 they reach neither recall, and on ada-002-1536 not 0.98 with an `ef` of 2,560 ([recall.tsv](../bench-results/ann/bytes/release/recall.tsv)). The speed of the other six was not measured.
 
-All but the two tables of arm64 are from one Intel Xeon at 2.3 GHz with 4 cores ([machine.txt](../bench-results/ann/bytes/release/machine.txt)), on 2026-12-27. Graphs have M 16 and `EfConstruction` 200. The sets and the numbers of their rows are those of D071, unless a table says otherwise. Recall is without the tolerance of the slots above, so it does not compare with theirs. `run.sh` in [release](../bench-results/ann/bytes/release) makes the records, and CI makes the tables from them.
+All but the two tables of arm64 are from one Intel Xeon at 2.3 GHz with 4 cores ([machine.txt](../bench-results/ann/bytes/release/machine.txt)), on 2026-12-27. Graphs have M 16 and `EfConstruction` 200. Eleven sets and the numbers of their rows are those of D071, unless a table says otherwise. Three more came later, when a second reader had found such to lose much:
+
+- yi-128 of VIBE by `InnerProduct`, all 187,843 rows
+- ada-002-1536 by `Cosine`, OpenAI's text-embedding-ada-002 over 114,386 entries of DBpedia. The set has no queries, so 1,000 other entries of it stand for them
+- Covertype by `L2`, 100,000 rows of a table (Blackard, Colorado State University) and 1,000 others as queries. Its 10 measured columns or all 54, as they are or each scaled to mean 0 and standard deviation 1. For the exact search only
+
+Recall is without the tolerance of the slots above, so it does not compare with theirs. On llama-128 and yi-128 a search of the graph misses most of the ten nearest with float32 too. `run.sh` in [release](../bench-results/ann/bytes/release) makes the records, and CI makes the tables from them.
 
 Memory of a process that has opened an `Index`, and recall@10 with float32 and with bytes:
 
@@ -1463,6 +1469,34 @@ Memory of a process that has opened an `Index`, and recall@10 with float32 and w
 | agnews-mxbai-1024 | 2136 MB | 607 MB | 0.28 | 0.9902 / 0.9848 | 0.9974 / 0.9904 | 0.9991 / 0.9923 |
 | simplewiki-openai-1536 | 1655 MB | 457 MB | 0.28 | 0.9795 / 0.9789 | 0.9921 / 0.9897 | 0.9950 / 0.9928 |
 | simplewiki-openai-3072 | 3262 MB | 863 MB | 0.26 | 0.9792 / 0.9764 | 0.9914 / 0.9885 | 0.9953 / 0.9921 |
+| glove-100 | 661 MB | 319 MB | 0.48 | 0.7916 / 0.7846 | 0.8696 / 0.8627 | 0.9148 / 0.9046 |
+| nytimes-256 | 350 MB | 131 MB | 0.37 | 0.8763 / 0.8750 | 0.9195 / 0.9157 | 0.9434 / 0.9390 |
+| yandex-200 | 961 MB | 372 MB | 0.39 | 0.8822 / 0.8743 | 0.9456 / 0.9300 | 0.9775 / 0.9585 |
+| llama-128 | 179 MB | 84 MB | 0.47 | 0.0563 / 0.0556 | 0.0798 / 0.0778 | 0.1051 / 0.0997 |
+| yi-128 | 133 MB | 64 MB | 0.48 | 0.1976 / 0.1941 | 0.2713 / 0.2725 | 0.3203 / 0.3191 |
+| ada-002-1536 | 736 MB | 210 MB | 0.29 | 0.9931 / 0.9710 | 0.9984 / 0.9751 | 0.9994 / 0.9756 |
+
+What the bytes cost and what more hits give back, as recall@10. First of an exact search by bytes, among the first 3,000 rows of a set and among all. Then of a search of the graph at `ef` 200, with float32, with bytes, and with bytes where 20, 50 or 100 hits were asked for and scored again by float32, as the caller can do with vectors of their own:
+
+| Set | Rows | exact, 3,000 rows | exact, all rows | of 20 | of 50 | graph, float32 | graph, bytes | of 20 | of 50 | of 100 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sift-128 | 1,000,000 | 0.9928 | 0.9912 | 1.0000 | 1.0000 | 0.9961 | 0.9879 | 0.9964 | 0.9964 | 0.9964 |
+| laion-clip-512 | 1,000,448 | 0.9660 | 0.9477 | 0.9998 | 1.0000 | 0.9152 | 0.8759 | 0.9108 | 0.9110 | 0.9110 |
+| ccnews-nomic-768 | 495,328 | 0.9918 | 0.9913 | 1.0000 | 1.0000 | 0.9947 | 0.9862 | 0.9946 | 0.9946 | 0.9946 |
+| landmark-dino-768 | 500,000 | 0.9942 | 0.9903 | 1.0000 | 1.0000 | 0.9958 | 0.9869 | 0.9960 | 0.9960 | 0.9960 |
+| agnews-mxbai-1024 | 500,000 | 0.9943 | 0.9931 | 1.0000 | 1.0000 | 0.9974 | 0.9904 | 0.9971 | 0.9971 | 0.9971 |
+| simplewiki-openai-1536 | 260,372 | 0.9960 | 0.9969 | 1.0000 | 1.0000 | 0.9921 | 0.9897 | 0.9922 | 0.9922 | 0.9922 |
+| simplewiki-openai-3072 | 260,372 | 0.9966 | 0.9966 | 1.0000 | 1.0000 | 0.9914 | 0.9885 | 0.9918 | 0.9918 | 0.9918 |
+| glove-100 | 1,183,514 | 0.9888 | 0.9851 | 1.0000 | 1.0000 | 0.8696 | 0.8627 | 0.8690 | 0.8690 | 0.8690 |
+| nytimes-256 | 289,761 | 0.9889 | 0.9938 | 1.0000 | 1.0000 | 0.9195 | 0.9157 | 0.9188 | 0.9188 | 0.9188 |
+| yandex-200 | 1,000,000 | 0.9914 | 0.9816 | 1.0000 | 1.0000 | 0.9456 | 0.9300 | 0.9441 | 0.9441 | 0.9441 |
+| llama-128 | 256,921 | 0.9202 | 0.8496 | 0.9887 | 1.0000 | 0.0798 | 0.0778 | 0.0778 | 0.0778 | 0.0778 |
+| yi-128 | 187,843 | 0.9526 | 0.9337 | 1.0000 | 1.0000 | 0.2713 | 0.2725 | 0.2730 | 0.2730 | 0.2730 |
+| ada-002-1536 | 114,386 | 0.9774 | 0.9762 | 1.0000 | 1.0000 | 0.9984 | 0.9751 | 0.9986 | 0.9986 | 0.9986 |
+| covertype-10 | 100,000 | 0.9729 | 0.9488 | 0.9999 | 1.0000 |  |  |  |  |  |
+| covertype-10-scaled | 100,000 | 0.9925 | 0.9854 | 1.0000 | 1.0000 |  |  |  |  |  |
+| covertype-54 | 100,000 | 0.9717 | 0.9444 | 1.0000 | 1.0000 |  |  |  |  |  |
+| covertype-54-scaled | 100,000 | 0.9936 | 0.9800 | 1.0000 | 1.0000 |  |  |  |  |  |
 
 Memory of a process with a store of 200,000 documents without texts, once it is open, and in use, after a tenth of them was put again beside searches:
 

@@ -164,16 +164,29 @@ By inner product node 3 would come first.
 | sift-128 | 1,000,000 | 128 | 664, 295 MB | 0.9961, 0.9879 | 1.46 |
 | ccnews-nomic-768 | 495,328 | 768 | 1,610, 473 MB | 0.9947, 0.9862 | 2.14 |
 | simplewiki-openai-1536 | 260,372 | 1,536 | 1,655, 457 MB | 0.9921, 0.9897 | 2.55 |
+| ada-002-1536 | 114,386 | 1,536 | 736, 210 MB | 0.9984, 0.9751 | bytes do not reach it |
 | laion-clip-512 | 1,000,448 | 512 | 2,212, 686 MB | 0.9152, 0.8759 | bytes do not reach it |
 
 The speeds are of one Intel Xeon at 2.3 GHz, on one thread. On arm64 long vectors gain too, and short ones may lose, by the machine. Over 100,000 vectors of 768 values bytes answered 1.70 to 1.95 times float32's queries in three runs on Neoverse-N2. **Over sift-128 it was 0.76 to 1.07 times**: 0.76 and 0.81 on Neoverse-V3, and 0.89, 1.01 and 1.07 on N2. [Benchmarks](BENCHMARKS.md#one-byte-a-value) has all sets, the ranges, and FAISS beside them.
 
+- **Measure on your own vectors before you choose.** How much the bytes lose hangs on how far apart the scores of the nearest vectors are beside the rounding, which a look at them does not tell. The example below measures it. Use all of your vectors, or as many as you can: few lose less. By inner product it finds 0.920 among the first 3,000 rows of llama-128, and 0.850 among all 256,921.
+- **These lose much.** The first figure is of an exact search by the bytes, which tells what the rounding alone costs. The others are of a search at `ef` 200, that of a store.
+
+| Vectors | Exact by the bytes | Search: float32, bytes | Search, 20 hits scored again |
+|---|---|---|---|
+| OpenAI's ada-002, 1,536 values | 0.976 | 0.998, 0.975 | 0.999 |
+| CLIP, laion-clip-512 | 0.948 | 0.915, 0.876 | 0.911 |
+| llama-128, by inner product | 0.850 | 0.080, 0.078 | 0.078 |
+| yi-128, by inner product | 0.934 | 0.271, 0.273 | 0.273 |
+| Covertype by `L2`, a table with 10 columns of different units | 0.949 | | |
+| The same with each column scaled to standard deviation 1 | 0.985 | | |
+
+- **To get back what the rounding costs**, ask for 20 hits, score them again with your own vectors, and take the best ten. That gave recall@10 to within 0.005 of float32's at `ef` 200 on all 13 sets, and 50 or 100 hits gave at most 0.0002 more. An exact search has 0.989 of the ten nearest of llama-128 among its first 20 and all among its first 50. What the graph itself misses does not come back: on llama-128 and yi-128 it misses most with float32 too.
+- **Scale the columns of a table whose units differ** before you put it in. Otherwise the one with the largest numbers decides, with float32 too.
+- One value far larger than the others is one cause. That of ada-002 with index 194 is 3.3 times as large as the next, in the median, and one of CLIP 2.5 times ([record](../bench-results/ann/bytes/release/largest.tsv)). The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). It is not the only one: in llama-128 the largest is 1.5 times the next, and in agnews-mxbai-1024, which loses little, 2.1 times.
 - **Keep your own vectors if you need them again.** The index and the store do not have them. `Vector`, `Get` and `All` return what the bytes stand for, each value within half a step of yours. It stays the same after a save and a load.
-- **Take float32 for vectors with one value far larger than the others**, such as those of CLIP. The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). On laion-clip-512 recall falls from 0.915 to 0.876 at `ef` 200, and does not reach 0.95 with an `ef` of 2,560.
-- **Measure the loss on your own vectors before you choose.** The example below does.
 - A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.
 - A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.
-- If the best few have to be in the exact order, ask for 20 and score them again with your own vectors.
 - A store of one kind is not turned into the other. Put the documents into a new one with their vectors.
 - Rows have up to 133,144 values.
 
@@ -189,7 +202,7 @@ vector := func() []float32 { // in place of one of yours
 	}
 	return v
 }
-docs := make([]store.Doc, 3000)
+docs := make([]store.Doc, 3000) // take all of yours, or as many as you can
 for i := range docs {
 	docs[i] = store.Doc{ID: fmt.Sprint(i), Vector: vector()}
 }

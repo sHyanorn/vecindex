@@ -7,6 +7,7 @@ sift-128	byte	float32	float32	120	0.9880
 sift-128	byte	float32	float32	200	0.9961
 sift-128	byte	float32	float32	400	0.9994
 sift-128	byte	float32	float32	800	0.9999
+sift-128	byte	float32	float32	2560	1.0000
 sift-128	byte	byte	byte	10	0.6853	0.6853	0.6853	0.6853	0.6853	0.6853	0.6853
 sift-128	byte	byte	byte	20	0.8155	0.8155	0.8183	0.8183	0.8183	0.8183	0.8183
 sift-128	byte	byte	byte	40	0.9148	0.9148	0.9196	0.9196	0.9196	0.9196	0.9196
@@ -15,6 +16,7 @@ sift-128	byte	byte	byte	120	0.9804	0.9804	0.9881	0.9881	0.9881	0.9881	0.9881
 sift-128	byte	byte	byte	200	0.9879	0.9879	0.9964	0.9964	0.9964	0.9964	0.9964
 sift-128	byte	byte	byte	400	0.9906	0.9906	0.9994	0.9994	0.9994	0.9994	0.9994
 sift-128	byte	byte	byte	800	0.9911	0.9911	0.9999	0.9999	0.9999	0.9999	0.9999
+sift-128	byte	byte	byte	2560	0.9912	0.9912	1.0000	1.0000	1.0000	1.0000	1.0000
 laion-clip-512	byte	float32	float32	10	0.4837
 laion-clip-512	byte	float32	float32	20	0.6266
 laion-clip-512	byte	float32	float32	40	0.7430
@@ -23,6 +25,7 @@ laion-clip-512	byte	float32	float32	120	0.8736
 laion-clip-512	byte	float32	float32	200	0.9152
 laion-clip-512	byte	float32	float32	400	0.9480
 laion-clip-512	byte	float32	float32	800	0.9686
+laion-clip-512	byte	float32	float32	2560	0.9872
 laion-clip-512	byte	byte	byte	10	0.4761	0.4761	0.4761	0.4761	0.4761	0.4761	0.4761
 laion-clip-512	byte	byte	byte	20	0.6223	0.6223	0.6316	0.6316	0.6316	0.6316	0.6316
 laion-clip-512	byte	byte	byte	40	0.7268	0.7268	0.7418	0.7418	0.7418	0.7418	0.7418
@@ -31,6 +34,7 @@ laion-clip-512	byte	byte	byte	120	0.8429	0.8429	0.8707	0.8709	0.8709	0.8709	0.87
 laion-clip-512	byte	byte	byte	200	0.8759	0.8759	0.9108	0.9110	0.9110	0.9110	0.9110
 laion-clip-512	byte	byte	byte	400	0.9063	0.9063	0.9470	0.9472	0.9472	0.9472	0.9472
 laion-clip-512	byte	byte	byte	800	0.9231	0.9231	0.9681	0.9683	0.9683	0.9683	0.9683
+laion-clip-512	byte	byte	byte	2560	0.9380	0.9380	0.9869	0.9871	0.9871	0.9871	0.9871
 ccnews-nomic-768	byte	float32	float32	10	0.8461
 ccnews-nomic-768	byte	float32	float32	20	0.9165
 ccnews-nomic-768	byte	float32	float32	40	0.9594
@@ -39,6 +43,7 @@ ccnews-nomic-768	byte	float32	float32	120	0.9894
 ccnews-nomic-768	byte	float32	float32	200	0.9947
 ccnews-nomic-768	byte	float32	float32	400	0.9980
 ccnews-nomic-768	byte	float32	float32	800	0.9988
+ccnews-nomic-768	byte	float32	float32	2560	0.9998
 ccnews-nomic-768	byte	byte	byte	10	0.8440	0.8440	0.8440	0.8440	0.8440	0.8440	0.8440
 ccnews-nomic-768	byte	byte	byte	20	0.9152	0.9152	0.9201	0.9201	0.9201	0.9201	0.9201
 ccnews-nomic-768	byte	byte	byte	40	0.9537	0.9537	0.9602	0.9602	0.9602	0.9602	0.9602
@@ -47,6 +52,7 @@ ccnews-nomic-768	byte	byte	byte	120	0.9825	0.9825	0.9906	0.9906	0.9906	0.9906	0.
 ccnews-nomic-768	byte	byte	byte	200	0.9862	0.9862	0.9946	0.9946	0.9946	0.9946	0.9946
 ccnews-nomic-768	byte	byte	byte	400	0.9893	0.9893	0.9980	0.9980	0.9980	0.9980	0.9980
 ccnews-nomic-768	byte	byte	byte	800	0.9901	0.9901	0.9988	0.9988	0.9988	0.9988	0.9988
+ccnews-nomic-768	byte	byte	byte	2560	0.9911	0.9911	0.9998	0.9998	0.9998	0.9998	0.9998
 landmark-dino-768	byte	float32	float32	10	0.7691
 landmark-dino-768	byte	float32	float32	20	0.8748
 landmark-dino-768	byte	float32	float32	40	0.9475
@@ -55,6 +61,7 @@ landmark-dino-768	byte	float32	float32	120	0.9903
 landmark-dino-768	byte	float32	float32	200	0.9958
 landmark-dino-768	byte	float32	float32	400	0.9985
 landmark-dino-768	byte	float32	float32	800	0.9991
+landmark-dino-768	byte	float32	float32	2560	0.9999
 landmark-dino-768	byte	byte	byte	10	0.7652	0.7652	0.7652	0.7652	0.7652	0.7652	0.7652
 landmark-dino-768	byte	byte	byte	20	0.8691	0.8691	0.8728	0.8728	0.8728	0.8728	0.8728
 landmark-dino-768	byte	byte	byte	40	0.9422	0.9422	0.9476	0.9476	0.9476	0.9476	0.9476
@@ -63,6 +70,7 @@ landmark-dino-768	byte	byte	byte	120	0.9813	0.9813	0.9902	0.9902	0.9902	0.9902	0
 landmark-dino-768	byte	byte	byte	200	0.9869	0.9869	0.9960	0.9960	0.9960	0.9960	0.9960
 landmark-dino-768	byte	byte	byte	400	0.9889	0.9889	0.9985	0.9985	0.9985	0.9985	0.9985
 landmark-dino-768	byte	byte	byte	800	0.9895	0.9895	0.9991	0.9991	0.9991	0.9991	0.9991
+landmark-dino-768	byte	byte	byte	2560	0.9902	0.9902	0.9999	0.9999	0.9999	0.9999	0.9999
 agnews-mxbai-1024	byte	float32	float32	10	0.8683
 agnews-mxbai-1024	byte	float32	float32	20	0.9352
 agnews-mxbai-1024	byte	float32	float32	40	0.9714
@@ -71,6 +79,7 @@ agnews-mxbai-1024	byte	float32	float32	120	0.9949
 agnews-mxbai-1024	byte	float32	float32	200	0.9974
 agnews-mxbai-1024	byte	float32	float32	400	0.9991
 agnews-mxbai-1024	byte	float32	float32	800	0.9994
+agnews-mxbai-1024	byte	float32	float32	2560	0.9999
 agnews-mxbai-1024	byte	byte	byte	10	0.8686	0.8686	0.8686	0.8686	0.8686	0.8686	0.8686
 agnews-mxbai-1024	byte	byte	byte	20	0.9317	0.9317	0.9354	0.9354	0.9354	0.9354	0.9354
 agnews-mxbai-1024	byte	byte	byte	40	0.9672	0.9672	0.9725	0.9725	0.9725	0.9725	0.9725
@@ -79,6 +88,7 @@ agnews-mxbai-1024	byte	byte	byte	120	0.9885	0.9885	0.9950	0.9950	0.9950	0.9950	0
 agnews-mxbai-1024	byte	byte	byte	200	0.9904	0.9904	0.9971	0.9971	0.9971	0.9971	0.9971
 agnews-mxbai-1024	byte	byte	byte	400	0.9923	0.9923	0.9991	0.9991	0.9991	0.9991	0.9991
 agnews-mxbai-1024	byte	byte	byte	800	0.9927	0.9927	0.9995	0.9995	0.9995	0.9995	0.9995
+agnews-mxbai-1024	byte	byte	byte	2560	0.9930	0.9930	0.9999	0.9999	0.9999	0.9999	0.9999
 simplewiki-openai-1536	byte	float32	float32	10	0.8311
 simplewiki-openai-1536	byte	float32	float32	20	0.9133
 simplewiki-openai-1536	byte	float32	float32	40	0.9593
@@ -87,6 +97,7 @@ simplewiki-openai-1536	byte	float32	float32	120	0.9890
 simplewiki-openai-1536	byte	float32	float32	200	0.9921
 simplewiki-openai-1536	byte	float32	float32	400	0.9950
 simplewiki-openai-1536	byte	float32	float32	800	0.9975
+simplewiki-openai-1536	byte	float32	float32	2560	0.9993
 simplewiki-openai-1536	byte	byte	byte	10	0.8278	0.8278	0.8278	0.8278	0.8278	0.8278	0.8278
 simplewiki-openai-1536	byte	byte	byte	20	0.9130	0.9130	0.9142	0.9142	0.9142	0.9142	0.9142
 simplewiki-openai-1536	byte	byte	byte	40	0.9560	0.9560	0.9580	0.9580	0.9580	0.9580	0.9580
@@ -95,6 +106,7 @@ simplewiki-openai-1536	byte	byte	byte	120	0.9866	0.9866	0.9890	0.9890	0.9890	0.9
 simplewiki-openai-1536	byte	byte	byte	200	0.9897	0.9897	0.9922	0.9922	0.9922	0.9922	0.9922
 simplewiki-openai-1536	byte	byte	byte	400	0.9928	0.9928	0.9955	0.9955	0.9955	0.9955	0.9955
 simplewiki-openai-1536	byte	byte	byte	800	0.9950	0.9950	0.9977	0.9977	0.9977	0.9977	0.9977
+simplewiki-openai-1536	byte	byte	byte	2560	0.9963	0.9963	0.9993	0.9993	0.9993	0.9993	0.9993
 simplewiki-openai-3072	byte	float32	float32	10	0.8396
 simplewiki-openai-3072	byte	float32	float32	20	0.9136
 simplewiki-openai-3072	byte	float32	float32	40	0.9592
@@ -103,6 +115,7 @@ simplewiki-openai-3072	byte	float32	float32	120	0.9856
 simplewiki-openai-3072	byte	float32	float32	200	0.9914
 simplewiki-openai-3072	byte	float32	float32	400	0.9953
 simplewiki-openai-3072	byte	float32	float32	800	0.9979
+simplewiki-openai-3072	byte	float32	float32	2560	0.9996
 simplewiki-openai-3072	byte	byte	byte	10	0.8346	0.8346	0.8346	0.8346	0.8346	0.8346	0.8346
 simplewiki-openai-3072	byte	byte	byte	20	0.9101	0.9101	0.9114	0.9114	0.9114	0.9114	0.9114
 simplewiki-openai-3072	byte	byte	byte	40	0.9567	0.9567	0.9589	0.9589	0.9589	0.9589	0.9589
@@ -111,3 +124,112 @@ simplewiki-openai-3072	byte	byte	byte	120	0.9826	0.9826	0.9857	0.9857	0.9857	0.9
 simplewiki-openai-3072	byte	byte	byte	200	0.9885	0.9885	0.9918	0.9918	0.9918	0.9918	0.9918
 simplewiki-openai-3072	byte	byte	byte	400	0.9921	0.9921	0.9954	0.9954	0.9954	0.9954	0.9954
 simplewiki-openai-3072	byte	byte	byte	800	0.9943	0.9943	0.9976	0.9976	0.9976	0.9976	0.9976
+simplewiki-openai-3072	byte	byte	byte	2560	0.9961	0.9961	0.9995	0.9995	0.9995	0.9995	0.9995
+glove-100	byte	float32	float32	10	0.4776
+glove-100	byte	float32	float32	20	0.6061
+glove-100	byte	float32	float32	40	0.7091
+glove-100	byte	float32	float32	80	0.7916
+glove-100	byte	float32	float32	120	0.8345
+glove-100	byte	float32	float32	200	0.8696
+glove-100	byte	float32	float32	400	0.9148
+glove-100	byte	float32	float32	800	0.9483
+glove-100	byte	float32	float32	2560	0.9839
+glove-100	byte	byte	byte	10	0.4673	0.4673	0.4673	0.4673	0.4673	0.4673	0.4673
+glove-100	byte	byte	byte	20	0.5964	0.5964	0.5982	0.5982	0.5982	0.5982	0.5982
+glove-100	byte	byte	byte	40	0.7015	0.7015	0.7044	0.7044	0.7044	0.7044	0.7044
+glove-100	byte	byte	byte	80	0.7846	0.7846	0.7889	0.7889	0.7889	0.7889	0.7889
+glove-100	byte	byte	byte	120	0.8228	0.8228	0.8282	0.8282	0.8282	0.8282	0.8282
+glove-100	byte	byte	byte	200	0.8627	0.8627	0.8690	0.8690	0.8690	0.8690	0.8690
+glove-100	byte	byte	byte	400	0.9046	0.9046	0.9122	0.9122	0.9122	0.9122	0.9122
+glove-100	byte	byte	byte	800	0.9379	0.9379	0.9475	0.9475	0.9475	0.9475	0.9475
+glove-100	byte	byte	byte	2560	0.9711	0.9711	0.9837	0.9837	0.9837	0.9837	0.9837
+nytimes-256	byte	float32	float32	10	0.6433
+nytimes-256	byte	float32	float32	20	0.7551
+nytimes-256	byte	float32	float32	40	0.8233
+nytimes-256	byte	float32	float32	80	0.8763
+nytimes-256	byte	float32	float32	120	0.8967
+nytimes-256	byte	float32	float32	200	0.9195
+nytimes-256	byte	float32	float32	400	0.9434
+nytimes-256	byte	float32	float32	800	0.9655
+nytimes-256	byte	float32	float32	2560	0.9899
+nytimes-256	byte	byte	byte	10	0.6353	0.6353	0.6353	0.6353	0.6353	0.6353	0.6353
+nytimes-256	byte	byte	byte	20	0.7437	0.7437	0.7454	0.7454	0.7454	0.7454	0.7454
+nytimes-256	byte	byte	byte	40	0.8248	0.8248	0.8270	0.8270	0.8270	0.8270	0.8270
+nytimes-256	byte	byte	byte	80	0.8750	0.8750	0.8777	0.8777	0.8777	0.8777	0.8777
+nytimes-256	byte	byte	byte	120	0.8953	0.8953	0.8981	0.8981	0.8981	0.8981	0.8981
+nytimes-256	byte	byte	byte	200	0.9157	0.9157	0.9188	0.9188	0.9188	0.9188	0.9188
+nytimes-256	byte	byte	byte	400	0.9390	0.9390	0.9422	0.9422	0.9422	0.9422	0.9422
+nytimes-256	byte	byte	byte	800	0.9608	0.9608	0.9647	0.9647	0.9647	0.9647	0.9647
+nytimes-256	byte	byte	byte	2560	0.9838	0.9838	0.9893	0.9893	0.9893	0.9893	0.9893
+yandex-200	byte	float32	float32	10	0.5372
+yandex-200	byte	float32	float32	20	0.6679
+yandex-200	byte	float32	float32	40	0.7915
+yandex-200	byte	float32	float32	80	0.8822
+yandex-200	byte	float32	float32	120	0.9154
+yandex-200	byte	float32	float32	200	0.9456
+yandex-200	byte	float32	float32	400	0.9775
+yandex-200	byte	float32	float32	800	0.9918
+yandex-200	byte	float32	float32	2560	0.9979
+yandex-200	byte	byte	byte	10	0.5362	0.5362	0.5362	0.5362	0.5362	0.5362	0.5362
+yandex-200	byte	byte	byte	20	0.6668	0.6668	0.6702	0.6702	0.6702	0.6702	0.6702
+yandex-200	byte	byte	byte	40	0.7925	0.7925	0.7990	0.7990	0.7990	0.7990	0.7990
+yandex-200	byte	byte	byte	80	0.8743	0.8743	0.8842	0.8842	0.8842	0.8842	0.8842
+yandex-200	byte	byte	byte	120	0.9057	0.9057	0.9176	0.9176	0.9176	0.9176	0.9176
+yandex-200	byte	byte	byte	200	0.9300	0.9300	0.9441	0.9441	0.9441	0.9441	0.9441
+yandex-200	byte	byte	byte	400	0.9585	0.9585	0.9747	0.9747	0.9747	0.9747	0.9747
+yandex-200	byte	byte	byte	800	0.9745	0.9745	0.9920	0.9920	0.9920	0.9920	0.9920
+yandex-200	byte	byte	byte	2560	0.9799	0.9799	0.9979	0.9979	0.9979	0.9979	0.9979
+llama-128	byte	float32	float32	10	0.0190
+llama-128	byte	float32	float32	20	0.0279
+llama-128	byte	float32	float32	40	0.0411
+llama-128	byte	float32	float32	80	0.0563
+llama-128	byte	float32	float32	120	0.0655
+llama-128	byte	float32	float32	200	0.0798
+llama-128	byte	float32	float32	400	0.1051
+llama-128	byte	float32	float32	800	0.1287
+llama-128	byte	float32	float32	2560	0.1830
+llama-128	byte	byte	byte	10	0.0233	0.0233	0.0233	0.0233	0.0233	0.0233	0.0233
+llama-128	byte	byte	byte	20	0.0327	0.0327	0.0327	0.0327	0.0327	0.0327	0.0327
+llama-128	byte	byte	byte	40	0.0423	0.0423	0.0423	0.0423	0.0423	0.0423	0.0423
+llama-128	byte	byte	byte	80	0.0556	0.0556	0.0556	0.0556	0.0556	0.0556	0.0556
+llama-128	byte	byte	byte	120	0.0646	0.0646	0.0646	0.0646	0.0646	0.0646	0.0646
+llama-128	byte	byte	byte	200	0.0778	0.0778	0.0778	0.0778	0.0778	0.0778	0.0778
+llama-128	byte	byte	byte	400	0.0997	0.0997	0.0997	0.0997	0.0997	0.0997	0.0997
+llama-128	byte	byte	byte	800	0.1306	0.1306	0.1306	0.1306	0.1306	0.1306	0.1306
+llama-128	byte	byte	byte	2560	0.1831	0.1831	0.1831	0.1831	0.1831	0.1831	0.1831
+yi-128	byte	float32	float32	10	0.0552
+yi-128	byte	float32	float32	20	0.0916
+yi-128	byte	float32	float32	40	0.1420
+yi-128	byte	float32	float32	80	0.1976
+yi-128	byte	float32	float32	120	0.2308
+yi-128	byte	float32	float32	200	0.2713
+yi-128	byte	float32	float32	400	0.3203
+yi-128	byte	float32	float32	800	0.3632
+yi-128	byte	float32	float32	2560	0.4484
+yi-128	byte	byte	byte	10	0.0546	0.0546	0.0546	0.0546	0.0546	0.0546	0.0546
+yi-128	byte	byte	byte	20	0.0904	0.0904	0.0904	0.0904	0.0904	0.0904	0.0904
+yi-128	byte	byte	byte	40	0.1370	0.1370	0.1370	0.1370	0.1370	0.1370	0.1370
+yi-128	byte	byte	byte	80	0.1941	0.1941	0.1943	0.1943	0.1943	0.1943	0.1943
+yi-128	byte	byte	byte	120	0.2280	0.2280	0.2282	0.2282	0.2282	0.2282	0.2282
+yi-128	byte	byte	byte	200	0.2725	0.2725	0.2730	0.2730	0.2730	0.2730	0.2730
+yi-128	byte	byte	byte	400	0.3191	0.3191	0.3200	0.3200	0.3200	0.3200	0.3200
+yi-128	byte	byte	byte	800	0.3627	0.3627	0.3640	0.3640	0.3640	0.3640	0.3640
+yi-128	byte	byte	byte	2560	0.4437	0.4437	0.4463	0.4463	0.4463	0.4463	0.4463
+ada-002-1536	byte	float32	float32	10	0.8861
+ada-002-1536	byte	float32	float32	20	0.9491
+ada-002-1536	byte	float32	float32	40	0.9831
+ada-002-1536	byte	float32	float32	80	0.9931
+ada-002-1536	byte	float32	float32	120	0.9969
+ada-002-1536	byte	float32	float32	200	0.9984
+ada-002-1536	byte	float32	float32	400	0.9994
+ada-002-1536	byte	float32	float32	800	0.9997
+ada-002-1536	byte	float32	float32	2560	0.9999
+ada-002-1536	byte	byte	byte	10	0.8791	0.8791	0.8791	0.8791	0.8791	0.8791	0.8791
+ada-002-1536	byte	byte	byte	20	0.9360	0.9360	0.9509	0.9509	0.9509	0.9509	0.9509
+ada-002-1536	byte	byte	byte	40	0.9631	0.9631	0.9830	0.9830	0.9830	0.9830	0.9830
+ada-002-1536	byte	byte	byte	80	0.9710	0.9710	0.9935	0.9935	0.9935	0.9935	0.9935
+ada-002-1536	byte	byte	byte	120	0.9735	0.9735	0.9965	0.9965	0.9965	0.9965	0.9965
+ada-002-1536	byte	byte	byte	200	0.9751	0.9751	0.9986	0.9986	0.9986	0.9986	0.9986
+ada-002-1536	byte	byte	byte	400	0.9756	0.9756	0.9994	0.9994	0.9994	0.9994	0.9994
+ada-002-1536	byte	byte	byte	800	0.9759	0.9759	0.9997	0.9997	0.9997	0.9997	0.9997
+ada-002-1536	byte	byte	byte	2560	0.9761	0.9761	0.9999	0.9999	0.9999	0.9999	0.9999

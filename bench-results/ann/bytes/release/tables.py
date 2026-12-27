@@ -37,6 +37,19 @@ for s in sets:
     rows.append([s, f"{f:.0f} MB", f"{b:.0f} MB", f"{b / f:.2f}"] + [f"{recall[s, 'float32', ef]} / {recall[s, 'byte', ef]}" for ef in (80, 200, 400)])
 table(["Set", "float32", "bytes", "bytes over float32", "`ef` 80", "`ef` 200", "`ef` 400"], rows)
 
+print("What the bytes cost and what more hits give back, as recall@10. First of an exact search by bytes, among the first 3,000 rows of a set and among all. Then of a search of the graph at `ef` 200, with float32, with bytes, and with bytes where 20, 50 or 100 hits were asked for and scored again by float32, as the caller can do with vectors of their own:\n")
+exact, graph = {}, {}
+for r in lines("exact.tsv"):
+    exact.setdefault(r[0], []).append(r[1:])
+for r in lines("recall.tsv"):
+    if r[4] == "200":
+        graph[r[0], r[2]] = r[5:]
+rows = []
+for s, (few, full) in exact.items():
+    found = [graph[s, "float32"][0], *(graph[s, "byte"][i] for i in (0, 2, 4, 5))] if (s, "byte") in graph else [""] * 5
+    rows.append([s, f"{int(full[0]):,}", few[1], full[1], full[2], full[3]] + found)
+table(["Set", "Rows", "exact, 3,000 rows", "exact, all rows", "of 20", "of 50", "graph, float32", "graph, bytes", "of 20", "of 50", "of 100"], rows)
+
 
 def duel(name):
     runs = {}
@@ -93,4 +106,4 @@ table(["First value over the largest other", "Its share of the squared length", 
 print("Time with bytes over that with float32, to build an `Index` over 50,000 rows on one goroutine, and to fill a store with 200,000 rows on 4 cores:\n")
 built = {r[0]: [r[2].split(" ", 1)[1], r[3].split("float32 ")[1]] for r in lines("buildtime.txt")}
 filled = {r[0]: [r[2].split(" ", 1)[1], r[3].split("float32 ")[1]] for r in lines("fill.txt") if "rows" in r[1]}
-table(["Set", "`Index`, float32", "bytes over float32", "store, float32", "bytes over float32"], [[s] + built[s] + filled.get(s, ["", ""]) for s in sets])
+table(["Set", "`Index`, float32", "bytes over float32", "store, float32", "bytes over float32"], [[s] + built[s] + filled.get(s, ["", ""]) for s in built])

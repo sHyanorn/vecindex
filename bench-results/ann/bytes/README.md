@@ -4,7 +4,7 @@ Two things are measured here. The release, `Config.Bytes` and `store.OpenBytes`,
 
 | Of the release | What it holds |
 |---|---|
-| `release/` | `run.sh` makes all of it but what is of arm64. `lines.txt` has lines 1 to 3 of D073, by `lines.py`, and `fill.txt` line 4 |
+| `release/` | `run.sh` makes all of it but what is of arm64. `lines.txt` has lines 1 to 3 of D073, by `lines.py`, and `fill.txt` line 4. `exact.tsv` has the recall of an exact search by bytes and of more hits scored again, `largest.tsv` how far the largest value of a row lies above the next, and `sets.txt` the sets that `../sets.txt` does not have |
 | `release/arm64*` | on GitHub's machines, by the workflows `arm64.yml` and, for `arm64-long/`, `arm64-long.yml`. `arm64/` has line 5 of D073, `arm64-15e47ee/` the run before the merge, `arm64-again/` three machines with the code of both in turns (`beside.txt`) and where the time goes (`profile.txt`), and `arm64-long/` rows of 768 values |
 | `float32/` | line 6 of D073, by `compare.py`. `compare.txt` and `again.txt` are from before the merge, `compare-merged.txt` and `again-merged.txt` from after it |
 | `versions/` | which versions open the files of which, by `versions.sh` |

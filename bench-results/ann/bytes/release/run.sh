@@ -38,6 +38,7 @@ count() {
 		"$S/product" recall -float32 "$S/graphs/${s#*:}-float32" -byte "$S/product-graphs/${s#*:}" "$(at $s)"
 	done | awk 'NR == 1 || !/^set\t/' > recall.tsv
 	"$S/product" exact $(for s in $sets $untimed $scaled; do at $s; done) > exact.tsv
+	$S/venv/bin/python -I largest.py $(for s in $sets $untimed $scaled; do echo "$S/data/${s#*:}"; done) > largest.tsv
 	"$S/product" outliers ip:"$S/data/ccnews-nomic-768" > outliers.txt
 }
 
