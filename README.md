@@ -57,8 +57,9 @@ for _, h := range hits {
 - You make the vectors with an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 2.7 to 4.7 s, `store` took 70 to 83 s in v0.11.0 ([record](bench-results/ann/store)).
-- **To fill a store**, `Put` a thousand documents or more at a time. 200,000 rows of 128 values take 12 to 14 s on 4 cores, a third of what one core takes ([record](bench-results/ann/fill)).
+- On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, and `store` in 24 to 27 s, where v0.12.0 takes 44 to 47 s and v0.11.1 46 to 48 s ([record](bench-results/ann/store)).
+- **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values take 17 to 18 s on 4 cores, where one core takes 54 to 60 s ([record](bench-results/ann/fill)).
+- The times of these two points are of one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207). Others on this page are of other machines.
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
 
 ## Build and search an index

@@ -10,7 +10,7 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 
 ### Added
 
-- `Mutable.InsertAll(labels, rows)` inserts many rows on several goroutines. The graph is the same for any number of them and about as good as that of an `Insert` per row, but not the same. If one of the rows is refused, none is in the index (D067; 2f9e665)
+- `Mutable.InsertAll(labels, rows)` inserts many rows on several goroutines. The graph is the same for any number of them and about as good as that of an `Insert` per row, but not the same. If one of the rows is refused, none is in the index (D067, D069; 2f9e665, f98d628)
 
 ### Fixed
 
@@ -19,13 +19,17 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 
 ### Changed
 
-- A `Put` of many documents inserts them on all cores. 200,000 rows of sift go into a new store in 12 to 14 s on 4 cores, 1,000 at a time, and beside 200,000 others in 16 to 20 s. One core took 35 to 38 s and 49 to 52 s. A `Put` of one document takes as long as before. `Open` after a kill makes a large `Put` again in the same way: with one of 20,000 beside 200,000 others it takes 1.9 s, and took 5.0 s on one core. While a store is filled searches have fewer cores (D066, D068; b1aeb81)
+- A `Put` of many documents inserts them on all cores. 200,000 rows of sift go into a new store in 17 to 18 s on 4 cores, 1,000 at a time, and beside 200,000 others in 23 to 26 s. One core took 54 to 60 s and 76 to 80 s in the same run. 100,000 documents of 384 values, many of them nearly equal, take 24 to 27 s, where 0.12.0 takes 44 to 47 s. A `Put` of one document takes as long as before. `Open` after a kill makes a large `Put` again in the same way: with one of 20,000 beside 200,000 others it takes 2.7 s, and took 7.9 s on one core. While a store is filled searches have fewer cores (D066, D068, D069; b1aeb81, b118f67)
 - Searches of an index that lacked rows return other hits, since they come to these too. Beside groups of 300 nearly equal rows a search for something else finds up to 0.013 less at the same number of distances, as the rows of the group take places. Where the links lose less than 1% of the rows a search takes up to 1.032 times as long, and where they lose 4.8% of 100,000 random rows 1.07 to 1.10 times. Among 4,000 one-hot rows, of which they lose nearly all, a search at `ef` 100 takes 2.3 ms, where it was 0.025 ms. Hits and speed of an index that lacked none stay the same (D056, D060)
 - An `Insert` into an index whose links do not lead to every row takes longer, since it searches a place on the ring. On 31 inputs, most of them such, the `Insert` in the middle costs 0.91 to 2.17 times as much as in 0.12.0, and the one that costs most 0.96 to 1.82 times. With a small M and `EfConstruction` it is more: with 4 and 10 the one in the middle takes up to 4.95 times as long, 0.21 ms for 0.04, among 30,000 rows of 1,536 values around one. A `Mutable` takes 4 bytes more a slot, and an `Index` whose links do not suffice 4 bytes more a row (D056, D057, D060)
 - `ReadMutable`, `Read` and `View` make the ring, since no file holds it. On 42 inputs that takes up to 0.52 µs a row where the links lead to all, and up to 4.26 µs where they do not. On one more, 50,000 rows of 3,072 values around one, it takes 4.5 µs, and 5.1 to 5.9 on another machine. For 1,000,000 rows of sift `View` takes 0.8 s, where it was 0.3 s, and `ReadMutable` 1.6 s, where it was 1.1 s. For 499,000 rows of which 0.12.0 loses every sixth it is 0.6 s and 0.9 s, where it was 0.05 s and 0.3 s (D058, D060)
 - A repair with a tenth of the rows deleted takes up to 1.10 times as long where few rows are cut off, and up to 3.53 times where many are: 0.38 s for 100,000 rows around one, where it was 0.11 s. With a single row deleted it takes 1.4 to 6.4 times as long on the inputs of 20,000 rows and more, since it makes the whole ring: 0.62 s for 1,000,000 rows of sift, where it was 0.10 s. Writes wait meanwhile (D058, D060)
 - A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
 - `Reachable` and `StronglyConnected` tell what searches come to along the ring as well, so they mark all nodes and return true for every index that this version builds or reads (D056)
+
+### Known limits
+
+- Documents that replace others go in hardly faster while searches run, since each waits for those that run at that moment. Beside two goroutines that searched without pause 100,000 documents with new vectors, 1,000 in each `Put`, took 61 to 65 s, and 68 to 71 s on one core. Without searches it was 17 s and 39 to 40 s (D068)
 
 ## [0.12.0] - 2026-12-31
 
