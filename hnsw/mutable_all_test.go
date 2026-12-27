@@ -24,8 +24,8 @@ func TestInsertAllHashes(t *testing.T) {
 	all := l2HashRows()
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
 	for metric, want := range []string{
-		"6c39f1dd94d070133f9a6cb2680597feb182c00e68fca84f8e01785c5d6214bb",
-		"1a1d6be7c4cfd658713453d663b1d4cf0373452e0295244299342b223f51a487",
+		"24aa114493b247e356d28e51d9bfe83b6fcd3081434e1a53ec80a44d1b7fcd0e",
+		"cb8da6ff0b244e1b39f01212844404957f91fb4e29dc518d332c49b25b932ae5",
 		"1ee4fc72d3ee9c7a4ff172571bf045e22ab852465366eba58d18f6f8a30db269",
 	} {
 		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
@@ -274,5 +274,87 @@ func TestInsertAllBesideOthers(t *testing.T) {
 	}
 	if refused == 0 {
 		t.Error("precondition: no call found too few slots")
+	}
+}
+
+// The rows of a round are among what seek finds once each, on any layer, and the
+// search of a layer begins at nodes of the graph alone: no list leads out of the
+// rows of the round yet (D069).
+func TestSeekCountsARoundOnce(t *testing.T) {
+	const n, round, dim = 500, 64, 8
+	data := hashVectors(n+round, dim)
+	for i := n; i < n+round; i++ { // near copies of row 0, so that seek finds them all
+		for j := range dim {
+			data[i*dim+j] = data[j] + float32(.001*data[i*dim+j])
+		}
+	}
+	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+		m, err := NewMutable(dim, n+round, Config{M: 2, EfConstruction: round / 2, Seed: 1, Metric: metric})
+		if err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim])); err != nil {
+			t.Fatal(err)
+		}
+		x := m.x
+		for i := int32(n); i < n+round; i++ {
+			m.setRow(i, data[int(i)*dim:][:dim])
+			if metric == Cosine {
+				x.inv[i], _ = inverseLength(x.vec(i))
+			}
+			x.used.Add(1)
+		}
+		upper, last := 0, int32(n+round-1)
+		before := upTo(n + round)[n:last]
+		for _, i := range before {
+			upper += min(1, int(x.levels[i]))
+		}
+		x.levels[last] = uint8(x.top) // so that it goes through each layer
+		x.seek(m.s, last, x.m, x.entry, x.top, before)
+		of, seen := 0, map[int32]bool{}
+		for _, it := range m.s.w {
+			if it.id >= n {
+				of++
+			}
+			if seen[it.id] {
+				t.Errorf("metric %d: node %d is twice in the results", metric, it.id)
+			}
+			seen[it.id] = true
+		}
+		if slices.ContainsFunc(m.s.eps, func(e item) bool { return e.id >= n }) {
+			t.Errorf("metric %d: a search would begin at rows of the round", metric)
+		}
+		if of == 0 || upper == 0 {
+			t.Errorf("metric %d: precondition: %d rows of the round found, %d on upper layers", metric, of, upper)
+		}
+	}
+}
+
+// A row that takes the node of a deleted one changes its label and its marks while
+// no search reads them. The race detector tells if one does.
+func TestInsertAllTakesNodesBesideSearches(t *testing.T) {
+	const n, dim = 60, 4
+	data := hashVectors(n, dim)
+	m, err := NewMutable(dim, n+2, Config{M: 4, EfConstruction: 20, Seed: 1})
+	if err = errors.Join(err, m.InsertAll(upTo(n), data)); err != nil {
+		t.Fatal(err)
+	}
+	m.SetRepairShare(0)
+	var done atomic.Bool
+	var searches sync.WaitGroup
+	for range 2 {
+		searches.Go(func() {
+			for !done.Load() {
+				m.Search(data[:dim], 10, 20, nil)
+			}
+		})
+	}
+	for range 200 {
+		if err := errors.Join(m.Delete(0), m.InsertAll([]int32{0}, data[:dim])); err != nil {
+			t.Error(err)
+			break
+		}
+	}
+	done.Store(true)
+	searches.Wait()
+	if m.used() > n+1 || m.Deleted() != 1 {
+		t.Errorf("precondition: %d slots are used and %d nodes deleted, so no row took a node", m.used(), m.Deleted())
 	}
 }

@@ -692,17 +692,18 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 	for layer := min(level, top); layer >= 0; layer-- {
 		ep = s.eps[0].id
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
-		for _, it := range s.near {
-			if int(x.levels[it.id]) >= layer {
-				if s.res = pushFar(s.res, it); len(s.res) > x.efc {
-					s.res = popFar(s.res)
-				}
-			}
-		}
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
 		// link to i, so i can find itself (faiss skips it the same way).
 		s.w = slices.DeleteFunc(s.w, func(it item) bool { return it.id == i })
+		// The next search begins at the nodes of the graph alone: no list leads
+		// out of those in before, which join the results of each layer once (D069).
+		s.eps = append(s.eps[:0], s.w...) // ep ← W
+		for _, it := range s.near {
+			if k, _ := slices.BinarySearchFunc(s.w, it, cmpItems); k < x.efc && int(x.levels[it.id]) >= layer {
+				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)
+			}
+		}
 		limit := x.m
 		if layer == 0 {
 			limit = sel0
@@ -712,7 +713,6 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 		for _, e := range s.sel {
 			s.back = append(s.back, e.id)
 		}
-		s.eps = append(s.eps[:0], s.w...) // ep ← W
 	}
 	s.back = append(s.back, ep, s.w[0].id)
 }
