@@ -7,14 +7,15 @@ import (
 	"sync/atomic"
 )
 
-// A repair goes over the graph in rounds of small parts, one for every partEvery
-// deletes, and other writes and searches run between the parts (D077). What a part
-// does follows from the calls alone, so the graph is the same on any machine. A
-// round takes out the nodes that were deleted when it began, the doomed:
+// A repair goes over the graph in rounds of small parts, one in each delete, and other
+// writes and searches run between the parts (D077). What a part does follows from the
+// calls alone, so the graph is the same on any machine. A round takes out the nodes
+// that were deleted when it began, the doomed:
 //
 //   - relinking: each other node with a doomed neighbor gets a new list, and the ring
-//     goes past the doomed. Inserts take no doomed node for a neighbor meanwhile, so
-//     at the end nothing leads to one
+//     goes past the doomed. Inserts take no doomed node for a neighbor meanwhile, and
+//     first give those that they do take their new lists, so at the end nothing leads
+//     to a doomed node
 //   - clearing: once the searches that could have come to one before have ended, the
 //     lists of the doomed are emptied
 //   - freeing: inserts may take their slots
@@ -34,16 +35,15 @@ const (
 	placing
 )
 
-// A part has partWork units, which take up to 1 µs each. A slot takes relinkWork while it
-// is relinked, a node placeWork if it gets a new place, and else a slot or a step of the
-// walk takes one. With the default share a round of n slots ends after n/28 deletes.
+// A part has partWork units of up to 1 µs. A new list for a node takes relinkWork of
+// them, a new place on the ring placeWork, and each slot and step of the walk one. With
+// the default share a round of n slots ends after n/15 deletes.
 const (
-	partEvery  = 8
-	relinkWork = 32
+	relinkWork = 64
 	placeWork  = 256
 )
 
-var partWork = 8192 // fewer in tests
+var partWork = 1024 // fewer in tests
 
 // newNode stands in walker.low for a node inserted since the walk was set up. The lists
 // lead to it if they lead to the nodes before it.
@@ -53,7 +53,7 @@ const newNode = -2
 type round struct {
 	phase phase
 	at    int32   // the next slot to look at
-	owed  int     // deletes since the last part
+	work  int     // units that are due, below 0 those done ahead
 	high  []int32 // the doomed above the top level, which are cleared only when they are freed
 	walk  *walker
 	lost  bool           // whether the walk left out a node
@@ -101,44 +101,41 @@ func (m *Mutable) rest(whole bool) {
 	m.x.cut.Store(!whole)
 }
 
-// owe counts a delete, and begins a round or does a part of the one under way when it
-// is time to. With a smaller share the parts are larger, so that a round ends before
+// owe counts a delete, begins a round when it is time to and does a part of the one
+// under way. With a smaller share the parts are larger, so that a round ends before
 // the next is due.
 func (m *Mutable) owe() {
 	if m.share <= 0 {
 		return
 	}
-	r := &m.round
-	if r.phase == resting {
+	if m.round.phase == resting {
 		if n := float64(m.ndel.Load()); n < m.share*(float64(len(m.slot))+n) {
 			return
 		}
 		m.begin()
-	} else if r.owed++; r.owed < partEvery {
-		return
 	}
-	r.owed = 0
-	if r.phase != resting {
+	if m.round.phase != resting {
 		m.part(max(partWork, int(min(0.1*float64(partWork)/m.share, math.MaxInt32))))
 	}
 }
 
-// part does the next work units of the round.
+// part does work more units of the round, less those that inserts have done ahead.
 func (m *Mutable) part(work int) {
 	x, r := m.x, &m.round
+	work += r.work
 	for work > 0 && r.phase != resting {
 		used := int32(m.used())
 		switch r.phase {
 		case relinking:
-			to := int32(min(int(used), int(r.at)+(work+relinkWork-1)/relinkWork))
-			m.relinkAll(r.at, to)
-			work -= int(to-r.at) * relinkWork
-			for i := r.at; i < to; i++ {
-				if m.inGraph(i) && !m.doomed(i) {
-					m.skipDoomed(i)
+			var nodes []int32
+			for ; r.at < used && len(nodes)*relinkWork < work; r.at++ {
+				if work--; m.inGraph(r.at) && !m.doomed(r.at) {
+					nodes = append(nodes, r.at)
+					m.skipDoomed(r.at)
 				}
 			}
-			if r.at = to; to == used {
+			work -= m.relinkAll(nodes) * relinkWork
+			if r.at == used {
 				m.mu.Lock() // a search under way may have a doomed node at hand
 				m.mu.Unlock()
 				r.phase, r.at = clearing, 0
@@ -187,6 +184,9 @@ func (m *Mutable) part(work int) {
 			}
 		}
 	}
+	if r.phase != resting {
+		r.work = min(work, 0)
+	}
 }
 
 // clear empties the lists of node i.
@@ -230,29 +230,39 @@ func (m *Mutable) addFree(ids []int32) {
 
 // relinkAll is FreshDiskANN's delete consolidation (Singh et al. 2021,
 // arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of HNSW, for
-// the slots from from up to to: each node with a doomed neighbor on a layer selects its
+// nodes: each with a doomed neighbor on a layer selects its
 // new list there from its other neighbors and those of its doomed neighbors, then fills
 // the list up to the length it had with the nearest candidates the selection left out.
 // It reads no list but the node's own and those of the doomed, which do not change
-// meanwhile, so the result does not depend on the order or on the goroutines.
-func (m *Mutable) relinkAll(from, to int32) {
-	workers := min(int32(m.workers), to-from)
-	var wg sync.WaitGroup
-	for w := range workers {
-		wg.Go(func() {
-			var ids []int32
-			var cand, sel []item
-			for i := from + w; i < to; i += workers {
-				if m.freed[i] || m.doomed(i) {
-					continue
-				}
-				for layer := 0; layer <= int(m.x.levels[i]); layer++ {
-					ids, cand, sel = m.relinkPast(i, layer, ids, cand, sel)
-				}
+// meanwhile, so the result does not depend on the order or on the goroutines. It returns
+// how many nodes got a new list.
+func (m *Mutable) relinkAll(nodes []int32) int {
+	var next, n atomic.Int64
+	work := func() {
+		var s scratch
+		for k := next.Add(1) - 1; int(k) < len(nodes); k = next.Add(1) - 1 {
+			any := false
+			for layer := 0; layer <= int(m.x.levels[nodes[k]]); layer++ {
+				any = m.relinkPast(&s, nodes[k], layer) || any
 			}
-		})
+			if any {
+				n.Add(1)
+			}
+		}
 	}
+	var wg sync.WaitGroup
+	for range min(m.workers, len(nodes)) - 1 {
+		wg.Go(work)
+	}
+	work()
 	wg.Wait()
+	return int(n.Load())
+}
+
+// scratch is what relinkPast needs again and again.
+type scratch struct {
+	ids       []int32
+	cand, sel []item
 }
 
 // skipDoomed makes the ring go from node i to the next node that is not doomed.
@@ -274,9 +284,9 @@ func (m *Mutable) skipDoomed(i int32) {
 	atomic.StoreInt32(&x.next[i], v)
 }
 
-// relinkPast gives node i a new list on layer if a doomed node is in the one it has. The
-// slices are scratch space.
-func (m *Mutable) relinkPast(i int32, layer int, ids []int32, cand, sel []item) ([]int32, []item, []item) {
+// relinkPast gives node i a new list on layer if a doomed node is in the one it has, and
+// reports whether it did.
+func (m *Mutable) relinkPast(s *scratch, i int32, layer int) bool {
 	x := m.x
 	// A copy stays first: only the other links are selected again.
 	l := x.list(i, layer)
@@ -286,34 +296,34 @@ func (m *Mutable) relinkPast(i int32, layer int, ids []int32, cand, sel []item) 
 		k0, limit = 2, limit-2
 	}
 	if !slices.ContainsFunc(nb, m.doomed) {
-		return ids, cand, sel
+		return false
 	}
-	ids = ids[:0]
+	s.ids = s.ids[:0]
 	for _, j := range nb {
 		if !m.doomed(j) {
-			ids = append(ids, j)
+			s.ids = append(s.ids, j)
 			continue
 		}
 		dl := x.list(j, layer)
 		for _, k := range dl[1 : 1+dl[0]] {
 			if k != i && !m.doomed(k) {
-				ids = append(ids, k)
+				s.ids = append(s.ids, k)
 			}
 		}
 	}
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	cand = cand[:0]
-	for _, j := range ids {
-		cand = append(cand, item{x.between(i, j), j})
+	slices.Sort(s.ids)
+	s.ids = slices.Compact(s.ids)
+	s.cand = s.cand[:0]
+	for _, j := range s.ids {
+		s.cand = append(s.cand, item{x.between(i, j), j})
 	}
-	slices.SortFunc(cand, cmpItems)
-	sel = x.selectNeighbors(cand, limit, sel)
+	slices.SortFunc(s.cand, cmpItems)
+	sel := x.selectNeighbors(s.cand, limit, s.sel)
 	// Fill the list up to the length it had with the nearest candidates the selection
 	// left out (HNSW's keepPrunedConnections). A list filled to its capacity would make
 	// the next insert that links to i select again without filling, which drops links
 	// (D021).
-	for _, c := range cand {
+	for _, c := range s.cand {
 		if len(sel) >= len(nb) {
 			break
 		}
@@ -322,6 +332,7 @@ func (m *Mutable) relinkPast(i int32, layer int, ids []int32, cand, sel []item) 
 			sel = append(sel, c)
 		}
 	}
+	s.sel = sel
 	x.vers[i].Add(1)
 	defer x.vers[i].Add(1)
 	if x.midWrite != nil {
@@ -335,7 +346,24 @@ func (m *Mutable) relinkPast(i int32, layer int, ids []int32, cand, sel []item) 
 			x.set(l, k, 0)
 		}
 	}
-	return ids, cand, sel
+	return true
+}
+
+// relinkAhead gives the nodes that the rows of an insert's round are to link to their new
+// lists before they do: linked first, they would choose among doomed neighbors too, and
+// give up others for them.
+func (m *Mutable) relinkAhead(round []joining) {
+	var nodes []int32
+	for _, r := range round {
+		if r.node >= 0 {
+			continue
+		}
+		for back := r.back; len(back) > 2; back = back[1+back[0]:] {
+			nodes = append(nodes, back[1:1+back[0]]...)
+		}
+	}
+	slices.Sort(nodes)
+	m.round.work -= m.relinkAll(slices.Compact(nodes)) * relinkWork
 }
 
 // placeLost looks at the nodes from the round's slot on and the steps from them along
@@ -433,7 +461,7 @@ func (m *Mutable) repair() {
 func (m *Mutable) finish() {
 	for p := m.round.phase; p != resting && p < walking; p = m.round.phase {
 		m.lmu.Lock()
-		m.part(partWork)
+		m.part(32 * partWork) // up to 10 ms on one core
 		m.lmu.Unlock()
 	}
 }

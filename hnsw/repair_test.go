@@ -65,14 +65,14 @@ func partsOf(t *testing.T, work int) {
 // roundSlots is how many more slots than without parts a stream of deletes and
 // inserts can use while a round over used slots is under way: a slot for each delete.
 func roundSlots(used int) int {
-	return partEvery * (3 + used*(relinkWork+5)/partWork)
+	return 2 + used*(relinkWork+6)/partWork
 }
 
 // sameRound returns an error unless a and b are at the same point of a repair and have
 // the same ring, and sameState.
 func sameRound(a, b *Mutable) error {
 	switch p, q := a.round, b.round; {
-	case p.phase != q.phase || p.at != q.at || p.owed != q.owed || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
+	case p.phase != q.phase || p.at != q.at || p.work != q.work || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
 		return fmt.Errorf("repairs at slot %d of phase %d and at slot %d of phase %d", p.at, p.phase, q.at, q.phase)
 	case !slices.Equal(a.x.next[:min(a.x.n, b.x.n)], b.x.next[:min(a.x.n, b.x.n)]):
 		return fmt.Errorf("rings differ")
@@ -296,12 +296,11 @@ func TestRepairAllDeleted(t *testing.T) {
 // A PCG stream of inserts, deletes and inserts of deleted labels, a third
 // of the steps deletes for 1,500 steps and two thirds for the next, runs on
 // three indexes, with 1, 2 and 7 repair workers, at the repair share
-// 0.1, in parts of 128 slots, and with an explicit Repair now and then. After
+// 0.1 and with an explicit Repair now and then. After
 // every operation all pass Check and are equal byte for byte, along the ring
 // too; the used slots never exceed the most labels live at once over 0.9 and
 // the deletes of a round, and no insert is refused.
 func TestRepairStreamWorkers(t *testing.T) {
-	partsOf(t, 128*relinkWork)
 	const maxLive, dim, ops = 400, 8, 6000
 	capacity := maxLive + maxLive/2
 	rows := hashVectors(ops, dim) // a row per label
@@ -633,9 +632,9 @@ func TestRepairStreamFiles(t *testing.T) {
 	if repairs != 95 || got != want {
 		t.Errorf("%d repairs by itself, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
 	}
-	partsOf(t, 48*relinkWork)
+	partsOf(t, 512)
 	step := 0
-	const parts = "0b1461092ea8fbcf48e021b3c7c5814b4ce47cb93bf7821fd6f1b5d83bddfefb"
+	const parts = "949fe0b71a70d4e77a2e8923a3228eb6836fa2247593f9a32e70daf7ea3d07ba"
 	if _, got = files(0.1, func(*Mutable, int) bool { step++; return step%10 == 0 }); got != parts {
 		t.Errorf("sha256 of the files amid rounds %s, want %s", got, parts)
 	}

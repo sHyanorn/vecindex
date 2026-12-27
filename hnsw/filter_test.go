@@ -377,6 +377,9 @@ func TestMutableSearchFiltered(t *testing.T) {
 		next++
 		live = append(live, l)
 	}
+	for m.round.phase != resting {
+		m.part(partWork) // so that no search goes along the ring
+	}
 	if m.Deleted() == 0 || reused < inserts/4 {
 		t.Fatalf("precondition: %d deleted nodes in the graph, %d of %d inserts into freed slots", m.Deleted(), reused, inserts)
 	}

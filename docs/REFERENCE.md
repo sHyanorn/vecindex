@@ -94,8 +94,8 @@ Writes run one at a time.
 | Beside searches | What a search waits for | What a write waits for |
 |---|---|---|
 | a `Put` of new documents | nothing | the whole `Put` before it |
-| a `Put` that replaces, a `Delete` | the searches that run when the document is taken out | the same searches |
-| a [repair](#repairs), once a tenth of the graph is deleted | as above | the whole repair, 1.0 to 1.2 s for 100,000 documents of 384 values on 4 cores |
+| a `Put` that replaces, a `Delete` | the searches that run when the documents are taken out, once for up to 128 of them | the same searches |
+| a [repair](#repairs), once a tenth of the graph is deleted | as above, a few times | its part of the repair, one for each document taken out |
 | more slots for the index, a quarter more each time or as many as a larger `Put` needs | as above | the copy of the index |
 | a save | nothing | a new log, a list of the documents and the copy of the links |
 
@@ -250,11 +250,11 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `NewMutable(dim, capacity, cfg)` makes an empty index and allocates all its slots.
 - `NewMutableFrom(idx, capacity, cfg)` copies a built index's graph link for link and its rows, row i under label i. `cfg` is the `Config` it was built with. The index stays valid, also over a mapped file. On 100,000 rows of 100 values this took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031; [mutable-from](../bench-results/ann/mutable-from)).
 - `Grow(capacity)` adds slots and keeps every slot as it was. The grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran (D032).
-- `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot it selects up to 2M neighbors on layer 0, where `Build` selects M (D021). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
+- `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot, and while a repair has not freed its slots yet, it selects up to 2M neighbors on layer 0, where `Build` selects M (D021, D077). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
 - `InsertAll(labels, rows)` inserts many rows, one per label, in one slice as `Build` takes them, on the goroutines that `Config.Workers` or `ReadMutable` was given (D067). The graph is about as good as the one that an `Insert` per row gives, and not the same. It does not depend on the number of goroutines, but on how the rows are divided into calls. If `Insert` would refuse one of the rows, for its values, its label, one given twice, or because no slot is left for it, the call returns the error of the first such row and none of the rows is in the index.
-- `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` runs a [repair](#repairs).
-- `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair.
-- `Repair()` runs a repair at once. Where no row is deleted it does nothing. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
+- `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` begins a [repair](#repairs), and those after it go on with it.
+- `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair, and a repair under way stands still.
+- `Repair()` takes all deleted nodes out at once, and ends a repair under way. Where no row is deleted it does nothing. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
 - `Search(q, k, ef, skip)` returns labels, and `skip` is given labels. Hits that tie go to the lower slot, which can hold the later insert once a repair has freed slots.
 - `SearchFiltered(q, k, ef, allowed)` takes labels and leaves out those not live. Its [limit](#searchfiltered) counts the nodes in the graph, live and deleted, and labels that are not live count toward it.
 - `Vector(label)` returns a copy of a live label's row as it was inserted. A deleted or unknown label is an error, as in `Delete`.
@@ -278,8 +278,8 @@ Inserts, deletes, repairs and `Grow` run one at a time, and wait for a whole cal
 |---|---|---|
 | `Insert` | only if the row becomes the entry point | for the whole insert |
 | `InsertAll` | as above, for that row alone | for a round of up to 128 rows |
-| `Delete` | while it marks its node | while it marks its node |
-| a repair | while it swaps its new lists in | while it swaps its new lists in |
+| `Delete` | only if the row has [copies](#equal-rows) | while it marks its node and does its part of a repair |
+| a repair | a few times until the searches under way have ended | for a part of it, up to 10 ms of one core |
 | `Grow` | while it swaps the larger arrays in | while it swaps the larger arrays in |
 
 `Check` and `Unreachable` wait as saves do. The other methods that read the index wait as searches do.
@@ -292,12 +292,14 @@ A goroutine that inserted without pause left three searching goroutines 0.67 to 
 
 ### Repairs
 
-A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021).
+A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). It goes on in parts, so that no write waits for all of it (D077).
 
-- The `Delete` that starts it holds all writes until it ends: 3.4 to 3.8 s with `Workers` unset and 1.0 to 1.2 s with 4, for the same result, on 100,000 rows of 384 values on a 4-core 2.3 GHz Xeon under a load of 0.9 ([mutable-load](../bench-results/ann/mutable-load)).
-- Its swap holds searches and saves under 1 µs, in ten repairs at the share 0.1 on 100,000 synthetic rows of 100 values at M 16 (D026).
-- The swap waits for the searches that run when it starts, and new searches wait behind it. The longest search during a repair took 32 to 84 ms with two goroutines searching, against 20 to 48 ms outside repairs, on a 4-core machine under a load of 15 to 28 ([repair-wait](../bench-results/ann/repair-wait)).
-- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16, and makes the ring over the nodes that are left. With a tenth of the rows deleted that took 1.05 to 1.09 times as long in all as a repair of v0.12.0, on 50,000 rows of three sets and on 1,000,000 of sift ([time.txt](../bench-results/ann/ring/time.txt)). Where many rows are [cut off](#rows-never-found) it takes up to 3.53 times as long: 0.38 s for 100,000 rows around one, where it was 0.11 s. A repair of a single row makes the whole ring too: 0.62 s on 1,000,000 rows of sift, where it was 0.10 s ([costs.txt](../bench-results/ann/ring/costs.txt)).
+- The `Delete` that reaches the share begins it, over the nodes deleted by then. Each `Delete` after that does a part: new lists for 16 nodes, about 0.4 ms of one core, on `Workers` goroutines. With the default share it ends after at most a fifteenth as many deletes as there are slots. The nodes deleted meanwhile are left for the next one.
+- An insert amid a repair links to none of the nodes that the repair takes out. It first gives the nodes that it links to their new lists, up to 32 of them, and the deletes after it do less.
+- Only deletes go on with it. If they stop amid a repair, it stands still: the deleted nodes stay in the graph, and searches go along [the ring](#rows-never-found).
+- An index saved amid a repair loads as any other, also in earlier versions, and begins a new one with the next `Delete`. So its later graph differs from that of the index that went on.
+- It needs 4 bytes a slot while it finds out whether the links lead to all rows, and no copy of the graph.
+- `Repair()` does all of it at once, on `Workers` goroutines, and writes wait for it. So does an insert that finds no free slot.
 
 What deletes and inserts in freed slots do to recall is under [Measured](#measured).
 
@@ -361,9 +363,9 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
-- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067).
+- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067). To save an index and load it is such a call too, if a [repair](#repairs) is under way (D077).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
-- The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`. A store has another graph than in v0.12.0 where a `Put` had several documents (D068). Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
+- The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`, as long as no insert comes while a repair is under way. None is with `SetRepairShare(0)`, where only `Repair` repairs (D077). A store has another graph than in v0.12.0 where a `Put` had several documents (D068), and once a tenth was replaced. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
 
 CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 

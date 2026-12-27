@@ -383,16 +383,19 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
 			entry = false
 			continue
 		}
-		if k := len(m.free); k > 0 {
+		k := len(m.free)
+		if k > 0 {
 			m.free = m.free[:k-1]
 			m.freed[i] = false
-			// The row takes the place of deleted ones, whose in-links the repair
-			// gave to their neighbors: it links to as many nodes as layer 0
-			// holds, or rows inserted in place of deleted ones would end with
-			// fewer in-links each round (D021).
-			r.sel0 = x.m0
 		} else {
 			x.used.Add(1)
+		}
+		if k > 0 || x.out != nil {
+			// The row takes the place of deleted ones, whose in-links the repair
+			// gave to their neighbors, or is about to: it links to as many nodes as
+			// layer 0 holds, or rows inserted in place of deleted ones would end with
+			// fewer in-links each round (D021).
+			r.sel0 = x.m0
 		}
 		if r.node = node; node < 0 {
 			x.add(bucket, i)
@@ -405,6 +408,9 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
 	}
 	if !first {
 		m.seekAll(round)
+		if m.round.phase == relinking {
+			m.relinkAhead(round)
+		}
 	}
 	for k, r := range round {
 		last := k == len(round)-1
@@ -498,7 +504,7 @@ func (m *Mutable) move(i, j int32) {
 // Delete removes label from the index. Its node stays in the graph, where
 // searches and inserts still go through it, until a repair takes it out: Delete
 // begins one once deleted nodes reach the repair share of the nodes in the graph.
-// The repair takes out the nodes deleted by then, a part of the work in every eighth
+// The repair takes out the nodes deleted by then, a part of the work in each
 // Delete, while other writes and searches run between the parts (D077). Of
 // equal rows only one is a node that others link to: while there are more,
 // a copy takes the place of the row deleted and leaves its own slot, at once.

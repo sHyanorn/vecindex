@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 )
@@ -323,10 +324,9 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // reads both back. It writes the index as it is when WriteTo is called, or
 // after an insert it waits for. It holds the read lock, as Search does, while
 // it copies the links and the slots' state, and writes them after releasing
-// it, and the rows from the index itself, so searches and a repair's
-// computation run meanwhile, and inserts, deletes and the swaps of a repair
-// or a Grow wait only for that copy. A row overwritten before it is written
-// is kept for the save.
+// it, and the rows from the index itself, so searches run meanwhile, and
+// inserts, deletes, the parts of a repair and a Grow wait only for that copy.
+// A row overwritten before it is written is kept for the save.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.lmu.RLock()
 	m.mu.RLock()
@@ -556,7 +556,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, err
 	}
 	x.seeCopies()
+	var wg sync.WaitGroup
+	wg.Go(m.makeTable) // which the first insert would have to wait for
 	x.thread(m.s, nil, m.inGraph)
+	wg.Wait()
 	return m, nil
 }
 
