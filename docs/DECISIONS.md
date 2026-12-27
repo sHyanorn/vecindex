@@ -807,3 +807,5 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. All four programs stay loaded. Ten rounds, each with a pass of at least 5 s of each library at each recall, in an order that turns from round to round
   5. The best is the library with the highest median over the rounds. The ratio to it is taken in each round. Its median counts, and its range is reported. If the range's upper end is more than a quarter above its lower, as in D042, the machine is void and one more takes its place
   6. Each library builds its graph once on each machine. The times are reported and not judged
+- Outcome, 2026-12-27: **the line is not reached.** On three machines, each with a Neoverse-N2, vecindex at 1671bc3 answers 0.35 times as many queries as FAISS at recall 0.95, and 0.37 to 0.39 at 0.99. FAISS is the best on all, and no machine is void. Against hnswlib it is 0.74 to 0.76, and USearch is slower than both (`table.md`). A build takes 919 to 1,152 s, FAISS 456 to 551 s
+- Limits: one CPU model, the only one that GitHub gave. Graviton and Ampere were not measured. `macos-latest` had no free machine
