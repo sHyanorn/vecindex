@@ -366,6 +366,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: random Puts and Deletes, with the store closed or its files copied and opened between them, against a map and the scores of all its documents, by each metric; each refusal; what the caller does with its slices and maps later; a loop over `All` that writes
 - Alternatives: a struct of options; an `ef` in each search, which nobody asked for; an error for a field name that no document has, which would refuse the first search of a new customer
 - Limits: a misspelt field name finds nothing, without an error, and a search without a filter finds the documents of all customers. The first load of many documents runs on one core. A Put of many documents holds them in memory once more. There is no filter by range and no second process that reads
+- Amended 2026-12-27: a `Put` of many documents inserts them on all cores (D068)
 
 ## D040 A store has a log of its writes and one file with the documents and the index
 - Date: 2026-12-23
@@ -811,6 +812,11 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
 - The lines do not move. A form that breaks one is not adopted
 - Known when this was written, all of the trial: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
+- Outcome: **all lines hold** ([fill](../bench-results/ann/fill)), for the graphs and the code of b1aeb81
+  1. Recall is at most 0.0009 lower, on `lengths` at `ef` 10. On `groups` it is 0.007 higher at each `ef`, on `synth` 0.0006 to 0.0021 higher, and on `sift` and `shuffled` at most 0.0002 lower (`recall.txt`)
+  2. No node is out of reach after any call, and searches for themselves miss no more rows than the test allows
+  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`times.md`)
+- Noted: beside two goroutines that search without pause the fill takes 23.4 s in batches of 1,000, for 36.4 s, since it gets fewer cores
 
 ## D067 InsertAll finds the neighbors of up to 128 rows at once and links them one after the other
 - Date: 2026-12-27
@@ -821,15 +827,15 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
   5. A row that becomes the entry point ends its round, and searches wait only while it is linked
   6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too
-- Rationale: by the profile of 200,000 rows of sift 95% of an insert is the search for neighbors, which only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
+- Rationale: over 200,000 rows of sift the search for neighbors takes 32.4 s of the cores and the linking 1.9 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
 - Tests: those of D056 for reach, over calls of up to 200 rows and before each list that changes; groups of 300 near copies in one call; each refusal beside inserts one by one, with the same error and the same file; the hashes; calls beside searches, deletes, saves and a goroutine that grows the index
-- Without 2 a search for itself misses 582 of 3,000 near copies that came in groups of 300, one call each, where it misses 238 with it and 360 after inserts one by one
+- Without 2 searches for themselves miss 923 of 3,000 near copies that came in groups of 300, one call each, with M 8. After inserts one by one they miss 716, and the test allows 806 (`mutants.txt`)
 - Prior art: ParlayANN (Manohar et al. 2024, arXiv:2305.04359) builds graphs on many threads that are the same for any number of them
 - Alternatives:
   - `Build` over all rows and `NewMutableFrom` when a call has more rows than the index: needs no method, but does nothing for calls of 1,000 rows, and a store has nothing new to find until the end
   - Locks on the nodes, as `Build` has: a graph that depends on the goroutines, and two writers for each version and for the ring
 - What it changes: D031 names an insert of many rows on several goroutines as an alternative, since its graph would depend on them. This one does not
-- Limits: the linking runs on one core, a twentieth of the work. Where the links do not lead to every row it also searches places on the ring, and a call gains less
+- Limits: the linking runs on one core. Where the links do not lead to every row it also searches places on the ring, and a call gains less
 
 ## D068 A Put of many documents goes into the index 128 at a time
 - Date: 2026-12-27
@@ -839,5 +845,6 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. If the index has too few slots it grows once for the whole `Put`, or by a quarter if that is more
 - Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
 - Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
+- Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
 - What it changes: D039 names the first load on one core as a limit
 - Limits: a `Put` of one document takes as long as before
