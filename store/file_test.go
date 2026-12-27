@@ -113,10 +113,14 @@ func newWriter(round string, c int) *writer {
 	return &writer{rand.New(rand.NewPCG(uint64(len(round)), uint64(c))), fmt.Sprint(c)}
 }
 
-// next returns up to four documents of the client to put, or two to delete.
+// next returns up to four documents of the client to put, every 20th time 300, or
+// two to delete.
 func (w *writer) next() (put []Doc, deleted []string) {
-	from := w.r.IntN(60)
-	for i := range 1 + w.r.IntN(4) {
+	from, n := w.r.IntN(60), 1+w.r.IntN(4)
+	if w.r.IntN(20) == 0 {
+		n = 300
+	}
+	for i := range n {
 		d := randomDoc(w.r, 1)
 		d.ID = fmt.Sprint(w.client, "/", from+i)
 		if d.Fields == nil {
@@ -131,7 +135,7 @@ func (w *writer) next() (put []Doc, deleted []string) {
 	return put, nil
 }
 
-// Four clients put, replace and delete documents, several in one Put, in a
+// Four clients put, replace and delete documents, up to 300 in one Put, in a
 // process that is killed amid the writes, at each step of a save, first of the
 // one that makes the store, and before a write that found the disk full is cut
 // from the log. After each kill a client's documents are those after its last
