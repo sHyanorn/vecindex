@@ -154,20 +154,19 @@ func (m *Mutable) part(work int) {
 				for _, i := range r.high {
 					m.clear(i)
 				}
-				slices.Reverse(r.high)
-				m.release(r.high)
+				for _, i := range r.high { // now that none links to another
+					m.release(i)
+				}
 				r.phase, r.at, r.walk, x.proving = freeing, used, &walker{low: make([]int32, x.n)}, true
 			}
 		case freeing:
-			var free []int32
-			for ; r.at > 0 && work > 0; work-- {
+			for ; r.at > 0 && work > 0; work-- { // from the last on, for the order of the free list
 				r.at--
 				r.walk.low[r.at] = -1
 				if m.doomed(r.at) {
-					free = append(free, r.at)
+					m.release(r.at)
 				}
 			}
-			m.release(free)
 			if r.at == 0 {
 				x.out = nil
 				r.phase = walking
@@ -196,36 +195,21 @@ func (m *Mutable) clear(i int32) {
 	}
 }
 
-// release frees the slots of the doomed nodes in ids, highest first, to which nothing
-// leads any more.
-func (m *Mutable) release(ids []int32) {
-	x := m.x
-	for _, i := range ids {
-		if x.rows != nil {
-			x.remove(i)
-		}
-		x.next[i] = i
-		m.freed[i], m.deleted[i] = true, 0
-		m.ndel.Add(-1)
+// release frees the slot of doomed node i, to which nothing leads any more.
+func (m *Mutable) release(i int32) {
+	if m.x.rows != nil {
+		m.x.remove(i)
 	}
-	m.addFree(ids)
+	m.x.next[i] = i
+	m.freed[i], m.deleted[i] = true, 0
+	m.ndel.Add(-1)
+	m.addFree(i)
 }
 
-// addFree puts the slots ids, highest first, into the free list.
-func (m *Mutable) addFree(ids []int32) {
-	if len(ids) == 0 {
-		return
-	}
-	k, _ := slices.BinarySearchFunc(m.free, ids[0], func(a, b int32) int { return int(b) - int(a) })
-	lower := slices.Clone(m.free[k:])
-	m.free = m.free[:k]
-	for len(ids)+len(lower) > 0 {
-		if len(lower) == 0 || len(ids) > 0 && ids[0] > lower[0] {
-			m.free, ids = append(m.free, ids[0]), ids[1:]
-		} else {
-			m.free, lower = append(m.free, lower[0]), lower[1:]
-		}
-	}
+// addFree puts slot i into the free list.
+func (m *Mutable) addFree(i int32) {
+	k, _ := slices.BinarySearchFunc(m.free, i, func(a, b int32) int { return int(b) - int(a) })
+	m.free = slices.Insert(m.free, k, i)
 }
 
 // relinkAll is FreshDiskANN's delete consolidation (Singh et al. 2021,
@@ -374,7 +358,6 @@ func (m *Mutable) placeLost(work int) int {
 	x, r := m.x, &m.round
 	type move struct{ from, i, to int32 }
 	var moves []move
-	behind := map[int32]int32{} // the nodes in moves by those that they go behind, the last of each
 	for ; int(r.at) < m.used() && work > 0; r.at, work = r.at+1, work-1 {
 		for p := r.at; ; {
 			v := x.next[p]
@@ -394,8 +377,8 @@ func (m *Mutable) placeLost(work int) int {
 			if ok, _ := x.wanted(m.s, i, math.MaxInt); !ok {
 				break
 			}
-			to := x.spot(m.s, i, x.unit(m.s, x.vec(i)), x.beside(m.s, i), func(j int32) bool { return j == i }, behind)
-			moves, behind[to] = append(moves, move{r.at, i, to}), i
+			to := x.spot(m.s, i, x.unit(m.s, x.vec(i)), x.beside(m.s, i), func(j int32) bool { return j == i })
+			moves = append(moves, move{r.at, i, to})
 			work -= placeWork
 			p = i
 		}

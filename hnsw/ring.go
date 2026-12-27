@@ -96,15 +96,14 @@ func (x *Index) wanted(s *searcher, i int32, most int) (ok bool, n int) {
 // nearest to most and every search comes past it. The step to i is marked if it is
 // wanted. It returns the node before i.
 func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
-	e = x.spot(s, i, q, ep, x.out, nil)
+	e = x.spot(s, i, q, ep, x.out)
 	ok, _ := x.wanted(s, i, math.MaxInt)
 	x.enter(i, e, ok)
 	return e
 }
 
-// spot returns the node behind which place puts i, none that skip names. behind holds
-// nodes that are to get marked places, by the nodes that they go behind.
-func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int32) bool, behind map[int32]int32) (e int32) {
+// spot returns the node behind which place puts i, none that skip names.
+func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int32) bool) (e int32) {
 	if s.ring = true; s.scored == nil { // for an insert
 		s.ties = placeEf
 	}
@@ -121,9 +120,7 @@ func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int3
 		if x.metric != L2 {
 			way = x.far(i, p)
 		}
-		if n, ok := behind[p]; ok {
-			way += x.far(i, n)
-		} else if n := x.next[p]; n < 0 {
+		if n := x.next[p]; n < 0 {
 			way += x.far(i, ^n)
 		}
 		if way < least {

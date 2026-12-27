@@ -542,7 +542,7 @@ func (m *Mutable) Delete(label int32) error {
 		m.move(c, i)
 	}
 	m.freed[c] = true
-	m.addFree([]int32{c})
+	m.addFree(c)
 	return nil
 }
 
