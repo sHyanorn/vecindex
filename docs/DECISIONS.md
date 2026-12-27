@@ -799,7 +799,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D066 The rule by which inserts of many rows at once are judged
 - Date: 2026-12-27
-- Question: a `Put` of many documents inserts one row after the other on one core. 200,000 rows of sift go into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` takes 9 s. 93% to 97% of that is the graph. A trial let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Question: a `Put` of many documents inserts one row after the other on one core. In a trial of which no record was kept 200,000 rows of sift went into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` took 9 s, and 93% to 97% of that was the graph. The trial then let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
 - Compared are two indexes over the same rows with the same levels, by M 16 and `EfConstruction` 200 as in a store: one that `Insert` made row by row, whose graph stays that of ff5d54b, and one that took the rows in calls of 1,000
 - **Recall@10 is nowhere more than 0.003 lower**, on five sets at `ef` 10, 50 and 200, in the mean over three draws. A hit counts if its score is at least that of the tenth best row
   1. `sift`: the first 200,000 rows by `L2`, with its 10,000 queries. The draws are of the levels, by `Seed` 1, 2 and 3
@@ -811,7 +811,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **No row is lost.** After each call every node leads to every other, as D056 has it, on the twelve kinds of rows of `TestEveryNodeStaysInReach`, from `EfConstruction` 1 on and after rounds of deletes and inserts. In `TestRowsOnTheRingAreFound` searches for themselves miss at most as many rows as the test allows after inserts one by one: 270, 118 and 59
 - **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
 - The lines do not move. A form that breaks one is not adopted
-- Known when this was written, all of the trial: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
+- Known when this was written, all of the trial and without a record: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
 - Outcome: **all lines hold** ([fill](../bench-results/ann/fill)), for the graphs and the code of b1aeb81
   1. Recall is at most 0.0009 lower, on `lengths` at `ef` 10. On `groups` it is 0.007 higher at each `ef`, on `synth` 0.0006 to 0.0021 higher, and on `sift` and `shuffled` at most 0.0002 lower (`recall.txt`)
   2. No node is out of reach after any call, and searches for themselves miss no more rows than the test allows
@@ -848,3 +848,17 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
 - What it changes: D039 names the first load on one core as a limit
 - Limits: a `Put` of one document takes as long as before
+
+## D069 The rows of a round count once, and no search begins at them
+- Date: 2026-12-27
+- Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one
+- Known when this was written, besides the reader's figure, from a trial of which no record was kept, on 20,000 rows of draws that nothing else uses:
+  - With M 4 and `EfConstruction` 20, on groups of 300 near copies, one call each, 506 of 6,644 searches of a lower layer began only at rows of their round. No list leads out of these yet, so such a search finds nothing else. With 16 and 40 or 200 none did
+  - Up to a seventh of the results of a layer had a row twice, which takes the place of another
+  - By `InnerProduct` 1 or 2 rows of 20,000 selected a neighbor twice, where the rows differ much in length
+- Decision: a layer's search begins at the nodes that the search of the layer above found in the graph. The rows of the round join the results of each layer after that, once. This changes the graph of `InsertAll`, which no release has, and its hash test is pinned anew. The graph of `Insert` stays
+- **The lines, fixed before the new form is measured**:
+  1. All of D066 again, as it is written, on the same draws: recall, reach and time
+  2. The same line, recall@10 nowhere more than 0.003 lower than after inserts one by one, at `ef` 10, 50 and 200 in the mean over three draws, with M 4 and `EfConstruction` 20 and with 16 and 40. The sets are `groups`, `shuffled` and `lengths` of D066, with their draws and calls
+  3. If a line breaks, the work stops there and this entry tells it
+- cbdfa86 is measured beside it, by the same program. So is, for the size of chance, an index by `Insert` with levels from another seed, `Seed` 11, 12 and 13. Neither decides anything
