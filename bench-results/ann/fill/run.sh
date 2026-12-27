@@ -1,0 +1,47 @@
+#!/bin/bash
+# run.sh DATA WORK OUT: the times of README.md. DATA has the files of sift.py, WORK is
+# an empty directory on a disk, and the output is appended to OUT. ff5d54b and the
+# checked out version take turns, and the one that is first changes each round.
+# Started again it goes on with the first run that OUT does not have.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+data=$(realpath "$1") work=$(realpath "$2") out=$(realpath "$3")
+cd "$here"
+if [ ! -d "$work/ff5d54b" ]; then
+	git worktree add -f --detach "$work/ff5d54b" ff5d54b >&2
+	cp -r "$here" "$work/program"
+	(cd "$work/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/ff5d54b" -replace "github.com/sHyanorn/vecindex/bench=$work/ff5d54b/bench" && go build -o "$work/before" .)
+	go build -o "$work/after" .
+	# The store of 200,000 rows that others come to, and one that a process left after
+	# a Put of 20,000 more.
+	"$work/before" -data "$data" -dir "$work/base" -batch 200000 >&2
+	cp -r "$work/base" "$work/left"
+	"$work/before" -data "$data" -dir "$work/left" -from 200000 -n 20000 -batch 20000 -leave >&2
+fi
+run() { # name, the store to begin with or none, then the arguments of fill
+	local name=$1 store=$2 versions="before after" v
+	shift 2
+	[ $((round % 2)) = 0 ] && versions="after before"
+	for v in $versions; do
+		grep -q "^$round	$name	$v	" "$out" && continue
+		rm -rf "$work/db"
+		[ "$store" = none ] || cp -r "$work/$store" "$work/db"
+		sync
+		sleep 1
+		echo "$round	$name	$v	$("$work/$v" -data "$data" -dir "$work/db" "$@")" >>"$out"
+	done
+}
+touch "$out"
+for round in 1 2 3; do
+	run "Build" none -step build
+	for batch in 100 1000 200000; do
+		run "new store, $batch at a time" none -batch $batch
+		run "200,000 there, $batch at a time" base -from 200000 -batch $batch
+	done
+	run "new store, 40,000 rows one by one" none -n 40000 -batch 1
+	run "200,000 there, 40,000 rows one by one" base -from 200000 -n 40000 -batch 1
+	run "new store beside others, 1000 at a time" none -batch 1000 -among
+	run "new store beside others, 200000 at a time" none -batch 200000 -among
+	run "Open after a kill and a Put of 20,000" left -step open
+done
+rm -rf "$work/db"
