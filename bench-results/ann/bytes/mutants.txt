@@ -36,7 +36,7 @@ hnsw/bytes.go: Build refuses no length: TestBytesRefuses
 hnsw/mutable.go: Grow makes a float32 index: TestBytesGrowFindsCopies, TestCopies, TestMetricExhaustiveSearchIsExact, TestBytesGrowFindsCopies, TestMutableGrowEqualsLarger, TestMutableGrowWithMarks, TestGrowKeepsTable, TestMutableInsertConcurrent, TestWriteToAmidWrites, TestEveryNodeStaysInReach
 hnsw/mutable.go: Vector returns the words: TestBytesMutable, TestBytesAmidARound, TestBytesGrowFindsCopies, TestBytesGrowFindsCopies, TestMutableInsertConcurrent
 hnsw/mutable.go: NewMutableFrom takes any config: TestBytesMutableRefuses
-hnsw/repair.go: Repair makes the ring over float32: TestBytesMutable, TestCopies, WriteToAmid|InsertConcurrent by a crash, TestEveryNodeStaysInReach
+hnsw/repair.go: Repair makes the ring over float32: TestBytesMutable, TestCopies, TestEveryNodeStaysInReach
 hnsw/ring.go: the ring goes by the inner product: TestBytesScores
 hnsw/io.go: a save counts float32: Bytes by its time
 hnsw/io.go: View takes rows beside the file: TestBytesView
