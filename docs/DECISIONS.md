@@ -864,3 +864,38 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **No row is lost**: after each call, and before each list that changes, every node that is to stay leads to every other, as D056 has it
 - The lines do not move
 - Known when this was written: the waits and rates of cbdfa86, one run each. Nothing of the change
+
+## D077 A repair goes on in parts between the writes
+- Date: 2026-12-27
+- Decision:
+  1. Once deleted nodes reach the share, a round of the repair begins over the nodes deleted by then, the doomed. Every eighth `Delete` from then on does a part of it, and other writes and searches run between the parts. The nodes deleted meanwhile are left for the next round
+  2. A round has five phases. New lists for the nodes with a doomed neighbor, by the rule of D021, 256 slots in a part. Then the lists of the doomed are emptied, their slots are freed, a walk over the lists tells whether these lead from each node to every other, and rows that they do not lead to get places on the ring. Of the last four a part does 8,192 steps
+  3. What a part does follows from the calls alone, so the graph is the same on any number of goroutines and on every CPU. With the default share a round of n slots ends after n/28 deletes. With a smaller share the parts are larger, so that a round still ends before the next is due
+  4. New lists read only the node's own list and those of the doomed, which do not change. So they are those of one repair at once, and the file is that of v0.12.0 to the byte unless an insert comes amid a round
+  5. An insert amid a round takes no doomed node for a neighbor or for the one before it on the ring: its searches leave them out of their results. The entry point moves to a node that stays when the round begins. A doomed node's row does not come back for an equal one. `Check` verifies that no list that the round has been at links to a doomed node, nor one of a node inserted meanwhile, and that none links to a free slot
+  6. The lists of the doomed are emptied once the searches that ran when the last new list was written have ended. Each round waits for searches this once, and when it moves the entry point or rows along the ring
+  7. Searches go along the ring from the beginning of a round to its end, so that every row stays in reach (D056). After that they do so only if the walk left out a node or found no way back, or if an insert since the walk began dropped a link and found no way round
+  8. A row whose place on the ring was behind a doomed node gets another at the end of the round, and so does one whose place was behind such a row
+  9. `Repair` does all of it at once, as does an insert that finds no slot, and makes the ring anew as before
+  10. A file holds no round. It names as its entry point the highest node, also if the round takes that out, so that v0.12.0 and v0.11.1 open it. An index loaded amid a round begins a new one, and its graph is not that of one that was not saved and loaded
+  11. `Delete` marks its node without waiting for searches, unless the row has copies (D036)
+- Rationale: at 1,000,000 rows of sift 89% of a repair is new lists, and each takes about 20 µs of one core, whatever the number of rows ([write-wait](../bench-results/ann/write-wait)). Only a repair at once has to wait for all of them. A part for each delete costs as much in all as before
+- Prior art: an incremental garbage collector goes on with its marking at each allocation in the same way (Baker 1978)
+- Tests: each action amid each phase: a save and a load, `Repair`, `Grow`, `InsertAll`, an insert that finds no slot, and a delete of the entry point. The stream of 6,000 steps on 1, 2 and 7 goroutines, equal to the byte along the ring too. The 95 files of ccdf77e, by `Repair` and by rounds that no insert comes into. Every node in reach after each step and before each list that changes. Searches beside the rounds, and one parked at a doomed node
+- Alternatives:
+  - A repair on a copy that applies what changed meanwhile: every insert during it is made twice, and a writer that is faster than the repair still waits
+  - A few deleted nodes at a time and more often: each time all lists are looked through for links to them, or each node keeps those that link to it, 132 bytes a row at M 16
+  - hnswlib's way, by which a new row takes the slot of a deleted one with the links to it: another graph, slower inserts (D021)
+- What it changes: D026 has a repair write into copies of the arrays and swap them in. That copy is gone, 13.7 MB for 100,000 rows at M 16. D041 has the store repair after it has released the gate, and D021 has a `Delete` that repairs all at once
+- Limits: a round goes on with deletes alone. If they end amid one, the index stays as it is, with the doomed in the graph and searches along the ring, until more deletes, `Repair` or a load.
+
+## D078 A store takes documents out up to 128 at a time
+- Date: 2026-12-27
+- Decision:
+  1. A `Put` of many documents and a `Delete` of many wait for the searches under way once for up to 128 documents, where they waited for each. So searches find up to 128 new documents at once
+  2. The index deletes the old rows after searches go on. Until then they leave out the old labels, as they leave out new ones that are not in the maps yet (D041)
+  3. All labels of the 128 leave the list of a field in one pass over it. A label is taken out by moving what follows it, which at 1,000,000 documents took 0.4 ms each
+  4. The index repairs itself at the share 0.1, as it does by itself, and no longer at the hand of the store. The files keep their form, and earlier versions turn that off when they open them
+- Rationale: with 1,000 documents in each `Put` the wait for searches took 47% to 57% of the time, and the lists 29% at 1,000,000 documents ([write-wait](../bench-results/ann/write-wait))
+- Tests: those of D041, and lists from which random labels are taken
+- Limits: a `Put` of one document waits for the searches under way as before, and at 1,000,000 documents spends 0.4 ms on the list of all, which grows with their number
