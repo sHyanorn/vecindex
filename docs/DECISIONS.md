@@ -795,3 +795,30 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - **The rows of 3,072 values are at the line, and above it on the reader's machine.** There `View` took 5.12, 5.33, 5.35 and 5.94 µs a row longer with e4bd885, each time the least of 3 or 8 and over a graph built anew. Here it was 4.42 by `View` and 4.46 by `ReadMutable`, the least of ten. One row fills 12 KB there and most are in no cache, and the effort counts values and not time
 - Noted: inserts of rows of 1,536 values around one with M 4 and `EfConstruction` 10. The one in the middle takes 4.04 times as long as in 711660e on 3,000 rows, 4.77 on 10,000 and 4.95 on 30,000, there 0.207 ms for 0.042 (`inserts.txt`). The reader measured 4.3 times. No higher factor is known
 - hnsw/ has 3,556 lines without tests, 3 more
+
+## D071 The rule that says whether vectors of one byte a value are worth building
+- Date: 2026-12-27
+- Question: float32 vectors are most of the memory of an index: 512 of about 650 bytes a row on sift, 6,144 of about 6,300 at 1,536 values. This entry fixes what one byte a value must give to be built, and how its form is chosen, before anything is counted. The outcome is D072
+- Sets: sift-128 by `L2`, glove-100, nytimes-256 and yandex-200 by `Cosine`, which the project measures with already. Embeddings, from VIBE at 07b3878: laion-clip-512, ccnews-nomic-768, simplewiki-openai-3072 and its first 1,536 values, all by `Cosine`. Rows of other lengths than 1: landmark-dino-768 by `Cosine` and agnews-mxbai-1024 by `L2`, the first 500,000 rows of each, and llama-128 by `InnerProduct`. The first 1,000 queries of each
+- Recall is recall@10 without the tolerance of `bench/ann`: a hit counts if its distance in float64 is at most that of the tenth true neighbor. The tolerance of 0.001 there is wide for embeddings, whose neighbors lie close together
+- Forms, a code c of a value x:
+  1. `one`: c = round(127 x / A), A the largest |x| of all rows
+  2. `one-offset`: 256 steps from the smallest to the largest value of all rows
+  3. `dim`: 256 steps from the smallest to the largest value of the dimension, as `Int8` (D009) and FAISS's SQ8
+  4. `row`: c = round(127 x / A), A the largest |x| of the row
+  5. `row-offset`: 256 steps from the smallest to the largest value of the row
+- The form is chosen by the recall of a scan of all rows, which no graph can pass:
+  1. `row` or `row-offset`, which code a row without a look at others, unless one of 1 to 3 finds more than 0.01 more on sift or on a set of 512 values or more
+  2. The one without an offset, unless the offset finds more than 0.005 more on one of these sets
+  3. The query is coded as the rows are, unless a query in float32 finds more than 0.005 more on one of these sets
+- Then graphs with M 16, `EfConstruction` 200 and one goroutine, linked by float32 and by bytes. **One byte a value is worth building if all of this holds**:
+  1. A process that has opened the index over 1,000,000 rows of sift has at most 330 MB resident, and on each set of 768 values or more at most 0.34 of what it has with float32
+  2. At `ef` 200, that of a store, recall is at most 0.01 below float32's on sift and on each set of 512 values or more, by bytes alone or with the best scored again by float32 from a file. On each set of 768 values or more some `ef` reaches 0.98
+  3. One thread, in turns with float32, each at its least `ef` that reaches the recall: at 0.98 at least 0.8 times float32's queries on sift, and at least as many as float32 on the sets of 768 values or more. The reader's figures for FAISS, 3,800 against 6,600 here, are 0.58
+  4. On sift and on one set of 768 values or more, at recall 0.98, at least 0.8 times the queries of FAISS 1.16.0 with `HNSW32,SQ8`, in at most 1.1 times its memory. Here with M 32 too if that is better
+  5. A graph linked by bytes loses at most 0.005 at `ef` 200 to one linked by float32 that is searched in the same way. It takes at most as long to build on the sets of 512 values or more, and at most 1.2 times as long on sift
+- What the float32 are still for:
+  1. They are scored again only if bytes alone are more than 0.01 below float32 at `ef` 200 on sift or a set of 512 values or more. As many are scored again as bring recall to within 0.002 of float32's there, of 10, 20, 30, 50, 100 and 200
+  2. They come from the file by read. If that takes more than a fifth of the queries at recall 0.98 with the file in the page cache, scoring again is the caller's choice and not the default. By mmap only if it answers more than 1.1 times as many, since a mapped file that is cut kills the process
+- Told, and deciding nothing: USearch 2.26.6 with i8, kernels in AVX2, AVX-512 with VNNI and Go at 128, 512, 768 and 1,536 values, a file that is not in the page cache, and what the form does not fit. That is a range from the first hundredth of rows that grow tenfold, one value a hundred times as large in one row and in a hundredth of them, a dimension thirty times as large as the others, rows of other lengths, and rows far from zero, on 100,000 rows of ccnews
+- Times are the median over rounds in turns, with the lowest and highest round
