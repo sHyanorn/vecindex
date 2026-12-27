@@ -980,7 +980,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
 - README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
 - Outcome: to be measured again after the last merge, by `bench-results/ann/bytes/release/run.sh` and `float32/compare.py`. Known before it:
-  - Line 5 holds. On a Neoverse-N2 bytes answer 1.01 times float32's queries at recall 0.98, and 1.64 times those of FAISS's `HNSW32,SQ8`
+  - Line 5 broke after the merge: on a Neoverse-N2 bytes answered 0.895 times float32's queries at recall 0.98, with rounds from 0.877 to 0.914 (`release/arm64`). Before it, on another machine of the same kind, it was 1.009 (0.937 to 1.253, `release/arm64-15e47ee`). The cause is being looked for with both versions in turns on three machines
   - Line 6 is open. In a first run single searches over ccnews-nomic-768 ran at 0.972 of the speed before this work, with rounds from 0.86 to 1.23 (`float32/compare.txt`). With new processes in each round it was 0.992, and the version before beside itself 1.007 (`float32/again.txt`)
 
 ## D074 The kernels for rows of one byte a value
