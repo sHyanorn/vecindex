@@ -8,8 +8,8 @@ import "fmt"
 // in Dot32's order (D055): 32 partial sums over the full blocks of 32
 // elements, the first 8 of them also over the last blocks of 8, then the
 // lanes, then the last elements one at a time. On amd64 with AVX-512 or AVX2
-// it runs in assembly, elsewhere in Go, with the same result to the bit; none
-// fuses a multiply with an add.
+// and on arm64 it runs in assembly, elsewhere in Go, with the same result to
+// the bit; none fuses a multiply with an add.
 func L2Sq32(a, b []float32) float32 {
 	b = b[:len(a)]
 	if useAVX512 {
@@ -58,9 +58,8 @@ func l2Sq32Go(a, b []float32) float32 {
 
 // L2Sq32Rows sets out[k] to L2Sq32(q, row ids[k] of data) for every k, to
 // the bit, as Dot32Rows does for Dot32: it panics if out is shorter than ids
-// or an id is not a row of data; with len(q) == 0 every out[k] is 0; on
-// amd64 with AVX-512 or AVX2 one assembly loop prefetches the rows of the next
-// ids (D046).
+// or an id is not a row of data; with len(q) == 0 every out[k] is 0; in
+// assembly one loop prefetches the rows of the next ids (D046).
 func L2Sq32Rows(q, data []float32, ids []int32, out []float32) {
 	if len(out) < len(ids) {
 		panic(fmt.Sprintf("vec: L2Sq32Rows: %d ids, out holds %d", len(ids), len(out)))
