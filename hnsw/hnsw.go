@@ -26,7 +26,7 @@ type Config struct {
 	M              int    // links per node on layers 1 and up; 2M on layer 0
 	EfConstruction int    // result list size of the searches that insert a node
 	Seed           uint64 // seed of the level draw
-	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's repair, whose result is the same for any number
+	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's InsertAll and repair, whose results are the same for any number
 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
 }
 
@@ -195,7 +195,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 				if node >= 0 {
 					x.chain(s, node, int32(i))
 				} else {
-					x.insert(s, int32(i), x.m)
+					x.insert(s, int32(i))
 				}
 			}
 		})
@@ -467,7 +467,8 @@ type searcher struct {
 	ids2    []int32
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
-	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+	back    []int32   // what seek leaves for join
+	near    []item    // the nodes before an insert's own in its round, by their distances
 	q       []float32 // for Cosine, the query scaled by unit
 	writer  bool      // a Mutable's insert, which reads the lists in place
 	ring    bool      // whether the search goes along the ring
@@ -650,12 +651,8 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 	return out
 }
 
-// insert is Algorithm 1 for node i. It selects up to sel0 neighbors on
-// layer 0 and up to M above. sel0 is M, except for a row that a Mutable
-// inserts into a freed slot, where it is 2M (D021). In a Mutable it also puts i
-// on the ring and keeps cut up to date.
-func (x *Index) insert(s *searcher, i int32, sel0 int) {
-	q := x.unit(s, x.vec(i))
+// insert is Algorithm 1 for node i, as Build runs it: seek, and then join.
+func (x *Index) insert(s *searcher, i int32) {
 	level := int(x.levels[i])
 	held := false
 	if x.locks != nil {
@@ -668,13 +665,40 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		held = false
 	}
 	// A node above the top level keeps the global lock until it is the entry point (hnswlib).
+	x.seek(s, i, x.m, entry, top, nil)
+	x.join(s, i, top, s.back)
+	if held {
+		x.global.Unlock()
+	}
+}
+
+// seek finds the neighbors of node i in the graph with this entry point and top
+// level, and changes no list. It selects up to sel0 on layer 0 and up to M above.
+// sel0 is M, except for a row that a Mutable inserts into a freed slot, where it is
+// 2M (D021). The nodes in before, which no list links to yet, count as well (D067).
+// It leaves in s.back per layer, top first, the count of the nodes selected and the
+// nodes, and at the end the node where the search of layer 0 began and the nearest.
+func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, before []int32) {
+	q := x.unit(s, x.vec(i))
+	s.near = s.near[:0]
+	for k, dot := range x.dots(s, q, before) {
+		s.near = append(s.near, item{-dot, before[k]})
+	}
+	level := int(x.levels[i])
 	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
 	s.back = s.back[:0]
-	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+	var ep int32
 	for layer := min(level, top); layer >= 0; layer-- {
-		ep := s.eps[0].id
+		ep = s.eps[0].id
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
+		for _, it := range s.near {
+			if int(x.levels[it.id]) >= layer {
+				if s.res = pushFar(s.res, it); len(s.res) > x.efc {
+					s.res = popFar(s.res)
+				}
+			}
+		}
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
 		// link to i, so i can find itself (faiss skips it the same way).
@@ -684,19 +708,31 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 			limit = sel0
 		}
 		s.sel = x.selectNeighbors(s.w, limit, s.sel)
-		s.ids = s.ids[:0]
+		s.back = append(s.back, int32(len(s.sel)))
 		for _, e := range s.sel {
-			s.ids = append(s.ids, e.id)
+			s.back = append(s.back, e.id)
 		}
-		x.connect(s, i, layer, s.ids)
-		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
 		s.eps = append(s.eps[:0], s.w...) // ep ← W
-		if layer == 0 && x.next != nil {
-			if x.cut.Load() {
-				x.place(s, i, q, ep)
-			} else {
-				x.enter(i, s.w[0].id, false)
-			}
+	}
+	s.back = append(s.back, ep, s.w[0].id)
+}
+
+// join links node i to the nodes that seek left in back, and these to i. In a
+// Mutable it also puts i on the ring and keeps cut up to date. A node above the top
+// level becomes the entry point.
+func (x *Index) join(s *searcher, i int32, top int, back []int32) {
+	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+	from, k := min(int(x.levels[i]), top), 0
+	for layer := from; layer >= 0; layer-- {
+		sel := back[k+1 : k+1+int(back[k])]
+		k += 1 + len(sel)
+		x.connect(s, i, layer, sel)
+	}
+	if x.next != nil {
+		if ep, nearest := back[k], back[k+1]; x.cut.Load() {
+			x.place(s, i, x.unit(s, x.vec(i)), ep)
+		} else {
+			x.enter(i, nearest, false)
 		}
 	}
 	// The selected nodes link to i only once i's lists on every layer are
@@ -705,8 +741,9 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 	// only that layer's lists, so the graph is the one that linking them
 	// layer by layer gives.
 	linked := false
-	for layer, k := min(level, top), 0; layer >= 0; layer-- {
-		sel := s.back[k+1 : k+1+int(s.back[k])]
+	k = 0
+	for layer := from; layer >= 0; layer-- {
+		sel := back[k+1 : k+1+int(back[k])]
 		k += 1 + len(sel)
 		for _, e := range sel {
 			x.connect(s, e, layer, []int32{i})
@@ -717,11 +754,8 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		}
 	}
 	x.settle(s, linked)
-	if level > top && !x.mut.frozenEntry {
+	if level := int(x.levels[i]); level > top && !x.mut.frozenEntry {
 		x.entry, x.top = i, level
-	}
-	if held {
-		x.global.Unlock()
 	}
 }
 

@@ -415,8 +415,8 @@ func (m *Mutable) setRow(i int32, v []float32) {
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
 // file records: inner product for vecindex-mutable-1, L2 or Cosine for
-// vecindex-mutable-2, whose header says which. Its repairs run on
-// workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
+// vecindex-mutable-2, whose header says which. InsertAll and
+// repairs run on workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
 // it. From an *os.File of a regular file or a *bytes.Reader, whose length is

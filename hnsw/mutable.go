@@ -31,8 +31,8 @@ import (
 // copies a list again until it reads the same even version before and
 // after the copy.
 type Mutable struct {
-	// wmu is held by the writers: Insert, Delete, Repair, SetRepairShare
-	// and Grow. Keeping them to one at a time makes the versions of the
+	// wmu is held by the writers: Insert, which is InsertAll for one row,
+	// InsertAll, Delete, Repair, SetRepairShare and Grow. Keeping them to one at a time makes the versions of the
 	// graph's lists sound.
 	wmu sync.Mutex
 	// lmu is held by Insert, and read-held by WriteTo's copy, Check and
@@ -62,7 +62,7 @@ type Mutable struct {
 	freed   []bool          // per slot: freed by a repair and not used since
 	free    []int32         // the freed slots, highest first: Insert takes the last
 	share   float64         // Delete repairs once ndel reaches this share of the nodes in the graph; 0 never
-	workers int             // goroutines of a repair
+	workers int             // goroutines of InsertAll and of a repair
 	seed    uint64          // Config.Seed, from which Grow draws the new slots' levels; 0 for ReadMutable's
 	s       *searcher       // the writers' scratch space
 	keepDel bool            // breaks Search on purpose, for the test that must catch it: deleted nodes are returned
@@ -73,10 +73,10 @@ type Mutable struct {
 
 // NewMutable returns an empty index of capacity slots for rows of dim
 // values. Each slot's level is drawn here, as Build draws node i's, so
-// rows inserted in order 0, 1, ... into an index whose capacity is their
-// count give Build's graph over them. Inserts run one at a time; a repair
-// runs on cfg.Workers goroutines, with the same result for any number. The
-// repair share is 0.1 (SetRepairShare).
+// rows inserted in order 0, 1, ... by Insert into an index whose capacity is
+// their count give Build's graph over them. InsertAll and a repair run on
+// cfg.Workers goroutines, with the same result for any number. The repair
+// share is 0.1 (SetRepairShare).
 func NewMutable(dim, capacity int, cfg Config) (*Mutable, error) {
 	if err := checkSlots(int64(dim), int64(capacity)); err != nil {
 		return nil, err
@@ -123,7 +123,7 @@ func newMutable(dim int, levels []uint8, cfg Config) (*Mutable, error) {
 // inserts and deletes without inserting its rows again (D031). cfg is the
 // Config x was built with: its M, EfConstruction and Metric must be x's.
 // The slots from x.Len() on get the levels NewMutable draws for them from
-// cfg.Seed, and a repair runs on cfg.Workers goroutines, so for an index
+// cfg.Seed, and InsertAll and a repair run on cfg.Workers goroutines, so for an index
 // built on one goroutine the result is NewMutable(x.Dim(), capacity, cfg)
 // after inserting x's rows in order. The Mutable owns its memory: x stays
 // valid, and may be a View of a mapped file. A capacity below x.Len() is an
@@ -263,100 +263,186 @@ func (m *Mutable) SetRepairShare(share float64) {
 // the entry point, and searches wait while Insert links them. A save,
 // Check and Unreachable wait for the whole insert.
 func (m *Mutable) Insert(label int32, v []float32) error {
+	return m.InsertAll([]int32{label}, v)
+}
+
+// roundRows is how many rows at most InsertAll finds neighbors for at once. It
+// decides the graph, so it does not depend on the machine.
+const roundRows = 128
+
+// InsertAll inserts the rows of rows, one per label and Dim values each, as
+// Insert does one after the other, on the goroutines that Config.Workers or
+// ReadMutable was given. The graph is the same for any number of them, and
+// about as good as Insert's, but not the same (D067).
+//
+// If Insert would refuse one of the rows, for itself, for its label or because
+// no slot is left for it, InsertAll returns the error of the first such row
+// before it has changed anything: none of the rows is in the index then.
+//
+// It takes the rows in rounds of up to 128: those of a round look for neighbors
+// while the graph stays as it is, and are then linked one after the other. Searches
+// run all the while, as beside Insert, and find a row once it is linked. A save,
+// Check and Unreachable wait for a round, and see the rows of the rounds before.
+func (m *Mutable) InsertAll(labels []int32, rows []float32) error {
 	m.wmu.Lock()
 	defer m.wmu.Unlock()
-	x := m.x
-	if len(v) != x.dim {
-		return fmt.Errorf("hnsw: row of %d values, index of %d", len(v), x.dim)
+	dim := m.x.dim
+	if len(rows) != len(labels)*dim {
+		return fmt.Errorf("hnsw: %d values for %d rows of %d", len(rows), len(labels), dim)
 	}
-	if j := nonFinite(v); j >= 0 {
-		return fmt.Errorf("hnsw: label %d, dimension %d is %v", label, j, v[j])
-	}
-	var inv float32
-	if x.metric == Cosine {
-		var err error
-		if inv, err = inverseLength(v); err != nil {
-			return fmt.Errorf("hnsw: label %d %w", label, err)
+	seen := make(map[int32]bool, len(labels))
+	for k, label := range labels {
+		v := rows[k*dim:][:dim]
+		if j := nonFinite(v); j >= 0 {
+			return fmt.Errorf("hnsw: label %d, dimension %d is %v", label, j, v[j])
 		}
-	}
-	if _, ok := m.slot[label]; ok {
-		return fmt.Errorf("hnsw: label %d is already in the index", label)
-	}
-	if len(m.free) == 0 && m.used() == x.n {
-		if m.ndel == 0 {
-			return fmt.Errorf("hnsw: all %d slots are used", x.n)
+		if m.x.metric == Cosine {
+			if _, err := inverseLength(v); err != nil {
+				return fmt.Errorf("hnsw: label %d %w", label, err)
+			}
 		}
-		m.repair()
-	}
-	m.lmu.Lock()
-	defer m.lmu.Unlock()
-	i, sel0 := int32(m.used()), x.m
-	if n := len(m.free); n > 0 {
-		i = m.free[n-1]
-	}
-	// No list links to slot i yet: a search reads its row and label after
-	// reading a link to it, or its slot under smu.
-	m.setRow(i, v)
-	if x.metric == Cosine {
-		x.inv[i] = inv
-	}
-	m.label[i] = label
-	m.makeTable()
-	bucket := x.bucket(i)
-	node, gone := x.find(bucket, i, m.deleted)
-	// Deleted nodes with one row, as inserting and deleting it again and again
-	// leaves behind, would link only to each other: the row takes the node of
-	// one of them instead of a slot. It does so from the second on. The
-	// recall published for rows deleted and inserted again (D021) is that of a
-	// row linked beside its one deleted node.
-	if node < 0 && gone >= 0 {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		m.move(i, gone)
-		m.deleted[gone] = false
-		m.ndel--
-		return nil
-	}
-	if n := len(m.free); n > 0 {
-		m.free = m.free[:n-1]
-		m.freed[i] = false
-		// The row takes the place of deleted ones, whose in-links the repair
-		// gave to their neighbors: it links to as many nodes as layer 0
-		// holds, or rows inserted in place of deleted ones would end with
-		// fewer in-links each round (D021).
-		sel0 = x.m0
-	} else {
-		x.used.Add(1)
-	}
-	if node < 0 {
-		x.add(bucket, i)
-	}
-	if first := len(m.slot)+m.ndel == 0; first || int(x.levels[i]) > x.top {
-		// Searches read the entry point and the top level under mu.
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		if first {
-			x.entry, x.top = i, int(x.levels[i]) // as Build starts
-		} else {
-			x.insert(m.s, i, sel0)
+		if _, ok := m.slot[label]; ok || seen[label] {
+			return fmt.Errorf("hnsw: label %d is already in the index", label)
 		}
-		m.smu.Lock()
-		m.slot[label] = i
-		m.smu.Unlock()
-		return nil
+		// Each row takes a slot or the node of a deleted row, whose slot a repair would free.
+		if k == len(m.free)+m.x.n-m.used()+m.ndel {
+			return fmt.Errorf("hnsw: all %d slots are used", m.x.n)
+		}
+		seen[label] = true
 	}
-	m.smu.Lock()
-	m.slot[label] = i
-	m.smu.Unlock()
-	if m.beforeLink != nil {
-		m.beforeLink()
-	}
-	if node >= 0 {
-		x.chain(m.s, node, i)
-	} else {
-		x.insert(m.s, i, sel0)
+	for len(labels) > 0 {
+		if len(m.free) == 0 && m.used() == m.x.n {
+			m.repair()
+		}
+		n := m.insertRound(labels[:min(roundRows, len(labels))], rows)
+		labels, rows = labels[n:], rows[n*dim:]
 	}
 	return nil
+}
+
+// joining is a row of a round: its slot, the node that it becomes a copy of or -1,
+// what seek takes for it, before being the nodes of the rows before it in the
+// round, and what that leaves.
+type joining struct {
+	slot, node int32
+	sel0       int
+	before     []int32
+	back       []int32
+}
+
+// insertRound inserts the first rows of rows under labels and returns how many: up
+// to one that finds no slot or that becomes the entry point. The caller holds wmu
+// and has checked the rows.
+func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
+	m.lmu.Lock()
+	defer m.lmu.Unlock()
+	x := m.x
+	m.makeTable()
+	first, entry := m.live()+m.ndel == 0, false
+	var round []joining
+	var nodes []int32
+	for ; n < len(labels) && !entry; n++ {
+		r := joining{slot: int32(m.used()), sel0: x.m, before: nodes}
+		if k := len(m.free); k > 0 {
+			r.slot = m.free[k-1]
+		} else if m.used() == x.n {
+			break
+		}
+		i := r.slot
+		entry = first || int(x.levels[i]) > x.top
+		// No list links to slot i yet: a search reads its row and label after
+		// reading a link to it, or its slot under smu.
+		m.setRow(i, rows[n*x.dim:][:x.dim])
+		if x.metric == Cosine {
+			x.inv[i], _ = inverseLength(x.vec(i))
+		}
+		m.label[i] = labels[n]
+		bucket := x.bucket(i)
+		node, gone := x.find(bucket, i, m.deleted)
+		// Deleted nodes with one row, as inserting and deleting it again and again
+		// leaves behind, would link only to each other: the row takes the node of
+		// one of them instead of a slot. It does so from the second on. The
+		// recall published for rows deleted and inserted again (D021) is that of a
+		// row linked beside its one deleted node.
+		if node < 0 && gone >= 0 {
+			m.mu.Lock()
+			m.move(i, gone)
+			m.deleted[gone] = false
+			m.ndel--
+			m.mu.Unlock()
+			entry = false
+			continue
+		}
+		if k := len(m.free); k > 0 {
+			m.free = m.free[:k-1]
+			m.freed[i] = false
+			// The row takes the place of deleted ones, whose in-links the repair
+			// gave to their neighbors: it links to as many nodes as layer 0
+			// holds, or rows inserted in place of deleted ones would end with
+			// fewer in-links each round (D021).
+			r.sel0 = x.m0
+		} else {
+			x.used.Add(1)
+		}
+		if r.node = node; node < 0 {
+			x.add(bucket, i)
+			nodes = append(nodes, i)
+		}
+		round = append(round, r)
+	}
+	if !first {
+		m.seekAll(round)
+	}
+	for k, r := range round {
+		last := k == len(round)-1
+		if entry && last {
+			// Searches read the entry point and the top level under mu.
+			m.mu.Lock()
+			defer m.mu.Unlock()
+		}
+		m.smu.Lock()
+		m.slot[m.label[r.slot]] = r.slot
+		m.smu.Unlock()
+		if m.beforeLink != nil && !(entry && last) {
+			m.beforeLink()
+		}
+		switch {
+		case first:
+			x.entry, x.top = r.slot, int(x.levels[r.slot]) // as Build starts
+		case r.node >= 0:
+			x.chain(m.s, r.node, r.slot)
+		default:
+			x.join(m.s, r.slot, x.top, r.back)
+		}
+	}
+	return n
+}
+
+// seekAll runs seek for the rows of a round, but for copies. No list changes
+// meanwhile, so what each finds does not depend on the goroutines.
+func (m *Mutable) seekAll(round []joining) {
+	x := m.x
+	var next atomic.Int64
+	work := func(s *searcher) {
+		for k := next.Add(1) - 1; int(k) < len(round); k = next.Add(1) - 1 {
+			if r := &round[k]; r.node < 0 {
+				x.seek(s, r.slot, r.sel0, x.entry, x.top, r.before)
+				r.back = slices.Clone(s.back)
+			}
+		}
+	}
+	var wg sync.WaitGroup
+	for range min(m.workers, len(round)) - 1 {
+		wg.Go(func() {
+			s := x.pool.Get().(*searcher)
+			s.writer, s.ring = true, false // a search leaves ring as it was
+			work(s)
+			s.writer = false
+			x.pool.Put(s)
+		})
+	}
+	work(m.s)
+	wg.Wait()
 }
 
 // makeTable enters the graph's nodes, live and deleted but no copies, into

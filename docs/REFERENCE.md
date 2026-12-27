@@ -87,7 +87,7 @@ Writes run one at a time.
 | a `Put` of a new document | nothing | |
 | a `Put` that replaces, a `Delete` | the searches that run when the document is taken out | the same searches |
 | a [repair](#repairs), once a tenth of the graph is deleted | as above | the whole repair, 1.0 to 1.2 s for 100,000 documents of 384 values on 4 cores |
-| more slots for the index, a quarter more each time | as above | the copy of the index |
+| more slots for the index, a quarter more each time or as many as a larger `Put` needs | as above | the copy of the index |
 | a save | nothing | a new log, a list of the documents and the copy of the links |
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
@@ -240,6 +240,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `NewMutableFrom(idx, capacity, cfg)` copies a built index's graph link for link and its rows, row i under label i. `cfg` is the `Config` it was built with. The index stays valid, also over a mapped file. On 100,000 rows of 100 values this took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031; [mutable-from](../bench-results/ann/mutable-from)).
 - `Grow(capacity)` adds slots and keeps every slot as it was. The grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran (D032).
 - `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot it selects up to 2M neighbors on layer 0, where `Build` selects M (D021). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
+- `InsertAll(labels, rows)` inserts many rows, one per label, in one slice as `Build` takes them, on the goroutines that `Config.Workers` or `ReadMutable` was given (D067). The graph is about as good as the one that an `Insert` per row gives, and not the same. It does not depend on the number of goroutines, but on how the rows are divided into calls. If `Insert` would refuse one of the rows, for its values, its label, one given twice, or because no slot is left for it, the call returns the error of the first such row and none of the rows is in the index.
 - `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` runs a [repair](#repairs).
 - `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair.
 - `Repair()` runs a repair at once. Where no row is deleted it does nothing. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
@@ -260,11 +261,12 @@ Labels are int32. The same inserts and deletes give the same graph, on any numbe
 
 ### Who waits for whom
 
-Inserts, deletes, repairs and `Grow` run one at a time. Searches run at the same time as each other and as all of these, except where this table says (D026):
+Inserts, deletes, repairs and `Grow` run one at a time, and wait for a whole call of `InsertAll`. Searches run at the same time as each other and as all of these, except where this table says (D026):
 
 | Writer | Searches wait | Saves wait |
 |---|---|---|
 | `Insert` | only if the row becomes the entry point | for the whole insert |
+| `InsertAll` | as above, for that row alone | for a round of up to 128 rows |
 | `Delete` | while it marks its node | while it marks its node |
 | a repair | while it swaps its new lists in | while it swaps its new lists in |
 | `Grow` | while it swaps the larger arrays in | while it swaps the larger arrays in |
@@ -347,7 +349,8 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
-- The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
+- The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
+- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, on 1, 2 and 7 goroutines (D067).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 - The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same inserts, deletes and repairs. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
 
