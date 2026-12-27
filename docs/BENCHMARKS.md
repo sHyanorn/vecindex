@@ -1456,7 +1456,7 @@ All but the two tables of arm64 are from one Intel Xeon at 2.3 GHz with 4 cores 
 - ada-002-1536 by `Cosine`, OpenAI's text-embedding-ada-002 over 114,386 entries of DBpedia. The set has no queries, so 1,000 other entries of it stand for them
 - Covertype by `L2`, 100,000 rows of a table (Blackard, Colorado State University) and 1,000 others as queries. Its 10 measured columns or all 54, as they are or each scaled to mean 0 and standard deviation 1. For the exact search only
 
-Recall is without the tolerance of the slots above, so it does not compare with theirs. On llama-128 and yi-128 a search of the graph misses most of the ten nearest with float32 too. `run.sh` in [release](../bench-results/ann/bytes/release) makes the records, and CI makes the tables from them.
+Recall is without the tolerance of the slots above, so it does not compare with theirs. On llama-128 and yi-128 a graph by inner product finds few of the ten nearest, with float32 as with bytes, so these two tell of bytes in the exact search alone. `run.sh` in [release](../bench-results/ann/bytes/release) makes the records, and CI makes the tables from them.
 
 Memory of a process that has opened an `Index`, and recall@10 with float32 and with bytes:
 
