@@ -322,7 +322,9 @@ func insertAll(m *Mutable, data []float32, labels []int32, one bool, r *rand.Ran
 // grown, after each step every node leads to every other, at any M and
 // EfConstruction, and Check agrees.
 func TestEveryNodeStaysInReach(t *testing.T) {
+	partsOf(t, 20*relinkWork) // of 20 slots
 	cuts := [2]atomic.Int64{}
+	phases := [placing + 1]atomic.Int64{}
 	t.Run("", func(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
@@ -353,6 +355,7 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 						} else {
 							cuts[0].Add(1)
 						}
+						phases[m.round.phase].Add(1)
 					}
 					check("nothing")
 					err = errors.Join(err, insertAll(m, rows, upTo(n-5), one, r, check), m.Grow(n), insertAll(m, rows, upTo(n)[n-5:], one, r, check))
@@ -398,6 +401,11 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 	})
 	if cuts[0].Load() < 500 || cuts[1].Load() < 10000 {
 		t.Errorf("precondition: searches went by the lists alone after %d steps and along the ring after %d", cuts[0].Load(), cuts[1].Load())
+	}
+	for p := range phases {
+		if n := phases[p].Load(); n < 100 {
+			t.Errorf("precondition: a repair was in phase %d after %d steps", p, n)
+		}
 	}
 }
 
@@ -454,12 +462,13 @@ func TestRingOverNaN(t *testing.T) {
 	}
 }
 
-// At any moment of an insert every node inserted before leads to every other:
-// before each list that it changes, searches that begin go along the ring if the
-// lists will not lead to a node any more. In a round of InsertAll these are the rows
-// linked before.
+// At any moment of an insert or a repair every node inserted before, but for those that
+// the repair takes out, leads to every other: before each list that it changes, searches
+// that begin go along the ring if the lists will not lead to a node any more. In a round
+// of InsertAll these are the rows linked before.
 func TestReachWhileAnInsertRuns(t *testing.T) {
-	var steps, lost, byRing atomic.Int64
+	partsOf(t, 20*relinkWork) // of 20 slots
+	var steps, lost, byRing, relinks atomic.Int64
 	t.Run("", func(t *testing.T) {
 		for seed := range uint64(120) {
 			t.Run("", func(t *testing.T) {
@@ -475,8 +484,12 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 				var before []int32
 				m.x.midWrite = func(int32, int) {
 					steps.Add(1)
+					before = slices.DeleteFunc(before, func(i int32) bool { return !m.inGraph(i) || m.doomed(i) })
 					if err := allLead(m.x, before); err != nil {
-						t.Fatalf("seed %d, rows of kind %d: %v", seed, kind, err)
+						t.Errorf("seed %d, rows of kind %d: %v", seed, kind, err)
+					}
+					if m.round.phase == relinking {
+						relinks.Add(1)
 					}
 					if m.x.cut.Load() {
 						byRing.Add(1)
@@ -533,8 +546,8 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 			})
 		}
 	})
-	if steps.Load() < 20000 || lost.Load() < 1000 || steps.Load()-byRing.Load() < 1000 {
-		t.Errorf("precondition: %d changes of a list, %d of them while searches go along the ring, %d without which rows are lost", steps.Load(), byRing.Load(), lost.Load())
+	if steps.Load() < 20000 || lost.Load() < 1000 || steps.Load()-byRing.Load() < 1000 || relinks.Load() < 1000 {
+		t.Errorf("precondition: %d changes of a list, %d of them by a repair, %d while searches go along the ring, %d without which rows are lost", steps.Load(), relinks.Load(), byRing.Load(), lost.Load())
 	}
 }
 
