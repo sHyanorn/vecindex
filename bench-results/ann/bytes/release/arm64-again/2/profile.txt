@@ -1,0 +1,28 @@
+136726794 0.9801
+137399103 0.9801
+136441578 0.9801
+float32 0 mmap 96
+    74.34%  [.] github.com/sHyanorn/vecindex/vec.l2Sq32RowsNEON.abi0
+     6.64%  [.] main.keep
+     4.88%  [.] github.com/sHyanorn/vecindex/hnsw.(*Index).neighbors
+     4.22%  [.] main.set.best.func1
+     2.88%  [.] github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+     1.29%  [.] github.com/sHyanorn/vecindex/hnsw.popFar
+     1.23%  [.] github.com/sHyanorn/vecindex/vec.L2Sq32Rows
+
+
+134087521 0.9804
+133094310 0.9804
+137484015 0.9804
+byte 0 mmap 120
+    59.08%  [.] github.com/sHyanorn/vecindex/vec.l2Sq32RowsNEON.abi0
+    12.86%  [.] github.com/sHyanorn/vecindex/vec.dotBytesRowsNEON.abi0
+     6.70%  [.] main.keep
+     4.83%  [.] github.com/sHyanorn/vecindex/hnsw.(*Index).neighbors
+     4.43%  [.] main.set.best.func1
+     3.32%  [.] github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+     1.63%  [.] github.com/sHyanorn/vecindex/hnsw.popFar
+     1.21%  [.] github.com/sHyanorn/vecindex/hnsw.(*scorer).score
+     1.12%  [.] github.com/sHyanorn/vecindex/vec.L2Sq32Rows
+
+
