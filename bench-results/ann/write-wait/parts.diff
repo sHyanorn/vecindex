@@ -153,10 +153,10 @@ index 03775ed..2b69e65 100644
  func (s *Store) endSave(err error) {
 diff --git a/store/parts.go b/store/parts.go
 new file mode 100644
-index 0000000..7f2dd7f
+index 0000000..1d65cc5
 --- /dev/null
 +++ b/store/parts.go
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,65 @@
 +package store
 +
 +import (
@@ -173,6 +173,7 @@ index 0000000..7f2dd7f
 +type Parts struct {
 +	mu    sync.Mutex
 +	times map[string][]time.Duration
++	sums  map[string]time.Duration
 +}
 +
 +// Traced is that of the writes of all stores.
@@ -184,9 +185,17 @@ index 0000000..7f2dd7f
 +	p.mu.Lock()
 +	defer p.mu.Unlock()
 +	if p.times == nil {
-+		p.times = map[string][]time.Duration{}
++		p.times, p.sums = map[string][]time.Duration{}, map[string]time.Duration{}
 +	}
 +	p.times[part] = append(p.times[part], took)
++	p.sums[part] += took
++}
++
++// Sum returns how long a part took in all, and how many times it came.
++func (p *Parts) Sum(part string) (sum time.Duration, times int) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return p.sums[part], len(p.times[part])
 +}
 +
 +func part(name string, t *time.Time) {
