@@ -143,6 +143,72 @@ func TestBytesScores(t *testing.T) {
 	}
 }
 
+// Rows without a range, with one value far above the others, at the ends of float32
+// and below its normal numbers have the scores of the values that their bytes stand
+// for, by the definition in float64, against each other and as queries. None is NaN.
+func TestBytesExtremes(t *testing.T) {
+	const largest = math.MaxFloat32
+	r := rand.New(rand.NewPCG(75, 5))
+	for _, dim := range []int{1, 2, 3, 50} {
+		all := byteRows(r, dim)
+		for _, f := range []func(j int) float32{
+			func(int) float32 { return 0 },
+			func(int) float32 { return -7 },
+			func(int) float32 { return -largest },
+			func(j int) float32 { return []float32{-largest, largest}[j%2] },
+			func(j int) float32 { return []float32{1e6, r.Float32()}[min(j, 1)] }, // the others have one code
+			func(j int) float32 { return []float32{largest, r.Float32()}[min(j, 1)] },
+			func(j int) float32 { return float32(j%2) * math.SmallestNonzeroFloat32 },
+		} {
+			row := make([]float32, dim)
+			for j := range row {
+				row[j] = f(j)
+			}
+			all = append(all, row)
+		}
+		for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+			var rows [][]float32
+			for _, row := range all {
+				if _, err := inverseLength(row); metric != Cosine || err == nil {
+					rows = append(rows, row)
+				}
+			}
+			x, err := Build(slices.Concat(rows...), dim, Config{M: 4, EfConstruction: 20, Metric: metric, Bytes: true})
+			if err = errors.Join(err, x.Check()); err != nil {
+				t.Fatal(err)
+			}
+			s := x.newSearcher()
+			for i, q := range rows {
+				hits := x.Search(q, len(rows), len(rows), nil)
+				if len(hits) != len(rows) {
+					t.Fatalf("metric %d, %d values: %d of %d rows found", metric, dim, len(hits), len(rows))
+				}
+				x.unit(s, q)
+				u := x.decode(s.row)
+				for _, h := range hits {
+					v := x.decode(x.vec(h.ID))
+					var ab, aa, bb, d float64
+					for j := range u {
+						a, b := float64(u[j]), float64(v[j])
+						ab, aa, bb, d = ab+a*b, aa+a*a, bb+b*b, d+(a-b)*(a-b)
+					}
+					want, scale := ab, math.Sqrt(aa)*math.Sqrt(bb)
+					switch metric {
+					case L2:
+						want, scale = -d, aa+bb
+					case Cosine:
+						want, scale = ab/scale, 1
+					}
+					if got := h.Score; math.IsNaN(got) || math.IsInf(got, 0) != (math.Abs(want) > largest) && math.Abs(math.Abs(want)/largest-1) > 1e-6 ||
+						math.IsInf(got, 0) && (got > 0) != (want > 0) || !math.IsInf(got, 0) && math.Abs(got-want) > 1e-6*scale+2*math.SmallestNonzeroFloat32 {
+						t.Errorf("metric %d, %d values: row %d as a query scores row %d with %v, want %v", metric, dim, i, h.ID, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
 // Rows whose heads differ by a rounding have no distance below 0. By Cosine they are
 // copies of each other, as are rows of one direction, and by the other metrics not.
 func TestBytesNearlyEqual(t *testing.T) {

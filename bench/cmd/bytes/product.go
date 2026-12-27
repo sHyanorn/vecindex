@@ -6,18 +6,21 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"time"
 
+	"github.com/sHyanorn/vecindex/bench/ann"
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/store"
+	"github.com/sHyanorn/vecindex/vec"
 )
 
 // recodes says that bytes can search a graph that float32 linked.
 const recodes = false
 
-func init() { commands["fill"] = fill }
+func init() { commands["fill"], commands["outliers"] = fill, outliers }
 
 // fill times how long a new store takes to take the first rows of a set, 1,000 in each
 // Put, with float32 and with bytes in turns, and prints what the two directories hold.
@@ -93,4 +96,54 @@ func openCoded(s set, graph, _ string) (*hnsw.Index, error) {
 		return nil, err
 	}
 	return viewCoded(s, b)
+}
+
+// outliers makes the first value of each row and query so many times as large as the
+// largest of the others, and prints how many of the ten nearest an exact search finds
+// with float32 and with bytes among the first 100,000 rows.
+func outliers(args []string) error {
+	fmt.Println("set\tmetric\tfirst value over the largest other\tshare of the squared length\tfloat32\tbytes")
+	for _, arg := range args {
+		for _, times := range []float32{0, 1, 2, 5, 10, 30, 100} { // 0 leaves the set as it is
+			for metric, name := range []string{"ip", "l2", "cosine"} {
+				s, err := load(arg)
+				if err != nil {
+					return err
+				}
+				n, dim := min(100_000, s.rows.Rows), s.rows.Cols
+				s.metric = hnsw.Metric(metric)
+				s.rows = ann.Matrix[float32]{Rows: n, Cols: dim, Data: slices.Clone(s.rows.Data[:n*dim])}
+				var first, all float64
+				for _, m := range []ann.Matrix[float32]{s.rows, s.test} {
+					for i := range m.Rows {
+						row := m.Row(i)
+						if times > 0 {
+							row[0] = times * largest(row[1:])
+						}
+						first += float64(row[0]) * float64(row[0])
+						all += vec.Dot(row, row)
+					}
+				}
+				truth, ids := s.nearest(), make([]int32, n)
+				for i := range ids {
+					ids[i] = int32(i)
+				}
+				var found [2]float64
+				for k, bytes := range []bool{false, true} {
+					// The graph is of no use: with ef at n SearchFiltered scores each row.
+					x, err := hnsw.Build(s.rows.Data, dim, hnsw.Config{M: 2, EfConstruction: 1, Workers: runtime.GOMAXPROCS(0), Metric: s.metric, Bytes: bytes})
+					if err != nil {
+						return err
+					}
+					hits := make([][]vec.Hit, s.test.Rows)
+					for i := range hits {
+						hits[i] = x.SearchFiltered(s.test.Row(i), 10, n, ids)
+					}
+					found[k] = s.recall(hits, truth)
+				}
+				fmt.Printf("%s\t%s\t%g\t%.3f\t%.4f\t%.4f\n", s.name, name, times, first/all, found[0], found[1])
+			}
+		}
+	}
+	return nil
 }

@@ -24,7 +24,8 @@ and over graphs (graph.go):
   build, buildtime, recall, open, serve, cold
 
 and without the tag prototype:
-  fill     the time to fill a store with float32 and with bytes`
+  fill     the time to fill a store with float32 and with bytes
+  outliers the recall where one value of each row is far larger than the others`
 
 var commands = map[string]func([]string) error{"scan": scanSets, "misfits": misfits, "truth": truthFile}
 
