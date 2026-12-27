@@ -1,0 +1,139 @@
+diff --git a/store/file.go b/store/file.go
+index 03775ed..32e0405 100644
+--- a/store/file.go
++++ b/store/file.go
+@@ -20,6 +20,7 @@ import (
+ 	"strings"
+ 	"sync"
+ 	"syscall"
++	"time"
+ 
+ 	"github.com/sHyanorn/vecindex/hnsw"
+ )
+@@ -360,9 +361,13 @@ func (s *Store) openLog(n int) error {
+ // writeLog writes b to a log at the byte at, its end, and syncs it. Tests make
+ // it fail.
+ var writeLog = func(f *os.File, b []byte, at int64) error {
+-	if _, err := f.WriteAt(b, at); err != nil {
++	t := time.Now()
++	_, err := f.WriteAt(b, at)
++	since(&T.Write, t)
++	if err != nil {
+ 		return err
+ 	}
++	defer since(&T.Sync, time.Now())
+ 	return f.Sync()
+ }
+ 
+@@ -427,6 +432,7 @@ func (s *Store) save() {
+ 	begin := sync.OnceFunc(func() { close(copied) })
+ 	s.saving = true
+ 	go func() {
++		defer since(&T.SaveBack, time.Now())
+ 		err := s.create("save", func(f *os.File) error {
+ 			_, err := s.index.WriteTo(writerFunc(func(b []byte) (int, error) {
+ 				begin() // later writes do not change what WriteTo goes on to write
+diff --git a/store/parts.go b/store/parts.go
+new file mode 100644
+index 0000000..54a7da8
+--- /dev/null
++++ b/store/parts.go
+@@ -0,0 +1,23 @@
++package store
++
++import (
++	"fmt"
++	"sync/atomic"
++	"syscall"
++	"time"
++)
++
++// T counts the nanoseconds that writes spent in each part.
++var T struct {
++	Encode, Write, Sync, Grow, Insert, Swap, Save, Wmu, SaveBack, Saves atomic.Int64
++}
++
++func since(c *atomic.Int64, t time.Time) { c.Add(int64(time.Since(t))) }
++
++func printParts() {
++	sec := func(c *atomic.Int64) float64 { return float64(c.Load()) / 1e9 }
++	var u syscall.Rusage
++	syscall.Getrusage(syscall.RUSAGE_SELF, &u)
++	fmt.Printf("graph %.2f, maps %.2f, more slots %.2f, encode %.2f, write %.2f, sync %.2f, begin a save %.2f, wait for the lock %.2f s; %d saves; the process has used %.1f s of its cores\n",
++		sec(&T.Insert), sec(&T.Swap), sec(&T.Grow), sec(&T.Encode), sec(&T.Write), sec(&T.Sync), sec(&T.Save), sec(&T.Wmu), T.Saves.Load(), float64(u.Utime.Nano()+u.Stime.Nano())/1e9)
++}
+diff --git a/store/store.go b/store/store.go
+index 7adf4d1..1aff092 100644
+--- a/store/store.go
++++ b/store/store.go
+@@ -37,6 +37,7 @@ import (
+ 	"sync"
+ 	"sync/atomic"
+ 	"syscall"
++	"time"
+ 
+ 	"github.com/sHyanorn/vecindex/hnsw"
+ 	"github.com/sHyanorn/vecindex/vec"
+@@ -177,6 +178,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
+ // A closed store takes no writes or searches and holds no documents. Closing
+ // it again does nothing.
+ func (s *Store) Close() error {
++	printParts()
+ 	s.wmu.Lock()
+ 	defer s.wmu.Unlock()
+ 	if s.err == errClosed {
+@@ -388,11 +390,15 @@ func (s *Store) write(r record) error {
+ 	if len(r.Docs)+len(r.Deleted) == 0 {
+ 		return nil
+ 	}
++	t := time.Now()
+ 	b, err := encode(r)
++	since(&T.Encode, t)
+ 	if err != nil {
+ 		return fmt.Errorf("store: %w", err)
+ 	}
++	t = time.Now()
+ 	s.wmu.Lock()
++	since(&T.Wmu, t)
+ 	defer s.wmu.Unlock()
+ 	if s.err != nil {
+ 		return s.err
+@@ -405,7 +411,10 @@ func (s *Store) write(r record) error {
+ 		return s.err
+ 	}
+ 	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) {
++		t := time.Now()
+ 		s.save()
++		since(&T.Save, t)
++		T.Saves.Add(1)
+ 	}
+ 	return nil
+ }
+@@ -440,17 +449,25 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
+ 		}
+ 		e := &entry{Doc{ID: d.ID, Text: d.Text, Fields: maps.Clone(d.Fields)}, s.next}
+ 		if n := s.index.Cap(); s.index.Len()+s.index.Deleted() == n {
+-			if err := s.index.Grow(n + n/4); err != nil {
++			t := time.Now()
++			err := s.index.Grow(n + n/4)
++			since(&T.Grow, t)
++			if err != nil {
+ 				return err
+ 			}
+ 		}
+ 		s.hidden.Store(e.label)
+-		if err := s.index.Insert(e.label, d.Vector); err != nil {
++		t := time.Now()
++		err := s.index.Insert(e.label, d.Vector)
++		since(&T.Insert, t)
++		if err != nil {
+ 			return err
+ 		}
++		t = time.Now()
+ 		if err := s.swap(s.ids[d.ID], e); err != nil {
+ 			return err
+ 		}
++		since(&T.Swap, t)
+ 	}
+ 	for _, id := range deleted {
+ 		if err := s.swap(s.ids[id], nil); err != nil {
