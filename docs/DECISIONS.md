@@ -827,7 +827,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
   5. A row that becomes the entry point ends its round, and searches wait only while it is linked
   6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too
-- Rationale: over 200,000 rows of sift the search for neighbors takes 32.4 s of the cores and the linking 1.9 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
+- Rationale: over 200,000 rows of sift the search for neighbors takes 44.9 s of the cores and the linking 2.2 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
 - Tests: those of D056 for reach, over calls of up to 200 rows and before each list that changes; groups of 300 near copies in one call; each refusal beside inserts one by one, with the same error and the same file; the hashes; calls beside searches, deletes, saves and a goroutine that grows the index
 - Without 2 searches for themselves miss 923 of 3,000 near copies that came in groups of 300, one call each, with M 8. After inserts one by one they miss 716, and the test allows 806 (`mutants.txt`)
 - Prior art: ParlayANN (Manohar et al. 2024, arXiv:2305.04359) builds graphs on many threads that are the same for any number of them
@@ -845,9 +845,12 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. If the index has too few slots it grows for all documents of the `Put` that replace none, or by a quarter if that is more. In cbdfa86 those that replace others counted too, and a store that was put again as a whole had room for twice its documents, in `save` as well
 - Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
 - Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
-- Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
+- Measured ([fill](../bench-results/ann/fill)), with the form of D069: of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 17 to 61 ms, where it was 8 to 34, and another `Put` waits up to 0.53 s for 0.78
 - What it changes: D039 names the first load on one core as a limit
-- Limits: a `Put` of one document takes as long as before
+- Limits:
+  - A `Put` of one document takes as long as before
+  - Documents that replace others go in hardly faster while searches run. Each waits by itself for the searches that run then. 100,000 with other vectors, 1,000 in each `Put`, take 61 to 65 s beside two goroutines that search without pause, where ff5d54b takes 68 to 71 s. Without searches they take 17 s for 39 to 40
+  - Where the links do not lead to every document the gain is smaller (D067). 100,000 complaints of 384 values take 24 to 27 s, for 44 to 47 s with 0.12.0, and 11 of these seconds are searches for places on the ring ([store](../bench-results/ann/store))
 
 ## D069 The rows of a round count once, and no search begins at them
 - Date: 2026-12-27
