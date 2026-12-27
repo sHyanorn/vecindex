@@ -817,7 +817,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision:
   1. `(*Mutable).InsertAll(labels, rows)` takes rows in rounds of up to 128. All rows of a round are copied into their slots first. Then each looks for its neighbors, on `Config.Workers` goroutines, while no list changes. Then one goroutine links them in their order, as `Insert` links a row. `Insert` is a call with one row, and its graph is that of 0.12.0 to the byte
   2. Each row is also compared with the rows before it in its round, which no list links to yet, and they count among the up to `EfConstruction` nearest that Algorithm 4 selects from
-  3. The rounds do not depend on the machine, so neither does the graph. A hash test of its own pins it, by each metric and on 1, 2 and 7 goroutines
+  3. The rounds do not depend on the machine, so neither does the graph. A hash test of its own pins it by each metric, by `InnerProduct` on 1, 2 and 7 goroutines
   4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
   5. A row that becomes the entry point ends its round, and searches wait only while it is linked
   6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too

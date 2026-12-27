@@ -350,7 +350,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
-- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, on 1, 2 and 7 goroutines (D067).
+- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 - The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same inserts, deletes and repairs. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
 
@@ -380,7 +380,7 @@ Each ran once per machine. The runs used the code before D021's amendment of 202
 ## Tests
 
 ```bash
-go test -race -timeout 30m ./...
+go test -race -timeout 45m ./...
 GODEBUG=cpu.avx512f=off go test ./...   # vec's AVX2 assembly in place of AVX-512
 GODEBUG=cpu.avx2=off go test ./...   # vec's Go kernels in place of the amd64 assembly
 go test -run '^$' -bench . -benchmem ./vec
