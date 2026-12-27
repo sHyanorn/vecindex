@@ -45,6 +45,7 @@ func TestBytesRows(t *testing.T) {
 				x.encode(v, row)
 				lo, hi := float64(slices.Min(v)), float64(slices.Max(v))
 				got, step, rounding := x.decode(row), (hi-lo)/254, 2e-7*max(math.Abs(lo), math.Abs(hi))+1e-44
+				code := func(j int) int8 { return int8(math.Float32bits(row[headWords+j/4]) >> (j % 4 * 8)) } // on any CPU
 				var sum, squares int32
 				var length float64
 				for j, a := range got {
@@ -52,7 +53,7 @@ func TestBytesRows(t *testing.T) {
 					if off > step/2+rounding || (float64(v[j]) == lo || float64(v[j]) == hi) && off > 127*rounding/64 {
 						t.Fatalf("%d values, row %d: value %d is %v, and was %v, with steps of %v", dim, kind, j, a, v[j], step)
 					}
-					c := int32(codes(row)[j])
+					c := int32(code(j))
 					if c < -127 {
 						t.Fatalf("%d values, row %d: a code of %d", dim, kind, c)
 					}
@@ -68,9 +69,9 @@ func TestBytesRows(t *testing.T) {
 				} else if inv := 1 / math.Sqrt(length); inv >= 1e-18 && inv <= 1e18 && math.Abs(float64(row[3])-inv) > 1e-6*inv {
 					t.Fatalf("%d values, row %d: the inverse length is %v, want %v", dim, kind, row[3], inv)
 				}
-				for j, c := range codes(row)[dim:] {
-					if c != 0 {
-						t.Fatalf("%d values, row %d: code %d behind the last is %d", dim, kind, dim+j, c)
+				for j := dim; j < 4*len(row[headWords:]); j++ {
+					if code(j) != 0 {
+						t.Fatalf("%d values, row %d: code %d behind the last is %d", dim, kind, j, code(j))
 					}
 				}
 			}
