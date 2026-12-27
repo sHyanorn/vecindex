@@ -67,6 +67,7 @@ type Store struct {
 	root   *os.Root // the directory, through which each file is reached
 	dim    int
 	metric hnsw.Metric
+	bytes  bool // the index has its vectors in one byte a value
 	index  *hnsw.Mutable
 	ef     atomic.Int64
 	hidden atomic.Pointer[map[int32]bool] // the labels in the index that searches leave out: not yet in the maps, or no longer
@@ -141,6 +142,20 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 // 0.4 to 1.2 ms there, and those of a large Put on all cores. That is up to 1,000 of them, or a tenth of the store if
 // that is more, and still more after a larger Put or a save that failed.
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
+	return openStore(dir, dim, metric, false)
+}
+
+// OpenBytes is Open for a store that keeps its vectors in one byte a value, which
+// takes about a quarter of the memory and finds a little less (hnsw.Config.Bytes).
+// The float32 are in the log until the next save and then gone, so to go back put
+// the documents again with their vectors. Get and All return the values that the
+// bytes stand for, the same from the Put on, and the scores are those of these. A
+// store is of one kind for good: Open and OpenBytes each refuse the other's.
+func OpenBytes(dir string, dim int, metric hnsw.Metric) (*Store, error) {
+	return openStore(dir, dim, metric, true)
+}
+
+func openStore(dir string, dim int, metric hnsw.Metric, bytes bool) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
 	}
@@ -160,7 +175,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 		root.Close()
 		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
 	}
-	s := &Store{dir: dir, root: root, dim: dim, metric: metric, lock: lock,
+	s := &Store{dir: dir, root: root, dim: dim, metric: metric, bytes: bytes, lock: lock,
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
 	s.saved = sync.NewCond(&s.wmu)
 	s.ef.Store(200)
