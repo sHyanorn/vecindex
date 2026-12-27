@@ -85,6 +85,7 @@ type Index struct {
 	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
 
 	out     func(int32) bool // while a Mutable's repair takes nodes out, which: an insert links to none of them and goes behind none on the ring
+	spare   bool             // while such a repair runs and the lists led to all nodes before it: an insert searches no place on the ring, since the repair ends with those that need one
 	proving bool             // while a repair finds out whether the lists lead from each node to every other, whether each change since has kept that so
 
 	locks   []sync.Mutex // per node, during a parallel build only
@@ -735,7 +736,7 @@ func (x *Index) join(s *searcher, i int32, top int, back []int32) {
 		x.connect(s, i, layer, sel)
 	}
 	if x.next != nil {
-		if ep, nearest := back[k], back[k+1]; x.cut.Load() {
+		if ep, nearest := back[k], back[k+1]; x.cut.Load() && !x.spare {
 			x.place(s, i, x.unit(s, x.vec(i)), ep)
 		} else {
 			x.enter(i, nearest, false)
