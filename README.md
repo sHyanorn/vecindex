@@ -119,6 +119,8 @@ A higher score is better under each metric.
 
 `InnerProduct` does not check lengths. On rows meant for the cosine it ranks long ones too high: above, node 2 would come first.
 
+A graph by `InnerProduct` can miss most of the best rows without an error. Over the attention keys of two language models it did. Compare its hits with a scan by `vec.Dot32Rows` on queries of your own.
+
 `Cosine` keeps your rows as they are and adds 4 bytes a row. It refuses a row of zeros. It searches 4% slower than `InnerProduct` ([record](bench-results/ann/cosine)). To avoid that, scale rows and queries with `vec.Normalize` and use `InnerProduct`.
 
 ## Inserts and deletes

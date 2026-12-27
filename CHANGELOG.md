@@ -14,6 +14,7 @@ Changes since 0.11.1. The graphs, files and hits are those of 0.11.1 to the bit,
 
 ### Known limits
 
+- A graph by `InnerProduct` can miss most of the best rows without an error, as it did over the attention keys of two language models. The README now says so, and to compare its hits with a scan. The graphs are as before
 - `Dot32Rows` over all rows of 200 values in order is slower than in 0.11.0 on AMD EPYC 9V45 (Zen 5), at 0.80 times the speed over 100 MB and 0.86 over 320 MB. The cause is AVX-512, which `GODEBUG=cpu.avx512f=off` turns off. With 768 values it is 0.99 (D045)
 - Searches of small sets can be slower than in 0.11.0 on some Xeons, also by AVX-512. Over 5 MB they ran at 0.93 and 0.97 times the speed by L2 in two runs on an 8370C (Ice Lake), and at 0.97 by inner product in two on a 6973P-C (D045)
 - Since 0.11.1 `Open` of `store` fails if a file in the directory, such as `save`, is a symbolic link that leads out of it. 0.11.0 opened such a store, and the changelog of 0.11.1 does not say so. Move the file into the directory. The directory itself can be a link (D052)
