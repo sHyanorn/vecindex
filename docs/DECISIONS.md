@@ -842,7 +842,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision:
   1. `Put` writes its record and syncs it as before, and then gives the index up to 128 documents at a time by `InsertAll`. The files have the same form. After a kill `Open` makes the writes of the log again in the same way
   2. The new labels of up to 128 documents follow each other, and searches leave out those that are not in the maps yet. Each document then takes the place of its old one by itself, so a search finds the old one or the new one (D041)
-  3. If the index has too few slots it grows once for the whole `Put`, or by a quarter if that is more
+  3. If the index has too few slots it grows for all documents of the `Put` that replace none, or by a quarter if that is more. In cbdfa86 those that replace others counted too, and a store that was put again as a whole had room for twice its documents, in `save` as well
 - Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
 - Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
 - Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
@@ -854,7 +854,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one
 - Known when this was written, besides the reader's figure, from a trial of which no record was kept, on 20,000 rows of draws that nothing else uses:
   - With M 4 and `EfConstruction` 20, on groups of 300 near copies, one call each, 506 of 6,644 searches of a lower layer began only at rows of their round. No list leads out of these yet, so such a search finds nothing else. With 16 and 40 or 200 none did
-  - Up to a seventh of the results of a layer had a row twice, which takes the place of another
+  - On up to a seventh of the layers the results had a row twice, which takes the place of another
   - By `InnerProduct` 1 or 2 rows of 20,000 selected a neighbor twice, where the rows differ much in length
 - Decision: a layer's search begins at the nodes that the search of the layer above found in the graph. The rows of the round join the results of each layer after that, once. This changes the graph of `InsertAll`, which no release has, and its hash test is pinned anew. The graph of `Insert` stays
 - **The lines, fixed before the new form is measured**:

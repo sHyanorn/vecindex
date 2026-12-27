@@ -14,11 +14,14 @@ subprocess.run(f"git ls-files hnsw vec store go.mod go.sum docs README.md exampl
 part = sys.argv[1] if len(sys.argv) > 1 else "all"
 H, M, ST, F = "hnsw/hnsw.go", "hnsw/mutable.go", "store/store.go", "store/file.go"
 HN, SN = "./hnsw", "./store"
-new = "TestInsertAll|TestNearCopiesInOneCall|TestEveryNode|TestReachWhile|TestRowsOnTheRing"
+new = "TestSeek|TestInsertAll|TestNearCopiesInOneCall|TestEveryNode|TestReachWhile|TestRowsOnTheRing"
 sto = "TestModel|TestReplaceBeside|TestKill|TestRecall"
 faults = [
  ("rows of a round do not see each other", M, "x.entry, x.top, r.before)", "x.entry, x.top, nil)", HN, new),
- ("a row links to nodes of its round above their level", H, "if int(x.levels[it.id]) >= layer {", "if true {", HN, new),
+ ("a row links to nodes of its round above their level", H, "k < x.efc && int(x.levels[it.id]) >= layer {", "k < x.efc {", HN, new),
+ ("a layer's search begins at rows of the round, which count twice", H, "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n", "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n		s.eps = append(s.eps[:0], s.w...)\n", HN, "TestSeek"),
+ ("the results of a layer grow past efConstruction", H, "k < x.efc && int(x.levels[it.id]) >= layer {\n				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)", "int(x.levels[it.id]) >= layer {\n				s.w = slices.Insert(s.w, k, it)", HN, new),
+ ("a row takes a deleted node without the lock", M, "			m.mu.Lock()\n			m.move(i, gone)\n			m.deleted[gone] = false\n			m.ndel--\n			m.mu.Unlock()\n", "			m.move(i, gone)\n			m.deleted[gone] = false\n			m.ndel--\n", HN, "TestInsertAllTakes|Race"),
  ("a searcher keeps the ring of a search", M, "s.writer, s.ring = true, false", "s.writer = true", HN, new),
  ("a searcher goes back as a writer's", M, "			s.writer = false\n", "", HN, "TestInsertAllBeside|Race"),
  ("rounds as long as there are goroutines", M, "labels[:min(roundRows, len(labels))]", "labels[:min(16*m.workers, len(labels))]", HN, new),
@@ -38,6 +41,7 @@ faults = [
  ("a label in use ends no round", ST, "if label < 0 || s.labels[label] != nil {", "if label < 0 {", SN, sto),
  ("labels go past the last int32", ST, "if label < 0 || s.labels[label] != nil {", "if s.labels[label] != nil {", SN, sto),
  ("the index does not grow for all rows", ST, "used+len(labels) > n {", "used == n {", SN, sto),
+ ("documents that replace others get slots of their own", ST, "used+added)", "used+len(docs))", SN, sto + "|TestPutAgain"),
  ("the log is written after the index", ST, "	if err := writeLog(s.log, b, s.end.Len); err != nil {\n		return s.cutBack(err)\n	}\n	s.end = s.end.add(b)\n	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {\n		return s.err\n	}\n",
   "	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {\n		return s.err\n	}\n	if err := writeLog(s.log, b, s.end.Len); err != nil {\n		return s.cutBack(err)\n	}\n	s.end = s.end.add(b)\n", SN, sto + "|Full"),
  ("a large Put is logged in part", F, "	if _, err := f.WriteAt(b, at); err != nil {", "	if len(b) > 1<<14 {\n		b = b[:1<<14]\n	}\n	if _, err := f.WriteAt(b, at); err != nil {", SN, sto),

@@ -12,9 +12,10 @@ if [ ! -d "$work/ff5d54b" ]; then
 	cp -r "$here" "$work/program"
 	(cd "$work/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/ff5d54b" -replace "github.com/sHyanorn/vecindex/bench=$work/ff5d54b/bench" && go build -o "$work/before" .)
 	go build -o "$work/after" .
-	# The store of 200,000 rows that others come to, and one that a process left after
-	# a Put of 20,000 more.
+	# The store of 200,000 rows that others come to, one of 100,000 whose rows are put
+	# again, and one that a process left after a Put of 20,000 more than 200,000.
 	"$work/before" -data "$data" -dir "$work/base" -batch 200000 >&2
+	"$work/before" -data "$data" -dir "$work/half" -n 100000 -batch 100000 >&2
 	cp -r "$work/base" "$work/left"
 	"$work/before" -data "$data" -dir "$work/left" -from 200000 -n 20000 -batch 20000 -leave >&2
 fi
@@ -42,6 +43,8 @@ for round in 1 2 3; do
 	run "200,000 there, 40,000 rows one by one" base -from 200000 -n 40000 -batch 1
 	run "new store beside others, 1000 at a time" none -batch 1000 -among
 	run "new store beside others, 200000 at a time" none -batch 200000 -among
+	run "100,000 replaced beside others, 1000 at a time" half -n 100000 -batch 1000 -among
+	run "100,000 replaced, 1000 at a time" half -n 100000 -batch 1000
 	run "Open after a kill and a Put of 20,000" left -step open
 done
 rm -rf "$work/db"

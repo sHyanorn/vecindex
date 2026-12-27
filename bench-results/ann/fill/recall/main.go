@@ -1,6 +1,8 @@
 // Command recall makes the comparison of D066: over the same rows and levels an
 // index by Insert, row by row, and one by InsertAll in calls of up to 1,000 rows.
-// Its argument is the directory of base.f32 and query.f32.
+// Its argument is the directory of base.f32 and query.f32. With a second one, small,
+// it makes that of D069, with small M and EfConstruction, and beside it a third index
+// by Insert with levels from another seed, which shows what chance does.
 package main
 
 import (
@@ -119,7 +121,14 @@ func each(n int, f func(i int)) {
 }
 
 func main() {
-	base, sift := matrix(os.Args[1]+"/base.f32"), matrix(os.Args[1]+"/query.f32")
+	small := len(os.Args) > 2
+	params, ways := [][2]int{{16, 200}}, 2
+	var base, sift []float32
+	if small {
+		params, ways = [][2]int{{4, 20}, {16, 40}}, 3
+	} else {
+		base, sift = matrix(os.Args[1]+"/base.f32"), matrix(os.Args[1]+"/query.f32")
+	}
 	sets := []struct {
 		name   string
 		dim    int
@@ -135,17 +144,35 @@ func main() {
 		{"shuffled", 64, hnsw.Cosine, func(draw int) set { return groups(rand.New(rand.NewPCG(uint64(101+draw), 4)), true) }},
 		{"lengths", 64, hnsw.InnerProduct, func(draw int) set { return lengths(rand.New(rand.NewPCG(uint64(101+draw), 5))) }},
 	}
+	if small {
+		sets = sets[2:]
+	}
 	efs := []int{10, 50, 200}
-	broken := 0
-	fmt.Println("set\tdraw\tef\tInsert\tInsertAll\tdifference")
-	for _, c := range sets {
-		var got [3][2][3]float64 // per draw, way and ef
+	lines, broken := 0, 0
+	head := "set\tdraw\tef\tInsert\tInsertAll\tdifference"
+	if small {
+		head = "M\tEfConstruction\t" + head + "\tof other levels"
+	}
+	fmt.Println(head)
+	for at := range len(params) * len(sets) {
+		c, p := sets[at%len(sets)], params[at/len(sets)]
+		row := func(draw string, ef int, recall []float64, verdict string) {
+			if small {
+				fmt.Printf("%d\t%d\t", p[0], p[1])
+			}
+			fmt.Printf("%s\t%s\t%d\t%.4f\t%.4f\t%+.4f", c.name, draw, ef, recall[0], recall[1], recall[1]-recall[0])
+			if small {
+				fmt.Printf("\t%+.4f", recall[2]-recall[0])
+			}
+			fmt.Println(verdict)
+		}
+		var got [3][3][3]float64 // per draw, ef and way
 		for draw := range 3 {
 			s := c.draw(draw)
 			n := len(s.rows) / c.dim
-			var ix [2]*hnsw.Mutable
-			each(2, func(way int) {
-				m, err := hnsw.NewMutable(c.dim, n, hnsw.Config{M: 16, EfConstruction: 200, Seed: uint64(1 + draw), Workers: 3, Metric: c.metric})
+			ix := make([]*hnsw.Mutable, ways)
+			each(ways, func(way int) {
+				m, err := hnsw.NewMutable(c.dim, n, hnsw.Config{M: p[0], EfConstruction: p[1], Seed: uint64(1 + draw + way/2*10), Workers: 3, Metric: c.metric})
 				check(err)
 				ix[way] = m
 				from := 0
@@ -153,7 +180,7 @@ func main() {
 					labels := make([]int32, k)
 					for i := range labels {
 						labels[i] = int32(from + i)
-						if way == 0 {
+						if way != 1 {
 							err = errors.Join(err, m.Insert(labels[i], s.rows[(from+i)*c.dim:][:c.dim]))
 						}
 					}
@@ -168,7 +195,7 @@ func main() {
 			for i := range all {
 				all[i] = int32(i)
 			}
-			var hits [2][3]atomic.Int64
+			var hits [3][3]atomic.Int64
 			queries := len(s.queries) / c.dim
 			each(queries, func(i int) {
 				q := s.queries[i*c.dim:][:c.dim]
@@ -186,23 +213,23 @@ func main() {
 			})
 			for e, ef := range efs {
 				for way := range ix {
-					got[draw][way][e] = float64(hits[way][e].Load()) / float64(10*queries)
+					got[draw][e][way] = float64(hits[way][e].Load()) / float64(10*queries)
 				}
-				fmt.Printf("%s\t%d\t%d\t%.4f\t%.4f\t%+.4f\n", c.name, draw+1, ef, got[draw][0][e], got[draw][1][e], got[draw][1][e]-got[draw][0][e])
+				row(fmt.Sprint(draw+1), ef, got[draw][e][:], "")
 			}
 		}
 		for e, ef := range efs {
-			var mean [2]float64
+			var mean [3]float64
 			for way := range mean {
-				mean[way] = (got[0][way][e] + got[1][way][e] + got[2][way][e]) / 3
+				mean[way] = (got[0][e][way] + got[1][e][way] + got[2][e][way]) / 3
 			}
-			verdict := "holds"
-			if mean[1] < mean[0]-.003 {
-				verdict = "BROKEN"
+			verdict := "\tholds"
+			if lines++; mean[1] < mean[0]-.003 {
+				verdict = "\tBROKEN"
 				broken++
 			}
-			fmt.Printf("%s\tmean\t%d\t%.4f\t%.4f\t%+.4f\t%s\n", c.name, ef, mean[0], mean[1], mean[1]-mean[0], verdict)
+			row("mean", ef, mean[:], verdict)
 		}
 	}
-	fmt.Printf("%d of 15 lines broken\n", broken)
+	fmt.Printf("%d of %d lines broken\n", broken, lines)
 }
