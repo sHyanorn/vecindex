@@ -54,13 +54,39 @@ func inGraphStronglyConnected(m *Mutable) bool {
 	return reach(fwd) == len(nodes) && reach(func(i int32) []int32 { return back[i] }) == len(nodes)
 }
 
+// partsOf makes each delete do a part of a repair, of work units, until the test ends.
+// The test may not run beside others.
+func partsOf(t *testing.T, work int) {
+	every, old := partEvery, partWork
+	partEvery, partWork = 1, work
+	t.Cleanup(func() { partEvery, partWork = every, old })
+}
+
+// roundSlots is how many more slots than without parts a stream of deletes and
+// inserts can use while a round over used slots is under way: a slot for each delete.
+func roundSlots(used int) int {
+	return partEvery * (2 + used*(relinkWork+6)/partWork)
+}
+
+// sameRound returns an error unless a and b are at the same point of a repair and have
+// the same ring, and sameState.
+func sameRound(a, b *Mutable) error {
+	switch p, q := a.round, b.round; {
+	case p.phase != q.phase || p.at != q.at || p.owed != q.owed || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
+		return fmt.Errorf("repairs at slot %d of phase %d and at slot %d of phase %d", p.at, p.phase, q.at, q.phase)
+	case !slices.Equal(a.x.next[:min(a.x.n, b.x.n)], b.x.next[:min(a.x.n, b.x.n)]):
+		return fmt.Errorf("rings differ")
+	}
+	return sameState(a, b)
+}
+
 // sameState returns an error naming the first part in which a and b differ:
 // rows, links, levels, labels, marks, free list, entry point or label map.
 func sameState(a, b *Mutable) error {
 	x, y := a.x, b.x
 	switch {
-	case a.used() != b.used() || a.ndel != b.ndel:
-		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used(), b.used(), a.ndel, b.ndel)
+	case a.used() != b.used() || a.Deleted() != b.Deleted():
+		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used(), b.used(), a.Deleted(), b.Deleted())
 	case x.metric != y.metric:
 		return fmt.Errorf("metrics %d and %d", x.metric, y.metric)
 	case !slices.Equal(x.data, y.data):
@@ -71,7 +97,7 @@ func sameState(a, b *Mutable) error {
 		return fmt.Errorf("links differ")
 	case !slices.Equal(x.levels, y.levels) || !slices.Equal(x.upperOff, y.upperOff):
 		return fmt.Errorf("levels differ")
-	case !slices.Equal(a.label, b.label) || !slices.Equal(a.deleted, b.deleted) || !slices.Equal(a.freed, b.freed):
+	case !slices.Equal(a.label, b.label) || !slices.EqualFunc(a.deleted, b.deleted, func(i, j int32) bool { return (i == 0) == (j == 0) }) || !slices.Equal(a.freed, b.freed):
 		return fmt.Errorf("labels or marks differ")
 	case !slices.Equal(a.free, b.free):
 		return fmt.Errorf("free lists %v and %v", a.free, b.free)
@@ -269,16 +295,19 @@ func TestRepairAllDeleted(t *testing.T) {
 
 // A PCG stream of inserts, deletes and inserts of deleted labels, a third
 // of the steps deletes for 1,500 steps and two thirds for the next, runs on
-// two indexes, with one and with four repair workers, at the repair share
-// 0.1 and with an explicit Repair now and then. After every operation both
-// pass Check and are equal byte for byte; the used slots never exceed the
-// most labels live at once over 0.9, plus 1, and no insert is refused.
+// three indexes, with 1, 2 and 7 repair workers, at the repair share
+// 0.1 and with an explicit Repair now and then. After
+// every operation all pass Check and are equal byte for byte, along the ring
+// too; the used slots never exceed the most labels live at once over 0.9 and
+// the deletes of a round, and no insert is refused.
 func TestRepairStreamWorkers(t *testing.T) {
+	partsOf(t, 1024)
 	const maxLive, dim, ops = 400, 8, 6000
-	capacity := maxLive + maxLive/4
+	capacity := maxLive + maxLive/2
 	rows := hashVectors(ops, dim) // a row per label
-	var ms [2]*Mutable
-	for k, w := range []int{1, 4} {
+	var ms [3]*Mutable
+	var phases [placing + 1]int
+	for k, w := range []int{1, 2, 7} {
 		m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: w})
 		if err != nil {
 			t.Fatal(err)
@@ -336,16 +365,17 @@ func TestRepairStreamWorkers(t *testing.T) {
 			if err := m.Check(); err != nil {
 				t.Fatalf("op %d: %s: index %d: %v", op, desc, k, err)
 			}
-			if m.Len() != len(live) || float64(m.used()) > float64(peak)/0.9+1 {
+			if m.Len() != len(live) || float64(m.used()) > float64(peak)/0.9+1+float64(roundSlots(m.used())) {
 				t.Fatalf("op %d: %s: Len %d with %d live; %d slots used with at most %d live", op, desc, m.Len(), len(live), m.used(), peak)
 			}
 		}
-		if err := sameState(ms[0], ms[1]); err != nil {
-			t.Fatalf("op %d: %s: one worker and four differ: %v", op, desc, err)
+		if err := errors.Join(sameRound(ms[0], ms[1]), sameRound(ms[0], ms[2])); err != nil {
+			t.Fatalf("op %d: %s: one worker and more differ: %v", op, desc, err)
 		}
+		phases[ms[0].round.phase]++
 	}
-	if repairs < 50 || reused < 1000 {
-		t.Fatalf("%d repairs and %d inserts into freed slots: the stream does not test repair", repairs, reused)
+	if repairs < 50 || reused < 1000 || phases[resting] < 1000 || phases[relinking] < 1000 || phases[walking] < 20 {
+		t.Fatalf("%d repairs, %d inserts into freed slots and %v steps by the phase that a round was in after them: the stream does not test repair", repairs, reused, phases)
 	}
 	t.Logf("%d repairs, %d inserts into freed slots, %d slots used, at most %d live", repairs, reused, ms[0].used(), peak)
 }
@@ -410,34 +440,39 @@ func TestMutableSearchIsExactWithRepair(t *testing.T) {
 	t.Logf("%d of %d inserts took a freed slot; %d slots used", reused, inserts, m.used())
 }
 
-// A repair parked between computing its new lists and swapping them in holds
-// neither searches nor saves: Search, SearchFiltered and WriteTo return what
-// they returned before the repair began, and the repair ends once let go.
-// A repair that holds the lock throughout fails this after 10 s.
+// A Repair parked before it swaps the new ring in holds neither searches nor saves:
+// Search, SearchFiltered and WriteTo return what they return once it has ended. A
+// repair that holds a lock of theirs throughout fails this after 10 s.
 func TestRepairComputesWhileSearchesRun(t *testing.T) {
 	const n, dim = 600, 8
 	all := hashVectors(n+1, dim)
 	q := all[n*dim:]
-	m, err := NewMutable(dim, n, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.SetRepairShare(0)
 	var allowed []int32
-	for i := range int32(n) {
-		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
+	deleted := func() *Mutable {
+		m, err := NewMutable(dim, n, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
+		if err != nil {
 			t.Fatal(err)
 		}
-		if i%2 == 0 {
-			allowed = append(allowed, i)
+		m.SetRepairShare(0)
+		allowed = allowed[:0]
+		for i := range int32(n) {
+			if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
+				t.Fatal(err)
+			}
+			if i%2 == 0 {
+				allowed = append(allowed, i)
+			}
 		}
-	}
-	for i := int32(0); i < n; i += 3 {
-		if err := m.Delete(i); err != nil {
-			t.Fatal(err)
+		for i := int32(0); i < n; i += 3 {
+			if err := m.Delete(i); err != nil {
+				t.Fatal(err)
+			}
 		}
+		return m
 	}
-	hits, filtered, saved := m.Search(q, 10, 40, nil), m.SearchFiltered(q, 10, 40, allowed), saveMutable(t, m)
+	m, after := deleted(), deleted()
+	after.Repair()
+	hits, filtered, saved := after.Search(q, 10, n, nil), after.SearchFiltered(q, 10, n, allowed), saveMutable(t, after)
 	parked, release, repaired := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	m.beforeWrite = func() {
 		close(parked)
@@ -453,14 +488,14 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 		run  func() error
 	}{
 		{"Search", func() error {
-			if got := m.Search(q, 10, 40, nil); !sameBits(got, hits) {
-				return fmt.Errorf("%v, before the repair %v", got, hits)
+			if got := m.Search(q, 10, n, nil); !sameBits(got, hits) {
+				return fmt.Errorf("%v, after the repair %v", got, hits)
 			}
 			return nil
 		}},
 		{"SearchFiltered", func() error {
-			if got := m.SearchFiltered(q, 10, 40, allowed); !sameBits(got, filtered) {
-				return fmt.Errorf("%v, before the repair %v", got, filtered)
+			if got := m.SearchFiltered(q, 10, n, allowed); !sameBits(got, filtered) {
+				return fmt.Errorf("%v, after the repair %v", got, filtered)
 			}
 			return nil
 		}},
@@ -470,7 +505,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 				return err
 			}
 			if !bytes.Equal(file.Bytes(), saved) {
-				return errors.New("the file differs from the one saved before the repair")
+				return errors.New("the file differs from the one saved after the repair")
 			}
 			return nil
 		}},
@@ -488,7 +523,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 				t.Errorf("%s during the repair: %v", c.name, err)
 			}
 		case <-time.After(time.Until(deadline)):
-			t.Errorf("%s has not returned after 10 s with a repair parked before swapping in its lists", c.name)
+			t.Errorf("%s has not returned after 10 s with a repair parked before swapping in its ring", c.name)
 		}
 	}
 	close(release)
@@ -501,10 +536,10 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 	}
 }
 
-// A repair holds the write lock, which searches and saves wait for, only to
-// swap in the arrays it wrote beside the graph: of three repairs on 200,000
+// A Repair holds the write lock, which searches and saves wait for, only to
+// swap in the ring that it made beside the graph: of three repairs on 200,000
 // slots at M 8, each freeing 40,000, the shortest holds it under 1 ms.
-// A repair that writes its lists under the lock holds it for milliseconds.
+// A repair that makes the ring under the lock holds it for milliseconds.
 func TestRepairHoldsLockBriefly(t *testing.T) {
 	const n, dim, rounds = 200000, 8, 3
 	rows := hashVectors(n, dim)
@@ -544,33 +579,64 @@ func TestRepairHoldsLockBriefly(t *testing.T) {
 	t.Logf("repairs of %d slots held the write lock %v", n, holds)
 }
 
-// A repair that computes while searches run writes the graph that one
-// holding the lock throughout wrote: a PCG stream of 6,000 inserts, deletes
-// and repairs, at the repair share 0.1 and with a Repair every 500 steps,
-// gives after every repair the WriteTo file of the code of ccdf77e (D026)
+// Repair writes the file of v0.12.0, whatever parts it works in: a PCG stream of 6,000
+// inserts, deletes and repairs, with a Repair once a tenth of the nodes is deleted and
+// every 500 steps, gives after every repair the WriteTo file of the code of ccdf77e (D026)
 // with D021's amendment of 2026-12-20: a repair fills a list up to the
 // length it had, and a row in a freed slot links to up to 2M nodes on
 // layer 0. The hash is the SHA-256 of those files in order, taken with that
-// code.
+// code. So does an index that repairs itself, if no insert comes before the round has
+// ended. With inserts amid the rounds the second hash holds the files after each tenth
+// step (D077).
 func TestRepairStreamFiles(t *testing.T) {
 	const maxLive, dim, ops = 400, 8, 6000
-	s := &stream{r: rand.New(rand.NewPCG(11, 11)), rows: hashVectors(ops, dim), dim: dim, maxLive: maxLive}
-	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := sha256.New()
-	repairs := 0
-	for range ops {
-		before := m.Deleted()
-		s.run(t, 1, []*Mutable{m}, nil)
-		if m.Deleted() < before {
-			repairs++
-			h.Write(saveMutable(t, m))
+	files := func(share float64, each func(m *Mutable, before int) bool) (int, string) {
+		s := &stream{r: rand.New(rand.NewPCG(11, 11)), rows: hashVectors(ops, dim), dim: dim, maxLive: maxLive}
+		m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 4})
+		if err != nil {
+			t.Fatal(err)
 		}
+		m.SetRepairShare(share)
+		h, n := sha256.New(), 0
+		for range ops {
+			before := m.Deleted()
+			s.run(t, 1, []*Mutable{m}, nil)
+			if each(m, before) {
+				n++
+				m.SetRepairShare(0.1) // which the file holds
+				h.Write(saveMutable(t, m))
+				m.SetRepairShare(share)
+			}
+		}
+		return n, hex.EncodeToString(h.Sum(nil))
+	}
+	due := func(m *Mutable) bool { return float64(m.Deleted()) >= 0.1*float64(m.Len()+m.Deleted()) }
+	ended := func(m *Mutable) bool {
+		for m.round.phase != resting {
+			m.part(partWork)
+		}
+		return true
 	}
 	const want = "65282545e58677f4b299a1de6a790ee4c96cd854d751764481d9844ce29da804"
-	if got := hex.EncodeToString(h.Sum(nil)); repairs != 95 || got != want {
-		t.Fatalf("%d repairs, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
+	repairs, got := files(0, func(m *Mutable, before int) bool {
+		if m.Deleted() > before && due(m) {
+			m.Repair()
+		}
+		return m.Deleted() < before
+	})
+	if repairs != 95 || got != want {
+		t.Errorf("%d repairs, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
+	}
+	repairs, got = files(0.1, func(m *Mutable, before int) bool {
+		return (m.round.phase != resting || m.Deleted() < before) && ended(m)
+	})
+	if repairs != 95 || got != want {
+		t.Errorf("%d repairs by itself, their files' sha256 %s; want 95 repairs, %s", repairs, got, want)
+	}
+	partsOf(t, 512)
+	step := 0
+	const parts = "c1145aee22a379f1c9f4a174dd5b28cc7e5c95e63c46fda0e28a7786be333f23"
+	if _, got = files(0.1, func(*Mutable, int) bool { step++; return step%10 == 0 }); got != parts {
+		t.Errorf("sha256 of the files amid rounds %s, want %s", got, parts)
 	}
 }

@@ -57,7 +57,8 @@ for _, h := range hits {
 - You make the vectors with an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 2.7 to 4.7 s, `store` in 70 to 83 s ([record](bench-results/ann/store)).
+- On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 2.7 to 4.7 s, `store` took 70 to 83 s in v0.11.0 ([record](bench-results/ann/store)).
+- **To fill a store**, `Put` a thousand documents or more at a time. 200,000 rows of 128 values take 12 to 14 s on 4 cores, a third of what one core takes ([record](bench-results/ann/fill)).
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
 
 ## Build and search an index
@@ -128,7 +129,7 @@ An `Index` never changes. A `Mutable` takes inserts and deletes under labels you
 - `NewMutable` allocates all its slots at once. An insert into a full index is an error, and `Grow` adds slots.
 - `NewMutableFrom` turns a built index into a `Mutable`, in about 0.1 s for 100,000 rows of 100 values, where an `Insert` per row took 53 to 70 s.
 - Searches run during inserts. Writes run one at a time.
-- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes wait for it: 1.0 to 1.2 s with `Workers: 4` on 100,000 rows of 384 values ([record](bench-results/ann/mutable-load)). Searches go on.
+- Deleted rows stay in the graph until they are a tenth of it. From then on every eighth `Delete` does a part of a repair that takes them out, so that no write waits for all of it. Searches go on.
 
 [The reference](docs/REFERENCE.md#mutable) lists every method and says who waits for whom.
 

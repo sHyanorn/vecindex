@@ -825,8 +825,8 @@ func TestCheckCatchesChains(t *testing.T) {
 		"a mark that is none":           func(m *Mutable, _, _, _, _, other int32) { m.x.list(other, 0)[m.x.m0] = -3 },
 		"a copy of another node":        func(m *Mutable, _, first, _, _, other int32) { m.x.list(first, 0)[1] = other },
 		"a copy linked to from a node":  func(m *Mutable, _, _, _, last, other int32) { m.x.list(other, 0)[1] = last },
-		"a deleted node with copies":    func(m *Mutable, node, _, _, _, _ int32) { m.deleted[node] = true },
-		"a deleted copy":                func(m *Mutable, _, _, _, last, _ int32) { m.deleted[last] = true },
+		"a deleted node with copies":    func(m *Mutable, node, _, _, _, _ int32) { m.deleted[node] = m.turn },
+		"a deleted copy":                func(m *Mutable, _, _, _, last, _ int32) { m.deleted[last] = m.turn },
 		"a mark in a slot not used yet": func(m *Mutable, _, _, _, _, _ int32) { m.x.list(int32(m.used()), 0)[m.x.m0] = hasCopies },
 		"a copy that has more than two links": func(m *Mutable, node, first, _, _, other int32) {
 			l := m.x.list(first, 0)
@@ -849,7 +849,7 @@ func TestCheckCatchesChains(t *testing.T) {
 			last = links(x, last)[1]
 		}
 		other := int32(slices.Index(group, -1))
-		for x.mark(other) < 0 || m.deleted[other] {
+		for x.mark(other) < 0 || m.gone(other) {
 			other++
 		}
 		change(m, node, first, second, last, other)

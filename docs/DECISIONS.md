@@ -366,6 +366,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: random Puts and Deletes, with the store closed or its files copied and opened between them, against a map and the scores of all its documents, by each metric; each refusal; what the caller does with its slices and maps later; a loop over `All` that writes
 - Alternatives: a struct of options; an `ef` in each search, which nobody asked for; an error for a field name that no document has, which would refuse the first search of a new customer
 - Limits: a misspelt field name finds nothing, without an error, and a search without a filter finds the documents of all customers. The first load of many documents runs on one core. A Put of many documents holds them in memory once more. There is no filter by range and no second process that reads
+- Amended 2026-12-27: a `Put` of many documents inserts them on all cores (D068)
 
 ## D040 A store has a log of its writes and one file with the documents and the index
 - Date: 2026-12-23
@@ -833,6 +834,78 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Tests: those of D045 run over these kernels too, on every length from 0 to 300 from each offset, beside a page that nobody may read, and beyond 4 GB. The hash tests pass unchanged with and without NEON. Of 16 errors planted in the assembly the tests catch the 15 that change a sum or read or write too far (`mutants.txt`). The other asks for no rows ahead, which changes the speed alone
 - Limits: the speed was measured on a Neoverse-N2 and a virtual Apple M1. The distances ahead were chosen on an Intel CPU, and no others were tried on arm64. Why vecindex is faster than FAISS here was not looked into
 
+## D066 The rule by which inserts of many rows at once are judged
+- Date: 2026-12-27
+- Question: a `Put` of many documents inserts one row after the other on one core. In a trial of which no record was kept 200,000 rows of sift went into a new store in 38 to 40 s, 100 or 1,000 at a time or all at once, where `Build` took 9 s, and 93% to 97% of that was the graph. The trial then let the rows of a batch look for their neighbors on all cores, 128 rows at a time, while the graph stays as it is, and then linked them one after the other. The rows of a round do not see each other in the graph, so each also compares itself with those before it in its round. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Compared are two indexes over the same rows with the same levels, by M 16 and `EfConstruction` 200 as in a store: one that `Insert` made row by row, whose graph stays that of ff5d54b, and one that took the rows in calls of 1,000
+- **Recall@10 is nowhere more than 0.003 lower**, on five sets at `ef` 10, 50 and 200, in the mean over three draws. A hit counts if its score is at least that of the tenth best row
+  1. `sift`: the first 200,000 rows by `L2`, with its 10,000 queries. The draws are of the levels, by `Seed` 1, 2 and 3
+  2. `synth`: 100,000 unit rows of 100 values from `ann.Synth`, by `InnerProduct`
+  3. `groups`: 50,000 rows of 64 values by `Cosine`, 100 times 300 near copies of one row, moved by a thousandth, and 200 random rows. Each group of near copies is a call of its own, and so are the 200 rows
+  4. `shuffled`: rows as in 3, in random order
+  5. `lengths`: 30,000 rows of 64 values by `InnerProduct` that differ in length by a factor of 10
+  - 2 to 5 are drawn from seeds 101, 102 and 103, with 5,000 queries: rows of the set, every other one moved by 0.001 and the rest by 0.3, times a draw of N(0, 1) for each value. For 2 they are 5,000 more rows of the draw
+- **No row is lost.** After each call every node leads to every other, as D056 has it, on the twelve kinds of rows of `TestEveryNodeStaysInReach`, from `EfConstruction` 1 on and after rounds of deletes and inserts. In `TestRowsOnTheRingAreFound` searches for themselves miss at most as many rows as the test allows after inserts one by one: 270, 118 and 59
+- **Time**: 200,000 rows of sift go into a new store in under 15 s in batches of 100, of 1,000 and all at once, in the median of three rounds in turns with ff5d54b, on 4 cores with nothing else running
+- The lines do not move. A form that breaks one is not adopted
+- Known when this was written, all of the trial and without a record: 11.0 to 13.4 s for the three, once each. Recall on sift was the same to 0.0001 at `ef` 10 to 200. On 50,000 rows as in 3, but in calls of 1,000, 50,000 as in 4 and 30,000 as in 5, each one other draw with 500 queries, it was 0.0010 lower to 0.0042 higher at `ef` 50 and 200
+- Outcome: **all lines hold** ([fill](../bench-results/ann/fill)), for the graphs and the code of b1aeb81
+  1. Recall is at most 0.0009 lower, on `lengths` at `ef` 10. On `groups` it is 0.007 higher at each `ef`, on `synth` 0.0006 to 0.0021 higher, and on `sift` and `shuffled` at most 0.0002 lower (`recall.txt`)
+  2. No node is out of reach after any call, and searches for themselves miss no more rows than the test allows
+  3. The median is 14.5 s for batches of 100, where one of the three rounds took 15.4 s, 12.8 s for 1,000 and 11.6 s for all at once. ff5d54b takes 39.6, 36.5 and 37.4 s (`runs-first.txt`). The form of D069, on a slower machine, does not hold it
+- Noted: beside two goroutines that search without pause the fill takes 23.4 s in batches of 1,000, for 36.4 s, since it gets fewer cores
+
+## D067 InsertAll finds the neighbors of up to 128 rows at once and links them one after the other
+- Date: 2026-12-27
+- Decision:
+  1. `(*Mutable).InsertAll(labels, rows)` takes rows in rounds of up to 128. All rows of a round are copied into their slots first. Then each looks for its neighbors, on `Config.Workers` goroutines, while no list changes. Then one goroutine links them in their order, as `Insert` links a row. `Insert` is a call with one row, and its graph is that of 0.12.0 to the byte
+  2. Each row is also compared with the rows before it in its round, which no list links to yet, and they count among the up to `EfConstruction` nearest that Algorithm 4 selects from
+  3. The rounds do not depend on the machine, so neither does the graph. A hash test of its own pins it by each metric, by `InnerProduct` on 1, 2 and 7 goroutines
+  4. Before anything changes each row is checked as `Insert` checks it, and the slots are counted. An error is that of the first row that inserts one by one would stop at, and none of the rows is in the index then
+  5. A row that becomes the entry point ends its round, and searches wait only while it is linked
+  6. The new method is exported because `store` is another package, and who uses a `Mutable` alone fills it with many rows too
+- Rationale: over 200,000 rows of sift the search for neighbors takes 32.4 s of the cores and the linking 1.9 s ([profile.txt](../bench-results/ann/fill/profile.txt)), and the search only reads. What changes the graph stays with one writer at a time: the versions of the lists, the ring and what tells whether the lists suffice need no new rule
+- Tests: those of D056 for reach, over calls of up to 200 rows and before each list that changes; groups of 300 near copies in one call; each refusal beside inserts one by one, with the same error and the same file; the hashes; calls beside searches, deletes, saves and a goroutine that grows the index
+- Without 2 searches for themselves miss 923 of 3,000 near copies that came in groups of 300, one call each, with M 8. After inserts one by one they miss 716, and the test allows 806 (`mutants.txt`)
+- Prior art: ParlayANN (Manohar et al. 2024, arXiv:2305.04359) builds graphs on many threads that are the same for any number of them
+- Alternatives:
+  - `Build` over all rows and `NewMutableFrom` when a call has more rows than the index: needs no method, but does nothing for calls of 1,000 rows, and a store has nothing new to find until the end
+  - Locks on the nodes, as `Build` has: a graph that depends on the goroutines, and two writers for each version and for the ring
+- What it changes: D031 names an insert of many rows on several goroutines as an alternative, since its graph would depend on them. This one does not
+- Limits: the linking runs on one core. Where the links do not lead to every row it also searches places on the ring, and a call gains less
+
+## D068 A Put of many documents goes into the index 128 at a time
+- Date: 2026-12-27
+- Decision:
+  1. `Put` writes its record and syncs it as before, and then gives the index up to 128 documents at a time by `InsertAll`. The files have the same form. After a kill `Open` makes the writes of the log again in the same way
+  2. The new labels of up to 128 documents follow each other, and searches leave out those that are not in the maps yet. Each document then takes the place of its old one by itself, so a search finds the old one or the new one (D041)
+  3. If the index has too few slots it grows for all documents of the `Put` that replace none, or by a quarter if that is more. In cbdfa86 those that replace others counted too, and a store that was put again as a whole had room for twice its documents, in `save` as well
+- Rationale: 93% to 97% of the time of a `Put` of 100 documents and more was the graph, on one core
+- Tests: random Puts of up to 150 documents while the labels wrap around, against a map and the scores of all documents; searches beside Puts that replace all 400 documents; processes that are killed amid Puts of 300
+- Measured ([fill](../bench-results/ann/fill)): of 100 processes killed amid Puts of 100 to 10,000 rows none lost a confirmed one or left a `Put` in part. v0.11.1, 0.12.0 and this version open the stores of each other, also as a kill leaves them. The longest search beside a fill by 1,000 is 13 to 16 ms, where it was 8 to 44, and another `Put` waits up to 0.44 s for 0.50
+- What it changes: D039 names the first load on one core as a limit
+- Limits: a `Put` of one document takes as long as before
+
+## D069 The rows of a round count once, and no search begins at them
+- Date: 2026-12-27
+- Question: a second reader examined cbdfa86. No document was lost, there twice or written in part. But the rows of a round are counted twice. `seek` puts them among the results of an upper layer, begins the search of the next layer at these results, and puts them among its results again. With M 4 and `EfConstruction` 20 the reader found recall up to 0.0054 lower than after inserts one by one
+- Known when this was written, besides the reader's figure, from a trial of which no record was kept, on 20,000 rows of draws that nothing else uses:
+  - With M 4 and `EfConstruction` 20, on groups of 300 near copies, one call each, 506 of 6,644 searches of a lower layer began only at rows of their round. No list leads out of these yet, so such a search finds nothing else. With 16 and 40 or 200 none did
+  - On up to a seventh of the layers the results had a row twice, which takes the place of another
+  - By `InnerProduct` 1 or 2 rows of 20,000 selected a neighbor twice, where the rows differ much in length
+  - The reader counted both too, by programs that are not in this repository. Searches that began only at rows of their round were 7,161 of 12,078 with M 2 and `EfConstruction` 4, 594 of 4,003 with 4 and 10, 3 of 1,711 with 8 and 16, and none with 16 and 40 or 200. What counts is `EfConstruction` beside the rows of a round that live on layer 1, about 128 of them over M. A neighbor was selected twice only by `InnerProduct`: where lengths span a factor of 1,000, 31 times in 16,002 with 4 and 10 and 8 times in 12,804 with 16 and 200. With the change below it was never, and recall with 2 and 4 went from 0.0222 lower to 0.0067 higher
+- Decision: a layer's search begins at the nodes that the search of the layer above found in the graph. The rows of the round join the results of each layer after that, once. This changes the graph of `InsertAll`, which no release has, and its hash test is pinned anew. The graph of `Insert` stays
+- **The lines, fixed before the new form is measured**:
+  1. All of D066 again, as it is written, on the same draws: recall, reach and time
+  2. The same line, recall@10 nowhere more than 0.003 lower than after inserts one by one, at `ef` 10, 50 and 200 in the mean over three draws, with M 4 and `EfConstruction` 20 and with 16 and 40. The sets are `groups`, `shuffled` and `lengths` of D066, with their draws and calls
+  3. If a line breaks, the work stops there and this entry tells it
+- Added before it is run: M 2 and `EfConstruction` 4 on `spread`, 30,000 rows of 64 values by `InnerProduct` whose lengths span a factor of 1,000, in calls of 1,000. The reader saw its recall differ much from draw to draw, so it is only noted
+- cbdfa86 is measured beside it, by the same program. So is, for the size of chance, an index by `Insert` with levels from another seed, `Seed` 11, 12 and 13. Neither decides anything
+- Outcome for f98d628: **the line for the time is broken as it is written, and all others hold** ([fill](../bench-results/ann/fill)). Whether the form is adopted is not decided here
+  1. Recall on the sets of D066 is at most 0.0010 lower, on `lengths` at `ef` 10 (`recall.txt`), and no node is out of reach
+  2. With small M and `EfConstruction` it is nowhere lower, and with 4 and 20 up to 0.051 higher. cbdfa86 holds these lines too, so on these sets the reader's 0.0054 does not show. On `spread` it is 0.008 to 0.041 higher (`recall-small.txt`)
+  3. 200,000 rows of sift take 20.2 s in batches of 100, 17.3 s of 1,000 and 16.0 s all at once, in the median, where 15 s are allowed (`runs.txt`). The machine was another than that of D066 and slower: `Build`, which did not change, took 12.8 to 13.0 s in the median there for 8.9 to 9.0 s, and ff5d54b 55 to 60 s for 37 to 40 s. Beside cbdfa86, in turns on the slower machine, the new form takes 0.98 to 1.01 times as long, and cbdfa86 is above 15 s there as well, with 21.1, 18.5 and 17.0 s (`runs-cbdfa86.txt`). So the machine makes the difference and not the change
+
 ## D071 The rule that says whether vectors of one byte a value are worth building
 - Date: 2026-12-27
 - Question: float32 vectors are most of the memory of an index: 512 of about 650 bytes a row on sift, 6,144 of about 6,300 at 1,536 values. This entry fixes what one byte a value must give to be built, and how its form is chosen, before anything is counted. The outcome is D072
@@ -908,3 +981,60 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
 - Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md))
 - Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of 19 errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)
+
+## D076 The rule by which a repair in parts is judged
+- Date: 2026-12-27
+- Question: a repair holds every other write up until all of it is done, 0.8 s with 100,000 rows of sift and 9 s with 1,000,000 ([write-wait](../bench-results/ann/write-wait)). The change does it in parts, a few slots for each delete, and takes documents out of a store up to 128 at a time. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- cbdfa86 gets two more changes that are not of this entry: which rows a round of `InsertAll` starts from on the next layer, and for how many documents a `Put` makes room. So the runs that count compare the version with these two and the change merged with it. Runs with cbdfa86 itself are rough ones
+- Compared are cbdfa86 and the change, in turns, three rounds, each run in a process of its own with nothing else running. A figure is the median of the rounds, and a ratio the median of those within the rounds
+- **Waits**, by the program of `write-wait`, beside two goroutines that search without pause:
+  1. At 1,000,000 rows, with one document in each `Put`, the longest `Put` takes at most 30 ms. The write and the sync of the log do not count, nor do a `Put` that gives the index more slots and one that begins a save. With these two the longest takes at most 0.6 s, and what each of them takes is told
+  2. At 1,000,000 rows, with 1,000 documents in each `Put`, the longest, counted in the same way, takes at most twice as long as the one in the middle
+  3. At 100,000 rows, with one document in each `Delete`, the one in the middle takes at most 1.5 times as long as with cbdfa86, and the longest at most 10 ms, without the log
+  4. The longest search beside the writes takes at most 1.1 times as long as with cbdfa86, in the runs of 1 and 2
+- **Rate**: in the runs of 1 at least 0.9 times as many documents a second as with cbdfa86, and in those of 2 at least as many
+- **Replacing all**, added before a time of the change was seen: a second reader replaced 100,000 documents beside two goroutines that search without pause. That took 137.5 s with cbdfa86, nearly all of it spent waiting for searches. Here each document of a store of 100,000 is replaced once, 1,000 in each `Put`, beside two such goroutines. That takes at most 0.6 times as long as with the version before
+- **Recall@10** is nowhere more than 0.002 lower, on the five sets of D066 at `ef` 10, 50 and 200, in the mean over their three draws, after 20 rounds that each delete a random tenth of the rows and insert it again under the same labels, 128 rows at a time
+- **Rows found**: after these rounds searches for themselves at `ef` 100 miss at most as many rows as with cbdfa86 and 2 in 1,000 of all rows
+- **No row is lost**: after each call, and before each list that changes, every node that is to stay leads to every other, as D056 has it
+- The lines do not move
+- Known when this was written: the waits and rates of cbdfa86, one run each. Nothing of the change
+
+## D077 A repair goes on in parts between the writes
+- Date: 2026-12-27
+- Decision:
+  1. Once deleted nodes reach the share, a round of the repair begins over the nodes deleted by then, the doomed. The `Delete` that begins it and every eighth after that do a part of it, and other writes and searches run between the parts. The nodes deleted meanwhile are left for the next round
+  2. A round has five phases. New lists for the nodes with a doomed neighbor, by the rule of D021, 128 nodes in a part. Then the lists of the doomed are emptied, their slots are freed, a walk over the lists tells whether these lead from each node to every other, and rows that they do not lead to get places on the ring. Of the last four a part does 8,192 steps, or gives 32 rows new places
+  3. What a part does follows from the calls alone, so the graph is the same on any number of goroutines and on every CPU. With the default share a round of n slots ends after n/15 deletes, and after up to n/3 where the lists lead to hardly any row and all have to get places. With a smaller share the parts are larger, so that a round still ends before the next is due
+  4. New lists read only the node's own list and those of the doomed, which do not change. So they are those of one repair at once, and the file is that of v0.12.0 to the byte unless an insert comes amid a round
+  5. An insert amid a round takes no doomed node for a neighbor or for the one before it on the ring: its searches leave them out of their results. The nodes that it does take get their new lists first. The new row selects up to 2M neighbors on layer 0, as one in a freed slot does (D021), since the round is about to free slots. The entry point moves to a node that stays when the round begins. A doomed node's row does not come back for an equal one. `Check` verifies that no list that the round has been at links to a doomed node, nor one of a node inserted meanwhile, and that none links to a free slot
+     Where the lists led to every node before the round, the new row gets no place of its own on the ring. The end of the round gives one to those that turn out to need it
+  6. The lists of the doomed are emptied once the searches that ran when the last new list was written have ended. Each round waits for searches this once, and when it moves the entry point or rows along the ring
+  7. Searches go along the ring from the beginning of a round to its end, so that every row stays in reach (D056). After that they do so only if the walk left out a node or found no way back, or if an insert since the walk began dropped a link and found no way round
+  8. A row whose place on the ring was behind a doomed node gets another at the end of the round, and so does one whose place was behind such a row
+  9. `Repair` does all of it at once, as does an insert that finds no slot. New lists are made in one way for both. Places on the ring are given in two: a build, a load and `Repair` lay the whole ring, with one bound on the effort for all rows (D056), and a round moves the rows that need it, a few in each part. With the second way for both a `Repair` of rows around one searched 14,867 times where a test allows 1,250
+  10. A file holds no round. It names as its entry point the highest node, also if the round takes that out, so that v0.12.0 and v0.11.1 open it. An index loaded amid a round begins a new one, and its graph is not that of one that was not saved and loaded
+  11. `Delete` marks its node without waiting for searches, unless the row has copies (D036)
+  12. `ReadMutable` makes the table by which inserts find equal rows, beside the walk over the lists. The first insert after it made this before, and at 1,000,000 rows took about 0.6 s for it
+- Rationale: at 1,000,000 rows of sift 89% of a repair is new lists, and each takes about 20 µs of one core, whatever the number of rows ([write-wait](../bench-results/ann/write-wait)). Only a repair at once has to wait for all of them. The parts cost as much in all as before
+- How it came to this: in the mean over four draws of the rows of the cycle test of D021, 20 rounds that delete 5% and insert it again leave recall@10 at `ef` 40 at 0.9180 with cbdfa86. A first form took the neighbors of new rows as they were, amid lists that still had doomed nodes in them, and ended at 0.9132. With the second sentence of 5 it was 0.9161, and with the third 0.9177
+- Prior art: an incremental garbage collector goes on with its marking at each allocation in the same way (Baker 1978)
+- Tests: each action amid each phase: a save and a load, `Repair`, `Grow`, `InsertAll`, an insert that finds no slot, and a delete of the entry point. The stream of 6,000 steps on 1, 2 and 7 goroutines, equal to the byte along the ring too. The 95 files of ccdf77e, by `Repair` and by rounds that no insert comes into. Every node in reach after each step and before each list that changes. Searches beside the rounds, and one parked at a doomed node
+- Alternatives:
+  - A repair on a copy that applies what changed meanwhile: every insert during it is made twice, and a writer that is faster than the repair still waits
+  - A few deleted nodes at a time and more often: each time all lists are looked through for links to them, or each node keeps those that link to it, 132 bytes a row at M 16
+  - hnswlib's way, by which a new row takes the slot of a deleted one with the links to it: another graph, slower inserts (D021)
+- What it changes: D026 has a repair write into copies of the arrays and swap them in. That copy is gone, 13.7 MB for 100,000 rows at M 16. D041 has the store repair after it has released the gate, and D021 has a `Delete` that repairs all at once
+- Limits: a round goes on with deletes alone. If they end amid one, the index stays as it is, with the doomed in the graph and searches along the ring, until more deletes, `Repair` or a load.
+
+## D078 A store takes documents out up to 128 at a time
+- Date: 2026-12-27
+- Decision:
+  1. A `Put` of many documents and a `Delete` of many wait for the searches under way once for up to 128 documents, where they waited for each. So searches find up to 128 new documents at once
+  2. The index deletes the old rows after searches go on. Until then they leave out the old labels, as they leave out new ones that are not in the maps yet (D041)
+  3. All labels of the 128 leave the list of a field in one pass over it. A label is taken out by moving what follows it, which at 1,000,000 documents took 0.4 ms each
+  4. The index repairs itself at the share 0.1, as it does by itself, and no longer at the hand of the store. The files keep their form, and earlier versions turn that off when they open them
+  5. A write that gives the index more slots leaves a save that is due to the next write, so that none waits for both
+- Rationale: with 1,000 documents in each `Put` the wait for searches took 47% to 57% of the time, and the lists 29% at 1,000,000 documents ([write-wait](../bench-results/ann/write-wait))
+- Tests: those of D041, lists from which random labels are taken, and a write by which more slots and a save are due at once, with the directory as a kill leaves it before the next
+- Limits: a `Put` of one document waits for the searches under way as before, and at 1,000,000 documents spends 0.4 ms on the list of all, which grows with their number

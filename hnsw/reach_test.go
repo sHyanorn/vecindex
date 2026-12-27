@@ -297,15 +297,40 @@ func allLead(x *Index, nodes []int32) error {
 	return nil
 }
 
-// Whatever is inserted, deleted, repaired, saved and grown, after each step
-// every node leads to every other, at any M and EfConstruction, and Check agrees.
+// insertAll inserts the rows of data under labels, one by one or by InsertAll
+// in calls of up to 200, and calls check after each.
+func insertAll(m *Mutable, data []float32, labels []int32, one bool, r *rand.Rand, check func(string)) error {
+	for len(labels) > 0 {
+		k := 1
+		if !one {
+			k = min(1+r.IntN(200), len(labels))
+		}
+		var rows []float32
+		for _, l := range labels[:k] {
+			rows = append(rows, data[int(l)*m.x.dim:][:m.x.dim]...)
+		}
+		if err := m.InsertAll(labels[:k], rows); err != nil {
+			return err
+		}
+		check(fmt.Sprintf("an insert of %d rows", k))
+		labels = labels[k:]
+	}
+	return nil
+}
+
+// Whatever is inserted, one by one or many at once, deleted, repaired, saved and
+// grown, after each step every node leads to every other, at any M and
+// EfConstruction, and Check agrees.
 func TestEveryNodeStaysInReach(t *testing.T) {
+	partsOf(t, 256)
 	cuts := [2]atomic.Int64{}
+	phases := [placing + 1]atomic.Int64{}
 	t.Run("", func(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
-				for seed := part; seed < 72; seed += 4 {
+				for seed := part; seed < 108; seed += 4 {
+					one := seed < 72
 					r := rand.New(rand.NewPCG(seed, 9))
 					kind, n := int(seed)%hardKinds, 30+r.IntN(170)
 					rows, dim := hardRows(r, kind, n)
@@ -330,32 +355,31 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 						} else {
 							cuts[0].Add(1)
 						}
+						phases[m.round.phase].Add(1)
 					}
 					check("nothing")
-					for l := range n {
-						if l == n-5 {
-							err = m.Grow(n)
-						}
-						err = errors.Join(err, m.Insert(int32(l), row(l)))
-						check("an insert")
-					}
+					err = errors.Join(err, insertAll(m, rows, upTo(n-5), one, r, check), m.Grow(n), insertAll(m, rows, upTo(n)[n-5:], one, r, check))
 					for round := range 6 {
 						some := r.Perm(n)[:1+r.IntN(n/3)]
 						if round == 4 {
 							some = r.Perm(n)
 						}
 						for _, l := range some {
-							err = errors.Join(err, m.Delete(int32(l)))
-							check("a delete")
+							if err = errors.Join(err, m.Delete(int32(l))); one {
+								check("a delete")
+							}
 						}
+						check("the deletes")
 						if round == 3 {
 							m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
 							check("a load")
 						}
+						var again []int32
 						for _, l := range some {
-							err = errors.Join(err, m.Insert(int32(l), row(l)))
-							check("an insert again")
+							again = append(again, int32(l))
 						}
+						err = errors.Join(err, insertAll(m, rows, again, one, r, check))
+						check("the inserts again")
 					}
 					m.Repair()
 					check("a repair")
@@ -377,6 +401,11 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 	})
 	if cuts[0].Load() < 500 || cuts[1].Load() < 10000 {
 		t.Errorf("precondition: searches went by the lists alone after %d steps and along the ring after %d", cuts[0].Load(), cuts[1].Load())
+	}
+	for p := range phases {
+		if n := phases[p].Load(); n < 100 {
+			t.Errorf("precondition: a repair was in phase %d after %d steps", p, n)
+		}
 	}
 }
 
@@ -433,13 +462,15 @@ func TestRingOverNaN(t *testing.T) {
 	}
 }
 
-// At any moment of an insert every node inserted before leads to every other:
-// before each list that it changes, searches that begin go along the ring if the
-// lists will not lead to a node any more.
+// At any moment of an insert or a repair every node inserted before, but for those that
+// the repair takes out, leads to every other: before each list that it changes, searches
+// that begin go along the ring if the lists will not lead to a node any more. In a round
+// of InsertAll these are the rows linked before.
 func TestReachWhileAnInsertRuns(t *testing.T) {
-	var steps, lost, byRing atomic.Int64
+	partsOf(t, 256)
+	var steps, lost, byRing, relinks atomic.Int64
 	t.Run("", func(t *testing.T) {
-		for seed := range uint64(60) {
+		for seed := range uint64(120) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
 				r := rand.New(rand.NewPCG(seed, 11))
@@ -453,8 +484,12 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 				var before []int32
 				m.x.midWrite = func(int32, int) {
 					steps.Add(1)
+					before = slices.DeleteFunc(before, func(i int32) bool { return !m.inGraph(i) || m.doomed(i) })
 					if err := allLead(m.x, before); err != nil {
-						t.Fatalf("seed %d, rows of kind %d: %v", seed, kind, err)
+						t.Errorf("seed %d, rows of kind %d: %v", seed, kind, err)
+					}
+					if m.round.phase == relinking {
+						relinks.Add(1)
 					}
 					if m.x.cut.Load() {
 						byRing.Add(1)
@@ -479,6 +514,21 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				if seed >= 60 {
+					m.beforeLink = func() {
+						before = before[:0]
+						for i := range int32(m.used()) {
+							if m.inGraph(i) && (m.x.onRing(i) || m.x.mark(i) == isCopy) {
+								before = append(before, i)
+							}
+						}
+					}
+					if err := m.InsertAll(upTo(n), rows); err != nil {
+						t.Fatal(err)
+					}
+					m.beforeLink = nil
+					return
+				}
 				for l := range n {
 					insert(l)
 				}
@@ -496,8 +546,8 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 			})
 		}
 	})
-	if steps.Load() < 20000 || lost.Load() < 1000 || steps.Load()-byRing.Load() < 1000 {
-		t.Errorf("precondition: %d changes of a list, %d of them while searches go along the ring, %d without which rows are lost", steps.Load(), byRing.Load(), lost.Load())
+	if steps.Load() < 20000 || lost.Load() < 1000 || steps.Load()-byRing.Load() < 1000 || relinks.Load() < 1000 {
+		t.Errorf("precondition: %d changes of a list, %d of them by a repair, %d while searches go along the ring, %d without which rows are lost", steps.Load(), relinks.Load(), byRing.Load(), lost.Load())
 	}
 }
 
@@ -655,13 +705,14 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		data   []float32
 		dim    int
 		metric Metric
-		// The most that searches may miss after a build, inserts alone and five rounds of
-		// deletes and inserts, and the least that they miss by the lists alone.
-		most, lists [3]int
+		// The most that searches may miss after a build, inserts alone, one by one or all
+		// at once (D066), five rounds of deletes and inserts, and as many where the repairs
+		// go on in parts, and the least that they miss by the lists alone.
+		most, lists [4]int
 	}{
-		{"groups", groups, 32, L2, [3]int{96, 270, 120}, [3]int{1000, 1000, 1200}},
-		{"groups of unit rows by inner product", units, 32, InnerProduct, [3]int{76, 118, 103}, [3]int{600, 600, 650}},
-		{"one-hot", hot, 1000, L2, [3]int{16, 59, 30}, [3]int{960, 960, 960}},
+		{"groups", groups, 32, L2, [4]int{96, 270, 120, 120}, [4]int{1000, 1000, 1200, 1000}},
+		{"groups of unit rows by inner product", units, 32, InnerProduct, [4]int{76, 118, 103, 90}, [4]int{600, 600, 650, 600}},
+		{"one-hot", hot, 1000, L2, [4]int{16, 59, 30, 150}, [4]int{960, 960, 960, 900}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -686,8 +737,16 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 			}
 			check(0, "a build", x, x)
 			check(1, "inserts", m, m.x)
-			err = rounds(m, c.data, 5)
+			all, err := NewMutable(c.dim, n, cfg)
+			err = errors.Join(err, all.InsertAll(upTo(n), c.data))
+			check(1, "inserts all at once", all, all.x)
+			err = rounds(m, c.data, 5) // each repair at once, since no slot is free
 			check(2, "rounds", m, m.x)
+			err = errors.Join(all.Grow(2*n), rounds(all, c.data, 5))
+			for all.round.phase != resting {
+				all.part(partWork)
+			}
+			check(3, "rounds with repairs in parts", all, all.x)
 		})
 	}
 }
