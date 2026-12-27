@@ -16,6 +16,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 **New after v0.12.0, in no release yet:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)).
 
+**New after v0.13.0, in no release yet:** no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
+
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
 **New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
@@ -60,17 +62,20 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 | `lock` | nothing; the process that has the store open locks it |
 
 - **A save** starts after 1,000 writes since the last, or after a tenth as many as there are documents if that is more. It starts `log.N+1`, writes a new `save` in the background, renames it over the old one and removes `log.N`. A document put or an ID deleted is a write. A new store has `log.1` and a `save` of no documents.
-- **Filling a store.** The documents of one `Put` go into the index on all cores, up to 128 at once (D068). 200,000 rows of 128 values took these times on 4 cores, the median of three runs ([fill](../bench-results/ann/fill)):
+- **Filling a store.** The documents of one `Put` go into the index on all cores, up to 128 at once (D068). 200,000 rows of 128 values took these times on 4 cores, the median of three runs, and in brackets that of one core ([fill](../bench-results/ann/fill)):
 
   | Documents in each `Put` | Into a new store | Beside 200,000 others |
   |---|---|---|
-  | 100 | 14.5 s | 18.1 s |
-  | 1,000 | 12.8 s | 16.1 s |
-  | 200,000 | 11.6 s | 15.6 s |
+  | 100 | 20.2 s (60.0) | 28.4 s (78.2) |
+  | 1,000 | 17.3 s (55.5) | 24.3 s (77.0) |
+  | 200,000 | 16.0 s (56.4) | 23.8 s (78.1) |
 
-  One document at a time takes longer, since each is synced by itself and inserted on one core: the first 40,000 took 10.3 s.
+  - One document at a time takes longer, since each is synced by itself and inserted on one core: the first 40,000 took 17.5 s.
+  - Where many documents are nearly equal the gain is smaller. Each that the links of the index do not lead to gets [a place on the ring](#rows-never-found), and that runs on one core. 100,000 consumer complaints of 384 values took 24 to 27 s, where v0.12.0 took 44 to 47 s ([store](../bench-results/ann/store)).
+  - All times of this point up to here are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), and by v0.13.0 where no other version is named. On one core it is ff5d54b, before `InsertAll`. What came after v0.13.0 is not timed there.
+  - Documents that replace others wait for the searches under way once for up to 128 of them, where in v0.13.0 each waited by itself (D078). 100,000 with new vectors, 1,000 in each `Put` beside two goroutines that searched without pause, took 0.43 times as long as with the code of v0.13.0: 28 s for 65, in turns on another machine of the same description ([write-wait](../bench-results/ann/write-wait/times.md)).
 - **A missing file** is an error if it is `save`, the log after it or a log between two others. **If the newest of several logs is missing, `Open` does not notice**, and the writes in it are gone. There are two logs while a save runs and after a kill amid it, and two or more after saves that failed. A directory without `save` and logs is a new store.
-- **After a kill** at any moment `Open` reads `save` and makes the writes in the logs after it again. That is an insert for each document. At 100,000 documents of 384 values it took 10 to 12 s for 10,000 on one machine, against 1 s after a `Close`. Documents of a large `Put` go in on all cores there too: with 20,000 rows of 128 values after a save of 200,000 `Open` took 1.8 to 1.9 s, and 4.8 to 5.2 s when one core did it ([fill](../bench-results/ann/fill)). There are up to 1,000 to insert, or a tenth as many as the store has if that is more. Those written while a save ran come on top, all of the last `Put`, however large, and after saves that failed all since the last good one. So put a few thousand at a time, and call `Close` when the process is asked to end, as [the service](../examples/service/main.go) does.
+- **After a kill** at any moment `Open` reads `save` and makes the writes in the logs after it again. That is an insert for each document. At 100,000 documents of 384 values it took 10 to 12 s for 10,000 on one machine, against 1 s after a `Close`. Documents of a large `Put` go in on all cores there too: with 20,000 rows of 128 values after a save of 200,000 `Open` of v0.13.0 took 2.6 to 2.8 s, and 7.5 to 8.1 s when one core did it ([fill](../bench-results/ann/fill)). There are up to 1,000 to insert, or a tenth as many as the store has if that is more. Those written while a save ran come on top, all of the last `Put`, however large, and after saves that failed all since the last good one. So put a few thousand at a time, and call `Close` when the process is asked to end, as [the service](../examples/service/main.go) does.
 - **Damage.** A last record of the last log that ends early, or in zeros up to the end of the file, is what a kill or a power cut leaves of a write that was not confirmed. `Open` removes it and warns through `log/slog`: `byte` is where the record began, `removed_bytes` how much there was of it, and `writes_kept` how many writes the log has before it. A file that was cut later, or whose end was overwritten with zeros, gives the same warning, and then confirmed writes are gone. `removed_bytes` does not show how many: of a file cut within an old write only the rest of that one is removed. So look for the last write that your program knows to be confirmed. The writes are kept in their order, so if that one is there, none is missing. If it is not, the store has what was written before the last save began and the first `writes_kept` writes after that: make the later ones again, or restore a backup. A cut that falls between two records goes unnoticed. Any other damage is an error that names the file, and for a log the byte where the damaged record begins. In the last log, after its head, it also says that cutting the file at this byte (`truncate -s`) keeps the writes before it and drops those after it. Otherwise restore a backup.
 - **A save that fails** loses nothing: the logs keep the writes. It is reported through `log/slog`, tried again after as many writes as between two saves, and `Close` returns the error if the last one failed.
 - **A full disk** or quota makes a `Put` or `Delete` return an error that `errors.Is` finds to be `syscall.ENOSPC`, on Windows too. Nothing of that write is left, and the store takes writes again once there is space (D050). A save can fill the disk itself: it needs room for another `save`, and gives it back when it fails.
@@ -101,14 +106,14 @@ Writes run one at a time.
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
 
-**Two pauses of a write grow with the store.** With 1,000,000 documents of 128 values on 4 cores ([write-wait](../bench-results/ann/write-wait/times.md)):
+**Two pauses of a write grow with the store.** With 1,000,000 documents of 128 values, on the second of the two machines [above](#writes-saves-and-files) ([write-wait](../bench-results/ann/write-wait/times.md)):
 
 - The write that finds no slot left makes a quarter more, and copies the index: 0.5 to 0.6 s. So it comes once each time that the store has grown by a quarter, and once soon after it is first filled, since replaced documents keep their slots until a repair. It takes longer in proportion to the rows and to their values.
 - The write by which a tenth of the documents were written since the last save begins the next one, and waits while the links are copied and the documents listed: 0.3 to 0.4 s. It takes longer in proportion to the rows.
 
 All other writes of one document took at most 30 ms there in five runs of six, and 83 ms in the sixth, without the sync of the log and also while the index repairs itself. A write of 1,000 documents took 0.25 s in the median, and up to 0.7 s amid a repair.
 
-Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 13 to 16 ms, and a `Put` of one document waited up to 0.44 s. While all 200,000 came in one `Put`, that one waited for all of it, 21 s ([fill](../bench-results/ann/fill)).
+Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 17 to 61 ms with v0.13.0, on the first of these machines, and a `Put` of one document waited up to 0.53 s. While all 200,000 came in one `Put`, that one waited for all of it, 28 s ([fill](../bench-results/ann/fill)).
 
 ### Memory of a store
 
@@ -372,7 +377,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
 - The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067). To save an index and load it is such a call too, if a [repair](#repairs) is under way (D077).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
-- The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`, as long as no insert comes while a repair is under way. None is with `SetRepairShare(0)`, where only `Repair` repairs (D077). A store has another graph than in v0.12.0 where a `Put` had several documents (D068), and once a tenth was replaced. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
+- The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`, as long as no insert comes while a repair is under way. None is with `SetRepairShare(0)`, where only `Repair` repairs (D077). A store has another graph than in v0.12.0 where a `Put` had several documents (D068), and once a tenth was replaced. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv`, where inserts come amid repairs, recall@10 is 0.0018 higher in the mean at `ef` 10 and 0.0009 at `ef` 40, and at a single step up to 0.0125 lower or 0.0115 higher.
 
 CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 
