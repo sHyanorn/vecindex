@@ -137,6 +137,26 @@ func main() {
 		{"lengths", 64, hnsw.InnerProduct, func(draw int) set { return lengths(rand.New(rand.NewPCG(uint64(101+draw), 5))) }},
 	}
 	efs := []int{10, 50, 200}
+	if len(os.Args) == 3 && os.Args[2] == "exact" {
+		// How many rows no search for them returns, however exact it is: by InnerProduct
+		// ten longer ones can come first.
+		for draw := range 3 {
+			rows, d := sets[4].draw(draw).rows, sets[4].dim
+			var none atomic.Int64
+			each(len(rows)/d, func(i int) {
+				q, better := rows[i*d:][:d], 0
+				own := vec.Dot32(q, q)
+				for j := 0; j < len(rows) && better < 10; j += d {
+					if vec.Dot32(q, rows[j:][:d]) > own {
+						better++
+					}
+				}
+				none.Add(int64(better / 10))
+			})
+			fmt.Printf("%s, draw %d: %d of %d rows have ten better ones\n", sets[4].name, draw+1, none.Load(), len(rows)/d)
+		}
+		return
+	}
 	fmt.Println("set\tdraw\tright at ef 10\t50\t200\tof\trows missed\tand amid the next repair\tof")
 	other := 0
 	for _, c := range sets {

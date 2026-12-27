@@ -1,0 +1,3 @@
+lengths, draw 1: 8267 of 30000 rows have ten better ones
+lengths, draw 2: 8185 of 30000 rows have ten better ones
+lengths, draw 3: 8227 of 30000 rows have ten better ones

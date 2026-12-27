@@ -1,17 +1,23 @@
 # What the writes of a store wait for
 
-A program replaces the documents of a store, one or 1,000 in each `Put`, while two goroutines search it without pause. At 1,000,000 rows the longest `Put` takes 9 to 10 s, nearly all of it in one repair. The repair, a save and more slots for the index each hold a write up for longer the more rows there are.
+A program replaces the documents of a store, one or 1,000 in each `Put`, while two goroutines search it without pause. At 1,000,000 documents the longest `Put` of one took 8.7 s, nearly all of it in one repair of the index. Now the repair goes on in parts between the writes (D077), and that `Put` takes 18 ms.
 
-Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 16 GB, Linux 6.18.44-fc-v5796, ext4 on a virtual disk, go1.27.5, on 2026-12-27. The rows are those of sift-128-euclidean by `L2`. A new vector is the old one moved by 0.3 of a row's length. The code is that of cbdfa86 with `parts.diff`, which times each part. Each row of the first table is one run.
+The medians of three rounds, before (bf5d56d) and after (e319a0f), without the log, the writes that begin a save and those that give the index more slots:
 
-| Documents | in each `Put` | replaced a second | `Put`: median | 99.9% | longest | search: 99.9% | longest | searches a second, beside / before |
-|---|---|---|---|---|---|---|---|---|
-| 100,000 | 1 | 750 | 1.16 ms | 13.6 ms | 0.78 s | 2.0 ms | 41.1 ms | 0.55 |
-| 100,000 | 1,000 | 1,379 | 0.66 s | | 1.47 s | 4.1 ms | 24.3 ms | 0.65 |
-| 1,000,000 | 1 | 481 | 1.92 ms | 7.6 ms | 9.20 s | 5.9 ms | 61.5 ms | 0.49 |
-| 1,000,000 | 1,000 | 669 | 1.40 s | | 10.03 s | 10.8 ms | 31.0 ms | 0.50 |
+| Documents | in each `Put` | longest `Put` | the one in the middle | documents a second | longest search |
+|---|---|---|---|---|---|
+| 1,000,000 | 1 | 8.7 s, 18 ms | 1.53 ms, 1.53 ms | 477, 488 | 34 ms, 25 ms |
+| 1,000,000 | 1,000 | 10.8 s, 0.60 s | 1.60 s, 0.25 s | 594, 3,015 | 57 ms, 26 ms |
 
-What holds a write up, the longest of each in ms (`small.txt`, `big.txt`). The first figure is with one document in each `Put`, the second with 1,000:
+- [times.md](times.md) has all figures with their ranges, and what D076 asked of them before they were measured. Of 10 lines 2 are broken. All in, the longest `Put` of one document took 0.87 s where 0.6 s was asked, and 0.61 s after D079. The longest `Put` of 1,000 took 2.4 times as long as the one in the middle, where 2 was asked.
+- What still grows with the store is the copy of the index when it needs more slots, 0.5 to 0.6 s at 1,000,000 documents, and the begin of a save, 0.3 to 0.4 s.
+- Of the lines on what searches find 3 of 20 are broken (`compare.py`). D076 tells which, and what of it is chance.
+
+Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 16 GB, Linux 6.18.44-fc-v5796, ext4 on a virtual disk, go1.27.5, on 2026-12-27. The rows are those of sift-128-euclidean by `L2`. A new vector is the old one moved by 0.3 of a row's length.
+
+## What held a write up before
+
+With cbdfa86, one run each. The longest of each in ms (`small.txt`, `big.txt`). The first figure is with one document in each `Put`, the second with 1,000:
 
 | | 100,000 | 1,000,000 |
 |---|---|---|
@@ -21,11 +27,9 @@ What holds a write up, the longest of each in ms (`small.txt`, `big.txt`). The f
 | more slots for the index | none were needed | 422, 495 |
 | a save | 32, 38 | 293, 266 |
 
-A repair takes 3.7% to 8.1% of the time of the writes. For each replaced document a write waits until the searches under way have ended, which takes 22% of its time with one in each `Put`, and 47% to 57% with 1,000. At 1,000,000 rows it then takes 0.4 ms to take one label out of the list of all, while searches wait: 23% to 29% of the time.
+A repair took 3.7% to 8.1% of the time of the writes. For each replaced document a write waited until the searches under way had ended, which took 22% of its time with one in each `Put`, and 47% to 57% with 1,000. At 1,000,000 rows it then took 0.4 ms to take one label out of the list of all, while searches waited: 23% to 29% of the time.
 
-## Why searches are slower beside writes
-
-`why.txt`: 100,000 rows and one `Put` of one document each millisecond, three rounds. The figures are searches a second beside the writes over those before them.
+Why searches are slower beside writes (`why.txt`): 100,000 rows and one `Put` of one document each millisecond, three rounds. The figures are searches a second beside the writes over those before them.
 
 | The writes | rounds |
 |---|---|
@@ -33,19 +37,42 @@ A repair takes 3.7% to 8.1% of the time of the writes. For each replaced documen
 | add new documents to the store searched | 0.82, 0.84, 0.85 |
 | replace documents of the store searched | 0.69, 0.67, 0.58 |
 
-So cores and caches take 5% to 10%, a graph that changes about as much again, and the lock that a replaced document takes 13% to 27%. After the writes searches run at 0.88 to 0.91 of the rate before them, since deleted nodes are still in the graph.
+So cores and caches took 5% to 10%, a graph that changes about as much again, and the lock that a replaced document takes 13% to 27%.
+
+## Other checks
+
+- **Kills** (`kills.txt`): 101 processes that replaced documents were killed at random moments. Every confirmed document was there, and those of the `Put` under way whole or not at all.
+- **Versions** (`versions.txt`): indexes and a store saved amid repairs open in v0.11.1, 0.12.0 (711660e) and bf5d56d. What these change and save opens again.
+- **Faults** (`mutants.txt`): each planted alone, with the tests that fail.
+- **Recall after rounds of deletes**: `rounds-before.txt`, `rounds-after.txt`, `chance.txt` with other seeds, and `exact.txt`, the rows of `lengths` that no search for them returns. `cycle.txt` has the cycle test of D021 on four draws.
+- **Rows of one round** that link to each other alone: `mates.txt`, by the program that `mates.diff` adds to the tests.
+- **`Open`** (`open.txt`): as fast as before, with 20 MB more in use at 1,000,000 documents.
 
 ## Commands
 
-DATA and WORK are empty directories on a disk, and `sift-128-euclidean.hdf5` is the file that `annbench fetch` checks.
+DATA and WORK are empty directories on a disk, and `sift-128-euclidean.hdf5` is the file that `annbench fetch` checks. `parts.diff` times each part of a write in bf5d56d, its form in commit b5443b3 does so in cbdfa86, and `parts-after.diff` in e319a0f and 08bbdfc.
 
 ```bash
 python -I sift.py sift-128-euclidean.hdf5 DATA
-git worktree add --detach PARTS cbdfa86 && git -C PARTS apply "$PWD/parts.diff"
-cp -r . PROGRAM && cd PROGRAM && go mod edit -replace "github.com/sHyanorn/vecindex=PARTS" && go build -o waits .
+git worktree add --detach BEFORE bf5d56d && git -C BEFORE apply "$PWD/parts.diff"
+git worktree add --detach AFTER e319a0f && patch -d AFTER -p1 -F3 < parts-after.diff
+# for BEFORE and AFTER, each in a copy of this directory:
+go mod edit -replace "github.com/sHyanorn/vecindex=BEFORE" -replace "github.com/sHyanorn/vecindex/bench=BEFORE/bench"
+go build -o waits . && go build -o rounds ./rounds && go build -o kills ./kills
+
 ./waits -data DATA -dir WORK/a100 -step fill -n 100000
-./waits -data DATA -dir WORK/a1000 -step fill -n 1000000   # 2 minutes
-./small.sh DATA WORK ./waits > small.txt   # 2 minutes
-./big.sh DATA WORK ./waits > big.txt       # 8 minutes
-./why.sh DATA WORK ./waits > why.txt       # 4 minutes
+./waits -data DATA -dir WORK/a1000 -step fill -n 1000000      # 2 minutes
+./run.sh DATA WORK BEFORE/waits AFTER/waits > runs.txt        # an hour
+./run-grow.sh DATA WORK BEFORE/waits AFTER/waits > runs-grow.txt   # with 08bbdfc in place of e319a0f
+python judge.py > times.md
+./rounds DATA > rounds-after.txt                              # with each version, then
+python compare.py rounds-before.txt rounds-after.txt
+./rounds DATA lengths 10                                      # chance.txt, also groups and 20
+./rounds DATA exact > exact.txt
+./cycle.sh WORK bf5d56d 3e59dbb e319a0f > cycle.txt
+./open.sh DATA WORK BEFORE/waits AFTER/waits > open.txt
+./kills DATA WORK/killed 101 > kills.txt                      # 7 minutes
+./versions.sh WORK v0.11.1 711660e bf5d56d 918ec90 > versions.txt
+python mutants.py > mutants.txt                               # 30 minutes
+./small.sh DATA WORK ./waits > small.txt                      # with cbdfa86, as big.sh and why.sh
 ```

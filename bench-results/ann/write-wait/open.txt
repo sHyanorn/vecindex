@@ -1,0 +1,10 @@
+before: 1000000 documents: Open took 4.073 s, the live heap is 922.2 MB
+after: 1000000 documents: Open took 3.661 s, the live heap is 942.1 MB
+before: 1000000 documents: Open took 3.807 s, the live heap is 922.1 MB
+after: 1000000 documents: Open took 3.987 s, the live heap is 942.2 MB
+before: 1000000 documents: Open took 4.090 s, the live heap is 922.2 MB
+after: 1000000 documents: Open took 3.435 s, the live heap is 942.2 MB
+before: 1000000 documents: Open took 3.430 s, the live heap is 922.1 MB
+after: 1000000 documents: Open took 3.395 s, the live heap is 942.2 MB
+before: 1000000 documents: Open took 3.259 s, the live heap is 922.2 MB
+after: 1000000 documents: Open took 3.819 s, the live heap is 942.2 MB
