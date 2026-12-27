@@ -122,6 +122,8 @@ Beside a `Put` of 1,000 documents after the other into a new store, up to 200,00
 
 Texts, fields and vectors are held in memory. A process that has just opened the 100,000 documents above has 361 to 380 MB resident. **In use it has 700 to 780 MB**, and after a kill 630 to 720 MB from the start ([store](../bench-results/ann/store)). The live heap is 319 MB, 3.2 KB a document, of which the vector is 1.5 KB, and Go lets the heap grow to twice that before it collects garbage. [`GOGC` and `GOMEMLIMIT`](https://go.dev/doc/gc-guide) change it. While the index gets more slots it is there twice, and a save takes a copy of the links and a list of the documents, 25 MB by their sizes. There is a process per directory, and no way to read it from a second one.
 
+With [one byte a value](#one-byte-a-value) 200,000 documents of 768 values without texts take 504 MB in use, where it is 1,518 MB with float32, and 261 MB for 828 once open. With 128 values it is 240 MB for 365, and 124 for 203 ([record](../bench-results/ann/bytes/release/fill.txt)).
+
 ## Metrics
 
 A graph links and searches by its `Config.Metric`. That holds for `Index` and `Mutable`, for `SearchFiltered`, and for an index loaded from a file. The README says [when to take which](../README.md#which-metric).
@@ -157,15 +159,16 @@ By inner product node 3 would come first.
 
 `Config.Bytes` makes an `Index` or a `Mutable` keep each row in one byte a value and no float32, and `store.OpenBytes` does so for a store (D075). It is for vectors that do not fit in memory otherwise.
 
-| Set | Values | Memory of an `Index`: float32, bytes | Recall@10 at `ef` 200: float32, bytes |
-|---|---|---|---|
-| sift-128, 1,000,000 rows | 128 | to be measured again after the merge | 0.9961, 0.9879 |
-| ccnews-nomic-768 | 768 | | 0.9947, 0.9862 |
-| simplewiki-openai-1536 | 1,536 | | 0.9921, 0.9897 |
-| laion-clip-512 | 512 | | 0.9152, 0.8759 |
+| Set | Rows | Values | Memory of an `Index`: float32, bytes | Recall@10 at `ef` 200: float32, bytes | Queries at recall 0.98 over float32's |
+|---|---|---|---|---|---|
+| sift-128 | 1,000,000 | 128 | 664, 295 MB | 0.9961, 0.9879 | 1.46 |
+| ccnews-nomic-768 | 495,328 | 768 | 1,610, 473 MB | 0.9947, 0.9862 | 2.14 |
+| simplewiki-openai-1536 | 260,372 | 1,536 | 1,655, 457 MB | 0.9921, 0.9897 | 2.55 |
+| laion-clip-512 | 1,000,448 | 512 | 2,212, 686 MB | 0.9152, 0.8759 | bytes do not reach it |
 
-- **Keep your own vectors if you need them again.** The index and the store do not have them: what `Vector`, `Get` and `All` return is not what you put in, but what the bytes stand for, each value within half a step of what it was. It stays the same after a save and a load.
+The speeds are of one Intel Xeon at 2.3 GHz, on one thread. On arm64 long vectors gain too, and short ones may lose, by the machine. Over 100,000 vectors of 768 values bytes answered 1.70 to 1.95 times float32's queries in three runs on Neoverse-N2. **Over sift-128 it was 0.76 to 1.07 times**: 0.76 and 0.81 on Neoverse-V3, and 0.89, 1.01 and 1.07 on N2. [Benchmarks](BENCHMARKS.md#one-byte-a-value) has all sets, the ranges, and FAISS beside them.
 
+- **Keep your own vectors if you need them again.** The index and the store do not have them. `Vector`, `Get` and `All` return what the bytes stand for, each value within half a step of yours. It stays the same after a save and a load.
 - **Take float32 for vectors with one value far larger than the others**, such as those of CLIP. The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). On laion-clip-512 recall falls from 0.915 to 0.876 at `ef` 200, and does not reach 0.95 with an `ef` of 2,560.
 - **Measure the loss on your own vectors before you choose.** The example below does.
 - A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.

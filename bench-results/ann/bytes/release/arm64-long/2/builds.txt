@@ -1,0 +1,3 @@
+ccnews-nomic-768	float32	16	85.3 s
+ccnews-nomic-768	byte	16	37.6 s
+ccnews-nomic-768	faiss32	104 MB file	built in 38 s on 4 threads

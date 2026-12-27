@@ -1,0 +1,14 @@
+sift-128	float32	664 MB	666 MB after 1,000 searches
+sift-128	byte	295 MB	298 MB after 1,000 searches
+laion-clip-512	float32	2212 MB	2214 MB after 1,000 searches
+laion-clip-512	byte	686 MB	688 MB after 1,000 searches
+ccnews-nomic-768	float32	1610 MB	1611 MB after 1,000 searches
+ccnews-nomic-768	byte	473 MB	474 MB after 1,000 searches
+landmark-dino-768	float32	1625 MB	1626 MB after 1,000 searches
+landmark-dino-768	byte	477 MB	479 MB after 1,000 searches
+agnews-mxbai-1024	float32	2136 MB	2137 MB after 1,000 searches
+agnews-mxbai-1024	byte	607 MB	608 MB after 1,000 searches
+simplewiki-openai-1536	float32	1655 MB	1655 MB after 1,000 searches
+simplewiki-openai-1536	byte	457 MB	457 MB after 1,000 searches
+simplewiki-openai-3072	float32	3262 MB	3263 MB after 1,000 searches
+simplewiki-openai-3072	byte	863 MB	864 MB after 1,000 searches
