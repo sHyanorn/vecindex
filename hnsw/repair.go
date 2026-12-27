@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 )
 
-// A repair goes over the graph in rounds of small parts, one in each delete, and other
+// A repair goes over the graph in rounds of small parts, one for eight deletes, and other
 // writes and searches run between the parts (D077). What a part does follows from the
 // calls alone, so the graph is the same on any machine. A round takes out the nodes
 // that were deleted when it began, the doomed:
@@ -35,15 +35,16 @@ const (
 	placing
 )
 
-// A part has partWork units of up to 1 µs. A new list for a node takes relinkWork of
-// them, a new place on the ring placeWork, and each slot and step of the walk one. With
-// the default share a round of n slots ends after n/15 deletes.
+// The first delete of a round and every partEvery-th after it do a part of partWork units
+// of up to 1 µs: smaller ones gain little from more goroutines. A new list for a node
+// takes relinkWork of them, a new place on the ring placeWork, and each slot and step of
+// the walk one. With the default share a round of n slots ends after n/15 deletes.
 const (
 	relinkWork = 64
 	placeWork  = 256
 )
 
-var partWork = 1024 // fewer in tests
+var partEvery, partWork = 8, 8192 // others in tests
 
 // newNode stands in walker.low for a node inserted since the walk was set up. The lists
 // lead to it if they lead to the nodes before it.
@@ -55,6 +56,7 @@ type round struct {
 	at    int32   // the next slot to look at
 	high  []int32 // the doomed above the top level, which are cleared only when they are freed
 	walk  *walker
+	owed  int            // deletes since it began
 	lost  bool           // whether the walk left out a node
 	stray map[int32]bool // the nodes whose marked place was behind a doomed one
 }
@@ -101,7 +103,7 @@ func (m *Mutable) rest(whole bool) {
 }
 
 // owe counts a delete, begins a round when it is time to and does a part of the one
-// under way. With a smaller share the parts are larger, so that a round ends before
+// under way when that is due. With a smaller share the parts are larger, so that a round ends before
 // the next is due.
 func (m *Mutable) owe() {
 	if m.share <= 0 {
@@ -113,7 +115,7 @@ func (m *Mutable) owe() {
 		}
 		m.begin()
 	}
-	if m.round.phase != resting {
+	if m.round.owed++; m.round.phase != resting && m.round.owed%partEvery == 1%partEvery {
 		m.part(max(partWork, int(min(0.1*float64(partWork)/m.share, math.MaxInt32))))
 	}
 }
@@ -439,7 +441,7 @@ func (m *Mutable) repair() {
 func (m *Mutable) finish() {
 	for p := m.round.phase; p != resting && p < walking; p = m.round.phase {
 		m.lmu.Lock()
-		m.part(32 * partWork) // up to 10 ms on one core
+		m.part(4 * partWork) // up to 10 ms on one core
 		m.lmu.Unlock()
 	}
 }

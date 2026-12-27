@@ -54,25 +54,25 @@ func inGraphStronglyConnected(m *Mutable) bool {
 	return reach(fwd) == len(nodes) && reach(func(i int32) []int32 { return back[i] }) == len(nodes)
 }
 
-// partsOf makes a part of a repair do work units until the test ends. The test may not
-// run beside others.
+// partsOf makes each delete do a part of a repair, of work units, until the test ends.
+// The test may not run beside others.
 func partsOf(t *testing.T, work int) {
-	old := partWork
-	partWork = work
-	t.Cleanup(func() { partWork = old })
+	every, old := partEvery, partWork
+	partEvery, partWork = 1, work
+	t.Cleanup(func() { partEvery, partWork = every, old })
 }
 
 // roundSlots is how many more slots than without parts a stream of deletes and
 // inserts can use while a round over used slots is under way: a slot for each delete.
 func roundSlots(used int) int {
-	return 2 + used*(relinkWork+6)/partWork
+	return partEvery * (2 + used*(relinkWork+6)/partWork)
 }
 
 // sameRound returns an error unless a and b are at the same point of a repair and have
 // the same ring, and sameState.
 func sameRound(a, b *Mutable) error {
 	switch p, q := a.round, b.round; {
-	case p.phase != q.phase || p.at != q.at || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
+	case p.phase != q.phase || p.at != q.at || p.owed != q.owed || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
 		return fmt.Errorf("repairs at slot %d of phase %d and at slot %d of phase %d", p.at, p.phase, q.at, q.phase)
 	case !slices.Equal(a.x.next[:min(a.x.n, b.x.n)], b.x.next[:min(a.x.n, b.x.n)]):
 		return fmt.Errorf("rings differ")
@@ -301,6 +301,7 @@ func TestRepairAllDeleted(t *testing.T) {
 // too; the used slots never exceed the most labels live at once over 0.9 and
 // the deletes of a round, and no insert is refused.
 func TestRepairStreamWorkers(t *testing.T) {
+	partsOf(t, 1024)
 	const maxLive, dim, ops = 400, 8, 6000
 	capacity := maxLive + maxLive/2
 	rows := hashVectors(ops, dim) // a row per label
