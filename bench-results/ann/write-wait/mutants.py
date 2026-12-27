@@ -50,7 +50,8 @@ faults = [
  ("labels taken out are not hidden", ST, "	s.hide(gone)\n", "	s.hide(nil)\n", SN, sto),
  ("labels put in are not hidden", ST, "		s.hide(labels)\n", "		s.hide(nil)\n", SN, sto),
  ("searches do not wait for a replacement", ST, "	if len(olds) > 0 {\n		// A search under way", "	if false {\n		// A search under way", SN, sto),
- ("a save begins with the write that made more slots", ST, " && s.index.Cap() == slots {", " && slots > 0 {", SN, "TestSaveWaits"),
+ ("Grow leaves the last row out of the table", M, "		copy(y.rows.hash, x.rows.hash)\n		for i := range int32(m.used()) {", "		copy(y.rows.hash, x.rows.hash)\n		for i := range int32(m.used() - 1) {", HN, "TestGrow|TestMutableGrow"),
+ ("Grow forgets the hashes", M, "		copy(y.rows.hash, x.rows.hash)\n", "", HN, "TestGrow|TestMutableGrow"),
  ("a label too many leaves the lists", ST, "		from = to + 1\n", "		from = to + 2\n", SN, sto),
 ]
 names = part.split(",")
