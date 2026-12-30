@@ -117,10 +117,9 @@ func ExampleMutable() {
 	// 3 live, 0 deleted, 8 slots
 }
 
-// Save an index after each insert, each time over the file of the last
-// save, and load the last one. save writes a new file and renames it over
-// the old one, so a crash leaves one of the two whole.
-func ExampleMutable_WriteTo() {
+// Save an index after each insert, each time over the file of the last save, and
+// load the last one. A crash leaves the old file or the new one, whole.
+func ExampleWriteFile() {
 	dir, err := os.MkdirTemp("", "vecindex")
 	if err != nil {
 		log.Fatal(err)
@@ -135,7 +134,7 @@ func ExampleMutable_WriteTo() {
 		if err := m.Insert(int32(label), row); err != nil {
 			log.Fatal(err)
 		}
-		if err := save(m, path); err != nil {
+		if err := hnsw.WriteFile(path, m.WriteTo); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -150,27 +149,4 @@ func ExampleMutable_WriteTo() {
 	}
 	fmt.Println(m.Len(), "labels")
 	// Output: 3 labels
-}
-
-// save writes m to a temporary file in path's directory, syncs it to the
-// disk, closes it and renames it over path.
-func save(m *hnsw.Mutable, path string) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp*")
-	if err != nil {
-		return err
-	}
-	_, err = m.WriteTo(f)
-	if err == nil {
-		err = f.Sync()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
 }
