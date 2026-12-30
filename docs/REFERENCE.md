@@ -2,6 +2,7 @@
 
 What each type and method of vecindex does beyond the signature: rules, waits, costs, file formats and measured limits. The doc comments hold each function's contract: [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/vec). [DECISIONS.md](DECISIONS.md) holds the reasons, under the D numbers given here.
 
+- [In a service](#in-a-service)
 - [Store](#store)
 - [Metrics](#metrics)
 - [Equal rows](#equal-rows)
@@ -18,7 +19,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 **New after v0.13.0, in no release yet:** no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
 
-**New after v0.14.0, in no release yet:** `Config.Bytes` and `store.OpenBytes` keep vectors in [one byte a value](#one-byte-a-value).
+**New after v0.14.0, in no release yet:** `Config.Bytes` and `store.OpenBytes` keep vectors in [one byte a value](#one-byte-a-value). `Search` and `SearchFiltered` of `hnsw` [return an error](#queries) where they panicked, and [`WriteFile`](#files) saves an index.
 
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
@@ -29,6 +30,16 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 **New in v0.10.0:** [equal rows](#equal-rows) cost nothing in recall and are all found; `Reachable` and `Unreachable` count the rows that no search returns.
 
 **New in v0.9.0:** `Config.Metric` with `L2` and `Cosine`; `NewMutableFrom` and `ReadMutable`; `WriteTo`, `Grow`, `Vector`, `Labels`, `Dim` and `Metric` of `Mutable`; `Dim` and `Metric` of `Index`; `Normalize`, `L2Sq32` and `L2Sq32Rows` of `vec`. v0.8.0 and earlier need Go 1.27.3.
+
+## In a service
+
+The tests run these examples, but for Ollama's, which needs a server and is only compiled there. Copy what you need.
+
+- [examples/service](../examples/service/main.go) puts a store behind HTTP. It answers 400 to every error of a `Search` that is not `os.ErrClosed`, since each is the fault of who made the search.
+- **A new index each night**: [example_nightly_test.go](../store/example_nightly_test.go). One program fills a store in a new directory and renames that once it is whole. The service opens it, swaps a pointer and closes the old store, whose `Close` waits for the searches under way. A search that took the old pointer too late gets `os.ErrClosed` and tries again. Both stores are in memory while the new one is opened.
+- **One of several categories**: [`ExampleStore_Search`](../store/example_test.go) searches once for each and merges the hits by `Score`. Ask each for as many hits as you want in all. Where the searches are exact, the result is that of one search for either.
+- **Vectors from Ollama**: [example_ollama_test.go](../store/example_ollama_test.go) asks a server on the same machine, after `ollama pull all-minilm`.
+- **Another model** makes other vectors, also where their length is the same, and no error tells. So give the directory of a store the name of its model.
 
 ## Store
 
@@ -41,17 +52,17 @@ Package `store` keeps documents in a directory: a string ID, a text, fields and 
 - `Get(id)` returns a copy of a document, and false if there is none.
 - `Search(q, k, where)` returns the k best of the documents that have every field of `where` with the same value. A document without the field does not match `""`. If `where` is nil or empty, all documents count. **A service that keeps several customers' documents must pass the customer in each search.** A misspelt field name matches nothing and is no error.
 - `All(where)` yields a copy of each document that matches, in no particular order. It takes the IDs when the loop begins and reads each document when it comes to it. So the loop may write, and it leaves out what is gone or no longer matches. That is the way to count the documents with a field, to delete them ([example](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/store#example-Store.All)) and to put all again with the vectors of another model.
-- The vector of a query comes from the model that made those of the documents. A Go program asks a server for both: `ollama pull all-minilm` gets a model of 384 values, and a POST of `{"model": "all-minilm", "input": text}` to [Ollama's `/api/embed`](https://docs.ollama.com/api/embed) returns `{"embeddings": [[...]]}`, which `json.Unmarshal` puts into a `[][]float32`.
+- The vector of a query comes from the model that made those of the documents. A Go program asks a server for both, such as [Ollama](#in-a-service).
 - `SetEf(ef)` sets `ef` for the searches after it, 200 unless set. The store does not save it.
 - `Len()` returns the number of documents.
 - `Close()` waits for a save under way, makes one if more than a hundredth of the documents were written since the last, and closes the files. Later writes and searches return an error that `errors.Is` finds to be `os.ErrClosed`, `Get` and `All` return nothing, and another `Close` does nothing.
 
-By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product and by `L2` minus the squared distance. Vectors, also of queries, with a NaN, an infinite value or a length above 1e18 are errors, and by `Cosine` so are those of zeros.
+By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product and by `L2` minus the squared distance. Vectors, also of queries, with a NaN, an infinite value or a Euclidean length above 1e18 are errors, and by `Cosine` so are those of zeros. A `Search` also refuses a `k` below 1. Its only other error is `os.ErrClosed`.
 
 ### What a search finds
 
 - **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200. In a store of `OpenBytes` it is exact by the [scores of the bytes](#one-byte-a-value).
-- **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them ([store](../bench-results/ann/store)).
+- **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them, and a search takes 0.9 to 1.0 ms. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s ([store](../bench-results/ann/store)).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
 - **After many changes** a store need not be built again. Deleted and replaced documents leave the graph at a [repair](#repairs), and a new one in their place gets more links. In a `Mutable` of 100,000 GloVe rows, 20 rounds that deleted 5% of them and inserted them again took recall@10 at `ef` 100 from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)). There is no record at a store's `ef` of 200.
 - Each value of each field has a list of its documents, in memory. A `Put` appends to one list per field. A search with several fields intersects their lists, which takes 0.9 to 1.0 ms for lists of 60,000 and 70,000.
@@ -300,7 +311,7 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
 - `StronglyConnected()` tells whether a search on layer 0 can come from every node to every other, along [the ring](#rows-never-found) where it is needed. Then such a `SearchFunc` returns every node (D011). It is so in every index that this version builds or reads.
 - `Reachable()` marks the nodes that some search can return. There are no others in an index that this version builds or reads. See [Rows never found](#rows-never-found).
-- `WriteAligned(w)` saves the graph for `View(buf, data, dim)`: see [Files](#files).
+- `WriteAligned(w)` saves the graph for `View(buf, data, dim)`, and `WriteFile(path, x.WriteAligned)` does so to a file: see [Files](#files).
 - `WriteTo(w)` saves an inner-product graph for `Read(r, data, dim)`: see [Files](#files).
 - `Check()` verifies the graph. `Read` and `View` run it before they return.
 - `Len()` returns the number of nodes.
@@ -312,13 +323,14 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 
 These rules hold for `Index` and `Mutable`.
 
-- A search returns nil for an empty index or k <= 0.
-- A search panics on a query whose length is not the index's dimension. The panic marks a programming error, as an index out of range does. A service checks the length of a client's query against `Dim()` first.
-- A query with a NaN or infinite value is not refused. Its hits score NaN or infinite. By `Cosine` they score NaN, and so do those of a query of zeros.
+- A hit is a `vec.Hit`, of an `ID` and a `Score`. A search returns none for an empty index or k <= 0.
+- `Search` and `SearchFiltered` return an error for a query whose length is not `Dim()`, for one with a NaN or an infinite value, and for one of a Euclidean length above 1e18. By `Cosine` a length below 1e-18 is an error too, as that of a query of zeros is. The error says what the query has and what the index takes. An empty index refuses the same queries.
+- These, and the errors of [`allowed`](#searchfiltered), are the only ones. So a service whose clients send the queries answers 400 to each, and package `store` passes them on (D087).
+- The check takes one inner product of the query with itself. What that costs is in the record ([query-check](../bench-results/ann/query-check)).
 
 ### SearchFiltered
 
-`allowed` lists the IDs a hit may have, in increasing order, such as the rows of one tenant or category. A list that is not increasing panics.
+`allowed` lists the IDs a hit may have, in increasing order, such as the rows of one tenant or category. A list that is not increasing is an error, and for an `Index` so is an ID that is no node.
 
 - **Up to sqrt(n·max(ef, k)·M) allowed nodes**, n being the node count, it scores each one and returns their exact top k, ties to the lower ID, whatever `ef`. With `Bytes` that is by the scores of the bytes. An empty list costs nothing.
 - **Above that limit** it returns what `Search` returns with the other nodes skipped (D024).
@@ -377,7 +389,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `Metric()` returns what the index ranks by.
 - `Unreachable()` returns the number of live labels that no search through the graph can return, as `Reachable` of `Index` tells it.
 - `Check()` verifies the graph and the state of every slot. `ReadMutable` runs it before it returns.
-- `WriteTo(w)` saves the index, and `ReadMutable(r, workers)` loads it: see [Files](#files).
+- `WriteTo(w)` saves the index, `WriteFile(path, m.WriteTo)` to a file, and `ReadMutable(r, workers)` loads it: see [Files](#files).
 
 Labels are int32. The same inserts and deletes give the same graph, on any number of workers.
 
@@ -446,6 +458,8 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 **`View` uses the buffer in place**, without reading it into the heap. The buffer can be a file mapped into memory, for example with `syscall.Mmap`.
 
 - The buffer must start at a multiple of 4, as a mapped file does. It must stay mapped and unchanged while the index is in use.
+- **When to unmap.** Once no search runs in the index and none will begin, and no `Mutable` is being made of it. The index does not tell when that is: count the searches, or take an `RWMutex` that each search holds for reading. A search in a file that is unmapped crashes the process. Hits are copies and stay valid. Without a map none of this is needed: read the file into a slice, and the garbage collector frees it with the index.
+- **The rows** of an `Index` are yours to save, in the order of the build. `binary.Write(w, binary.LittleEndian, rows)` writes them and `binary.Read` reads them back, each through a `bufio`. Save rows and graph as two files of a new directory and rename that, so that both change at once. A [`Mutable`](#mutable) or a [store](#in-a-service) spares you this.
 - Truncating a mapped file that is in use can crash the process. Replace a file by writing a new one and renaming it.
 - `View` reads the levels, the offsets and every list before it returns, to check them.
 - `View` needs a little-endian CPU.
@@ -459,7 +473,12 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 - The file holds every slot, used or not, so it is as large as the index in memory.
 - The file does not record the seed. A loaded index grows with the levels of `Seed` 0 (D032).
 
-**Replace a file by a rename.** A save written over the old file loses both if the process or the machine stops partway. `save` in [example_test.go](../hnsw/example_test.go) writes a temporary file beside the old one, syncs it to the disk, closes it and renames it over the old one, so a crash leaves one of the two whole.
+**`WriteFile(path, write)` replaces a file** by what `write` writes, such as `m.WriteTo` (D088). At any moment, also after a kill or a power cut, `path` has the old file or the new one, whole.
+
+- It writes a new file beside the old one, syncs it to the disk, renames it to `path` and syncs the directory. On Windows it leaves the last step out.
+- The file keeps the permissions of the old one. A new one gets those of `os.Create`, so a program of another user can read it where the umask allows that.
+- If it fails, it removes the new file. A kill can leave one, named `path`, `.tmp` and a number, which you may delete.
+- A symbolic link at `path` is replaced by the file. The one that it led to stays as it was.
 
 **Log the writes between saves**, or a crash loses them. Package [store](#store) does.
 
