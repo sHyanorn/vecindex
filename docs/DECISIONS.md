@@ -1099,3 +1099,13 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - The old table as it is, which needs no hashes, but fits only while the number of buckets stays. That doubles with every third `Grow` or so
   - `Grow` and the save in parts, as the repair is (D077). What is left of the pauses is told in the reference. They come once for each quarter that a store grows and once for each tenth of it that is written, and a second and a third copy in parts beside searches and writes is not worth that
 - What came of it: that `Put` takes 0.61 s in the median of three rounds, 0.46 to 0.63 s ([times](../bench-results/ann/write-wait/times.md)). `Open` of a store of 1,000,000 documents takes 3.7 s, where it was 3.8 s, and leaves 942 MB in use, where it was 922 MB (`open.txt`)
+
+## D086 The line that the check of a query holds
+- Date: 2026-12-30, before the check is written and timed
+- Question: D087 has each search look at the query's length and values before it begins. This entry fixes what that may cost
+- **The line**: a single search without a filter takes at most 1.01 times as long as with f24541e, for each metric, on 128 and 768 values, at `ef` 10 and 100. These are 12 figures, and each has to hold
+- **How it is measured**, by `compare.py` of [query-check](../bench-results/ann/query-check): 20,000 rows of normally distributed values, few so that a search is short and the check a large part of it. Both versions make the same searches in turns on one goroutine, 40 rounds of about 15 ms in each of 7 runs, each run in new processes. A figure is the median over the runs of the median ratio within the rounds
+- f24541e runs a second time in each round, against itself. Where that gives less than 0.99 or more than 1.01, chance is larger than what is asked and the figure is void. Then all of it runs again with twice the runs, and both outputs are kept
+- No line, but told: a filtered search within 10 rows, which computes ten scores and nothing else
+- The line does not move
+- Known when this was written: one `Dot32` of a query with itself takes 9 ns with 128 values and 51 ns with 768, and a search at `ef` 10 about 13 and 61 µs, in one run
