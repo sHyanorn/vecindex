@@ -6,6 +6,39 @@ After v0.12.0 searches go along a ring too where the links do not lead to every 
 
 Recall@10 against queries per second for vecindex's HNSW graph on two ann-benchmarks datasets and one VIBE dataset, on one thread of one laptop, beside hnswlib, faiss's HNSW and coder/hnsw timed in the same slot. This protocol was committed before the first timed pass; a change to it after that pass is recorded in docs/DECISIONS.md with its reason. `annbench report` generates, from the records in `bench-results/ann/`, the per-dataset tables and the "QPS at recall" tables under "Slot A" and "Slot B" of Results and, under S3's "Report over both slots", those tables, "Builds" and one table per change, and so under S4's "Every point"; CI requires this file to hold them as it writes them. The other tables (slots, valid passes, points by number of valid passes, batch passes) are typed from the records and the reports' text. The tool is the nested module `bench/` (D012).
 
+## At a glance
+
+Queries per second on one thread, vecindex v0.11.0 / hnswlib v0.9.0, and their ratio:
+
+| Dataset | Rows | At recall@10 0.90 | At recall@10 0.95 |
+|---|---|---|---|
+| sift-128-euclidean, by `L2` | 1,000,000 | 11377 / 11272, 1.01 | 6917 / 6509, 1.06 |
+| glove-100-angular | 1,183,514 | void, passes too far apart | 870 / 852, 1.02 |
+| yandex-200-cosine | 1,000,000 | 4795 / 4696, 1.02 | 2669 / 3316, 0.80 |
+| nytimes-256-angular | 289,761 | 4413 / 2735, 1.61 | 1045 / 986, 1.06 |
+
+This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. It also uses it for 256, 384, 768 and 1,536 values, which were not timed there. v0.11.0 runs on AVX2 alone.
+
+The protocol, every point and the curves are under [S4](#s4-v0110-on-two-rented-servers).
+
+What to know about these numbers:
+
+- A figure is the fastest measured setting that reaches the recall. A library that just misses it is read at the next, slower one. The 0.80 and the 1.61 come from that: one library missed by less than 0.002.
+- Two comparisons were added after the results were seen. At the same settings the datasets' medians are 1.05 to 1.12 times hnswlib's speed on the first server, and 1.07 and 1.15 on the second. The other is weaker evidence: a third machine with AVX-512 that other programs shared, at one setting per dataset ([record](../bench-results/ann/avx512)). The ratios there:
+
+  | | sift | glove | yandex | nytimes |
+  |---|---|---|---|---|
+  | v0.11.0 | 1.11 | 0.99 | 1.05 | 0.86 |
+  | v0.12.0 | 1.66 | 1.30 | 1.37 | 1.17 |
+
+- hnswlib is called from Python with one query per call, or with all in one call where that was more than 3% faster.
+- p99 was 1.3 to 1.8 times hnswlib's on sift, glove and yandex on the first server, by the median of each dataset. It was no higher on nytimes and on the second server. [The cause is not found](#slowest-searches).
+- On nytimes v0.11.0 runs at 0.92 of v0.4.0's speed at recall 0.95, and at 1.37 at 0.90.
+
+Later versions:
+
+- v0.12.0 uses AVX-512, and v0.13.0 has assembly for arm64, such as Apple's M chips and Graviton. On two machines with a Neoverse-N2 one thread answered 2.57 to 2.71 times as many queries as hnswlib and 1.29 to 1.34 times as many as FAISS ([record](../bench-results/ann/arm64)).
+
 ## Protocol
 
 ### Data

@@ -36,7 +36,7 @@ ANNBENCH=<annbench binary> OMP_NUM_THREADS=1 python -m pytest -q py   # the Pyth
 
 ## Hard rules
 
-- The float32 search and the file format stay bit for bit as in v0.1.0; new behavior is added beside the existing functions and formats
+- The float32 search and the file format stay bit for bit as in v0.1.0; new behavior is added beside the existing functions and formats. This holds the hits and the files; before 1.0 a signature may change with a decision of its own (D087)
 - The hash tests in `hnsw/hash_test.go` are never updated to make a change pass
 - A kernel in assembly equals its Go code to the bit, and its tests compare both with the definition written out element by element
 - In Go code that must match assembly to the bit, a product that is not exact is converted explicitly, so that the compiler cannot fuse it with an addition (D004)

@@ -1109,3 +1109,34 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - No line, but told: a filtered search within 10 rows, which computes ten scores and nothing else
 - The line does not move
 - Known when this was written: one `Dot32` of a query with itself takes 9 ns with 128 values and 51 ns with 768, and a search at `ef` 10 about 13 and 61 µs, in one run
+
+## D087 A query or a filter that cannot be searched is an error
+- Date: 2026-12-30
+- Question: `Search` and `SearchFiltered` of `Index` and `Mutable` panicked on a query of another length and on allowed IDs that do not increase, as on a fault of the program. But a service gets its queries from clients, or from a model that somebody changed. `net/http` recovers such a panic and cuts the connection without an answer. In a goroutine of the service's own the process ends. A query with a NaN gave any k rows, scored NaN, which `encoding/json` then refuses, after the status 200 was sent
+- Decision:
+  1. The four methods return `([]vec.Hit, error)`. The error says what came and what the index takes
+  2. An error is a query of another length than `Dim()`, with a NaN or an infinite value, or of a Euclidean length above 1e18, by `Cosine` also one below 1e-18, which are the rules of `store`. So are allowed IDs that do not increase and, for an `Index`, those that are no nodes. A `Mutable` leaves out labels that are not live, as before
+  3. An empty index and a `k` of 0 check the same, so a service that starts empty finds a wrong model before its first row
+  4. There is no type of error for this. Each error of these methods is the fault of who made the query, and of those of `store.Search` each that is not `os.ErrClosed`. `store` passes on the errors of `hnsw`
+  5. **The signature changes, which departs from the rule that new behavior is added beside the existing functions.** That rule guards the hits and the files, and both stay the same to the bit. Before 1.0 a signature may change with a decision of its own
+- `hnsw/hash_test.go` calls `Search` in the new way. No hash changed
+- The check takes `Dot` of the query with itself and not `Dot32`, which can run on AVX-512 and lower the clock for the search after it (D075). A float64 holds the sum of the squares of any finite values, so the sum is not finite only if a value is not
+- Prior art: USearch's Go package and chromem-go return an error for a query of another length, and coder/hnsw panics. chromem-go gives hits scored NaN for a query with a NaN. In the standard library what comes from outside is an error and a fault of the program a panic, as `cipher.AEAD`'s `Open` returns an error and `bytes.Repeat` panics
+- Alternatives:
+  - A second function that checks: four more methods, and the first ones still end a service that did not know of them
+  - A check that the user calls: forgotten by those who need it
+- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Eleven errors planted in the checks and one in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
+- **Outcome of D086**: in the first run 8 of the 12 figures hold, 2 are broken and 2 are void (`compare.txt`). So all of it runs again with twice the runs, and this entry gets the outcome then
+- Limits: rows longer than 1e18 are still taken by `InnerProduct` and `L2`, and a search for such a row by itself is refused. The programs in `bench-results/` that record earlier versions call `Search` in the old way, and build with the commits that their records name
+
+## D088 WriteFile replaces a file in one step
+- Date: 2026-12-30
+- Question: a save over the old file loses both if the process stops partway. The documents told each user to write a new file, sync it and rename it, 20 lines that `store` has for itself. A copy of our example with `os.CreateTemp` made a file that only its owner may read, so a service under another user could not load the index
+- Decision: `hnsw.WriteFile(path, write)` takes what `WriteTo` and `WriteAligned` are, `func(io.Writer) (int64, error)`. It writes a new file beside the old one, syncs it, renames it and syncs the directory. The file has the permissions of the old one, or those that `os.Create` gives
+- One function and no method for each type: it serves `Mutable.WriteTo`, `Index.WriteAligned`, `Index.WriteTo` and what a user writes beside them, such as rows
+- There is no function to load by path. `os.Open` and `ReadMutable` are enough, and `View` takes a map that only the user can release
+- The new file has a random number in its name, so that two programs that save at once do not write into one file. The last rename wins. In return a kill leaves the unfinished file there, which a fixed name would write over
+- `store` keeps its own code for this. It works in a directory held open (D052) and its test stops it between the steps
+- Prior art: `renameio` of Google does the same, and is a dependency. coder/hnsw, USearch and chromem-go each save by path
+- Tests: a new file and one over an old one, with their permissions, a write that fails partway and a process killed partway. Six planted errors are caught, among them a write in place, an unfinished file left there and permissions that are not kept. That the file and the directory are synced is not tested, since no test here cuts the power
+- Limits: on Windows the directory is not synced, and a file that a program holds open or mapped cannot be replaced. A symbolic link at the path is replaced

@@ -6,10 +6,24 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
 
-**What to do.** Nothing.
+**What to do.** `Search` and `SearchFiltered` of `hnsw`'s `Index` and `Mutable` return an error too, so each call needs one more variable. `store` stays as it is.
+
+```go
+hits := ix.Search(q, 10, 100, nil)      // before
+hits, err := ix.Search(q, 10, 100, nil) // now
+```
+
+If you check queries before a search, or recover from its panic, you can stop doing so.
+
+### Changed
+
+- `Search` and `SearchFiltered` of `hnsw` return an error for a query of another length than the index's, on which they panicked, and for one with a NaN or an infinite value, whose hits had the score NaN or an infinite one. Allowed IDs that do not increase or are no nodes are an error in place of a panic. So is a query longer than 1e18, and by `Cosine` one of zeros or shorter than 1e-18, as in a store. Of these only queries longer than 1e18, and by `Cosine` those shorter than 1e-18 but not of zeros, had hits with a score before. An empty index, which took every query, refuses the same ones. The hits of all other queries are those of 0.14.0 to the bit (D087; 37d9e54)
+- A `Search` of a store refuses the same queries as before, in other words: the message says what was wrong and what the store takes (D087; 37d9e54)
 
 ### Added
 
+- `hnsw.WriteFile(path, m.WriteTo)` saves an index so that a crash leaves the old file or the new one, whole. It takes `x.WriteAligned` too (D088; 6cb57d8)
+- Examples to copy: a new store each night that a service takes without a stop, a search for one of several categories, and vectors from Ollama ([reference](docs/REFERENCE.md#in-a-service))
 - `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 1aa9a37, 8124c66, 99ab41a)
 - `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; b672fae)
 
