@@ -2,6 +2,8 @@
 commit before this work, in turns.
 
 usage: python3 -I compare.py BEFORE > compare.txt
+       python3 -I compare.py BEFORE 14 > compare-14.txt    with twice the runs, as D086
+           asks where chance was larger than the line
 
 BEFORE runs twice, as "before" and as "again", which tells what chance does. Each of
 RUNS runs has a new process for each of the three. In a round each makes the same
@@ -19,7 +21,7 @@ from statistics import median
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 TOP = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=HERE, check=True, capture_output=True, text=True).stdout.strip()
-RUNS, ROUNDS = 7, 40
+RUNS, ROUNDS = int((sys.argv[2:] or [7])[0]), 40
 METRICS = "InnerProduct", "L2", "Cosine"
 # dim, ef, allowed rows, and searches in a round, about 15 ms
 CASES = [(128, 10, 0, 1000), (128, 100, 0, 140), (768, 10, 0, 250), (768, 100, 0, 36), (128, 100, 10, 20000), (768, 100, 10, 12000)]
