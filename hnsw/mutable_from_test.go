@@ -20,7 +20,7 @@ func sameHitsFrom(t *testing.T, ix *Index, m *Mutable, queries []float32) {
 	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
 		for i := range hashQueries {
 			q := queries[i*hashDim : (i+1)*hashDim]
-			if a, b := ix.Search(q, c.ef, c.ef, c.skip), m.Search(q, c.ef, c.ef, c.skip); !sameBits(a, b) {
+			if a, b := must(ix.Search(q, c.ef, c.ef, c.skip)), must(m.Search(q, c.ef, c.ef, c.skip)); !sameBits(a, b) {
 				t.Fatalf("ef %d, query %d: Mutable %v, Index %v", c.ef, i, b, a)
 			}
 		}

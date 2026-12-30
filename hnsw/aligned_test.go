@@ -64,7 +64,7 @@ func sameHits(t *testing.T, ix, v *Index, queries []float32) {
 	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
 		for i := range hashQueries {
 			q := queries[i*hashDim : (i+1)*hashDim]
-			if a, b := ix.Search(q, c.ef, c.ef, c.skip), v.Search(q, c.ef, c.ef, c.skip); !slices.Equal(a, b) {
+			if a, b := must(ix.Search(q, c.ef, c.ef, c.skip)), must(v.Search(q, c.ef, c.ef, c.skip)); !slices.Equal(a, b) {
 				t.Fatalf("ef %d, query %d: viewed %v, built %v", c.ef, i, b, a)
 			}
 		}
@@ -124,7 +124,7 @@ func TestViewSizes(t *testing.T) {
 				t.Errorf("n %d: %s at an offset that is not a multiple of 4", n, name)
 			}
 		}
-		if a, b := ix.Search(d.query(0), 3, 10, nil), v.Search(d.query(0), 3, 10, nil); !slices.Equal(a, b) {
+		if a, b := must(ix.Search(d.query(0), 3, 10, nil)), must(v.Search(d.query(0), 3, 10, nil)); !slices.Equal(a, b) {
 			t.Errorf("n %d: viewed %v, built %v", n, b, a)
 		}
 	}

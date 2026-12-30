@@ -283,7 +283,11 @@ func cycleSearch(ix *hnsw.Mutable, test ann.Matrix[float32], k, ef int) ann.Matr
 		ids.Data[i] = -1
 	}
 	for q := range test.Rows {
-		for j, h := range ix.Search(test.Row(q), k, ef, nil) {
+		hits, err := ix.Search(test.Row(q), k, ef, nil)
+		if err != nil {
+			panic(err)
+		}
+		for j, h := range hits {
 			ids.Data[q*k+j] = h.ID
 		}
 	}

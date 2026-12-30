@@ -57,7 +57,7 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 	} {
 		var b []byte
 		for i := range hashQueries {
-			for _, h := range m.Search(queries[i*hashDim:(i+1)*hashDim], c.ef, c.ef, c.skip) {
+			for _, h := range must(m.Search(queries[i*hashDim:(i+1)*hashDim], c.ef, c.ef, c.skip)) {
 				b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
 				b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
 			}
@@ -112,7 +112,7 @@ func liveSearchIsExact(t *testing.T, m *Mutable, queries []float32) error {
 		q := queries[i*dim : (i+1)*dim]
 		for _, skip := range []func(int32) bool{nil, oddIDs} {
 			for _, k := range []int{10, m.Len()} {
-				got := m.Search(q, k, m.Cap(), skip)
+				got := must(m.Search(q, k, m.Cap(), skip))
 				for j, h := range got {
 					if _, ok := m.slot[h.ID]; !ok {
 						return fmt.Errorf("query %d, k %d: label %d, deleted, returned", i, k, h.ID)
@@ -212,7 +212,7 @@ func TestMutableRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := []float32{1, 0}
-	if got := m.Search(q, 1, 10, nil); got != nil {
+	if got := must(m.Search(q, 1, 10, nil)); got != nil {
 		t.Fatalf("empty index: %v", got)
 	}
 	mustFail := func(what string, err error) {
@@ -231,7 +231,7 @@ func TestMutableRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustFail("label deleted twice", m.Delete(1))
-	if got := m.Search(q, 1, 10, nil); got != nil {
+	if got := must(m.Search(q, 1, 10, nil)); got != nil {
 		t.Fatalf("no live label: %v", got)
 	}
 	if err := m.Insert(1, []float32{0, 1}); err != nil {
@@ -247,21 +247,15 @@ func TestMutableRefuses(t *testing.T) {
 	if m.Len() != 3 || m.Deleted() != 0 || m.Cap() != 3 {
 		t.Fatalf("Len %d, Deleted %d, Cap %d; want 3, 0, 3", m.Len(), m.Deleted(), m.Cap())
 	}
-	if got, want := m.Search(q, 3, 10, nil), []vec.Hit{{ID: 3, Score: 1}, {ID: 1, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(got, want) {
+	if got, want := must(m.Search(q, 3, 10, nil)), []vec.Hit{{ID: 3, Score: 1}, {ID: 1, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	if got := m.Search(q, 0, 10, nil); got != nil {
+	if got := must(m.Search(q, 0, 10, nil)); got != nil {
 		t.Fatalf("k 0: %v", got)
 	}
 	if err := m.Check(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
-		if recover() == nil {
-			t.Fatal("a query of another dimension did not panic")
-		}
-	}()
-	m.Search([]float32{1, 0, 0}, 1, 10, nil)
 }
 
 // Check must catch a broken graph or label map.
@@ -363,12 +357,12 @@ func TestMutableConcurrent(t *testing.T) {
 				}
 				q := rows[(i%capacity)*dim : (i%capacity+1)*dim]
 				before := deletes.Load()
-				if err := returnsDeleted("Search", before, m.Search(q, 5, 20, oddIDs)); err != nil {
+				if err := returnsDeleted("Search", before, must(m.Search(q, 5, 20, oddIDs))); err != nil {
 					searchErrs[g] = err
 					return
 				}
 				before = deletes.Load()
-				if err := returnsDeleted("SearchFiltered", before, m.SearchFiltered(q, 5, 20, evens)); err != nil {
+				if err := returnsDeleted("SearchFiltered", before, must(m.SearchFiltered(q, 5, 20, evens))); err != nil {
 					searchErrs[g] = err
 					return
 				}

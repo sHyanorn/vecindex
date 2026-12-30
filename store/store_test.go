@@ -108,7 +108,11 @@ func alone(s *Store, v []float32) *hnsw.Mutable {
 // scoreIn returns the score of a document with the vector v in s for q.
 func scoreIn(s *Store, q, v []float32) float64 {
 	if s.bytes {
-		return alone(s, v).Search(q, 1, 1, nil)[0].Score
+		hits, err := alone(s, v).Search(q, 1, 1, nil)
+		if err != nil {
+			panic(err)
+		}
+		return hits[0].Score
 	}
 	return score(s.metric, q, v)
 }
@@ -383,20 +387,20 @@ func TestRefuses(t *testing.T) {
 		must(t, s.Put())
 		must(t, s.Delete())
 		must(t, s.Delete("", "b"))
-		for want, v := range map[string][]float32{
-			"7 values": good[1:], "0 values": nil, "16 values": append(good, good...),
-			"a NaN": with(float32(math.NaN())), "infinite": with(float32(math.Inf(-1))), "length above": with(1e19),
-			"zeros": make([]float32, dim),
+		for want, v := range map[[2]string][]float32{ // what the errors of Put and of Search say
+			{"7 values", "7 values"}: good[1:], {"0 values", "0 values"}: nil, {"16 values", "16 values"}: append(good, good...),
+			{"a NaN", "NaN as value 0"}: with(float32(math.NaN())), {"infinite", "-Inf as value 0"}: with(float32(math.Inf(-1))),
+			{"length above", "at most 1e18"}: with(1e19), {"zeros", "length 0"}: make([]float32, dim),
 		} {
 			err := s.Put(Doc{ID: "b", Vector: good}, Doc{ID: "c", Vector: v})
 			_, qerr := s.Search(v, 1, nil)
-			if want == "zeros" && metric != hnsw.Cosine {
+			if want[0] == "zeros" && metric != hnsw.Cosine {
 				must(t, errors.Join(err, qerr, s.Delete("b", "c")))
 				continue
 			}
-			for _, err := range []error{err, qerr} {
-				if err == nil || !strings.Contains(err.Error(), want) {
-					t.Errorf("metric %d: %v, want an error with %q", metric, err, want)
+			for i, err := range []error{err, qerr} {
+				if err == nil || !strings.Contains(err.Error(), want[i]) || errors.Is(err, os.ErrClosed) {
+					t.Errorf("metric %d: %v, want an error with %q", metric, err, want[i])
 				}
 			}
 			if err != nil && !strings.Contains(err.Error(), `"c"`) {

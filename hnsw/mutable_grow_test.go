@@ -306,7 +306,7 @@ func TestMutableGrowConcurrent(t *testing.T) {
 		wg.Go(func() {
 			for i := g; !stopped(); i++ {
 				q := rows[(i%end)*dim : (i%end+1)*dim]
-				for _, h := range slices.Concat(m.Search(q, 5, 20, oddIDs), m.SearchFiltered(q, 5, 20, evens)) {
+				for _, h := range slices.Concat(must(m.Search(q, 5, 20, oddIDs)), must(m.SearchFiltered(q, 5, 20, evens))) {
 					if h.ID < 0 || h.ID >= end || h.ID%2 != 0 {
 						errs[g] = fmt.Errorf("label %d returned", h.ID)
 						return

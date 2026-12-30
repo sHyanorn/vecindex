@@ -42,7 +42,7 @@ func FuzzRead(f *testing.F) {
 		if err != nil {
 			return
 		}
-		ix.Search(data[:fuzzDim], 5, 20, nil)
+		must(ix.Search(data[:fuzzDim], 5, 20, nil))
 	})
 }
 
@@ -78,7 +78,7 @@ func FuzzView(f *testing.F) {
 		if err != nil {
 			return
 		}
-		ix.Search(data[:fuzzDim], 5, 20, nil)
+		must(ix.Search(data[:fuzzDim], 5, 20, nil))
 	})
 }
 
@@ -121,7 +121,7 @@ func FuzzReadMutable(f *testing.F) {
 			if m.x.bytes {
 				q = m.x.decode(m.x.vec(0))
 			}
-			m.Search(q, 3, 10, nil)
+			must(m.Search(q, 3, 10, nil))
 			m.Insert(math.MinInt32, q)
 			for l := range m.slot {
 				m.Delete(l)

@@ -36,11 +36,19 @@ func Example() {
 		log.Fatal(err)
 	}
 	skip := func(id int32) bool { return id == 0 }
-	for _, h := range ix.Search(q, 2, 100, skip) {
+	hits, err := ix.Search(q, 2, 100, skip)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, h := range hits {
 		fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	allowed := []int32{1, 3} // increasing node IDs
-	for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
+	hits, err = ix.SearchFiltered(q, 2, 100, allowed)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, h := range hits {
 		fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	// Output:
@@ -64,7 +72,11 @@ func Example_l2() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
+	hits, err := ix.Search([]float32{2, 2}, 3, 100, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, h := range hits {
 		fmt.Printf("node %d, squared distance %.0f\n", h.ID, -h.Score)
 	}
 	// Output:
@@ -91,7 +103,11 @@ func ExampleMutable() {
 	if err := m.Delete(11); err != nil {
 		log.Fatal(err)
 	}
-	for _, h := range m.Search(q, 2, 100, nil) {
+	hits, err := m.Search(q, 2, 100, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, h := range hits {
 		fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
 	}
 	fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())

@@ -133,9 +133,17 @@ func recall(args []string) error {
 		if err != nil {
 			return err
 		}
-		s.recalls(*form+"\t"+g.linked+"\t"+g.searched, truth, g.searched != "float32", func(q []float32, ef int) []vec.Hit { return x.Search(q, ef, ef, nil) })
+		s.recalls(*form+"\t"+g.linked+"\t"+g.searched, truth, g.searched != "float32", func(q []float32, ef int) []vec.Hit { return found(x.Search(q, ef, ef, nil)) })
 	}
 	return nil
+}
+
+// found returns the hits of a search, which refuses no query of a set.
+func found(hits []vec.Hit, err error) []vec.Hit {
+	if err != nil {
+		panic(err)
+	}
+	return hits
 }
 
 // recalls prints a line for each ef.
@@ -191,7 +199,7 @@ func (s set) byDim() func(q []float32) func(int32) float32 {
 }
 
 func (s set) recall(hits [][]vec.Hit, truth []float64) float64 {
-	found := 0
+	n := 0
 	for i, h := range hits {
 		within := 0
 		for _, x := range h[:min(k, len(h))] {
@@ -199,9 +207,9 @@ func (s set) recall(hits [][]vec.Hit, truth []float64) float64 {
 				within++
 			}
 		}
-		found += within
+		n += within
 	}
-	return float64(found) / float64(k*len(hits))
+	return float64(n) / float64(k*len(hits))
 }
 
 // again scores hits by float32 and sorts them.
@@ -256,7 +264,7 @@ func open(args []string) error {
 	debug.FreeOSMemory()
 	opened := resident()
 	for i := range s.test.Rows {
-		x.Search(s.test.Row(i), k, 200, nil)
+		found(x.Search(s.test.Row(i), k, 200, nil))
 	}
 	debug.FreeOSMemory()
 	fmt.Printf("%s\t%s\t%.0f MB\t%.0f MB after 1,000 searches\n", s.name, what, opened, resident())
@@ -321,7 +329,7 @@ func serve(args []string) error {
 		hits := make([][]vec.Hit, s.test.Rows)
 		began := time.Now()
 		for i := range hits {
-			hits[i] = x[graph].Search(s.test.Row(i), max(k, again), ef, nil)
+			hits[i] = found(x[graph].Search(s.test.Row(i), max(k, again), ef, nil))
 			if again > 0 {
 				hits[i] = s.again(s.test.Row(i), hits[i], rows[source])[:k]
 			}
@@ -381,7 +389,7 @@ func cold(args []string) error {
 			for _, j := range order[(3*round+i)*100:][:100] { // other queries each time
 				q := s.test.Row(j)
 				began := time.Now()
-				hits := x.Search(q, *again, 200, nil)
+				hits := found(x.Search(q, *again, 200, nil))
 				if source != "none" {
 					s.again(q, hits, row)
 				}

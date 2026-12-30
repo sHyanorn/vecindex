@@ -145,7 +145,11 @@ ix, err := hnsw.Build(data, 2, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, 
 if err != nil {
 	log.Fatal(err)
 }
-for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
+hits, err := ix.Search([]float32{2, 2}, 3, 100, nil)
+if err != nil {
+	log.Fatal(err)
+}
+for _, h := range hits {
 	fmt.Printf("node %d, squared distance %.0f\n", h.ID, -h.Score)
 }
 // node 2, squared distance 2
@@ -341,7 +345,11 @@ for i := range 4 {
 if err := m.Delete(11); err != nil {
 	log.Fatal(err)
 }
-for _, h := range m.Search(q, 2, 100, nil) {
+hits, err := m.Search(q, 2, 100, nil)
+if err != nil {
+	log.Fatal(err)
+}
+for _, h := range hits {
 	fmt.Printf("label %d, cosine %.2f\n", h.ID, h.Score)
 }
 fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())

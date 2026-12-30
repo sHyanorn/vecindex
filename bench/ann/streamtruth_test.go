@@ -115,7 +115,11 @@ func TestRunStatic(t *testing.T) {
 	}
 	want := Matrix[int32]{Rows: test.Rows, Cols: cfg.K, Data: make([]int32, test.Rows*cfg.K)}
 	for i := range test.Rows {
-		for j, h := range x.Search(test.Row(i), cfg.K, cfg.Ef, nil) {
+		hits, err := x.Search(test.Row(i), cfg.K, cfg.Ef, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j, h := range hits {
 			want.Row(i)[j] = rows[h.ID]
 		}
 	}

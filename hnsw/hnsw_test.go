@@ -97,7 +97,7 @@ func (d dataset) recall(ix *Index, k, ef int, filtered bool) float64 {
 	for i := range d.nq() {
 		q := d.query(i)
 		n := 0
-		for _, h := range ix.Search(q, k, ef, skip) {
+		for _, h := range must(ix.Search(q, k, ef, skip)) {
 			if vec.Dot(q, d.row(h.ID)) >= thr[i]-1e-5 {
 				n++
 			}
@@ -293,7 +293,7 @@ func TestExhaustiveSearchIsExact(t *testing.T) {
 		}
 		for i := range c.d.nq() {
 			q := c.d.query(i)
-			if got, want := ix.Search(q, 10, ix.n, nil), exactAmong(ix, q, ids, 10); !slices.Equal(got, want) {
+			if got, want := must(ix.Search(q, 10, ix.n, nil)), exactAmong(ix, q, ids, 10); !slices.Equal(got, want) {
 				t.Fatalf("%s query %d: got %v, want %v", name, i, got, want)
 			}
 		}
@@ -303,7 +303,7 @@ func TestExhaustiveSearchIsExact(t *testing.T) {
 func TestFilteredSearch(t *testing.T) {
 	ix := looseIx(t)
 	for i := range loose.nq() {
-		for _, h := range ix.Search(loose.query(i), 10, 40, oddIDs) {
+		for _, h := range must(ix.Search(loose.query(i), 10, 40, oddIDs)) {
 			if oddIDs(h.ID) {
 				t.Fatalf("query %d returned filtered node %d", i, h.ID)
 			}
@@ -313,7 +313,7 @@ func TestFilteredSearch(t *testing.T) {
 		t.Fatalf("filtered recall %.4f, want >= %.2f", r, minRecall)
 	}
 	all := func(int32) bool { return true }
-	if got := ix.Search(loose.query(0), 10, 40, all); len(got) != 0 {
+	if got := must(ix.Search(loose.query(0), 10, 40, all)); len(got) != 0 {
 		t.Fatalf("everything filtered, got %v", got)
 	}
 }
@@ -372,14 +372,14 @@ func TestLevelDistribution(t *testing.T) {
 func TestSmallAndDegenerate(t *testing.T) {
 	cfg := Config{M: 4, EfConstruction: 16, Seed: 3}
 	empty, err := Build(nil, 4, cfg)
-	if err != nil || empty.Search([]float32{1, 0, 0, 0}, 5, 10, nil) != nil || empty.Check() != nil {
+	if err != nil || must(empty.Search([]float32{1, 0, 0, 0}, 5, 10, nil)) != nil || empty.Check() != nil {
 		t.Fatalf("empty index: %v", err)
 	}
 	one, err := Build([]float32{0, 1}, 2, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := one.Search([]float32{1, 0}, 5, 10, nil); len(got) != 1 || got[0].ID != 0 {
+	if got := must(one.Search([]float32{1, 0}, 5, 10, nil)); len(got) != 1 || got[0].ID != 0 {
 		t.Fatalf("one node: %v", got)
 	}
 	// 3 distinct vectors, 100 copies each: a search returns copies of the best
@@ -395,7 +395,7 @@ func TestSmallAndDegenerate(t *testing.T) {
 	if err := dup.Check(); err != nil {
 		t.Fatal(err)
 	}
-	got := dup.Search([]float32{1, 0}, 20, 50, nil)
+	got := must(dup.Search([]float32{1, 0}, 20, 50, nil))
 	ids := map[int32]bool{}
 	for _, h := range got {
 		ids[h.ID] = true
@@ -417,21 +417,86 @@ func TestSmallAndDegenerate(t *testing.T) {
 	}
 }
 
-// A query of another length would read other rows than the graph's.
-func TestSearchRejectsQueryOfOtherDimension(t *testing.T) {
-	ix, err := Build([]float32{0, 1, 1, 0, 1, 1}, 2, Config{M: 4, EfConstruction: 16, Seed: 3})
+// must returns v, for a call that has to go well.
+func must[T any](v T, err error) T {
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
-	for _, q := range [][]float32{{1}, {1, 0, 0}} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("query of %d values: no panic", len(q))
+	return v
+}
+
+// A search refuses what it cannot answer, also over no rows and for no hits, and says
+// what it was given and what it takes. What only just passes is searched.
+func TestSearchRefuses(t *testing.T) {
+	const dim, n = 4, 300
+	inf, nan := float32(math.Inf(1)), float32(math.NaN())
+	rows := make([]float32, n*dim)
+	for i := range rows {
+		rows[i] = float32(1 + i*i%17)
+	}
+	q := rows[:dim]
+	for _, c := range []struct {
+		q       []float32
+		allowed []int32
+		want    string // of the error, "" for none
+		cosine  bool   // an error by Cosine alone
+		nodes   bool   // an error of an Index alone, whose nodes are 0 to n-1
+	}{
+		{q: nil, want: "query of 0 values, the index takes 4"},
+		{q: q[:3], want: "query of 3 values, the index takes 4"},
+		{q: rows[:5], want: "query of 5 values, the index takes 4"},
+		{q: []float32{1, 2, nan, 4}, want: "query with NaN as value 2, the index takes finite ones"},
+		{q: []float32{1, 2, 3, inf}, want: "query with +Inf as value 3, the index takes finite ones"},
+		{q: []float32{-inf, 2, 3, inf}, want: "query with -Inf as value 0, the index takes finite ones"},
+		{q: []float32{0, 2e18, 0, 0}, want: "query of Euclidean length 2e+18, the index takes at most 1e18"},
+		{q: []float32{math.MaxFloat32, 0, 0, 0}, want: "query of Euclidean length 3.40282e+38, the index takes at most 1e18"},
+		{q: []float32{0, 0, 0, 0}, want: "query of Euclidean length 0, Cosine takes 1e-18 to 1e18", cosine: true},
+		{q: []float32{0, 0, 5e-19, 0}, want: "query of Euclidean length 5e-19, Cosine takes 1e-18 to 1e18", cosine: true},
+		{q: []float32{0, 9e17, 0, 0}},
+		{q: []float32{0, 0, 2e-18, 0}},
+		{q: q, allowed: []int32{3, 2}, want: "allowed IDs 3 and 2 at 0 and 1 are not increasing"},
+		{q: q, allowed: []int32{1, 2, 2}, want: "allowed IDs 2 and 2 at 1 and 2 are not increasing"},
+		{q: q, allowed: []int32{-1, 2}, want: "allowed IDs from -1 to 2, the index has %d nodes", nodes: true},
+		{q: q, allowed: []int32{2, n}, want: "allowed IDs from 2 to 300, the index has %d nodes", nodes: true},
+	} {
+		for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+			for _, size := range []int{0, n} {
+				for _, bytes := range []bool{false, true} {
+					cfg := Config{M: 4, EfConstruction: 16, Metric: metric, Bytes: bytes}
+					ix := must(Build(rows[:size*dim], dim, cfg))
+					m := must(NewMutableFrom(ix, n, cfg))
+					for _, k := range []int{0, 3} {
+						check := func(what, want string, hits []vec.Hit, err error) {
+							if err == nil && want == "" && (k == 0 || size == 0 || c.allowed != nil || len(hits) == k) {
+								return
+							}
+							if err == nil || want == "" || hits != nil || !strings.HasPrefix(err.Error(), "hnsw: "+want) {
+								t.Errorf("%s over %d rows by metric %d, bytes %v, k %d, query %v, allowed %v: %v, %v, want %q", what, size, metric, bytes, k, c.q, c.allowed, hits, err, want)
+							}
+						}
+						want, wantMutable := c.want, c.want
+						if c.cosine && metric != Cosine {
+							want, wantMutable = "", ""
+						}
+						if c.nodes {
+							want, wantMutable = fmt.Sprintf(c.want, size), ""
+						}
+						if c.allowed == nil {
+							hits, err := ix.Search(c.q, k, 10, nil)
+							check("Search", want, hits, err)
+							hits, err = m.Search(c.q, k, 10, nil)
+							check("Mutable.Search", wantMutable, hits, err)
+						}
+						if c.allowed != nil || want != "" {
+							hits, err := ix.SearchFiltered(c.q, k, 10, c.allowed)
+							check("SearchFiltered", want, hits, err)
+							hits, err = m.SearchFiltered(c.q, k, 10, c.allowed)
+							check("Mutable.SearchFiltered", wantMutable, hits, err)
+						}
+					}
 				}
-			}()
-			ix.Search(q, 1, 10, nil)
-		}()
+			}
+		}
 	}
 }
 
@@ -521,7 +586,7 @@ func TestSaveAndRead(t *testing.T) {
 	}
 	for i := range loose.nq() {
 		q := loose.query(i)
-		if a, b := ix.Search(q, 10, 40, nil), got.Search(q, 10, 40, nil); !slices.Equal(a, b) {
+		if a, b := must(ix.Search(q, 10, 40, nil)), must(got.Search(q, 10, 40, nil)); !slices.Equal(a, b) {
 			t.Fatalf("query %d: %v after reading, %v before", i, b, a)
 		}
 	}

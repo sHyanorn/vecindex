@@ -67,11 +67,11 @@ func TestCosineEqualsInnerProductOfUnitRows(t *testing.T) {
 		at := (hashRows + i) * hashDim
 		q, u := all[at:at+hashDim], unit[at:at+hashDim]
 		for _, s := range hashSearches {
-			want := ip.Search(u, s.ef, s.ef, s.skip)
-			if got := ix.Search(q, s.ef, s.ef, s.skip); !sameBits(got, want) {
+			want := must(ip.Search(u, s.ef, s.ef, s.skip))
+			if got := must(ix.Search(q, s.ef, s.ef, s.skip)); !sameBits(got, want) {
 				t.Fatalf("query %d, ef %d: %v, want %v", i, s.ef, got, want)
 			}
-			if got := m.Search(q, s.ef, s.ef, s.skip); !sameBits(got, want) {
+			if got := must(m.Search(q, s.ef, s.ef, s.skip)); !sameBits(got, want) {
 				t.Fatalf("query %d, ef %d: Mutable %v, want %v", i, s.ef, got, want)
 			}
 		}
@@ -96,8 +96,8 @@ func TestCosineHashes(t *testing.T) {
 	for _, s := range hashSearches {
 		for i := range hashQueries {
 			q := all[(hashRows+i)*hashDim:][:hashDim]
-			hits := ix.Search(q, s.ef, s.ef, s.skip)
-			if got := m.Search(q, s.ef, s.ef, s.skip); !sameBits(got, hits) {
+			hits := must(ix.Search(q, s.ef, s.ef, s.skip))
+			if got := must(m.Search(q, s.ef, s.ef, s.skip)); !sameBits(got, hits) {
 				t.Fatalf("query %d, ef %d: Mutable %v, Build %v", i, s.ef, got, hits)
 			}
 			for _, hit := range hits {
@@ -128,7 +128,7 @@ func TestCosineScores(t *testing.T) {
 	}
 	for i := range nq {
 		q := all[(n+i)*dim:][:dim]
-		for _, h := range ix.SearchFiltered(q, n, 1, allIDs(n)) {
+		for _, h := range must(ix.SearchFiltered(q, n, 1, allIDs(n))) {
 			row := ix.vec(h.ID)
 			want := vec.Dot(q, row) / math.Sqrt(vec.Dot(q, q)*vec.Dot(row, row))
 			if math.Abs(h.Score-want) > 5e-7 {
@@ -224,45 +224,9 @@ func TestCosineRefusedInsertChangesNothing(t *testing.T) {
 	}
 }
 
-// A query with no direction, of zeros or with a NaN or infinite value,
-// returns hits scored NaN from every search, as an inner-product index does
-// for a NaN, and a query is scaled without an allocation or a change to it.
-func TestCosineQueryWithoutDirection(t *testing.T) {
-	const n, dim = 2000, 8
-	ix, m := cosineIndexes(t, spread(19, n, dim, 0.01, 100), dim, Config{M: 8, EfConstruction: 32, Seed: 1})
-	m.SetRepairShare(0)
-	for l := int32(0); l < n; l += 5 {
-		if err := m.Delete(l); err != nil {
-			t.Fatal(err)
-		}
-	}
-	few, many := []int32{1, 2, 3, 4, 6}, make([]int32, 0, n) // below and above the filtered search's limit
-	for i := range int32(n) {
-		if i%5 != 0 && i%7 != 0 {
-			many = append(many, i)
-		}
-	}
-	for name, v := range map[string]float32{"zeros": 0, "NaN": float32(math.NaN()), "+Inf": float32(math.Inf(1))} {
-		q := make([]float32, dim)
-		q[3] = v
-		if v != 0 {
-			q[0] = 1
-		}
-		for search, hits := range map[string][]vec.Hit{
-			"Search":                                ix.Search(q, 5, 40, nil),
-			"Search with a skip function":           ix.Search(q, 5, 40, oddIDs),
-			"SearchFiltered by a scan":              ix.SearchFiltered(q, 5, 40, few),
-			"SearchFiltered by the graph":           ix.SearchFiltered(q, 5, 40, many),
-			"Mutable.Search":                        m.Search(q, 5, 40, nil),
-			"Mutable.SearchFiltered by a scan":      m.SearchFiltered(q, 5, 40, few),
-			"Mutable.SearchFiltered by the graph":   m.SearchFiltered(q, 5, 40, many),
-			"Mutable.Search with ef over the slots": m.Search(q, 5, 2*n, oddIDs),
-		} {
-			if len(hits) != 5 || slices.ContainsFunc(hits, func(h vec.Hit) bool { return !math.IsNaN(h.Score) }) {
-				t.Errorf("%s for a query with %s: %v, want 5 hits scored NaN", search, name, hits)
-			}
-		}
-	}
+// A query is scaled without an allocation or a change to it.
+func TestCosineScalesACopy(t *testing.T) {
+	ix, _ := cosineIndexes(t, spread(19, 20, 8, 0.01, 100), 8, Config{M: 8, EfConstruction: 32, Seed: 1})
 	s, q := ix.newSearcher(), []float32{3, 0, 0, 0, 0, 0, 4, 0}
 	if a := testing.AllocsPerRun(10, func() { ix.unit(s, q) }); a != 0 {
 		t.Errorf("scaling a query allocated %v times a search", a)

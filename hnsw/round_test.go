@@ -122,7 +122,7 @@ func TestAmidARound(t *testing.T) {
 			if err = errors.Join(err, load); err != nil {
 				return err
 			}
-			if err = errors.Join(g.Insert(0, row(0)), g.Check()); len(g.Search(row(0), 10, 50, nil)) != 1 {
+			if err = errors.Join(g.Insert(0, row(0)), g.Check()); len(must(g.Search(row(0), 10, 50, nil))) != 1 {
 				err = errors.Join(err, errors.New("the only row is not found"))
 			}
 			return err
@@ -332,7 +332,7 @@ func TestRepairWaitsForSearches(t *testing.T) {
 		}
 	}
 	found := make(chan int)
-	go func() { found <- len(m.Search(slices.Clone(m.x.vec(gone)), 10, 600, nil)) }()
+	go func() { found <- len(must(m.Search(slices.Clone(m.x.vec(gone)), 10, 600, nil))) }()
 	<-parked
 	done := make(chan struct{})
 	go func() {
@@ -423,12 +423,12 @@ func TestSearchAsksSkipFirst(t *testing.T) {
 	if err = errors.Join(err, m.InsertAll(upTo(300), data)); err != nil {
 		t.Fatal(err)
 	}
-	hits := m.Search(data[:8], 10, 50, func(l int32) bool {
+	hits := must(m.Search(data[:8], 10, 50, func(l int32) bool {
 		if _, live := m.slot[l]; l == 0 && live {
 			err = m.Delete(0)
 		}
 		return false
-	})
+	}))
 	if err != nil || len(hits) != 10 || m.Len() != 299 || hits[0].ID == 0 {
 		t.Errorf("%v, and a search returned %v", err, hits)
 	}
@@ -450,7 +450,7 @@ func TestSearchesBesideRounds(t *testing.T) {
 		wg.Go(func() {
 			for r := rand.New(rand.NewPCG(g, 22)); !done.Load(); {
 				l := r.Int32N(kept)
-				hits := m.Search(data[l*dim:][:dim], 2, 2400, nil)
+				hits := must(m.Search(data[l*dim:][:dim], 2, 2400, nil))
 				searches.Add(1)
 				if len(hits) != 2 || hits[0].ID == hits[1].ID {
 					t.Errorf("a search for row %d returns %v", l, hits)
@@ -579,7 +579,7 @@ func TestInsertAmidDoomedGroup(t *testing.T) {
 			if err = errors.Join(err, m.Check()); err != nil {
 				t.Fatalf("seed %d: %v", seed, err)
 			}
-			if hits := m.Search(rows[l*dim:][:dim], 1, 2*n, nil); hits[0].ID != l {
+			if hits := must(m.Search(rows[l*dim:][:dim], 1, 2*n, nil)); hits[0].ID != l {
 				t.Errorf("seed %d: a search for the row returns %v", seed, hits)
 			}
 		}

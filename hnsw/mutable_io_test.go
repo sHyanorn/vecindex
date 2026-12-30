@@ -87,7 +87,7 @@ func (s *stream) run(t testing.TB, ops int, ms []*Mutable, queries []float32) {
 			var hits, filtered []vec.Hit
 			for k, m := range ms {
 				byLists(m.x, func() { // the rings of indexes with the same lists can differ (D056)
-					got, gotFiltered := m.Search(q, 10, 40, oddIDs), m.SearchFiltered(q, 10, 40, allowed)
+					got, gotFiltered := must(m.Search(q, 10, 40, oddIDs)), must(m.SearchFiltered(q, 10, 40, allowed))
 					if k == 0 {
 						hits, filtered = got, gotFiltered
 					}

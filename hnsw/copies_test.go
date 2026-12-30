@@ -73,8 +73,8 @@ func rowsWithCopies(metric Metric) (data []float32, group []int) {
 }
 
 type searchable interface {
-	Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit
-	SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit
+	Search(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit, error)
+	SearchFiltered(q []float32, k, ef int, allowed []int32) ([]vec.Hit, error)
 }
 
 // copiesFound returns an error unless ix, which holds under each label l of
@@ -101,7 +101,7 @@ func copiesFound(ix searchable, metric Metric, data []float32, group []int, live
 			all[j] = -score(metric, q, row(l))
 		}
 		slices.Sort(all)
-		hits, found := ix.Search(q, 10, 64, nil), 0
+		hits, found := must(ix.Search(q, 10, 64, nil)), 0
 		for _, h := range hits {
 			if -h.Score <= all[9]+near {
 				found++
@@ -135,17 +135,17 @@ func copiesFound(ix searchable, metric Metric, data []float32, group []int, live
 			slices.Sort(ids)
 			return ids
 		}
-		if got := sorted(ix.Search(q, len(ids), ef, nil)); !slices.Equal(got, ids) {
+		if got := sorted(must(ix.Search(q, len(ids), ef, nil))); !slices.Equal(got, ids) {
 			return fmt.Errorf("group %d: a search for its row returns %v, want its copies %v", g, got, ids)
 		}
 		few := ids[len(ids)-min(3, len(ids)):]
 		takes := func(l int32) bool { return !in(l, g) || slices.Contains(few, l) }
-		if got := sorted(ix.Search(q, len(few), ef, func(l int32) bool { return !takes(l) })); !slices.Equal(got, few) {
+		if got := sorted(must(ix.Search(q, len(few), ef, func(l int32) bool { return !takes(l) }))); !slices.Equal(got, few) {
 			return fmt.Errorf("group %d: a search that skips all but the copies %v returns %v", g, few, got)
 		}
 		for name, hits := range map[string][]vec.Hit{
-			"Search":         ix.Search(q, 10, 10, func(l int32) bool { return in(l, g) }),
-			"SearchFiltered": ix.SearchFiltered(q, 10, 10, others),
+			"Search":         must(ix.Search(q, 10, 10, func(l int32) bool { return in(l, g) })),
+			"SearchFiltered": must(ix.SearchFiltered(q, 10, 10, others)),
 		} {
 			if len(hits) != 10 || slices.ContainsFunc(hits, func(h vec.Hit) bool { return in(h.ID, g) }) {
 				return fmt.Errorf("group %d: a %s without its copies returns %v, want 10 others", g, name, hits)
@@ -395,13 +395,13 @@ func TestCopiesExhaustive(t *testing.T) {
 				if skip != nil {
 					ids = slices.DeleteFunc(ids, skip)
 				}
-				if got, want := x.Search(q, x.n, x.n, skip), exactAmong(x, q, ids, x.n); !slices.Equal(got, want) {
+				if got, want := must(x.Search(q, x.n, x.n, skip)), exactAmong(x, q, ids, x.n); !slices.Equal(got, want) {
 					t.Fatalf("metric %d, query %d: %d hits differ from the exact order of %d", metric, i, len(got), len(want))
 				}
 				s := x.newSearcher()
 				u := x.unit(s, q)
 				for _, ef := range []int{1, 10, 64, 500} {
-					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(u, j) }, ef, skip), x.Search(q, ef, ef, skip); !slices.Equal(got, want) || len(got) != ef {
+					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(u, j) }, ef, skip), must(x.Search(q, ef, ef, skip)); !slices.Equal(got, want) || len(got) != ef {
 						t.Fatalf("metric %d, query %d, ef %d: SearchFunc returns %d hits, Search %d, not the same", metric, i, ef, len(got), len(want))
 					}
 				}
@@ -426,7 +426,7 @@ func TestCopiesInATie(t *testing.T) {
 		skip := func(i int32) bool { return taken>>i&1 == 0 }
 		ids := slices.DeleteFunc(upTo(n), skip)
 		for k := 1; k <= len(ids); k++ {
-			if got, want := x.Search([]float32{0}, k, 100, skip), exactAmong(x, []float32{0}, ids, k); !slices.Equal(got, want) {
+			if got, want := must(x.Search([]float32{0}, k, 100, skip)), exactAmong(x, []float32{0}, ids, k); !slices.Equal(got, want) {
 				t.Fatalf("rows %v, k %d: got %v, want %v", ids, k, got, want)
 			}
 		}
@@ -461,7 +461,7 @@ func TestCopiesOfAShortRow(t *testing.T) {
 	if longer < copiesCfg.EfConstruction || nodes > 4 {
 		t.Fatalf("%d rows nearer than the copies, want more than an insert's search keeps; the row has %d nodes", longer, nodes)
 	}
-	if got := x.Search(data[:copyDim], n, n, func(i int32) bool { return i%10 != 0 }); len(got) != copies {
+	if got := must(x.Search(data[:copyDim], n, n, func(i int32) bool { return i%10 != 0 })); len(got) != copies {
 		t.Fatalf("a search returns %d of the %d copies", len(got), copies)
 	}
 }
@@ -526,7 +526,7 @@ func TestCopiesReplaced(t *testing.T) {
 		if err := m.Check(); err != nil {
 			t.Fatal(err)
 		}
-		hits := m.Search(row, 10, 64, nil)
+		hits := must(m.Search(row, 10, 64, nil))
 		if ok := len(hits) == 10 && hits[0].ID == l && m.Deleted() < 2; ok != (name == "") {
 			t.Errorf("%s: after 60 rounds, %d nodes deleted, a search for row %d returns %v", name, m.Deleted(), l, hits)
 		}
@@ -666,7 +666,7 @@ func TestDeleteAllCopies(t *testing.T) {
 	if err := errors.Join(err, m.Check(), m.Insert(3, row), m.Check()); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.Search(row, 4, 4, nil); len(got) != 2 || got[0].ID != 0 || got[1].ID != 3 {
+	if got := must(m.Search(row, 4, 4, nil)); len(got) != 2 || got[0].ID != 0 || got[1].ID != 3 {
 		t.Fatalf("a search returns %v, want the labels 0 and 3", got)
 	}
 }
@@ -735,7 +735,7 @@ func TestChainsChangedByV090(t *testing.T) {
 			t.Fatalf("labels %v, want 40 to 349", got)
 		}
 		seen := map[int32]bool{}
-		for _, h := range m.Search([]float32{0, 0, 0, 0}, m.Cap(), m.Cap(), nil) {
+		for _, h := range must(m.Search([]float32{0, 0, 0, 0}, m.Cap(), m.Cap(), nil)) {
 			if seen[h.ID] || h.ID < 40 {
 				t.Fatalf("label %d returned twice or though deleted", h.ID)
 			}
@@ -743,7 +743,7 @@ func TestChainsChangedByV090(t *testing.T) {
 		}
 	}
 	var got []int32
-	for _, h := range m.Search([]float32{0, 0, 0, 0}, len(same), 10, nil) {
+	for _, h := range must(m.Search([]float32{0, 0, 0, 0}, len(same), 10, nil)) {
 		got = append(got, h.ID)
 	}
 	if slices.Sort(got); !slices.Equal(got, same) || m.Unreachable() > 0 {
@@ -781,7 +781,7 @@ func TestEntryPointChangedByV090(t *testing.T) {
 		if err := got.Check(); err != nil {
 			t.Fatal(err)
 		}
-		hits := got.Search([]float32{2}, 8, 8, nil)
+		hits := must(got.Search([]float32{2}, 8, 8, nil))
 		if want := []vec.Hit{{ID: 4, Score: 0}, {ID: 3, Score: 0}, {ID: 2, Score: -1}}; !slices.Equal(hits, want) {
 			t.Fatalf("a search returns %v, want %v", hits, want)
 		}
@@ -902,7 +902,7 @@ func TestSearchWaitsForAChain(t *testing.T) {
 		t.Fatal("the insert has not begun to change the list after 5 s")
 	}
 	found := make(chan []vec.Hit, 1)
-	go func() { found <- m.Search(row, 21, 21, nil) }()
+	go func() { found <- must(m.Search(row, 21, 21, nil)) }()
 	var hits []vec.Hit
 	select {
 	case hits = <-found:
@@ -974,7 +974,7 @@ func TestCopiesConcurrent(t *testing.T) {
 				dead := maps.Clone(gone)
 				mu.RUnlock()
 				seen := map[int32]bool{}
-				for _, h := range m.Search(row(stay[g][0]), 3*copyMore, 3*copyMore, skip) {
+				for _, h := range must(m.Search(row(stay[g][0]), 3*copyMore, 3*copyMore, skip)) {
 					if seen[h.ID] || skip(h.ID) || dead[h.ID] {
 						t.Errorf("label %d returned twice, though skipped, or though deleted before the search", h.ID)
 					}
