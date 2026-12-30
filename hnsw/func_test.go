@@ -26,7 +26,7 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
 		for i := range hashQueries {
 			q := queries[i*hashDim : (i+1)*hashDim]
-			if got, want := ix.SearchFunc(dot32Dist(ix, q), c.ef, c.skip), ix.Search(q, c.ef, c.ef, c.skip); !slices.Equal(got, want) {
+			if got, want := ix.SearchFunc(dot32Dist(ix, q), c.ef, c.skip), must(ix.Search(q, c.ef, c.ef, c.skip)); !slices.Equal(got, want) {
 				t.Fatalf("ef %d, query %d: SearchFunc %v, Search %v", c.ef, i, got, want)
 			}
 		}
@@ -45,7 +45,7 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 	for i := range 50 {
 		q := data[(n+i)*dim : (n+i+1)*dim]
 		for _, ef := range []int{10, 40, 200} {
-			if got, want := g.SearchFunc(dot32Dist(g, q), ef, nil), g.Search(q, ef, ef, nil); !slices.Equal(got, want) {
+			if got, want := g.SearchFunc(dot32Dist(g, q), ef, nil), must(g.Search(q, ef, ef, nil)); !slices.Equal(got, want) {
 				t.Fatalf("ties, ef %d, query %d: SearchFunc %v, Search %v", ef, i, got, want)
 			}
 		}
@@ -94,7 +94,7 @@ func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
 		differ := 0
 		for i := range nq {
 			q := data[(n+i)*dim : (n+i+1)*dim]
-			if !slices.Equal(ix.SearchFunc(c.dist(ix, q), ef, nil), ix.Search(q, ef, ef, nil)) {
+			if !slices.Equal(ix.SearchFunc(c.dist(ix, q), ef, nil), must(ix.Search(q, ef, ef, nil))) {
 				differ++
 			}
 		}

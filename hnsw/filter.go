@@ -25,23 +25,27 @@ func filterLimit(n, ef, m int) int {
 // IDs, n the node count and M the graph's, SearchFiltered scores q against
 // each allowed row and returns their exact top k, and ef has no effect;
 // otherwise it returns what Search(q, k, ef, skip) returns, skip true for
-// the nodes not in allowed (D024). It returns nil for an empty index or
-// k <= 0; otherwise it panics if q does not have the index's dimension or
-// allowed is not increasing IDs of nodes.
-func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
-	if x.n == 0 || k <= 0 {
-		return nil
+// the nodes not in allowed (D024). It returns no hits for an empty index or
+// k <= 0.
+//
+// It returns an error, also then, for a query that Search refuses, and if allowed
+// is not increasing or has an ID that is no node.
+func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) ([]vec.Hit, error) {
+	if err := x.checkQuery(q); err != nil {
+		return nil, err
 	}
-	if len(q) != x.dim {
-		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
+	if err := checkIncreasing(allowed); err != nil {
+		return nil, err
 	}
-	checkIncreasing(allowed)
 	if len(allowed) > 0 && (allowed[0] < 0 || int(allowed[len(allowed)-1]) >= x.n) {
-		panic(fmt.Sprintf("hnsw: allowed IDs %d to %d, nodes 0 to %d", allowed[0], allowed[len(allowed)-1], x.n-1))
+		return nil, fmt.Errorf("hnsw: allowed IDs from %d to %d, the index has %d nodes", allowed[0], allowed[len(allowed)-1], x.n)
+	}
+	if x.n == 0 || k <= 0 {
+		return nil, nil
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return x.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(x.n, max(ef, k), x.m))
+	return x.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(x.n, max(ef, k), x.m)), nil
 }
 
 // searchFiltered is SearchFiltered on s for a q that unit returned, scanning
@@ -56,13 +60,14 @@ func (x *Index) searchFiltered(s *searcher, q []float32, k, ef int, allowed []in
 	})
 }
 
-// checkIncreasing panics unless ids are increasing.
-func checkIncreasing(ids []int32) {
+// checkIncreasing returns an error unless ids are increasing.
+func checkIncreasing(ids []int32) error {
 	for j := 1; j < len(ids); j++ {
 		if ids[j] <= ids[j-1] {
-			panic(fmt.Sprintf("hnsw: allowed IDs %d and %d at %d and %d are not increasing", ids[j-1], ids[j], j-1, j))
+			return fmt.Errorf("hnsw: allowed IDs %d and %d at %d and %d are not increasing", ids[j-1], ids[j], j-1, j)
 		}
 	}
+	return nil
 }
 
 // scan returns the k of ids with the highest score for q, best first, ties
@@ -118,24 +123,27 @@ func best(s *searcher, k int) []vec.Hit {
 // with n the nodes in the graph, live and deleted: up to the limit it
 // scores the rows of the live labels of allowed, otherwise it returns what
 // Search(q, k, ef, skip) returns, skip true for the labels not in allowed
-// (D024). It returns nil when no label is live or k <= 0; otherwise it
-// panics if q does not have the index's dimension or allowed is not
-// increasing.
-func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) []vec.Hit {
+// (D024). It returns no hits when no label is live or k <= 0.
+//
+// It returns an error, also then, for a query that Search refuses, and if allowed
+// is not increasing.
+func (m *Mutable) SearchFiltered(q []float32, k, ef int, allowed []int32) ([]vec.Hit, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	x := m.x
+	if err := x.checkQuery(q); err != nil {
+		return nil, err
+	}
+	if err := checkIncreasing(allowed); err != nil {
+		return nil, err
+	}
 	live := m.live()
 	if live == 0 || k <= 0 {
-		return nil
+		return nil, nil
 	}
-	x := m.x
-	if len(q) != x.dim {
-		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
-	}
-	checkIncreasing(allowed)
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return m.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(live+int(m.ndel.Load()), max(ef, k), x.m))
+	return m.searchFiltered(s, x.unit(s, q), k, ef, allowed, filterLimit(live+int(m.ndel.Load()), max(ef, k), x.m)), nil
 }
 
 // searchFiltered is SearchFiltered on s for a q that unit returned, scanning

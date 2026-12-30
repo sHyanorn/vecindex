@@ -132,7 +132,7 @@ func TestRefuses(t *testing.T) {
 		{"/search", `{"customer": "c", "vector": [1, 2]}`, "0 documents"},
 		{"/search", `{"customer": "c", "vector": [1, 2], "k": 101}`, "above 100"},
 		{"/search", `{"customer": "c", "vector": [], "k": 1}`, "0 values"},
-		{"/search", `{"customer": "c", "vector": [0, 0], "k": 1}`, "zeros"},
+		{"/search", `{"customer": "c", "vector": [0, 0], "k": 1}`, "length 0"},
 	} {
 		if status, reply := post(t, url+c.path, c.body); status != 400 || !strings.Contains(reply, c.want) {
 			t.Errorf("%s of %s: %d, %s; want 400 with %q", c.path, c.body, status, reply, c.want)

@@ -276,7 +276,7 @@ func TestRepairAllDeleted(t *testing.T) {
 	if err := m.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if m.Len() != 0 || m.Deleted() != 0 || len(m.free) != n || m.Search(rows[:dim], 1, 10, nil) != nil {
+	if m.Len() != 0 || m.Deleted() != 0 || len(m.free) != n || must(m.Search(rows[:dim], 1, 10, nil)) != nil {
 		t.Fatalf("Len %d, Deleted %d, %d freed after deleting all", m.Len(), m.Deleted(), len(m.free))
 	}
 	if err := m.Insert(7, rows[n*dim:]); err != nil {
@@ -288,7 +288,7 @@ func TestRepairAllDeleted(t *testing.T) {
 	if m.x.entry != 0 || m.x.top != int(m.x.levels[0]) {
 		t.Fatalf("entry point %d at level %d, want slot 0", m.x.entry, m.x.top)
 	}
-	if h := m.Search(rows[n*dim:], 1, 10, nil); len(h) != 1 || h[0].ID != 7 {
+	if h := must(m.Search(rows[n*dim:], 1, 10, nil)); len(h) != 1 || h[0].ID != 7 {
 		t.Fatalf("Search returned %v", h)
 	}
 }
@@ -472,7 +472,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 	}
 	m, after := deleted(), deleted()
 	after.Repair()
-	hits, filtered, saved := after.Search(q, 10, n, nil), after.SearchFiltered(q, 10, n, allowed), saveMutable(t, after)
+	hits, filtered, saved := must(after.Search(q, 10, n, nil)), must(after.SearchFiltered(q, 10, n, allowed)), saveMutable(t, after)
 	parked, release, repaired := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	m.beforeWrite = func() {
 		close(parked)
@@ -488,13 +488,13 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 		run  func() error
 	}{
 		{"Search", func() error {
-			if got := m.Search(q, 10, n, nil); !sameBits(got, hits) {
+			if got := must(m.Search(q, 10, n, nil)); !sameBits(got, hits) {
 				return fmt.Errorf("%v, after the repair %v", got, hits)
 			}
 			return nil
 		}},
 		{"SearchFiltered", func() error {
-			if got := m.SearchFiltered(q, 10, n, allowed); !sameBits(got, filtered) {
+			if got := must(m.SearchFiltered(q, 10, n, allowed)); !sameBits(got, filtered) {
 				return fmt.Errorf("%v, after the repair %v", got, filtered)
 			}
 			return nil

@@ -199,7 +199,7 @@ func (s set) scanned(bytes bool, r int) ([][]vec.Hit, error) {
 		ids[i] = int32(i)
 	}
 	for i := range hits {
-		hits[i] = x.SearchFiltered(s.test.Row(i), r, len(ids), ids)
+		hits[i] = found(x.SearchFiltered(s.test.Row(i), r, len(ids), ids))
 	}
 	return hits, nil
 }

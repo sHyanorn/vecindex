@@ -281,12 +281,13 @@ func (s *Store) Get(id string) (Doc, bool) {
 // search can miss some of the nearest (SetEf). With OpenBytes it is exact by the
 // scores of the bytes, and can miss some of the nearest by the vectors that were put,
 // however few the documents are. It returns fewer than k hits if
-// fewer documents match, and an error for k below 1 or a query that is no
-// vector of the store.
+// fewer documents match.
+//
+// It returns an error that errors.Is finds to be os.ErrClosed once the store is
+// closed. Every other error is the fault of who made the search: k below 1, or a
+// query of another length than the store's vectors, with a NaN or an infinite
+// value, longer than 1e18, or by Cosine of zeros.
 func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, error) {
-	if err := s.check(q); err != nil {
-		return nil, fmt.Errorf("store: query: %w", err)
-	}
 	if k < 1 {
 		return nil, fmt.Errorf("store: a search for %d documents", k)
 	}
@@ -300,13 +301,17 @@ func (s *Store) Search(q []float32, k int, where map[string]string) ([]Hit, erro
 	}
 	ef := max(int(s.ef.Load()), k)
 	var found []vec.Hit
+	var err error
 	if len(where) == 0 && len(allowed)/links > ef { // or SearchFiltered would score all
-		found = s.index.Search(q, k, ef, func(label int32) bool {
+		found, err = s.index.Search(q, k, ef, func(label int32) bool {
 			h := s.hidden.Load()
 			return h != nil && (*h)[label]
 		})
 	} else {
-		found = s.index.SearchFiltered(q, k, ef, allowed)
+		found, err = s.index.SearchFiltered(q, k, ef, allowed)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
 	}
 	hits := make([]Hit, len(found))
 	s.mu.RLock()

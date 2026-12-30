@@ -620,13 +620,14 @@ func (m *Mutable) tangled() bool {
 // labels skip returns true for merged into one skip function; skip may be
 // nil. With no deleted node and a nil skip it passes Index.Search no skip
 // function, so on the same graph it searches as Index.Search does. It
-// returns nil when no label is live or k <= 0; otherwise it panics if q
-// does not have the index's dimension.
-func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []vec.Hit {
+// returns no hits when no label is live or k <= 0, and an error, also then, for a
+// query that Index.Search refuses.
+func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) ([]vec.Hit, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	if m.live() == 0 || k <= 0 {
-		return nil
+	x := m.x
+	if err := x.checkQuery(q); err != nil || m.live() == 0 || k <= 0 {
+		return nil, err
 	}
 	var drop func(int32) bool
 	switch {
@@ -638,11 +639,13 @@ func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []
 	case m.ndel.Load() > 0 && !m.keepDel:
 		drop = m.gone
 	}
-	hits := m.x.Search(q, k, ef, drop)
+	s := x.pool.Get().(*searcher)
+	defer x.pool.Put(s)
+	hits := x.search(s, x.unit(s, q), k, ef, drop)
 	for j := range hits {
 		hits[j].ID = m.label[hits[j].ID]
 	}
-	return hits
+	return hits, nil
 }
 
 // Len returns the number of live labels.

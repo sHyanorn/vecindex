@@ -73,7 +73,7 @@ func nearCopies(metric Metric) (data []float32, group []int) {
 func lostRows(ix searchable, data []float32, group []int, live []int32, ef int) error {
 	for i := range 10 {
 		q := data[i*nearDim:][:nearDim]
-		if hits := ix.Search(q, len(live), len(live), nil); len(hits) != len(live) {
+		if hits := must(ix.Search(q, len(live), len(live), nil)); len(hits) != len(live) {
 			return fmt.Errorf("a search for row %d with ef %d returns %d of %d rows", i, len(live), len(hits), len(live))
 		}
 	}
@@ -91,7 +91,7 @@ func lostRows(ix searchable, data []float32, group []int, live []int32, ef int) 
 			}
 		}
 		for _, l := range picked {
-			hits := ix.Search(data[l*nearDim:][:nearDim], 1, ef, func(j int32) bool { return group[j] >= 0 && !taken[j] })
+			hits := must(ix.Search(data[l*nearDim:][:nearDim], 1, ef, func(j int32) bool { return group[j] >= 0 && !taken[j] }))
 			if len(hits) != 1 || hits[0].ID != l {
 				return fmt.Errorf("with a filter that takes one row of each group a search for row %d returns %v", l, hits)
 			}
@@ -341,9 +341,8 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 						if err = errors.Join(err, m.Check(), allLead(m.x, slices.Collect(maps.Values(m.slot)))); err == nil && m.Unreachable() > 0 {
 							err = fmt.Errorf("%d rows are lost", m.Unreachable())
 						}
-						// Products of rows of kind 10 overflow, and scores that are NaN end a search early.
-						if live := m.Len(); live > 0 && err == nil && (kind != 10 || cfg.Metric != InnerProduct || cfg.Bytes) {
-							if hits := m.Search(row(r.IntN(n)), live, live, nil); len(hits) != live {
+						if live := m.Len(); live > 0 && err == nil {
+							if hits := must(m.Search(asked(row(r.IntN(n))), live, live, nil)); len(hits) != live {
 								err = fmt.Errorf("a search with ef %d returns %d rows", live, len(hits))
 							}
 						}
@@ -409,6 +408,14 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 	}
 }
 
+// asked returns row, or ones if it is longer than a query may be.
+func asked(row []float32) []float32 {
+	if vec.Dot(row, row) > 1e36 {
+		return slices.Repeat([]float32{1}, len(row))
+	}
+	return row
+}
+
 // sameHitsViewed checks that x returns the same hits once it is read from its
 // file, which does not hold the ring, and by SearchFunc with its own distance.
 func sameHitsViewed(t *testing.T, x *Index) {
@@ -418,9 +425,9 @@ func sameHitsViewed(t *testing.T, x *Index) {
 		t.Fatal(err)
 	}
 	buf, _ := aligned(file.Bytes())
-	rows, row := x.data, x.vec
+	rows, row := x.data, func(i int32) []float32 { return asked(x.vec(i)) }
 	if x.bytes {
-		rows, row = nil, func(i int32) []float32 { return x.decode(x.vec(i)) }
+		rows, row = nil, func(i int32) []float32 { return asked(x.decode(x.vec(i))) }
 	}
 	y, err := View(buf, rows, x.dim)
 	if err != nil {
@@ -429,7 +436,7 @@ func sameHitsViewed(t *testing.T, x *Index) {
 	s := x.newSearcher()
 	for i := range int32(min(x.n, 20)) {
 		for _, ef := range []int{1, 10, x.n} {
-			if a, b := x.Search(row(i), ef, ef, nil), y.Search(row(i), ef, ef, nil); !sameBits(a, b) {
+			if a, b := must(x.Search(row(i), ef, ef, nil)), must(y.Search(row(i), ef, ef, nil)); !sameBits(a, b) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and from its file %v", i, ef, a, b)
 			} else if q := x.unit(s, row(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and SearchFunc other hits", i, ef, a)
@@ -462,7 +469,7 @@ func TestRingOverNaN(t *testing.T) {
 		if err := y.Check(); err != nil || !y.cut.Load() {
 			t.Errorf("metric %d: %v, or no row was cut off", metric, err)
 		}
-		y.Search(data[32:64], 10, 100, nil)
+		must(y.Search(data[32:64], 10, 100, nil))
 	}
 }
 
@@ -581,14 +588,14 @@ func TestSearchOverAnInsert(t *testing.T) {
 		}
 		for when := range old {
 			m, calls := grown(old), 0
-			hits := m.Search(rows[:dim], n, n, func(int32) bool {
+			hits := must(m.Search(asked(rows[:dim]), n, n, func(int32) bool {
 				if calls++; calls == when+1 {
 					if err := m.Insert(int32(old), rows[old*dim:][:dim]); err != nil {
 						t.Fatal(err)
 					}
 				}
 				return false
-			})
+			}))
 			found := 0
 			for _, h := range hits {
 				if int(h.ID) < old {
@@ -652,7 +659,7 @@ func TestWalk(t *testing.T) {
 // live, a search for themselves with ef 64 misses.
 func own(ix searchable, data []float32, dim int, live []int32) (miss int) {
 	for _, l := range live {
-		if !slices.ContainsFunc(ix.Search(data[int(l)*dim:][:dim], 10, 64, nil), func(h vec.Hit) bool { return h.ID == l }) {
+		if !slices.ContainsFunc(must(ix.Search(data[int(l)*dim:][:dim], 10, 64, nil)), func(h vec.Hit) bool { return h.ID == l }) {
 			miss++
 		}
 	}
@@ -1286,7 +1293,7 @@ func TestLostRowsStayInTheirGroup(t *testing.T) {
 				continue
 			}
 			lost = append(lost, i)
-			hits := ix.Search(x.vec(i), 1, 100, func(j int32) bool { return j != i && group[j] == group[i] })
+			hits := must(ix.Search(x.vec(i), 1, 100, func(j int32) bool { return j != i && group[j] == group[i] }))
 			if len(hits) != 1 || hits[0].ID != i {
 				miss++
 			}
@@ -1335,7 +1342,7 @@ func TestNewMutableFromTakesTheRing(t *testing.T) {
 		for l := range int32(10) {
 			err = errors.Join(err, m.Insert(int32(n)+l, data[l*32:][:32]), m.Check())
 		}
-		if hits := m.Search(data[:32], n+10, n+10, nil); err != nil || len(hits) != n+10 {
+		if hits := must(m.Search(data[:32], n+10, n+10, nil)); err != nil || len(hits) != n+10 {
 			t.Errorf("%s: a search with ef %d returns %d rows, %v", name, n+10, len(hits), err)
 		}
 	}
@@ -1392,7 +1399,7 @@ func TestFilesFindTheRowsThatListsLose(t *testing.T) {
 	if m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 1); err != nil {
 		t.Fatal(err)
 	}
-	if hits := m.Search(data[:32], n, n, nil); len(hits) != n {
+	if hits := must(m.Search(data[:32], n, n, nil)); len(hits) != n {
 		t.Errorf("a search with ef %d returns %d rows", n, len(hits))
 	}
 	lost := int32(-1)
@@ -1406,7 +1413,7 @@ func TestFilesFindTheRowsThatListsLose(t *testing.T) {
 	if err := m.Insert(int32(n), row); err != nil {
 		t.Fatal(err)
 	}
-	if hits := m.Search(row, 2, 64, nil); len(hits) != 2 || hits[0].Score != 0 || hits[1].Score != 0 {
+	if hits := must(m.Search(row, 2, 64, nil)); len(hits) != 2 || hits[0].Score != 0 || hits[1].Score != 0 {
 		t.Errorf("a search for row %d and its copy returns %v", lost, hits)
 	}
 }
@@ -1429,7 +1436,7 @@ func TestNoRowIsLostBesideSearches(t *testing.T) {
 	for w := range int32(2) {
 		searches.Go(func() {
 			for i := w; !done.Load(); i++ {
-				m.Search(row(i%int32(n)), 10, 64, nil)
+				must(m.Search(row(i%int32(n)), 10, 64, nil))
 			}
 		})
 	}

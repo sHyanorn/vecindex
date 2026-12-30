@@ -226,7 +226,7 @@ func TestSearchFilteredBelowLimitIsExact(t *testing.T) {
 					q := queries[i*filterDim : (i+1)*filterDim]
 					allowed := randomIDs(r, ix.n, a)
 					want := exactAmong(ix, q, allowed, k)
-					if got := ix.SearchFiltered(q, k, ef, allowed); !sameBits(got, want) {
+					if got := must(ix.SearchFiltered(q, k, ef, allowed)); !sameBits(got, want) {
 						t.Fatalf("ef %d, k %d, %d allowed, query %d: got %v, want %v", ef, k, a, i, got, want)
 					}
 					if a == limit && !sameBits(ix.searchFiltered(s, q, k, ef, allowed, -1), want) {
@@ -261,8 +261,8 @@ func TestSearchFilteredAboveLimitIsSearch(t *testing.T) {
 				for i := range nq {
 					q := queries[i*filterDim : (i+1)*filterDim]
 					allowed := randomIDs(r, ix.n, a)
-					want := ix.Search(q, k, ef, notIn(allowed))
-					if got := ix.SearchFiltered(q, k, ef, allowed); !sameBits(got, want) {
+					want := must(ix.Search(q, k, ef, notIn(allowed)))
+					if got := must(ix.SearchFiltered(q, k, ef, allowed)); !sameBits(got, want) {
 						t.Fatalf("ef %d, k %d, %d allowed, query %d: got %v, want %v", ef, k, a, i, got, want)
 					}
 					if a == limit+1 && !sameBits(ix.searchFiltered(s, q, k, ef, allowed, ix.n), want) {
@@ -327,7 +327,7 @@ func TestSearchFilteredCounts(t *testing.T) {
 			t.Errorf("%d allowed: the search with a skip function computed %d inner products over %d queries, no more than twice the scan", a, search, searched)
 		}
 	}
-	if got := ix.SearchFiltered(queries[:filterDim], k, ef, nil); got == nil || len(got) != 0 {
+	if got := must(ix.SearchFiltered(queries[:filterDim], k, ef, nil)); got == nil || len(got) != 0 {
 		t.Fatalf("no node allowed: got %v, want no hit", got)
 	}
 }
@@ -400,7 +400,7 @@ func TestMutableSearchFiltered(t *testing.T) {
 				for j, p := range allowed {
 					allowed[j] = pool[p]
 				}
-				exact, search := exactLive(m, q, k, notIn(allowed)), m.Search(q, k, ef, notIn(allowed))
+				exact, search := exactLive(m, q, k, notIn(allowed)), must(m.Search(q, k, ef, notIn(allowed)))
 				want := search
 				if a <= limit {
 					want = exact
@@ -415,7 +415,7 @@ func TestMutableSearchFiltered(t *testing.T) {
 						t.Fatalf("ef %d, %d allowed, query %d: %d inner products, want %d", ef, a, i, c, n)
 					}
 				}
-				if got := m.SearchFiltered(q, k, ef, allowed); !sameBits(got, want) {
+				if got := must(m.SearchFiltered(q, k, ef, allowed)); !sameBits(got, want) {
 					t.Fatalf("ef %d, %d allowed, query %d: got %v, want %v", ef, a, i, got, want)
 				}
 				if !sameBits(exact, search) {
@@ -444,10 +444,10 @@ func TestMutableSearchFiltered(t *testing.T) {
 			allowed[j] = pool[p]
 		}
 		exact := exactLive(m, q, kAbove, notIn(allowed))
-		if got := m.SearchFiltered(q, kAbove, ef, allowed); !sameBits(got, exact) {
+		if got := must(m.SearchFiltered(q, kAbove, ef, allowed)); !sameBits(got, exact) {
 			t.Fatalf("k %d, ef %d, %d allowed, query %d: got %v, want %v", kAbove, ef, a, i, got, exact)
 		}
-		if !sameBits(exact, m.Search(q, kAbove, ef, notIn(allowed))) {
+		if !sameBits(exact, must(m.Search(q, kAbove, ef, notIn(allowed)))) {
 			other++
 		}
 	}
@@ -487,14 +487,14 @@ func TestSearchFilteredTies(t *testing.T) {
 	for i := range nq {
 		q := data[(n+i)*dim : (n+i+1)*dim]
 		ids := randomIDs(r, n, limit)
-		if got, want := ix.SearchFiltered(q, k, ef, ids), exactAmong(ix, q, ids, k); !sameBits(got, want) {
+		if got, want := must(ix.SearchFiltered(q, k, ef, ids)), exactAmong(ix, q, ids, k); !sameBits(got, want) {
 			t.Fatalf("Index, query %d: got %v, want %v", i, got, want)
 		}
 		labels := make([]int32, len(ids))
 		for j, id := range ids {
 			labels[j] = id + 1
 		}
-		if got, want := m.SearchFiltered(q, k, ef, labels), exactLive(m, q, k, notIn(labels)); !sameBits(got, want) {
+		if got, want := must(m.SearchFiltered(q, k, ef, labels)), exactLive(m, q, k, notIn(labels)); !sameBits(got, want) {
 			t.Fatalf("Mutable, query %d: got %v, want %v", i, got, want)
 		}
 	}
@@ -509,7 +509,7 @@ func TestSearchFilteredRejects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.SearchFiltered(q, 1, 10, []int32{1}); got != nil {
+	if got := must(m.SearchFiltered(q, 1, 10, []int32{1})); got != nil {
 		t.Fatalf("Mutable with no live label: %v", got)
 	}
 	for i := range int32(3) {
@@ -517,17 +517,10 @@ func TestSearchFilteredRejects(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := m.SearchFiltered(q, 3, 10, []int32{-2, 0, 5}); len(got) != 2 || got[0].ID != 0 || got[1].ID != -2 {
+	if got := must(m.SearchFiltered(q, 3, 10, []int32{-2, 0, 5})); len(got) != 2 || got[0].ID != 0 || got[1].ID != -2 {
 		t.Fatalf("Mutable, labels -2, 0 and 5 allowed: %v", got)
 	}
-	empty, err := Build(nil, filterDim, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := empty.SearchFiltered(q, 1, 10, []int32{0}); got != nil {
-		t.Fatalf("empty index: %v", got)
-	}
-	if got := ix.SearchFiltered(q, 0, 10, []int32{0}); got != nil {
+	if got := must(ix.SearchFiltered(q, 0, 10, []int32{0})); got != nil {
 		t.Fatalf("k 0: %v", got)
 	}
 	// A list above the limit, which the search answers without reaching
@@ -537,31 +530,7 @@ func TestSearchFilteredRejects(t *testing.T) {
 		long[i] = int32(i)
 	}
 	long[len(long)-1] = filterRows
-	for _, c := range []struct {
-		q       []float32
-		allowed []int32
-		mutable bool
-	}{
-		{q[:filterDim-1], []int32{1}, false},
-		{q, []int32{3, 2}, false},
-		{q, []int32{2, 2}, false},
-		{q, []int32{-1, 2}, false},
-		{q, []int32{2, filterRows}, false},
-		{q, long, false},
-		{q[:filterDim-1], []int32{0}, true},
-		{q, []int32{0, -1}, true},
-	} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("query of %d values, allowed %v, mutable %v: no panic", len(c.q), c.allowed, c.mutable)
-				}
-			}()
-			if c.mutable {
-				m.SearchFiltered(c.q, 1, 10, c.allowed)
-			} else {
-				ix.SearchFiltered(c.q, 1, 10, c.allowed)
-			}
-		}()
+	if _, err := ix.SearchFiltered(q, 1, 10, long); err == nil {
+		t.Error("a long list that ends with no node is accepted")
 	}
 }

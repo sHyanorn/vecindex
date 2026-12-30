@@ -364,7 +364,9 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 		if len(rows) < c.K {
 			return nil, fmt.Errorf("step %d: %d rows live, fewer than k %d", n+1, len(rows), c.K)
 		}
-		searchAll(ids, test, c.K, c.Ef, m.Search)
+		if err := searchAll(ids, test, c.K, c.Ef, m.Search); err != nil {
+			return nil, err
+		}
 		elapsed += time.Since(start)
 		st, err := c.scoreStep(data, test, StreamStep{Step: n + 1, Live: m.Len(), Deleted: m.Deleted()}, elapsed, rows, ids)
 		if err != nil {
@@ -377,10 +379,13 @@ func RunRunbook(rb Runbook, data, test Matrix[float32], c StreamConfig) ([]Strea
 
 // searchAll fills row i of ids with the IDs search returns for query i of
 // test, -1 past the last hit.
-func searchAll(ids Matrix[int32], test Matrix[float32], k, ef int, search func(q []float32, k, ef int, skip func(int32) bool) []vec.Hit) {
+func searchAll(ids Matrix[int32], test Matrix[float32], k, ef int, search func(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit, error)) error {
 	for i := range test.Rows {
 		row := ids.Row(i)
-		hits := search(test.Row(i), k, ef, nil)
+		hits, err := search(test.Row(i), k, ef, nil)
+		if err != nil {
+			return err
+		}
 		for j := range row {
 			row[j] = -1
 			if j < len(hits) {
@@ -388,6 +393,7 @@ func searchAll(ids Matrix[int32], test Matrix[float32], k, ef int, search func(q
 			}
 		}
 	}
+	return nil
 }
 
 // RunStatic builds an index by hnsw.Build with c.Index on the rows live at
@@ -421,7 +427,9 @@ func RunStatic(rb Runbook, data, test Matrix[float32], c StreamConfig) (StreamSt
 		return StreamStep{}, err
 	}
 	ids := Matrix[int32]{Rows: test.Rows, Cols: c.K, Data: make([]int32, test.Rows*c.K)}
-	searchAll(ids, test, c.K, c.Ef, x.Search)
+	if err := searchAll(ids, test, c.K, c.Ef, x.Search); err != nil {
+		return StreamStep{}, err
+	}
 	for i, id := range ids.Data {
 		if id >= 0 {
 			ids.Data[i] = rows[id]

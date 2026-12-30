@@ -41,7 +41,7 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 	if lv, top := int(m.x.levels[n]), m.x.top; lv > top {
 		t.Fatalf("slot %d has level %d, above the top level %d", n, lv, top)
 	}
-	hits, graph, scan := m.Search(q, 10, 40, nil), m.SearchFiltered(q, 10, 40, every), m.SearchFiltered(q, 10, 40, few)
+	hits, graph, scan := must(m.Search(q, 10, 40, nil)), must(m.SearchFiltered(q, 10, 40, every)), must(m.SearchFiltered(q, 10, 40, few))
 	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	m.beforeLink = func() {
 		close(parked)
@@ -55,19 +55,19 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 		run  func() error
 	}{
 		{"Search", func() error {
-			if got := m.Search(q, 10, 40, nil); !sameBits(got, hits) {
+			if got := must(m.Search(q, 10, 40, nil)); !sameBits(got, hits) {
 				return fmt.Errorf("%v, before the insert %v", got, hits)
 			}
 			return nil
 		}},
 		{"SearchFiltered through the graph", func() error {
-			if got := m.SearchFiltered(q, 10, 40, every); !sameBits(got, graph) {
+			if got := must(m.SearchFiltered(q, 10, 40, every)); !sameBits(got, graph) {
 				return fmt.Errorf("%v, before the insert %v", got, graph)
 			}
 			return nil
 		}},
 		{"SearchFiltered by scoring each row", func() error {
-			if got := m.SearchFiltered(q, 10, 40, few); !sameBits(got, wantScan) {
+			if got := must(m.SearchFiltered(q, 10, 40, few)); !sameBits(got, wantScan) {
 				return fmt.Errorf("%v, want %v", got, wantScan)
 			}
 			return nil
@@ -174,7 +174,7 @@ func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metri
 	scoreOf := func(q []float32, l int32) float64 {
 		if inBytes { // that of an index over the row alone
 			x, _ := Build(row(l), dim, Config{M: 3, EfConstruction: 1, Metric: metric, Bytes: true})
-			return x.Search(q, 1, 1, nil)[0].Score
+			return must(x.Search(q, 1, 1, nil))[0].Score
 		}
 		return score(metric, q, row(l))
 	}
@@ -291,10 +291,10 @@ func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metri
 			for i := g; !stopped(); i++ {
 				q := row(int32(i) % labels)
 				before := ops.Load()
-				hits := m.Search(q, 5, 20, nil)
-				skipped := m.Search(q, 5, 20, oddIDs)
-				scanned := m.SearchFiltered(q, 5, 20, few)
-				searched := m.SearchFiltered(q, 5, 20, evens)
+				hits := must(m.Search(q, 5, 20, nil))
+				skipped := must(m.Search(q, 5, 20, oddIDs))
+				scanned := must(m.SearchFiltered(q, 5, 20, few))
+				searched := must(m.SearchFiltered(q, 5, 20, evens))
 				after := ops.Load()
 				if err := errors.Join(
 					check("Search", q, hits, before, after, all),
@@ -387,8 +387,8 @@ func TestMutableWritesBesideSearches(t *testing.T) {
 					default:
 					}
 					q := rows[(i%steps)*dim : (i%steps+1)*dim]
-					m.Search(q, 5, 20, oddIDs)
-					m.SearchFiltered(q, 5, 20, []int32{3, 30, 300})
+					must(m.Search(q, 5, 20, oddIDs))
+					must(m.SearchFiltered(q, 5, 20, []int32{3, 30, 300}))
 				}
 			})
 		}
@@ -583,7 +583,7 @@ func TestSearchReadsOnlySlotsInUse(t *testing.T) {
 			err = m.Insert(n, q)
 		}
 	}
-	hits := m.Search(q, 10, 40, nil)
+	hits := must(m.Search(q, 10, 40, nil))
 	m.x.midRead = nil
 	if err != nil {
 		t.Fatal(err)
@@ -692,7 +692,7 @@ func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatalf("the insert of slot %d, level %d, has not parked on every layer above 0 after 10 s", n, level)
 			}
-			hits := m.Search(row(n), k, ef, func(l int32) bool { return l == int32(n) })
+			hits := must(m.Search(row(n), k, ef, func(l int32) bool { return l == int32(n) }))
 			release <- struct{}{}
 			if len(hits) != k {
 				t.Errorf("a search for the row of slot %d, level %d, with its label skipped, returned %d hits once %d nodes linked to it on layer %d, %v; want %d", n, level, len(hits), links[layer], layer, hits, k)

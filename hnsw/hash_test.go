@@ -98,7 +98,7 @@ func TestFirstVersionHashes(t *testing.T) {
 	} {
 		var b []byte
 		for i := range hashQueries {
-			for _, h := range ix.Search(queries[i*hashDim:(i+1)*hashDim], c.ef, c.ef, c.skip) {
+			for _, h := range must(ix.Search(queries[i*hashDim:(i+1)*hashDim], c.ef, c.ef, c.skip)) {
 				b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
 				b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
 			}

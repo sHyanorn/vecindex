@@ -34,7 +34,11 @@ func Deterministic(impl string) bool { return impl != Coder }
 type vecindexSearcher struct{ ix *hnsw.Index }
 
 func (s vecindexSearcher) Search(q []float32, k, ef int, out []int32) []int32 {
-	for _, h := range s.ix.Search(q, k, ef, nil) {
+	hits, err := s.ix.Search(q, k, ef, nil)
+	if err != nil {
+		panic(err)
+	}
+	for _, h := range hits {
 		out = append(out, h.ID)
 	}
 	return out

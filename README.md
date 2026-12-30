@@ -86,13 +86,21 @@ if err != nil {
 	log.Fatal(err)
 }
 skip := func(id int32) bool { return id == 0 }
-for _, h := range ix.Search(q, 2, 100, skip) {
+hits, err := ix.Search(q, 2, 100, skip)
+if err != nil {
+	log.Fatal(err)
+}
+for _, h := range hits {
 	fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 }
 // node 1, cosine 0.98
 // node 2, cosine 0.45
 allowed := []int32{1, 3} // increasing node IDs
-for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
+hits, err = ix.SearchFiltered(q, 2, 100, allowed)
+if err != nil {
+	log.Fatal(err)
+}
+for _, h := range hits {
 	fmt.Printf("node %d, cosine %.2f\n", h.ID, h.Score)
 }
 // node 1, cosine 0.98
