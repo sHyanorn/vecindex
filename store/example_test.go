@@ -1,11 +1,13 @@
 package store_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
 	"math/rand/v2"
 	"os"
+	"slices"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/store"
@@ -104,6 +106,38 @@ func ExampleOpenBytes() {
 	}
 	fmt.Printf("%.3f of the ten best are the same\n", float64(same)/2000)
 	// Output: 0.987 of the ten best are the same
+}
+
+// The best of those in one of several categories: a search for each, merged. The
+// result is that of one search that could ask for either.
+func ExampleStore_Search() {
+	defer inTemp()()
+	s, err := store.Open("data", 2, hnsw.Cosine)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer s.Close()
+	for i, category := range []string{"tents", "lamps", "shoes", "tents"} {
+		if err := s.Put(store.Doc{ID: fmt.Sprint(category, i), Fields: map[string]string{"category": category}, Vector: []float32{1, float32(i)}}); err != nil {
+			log.Fatal(err)
+		}
+	}
+	const k = 2
+	var hits []store.Hit
+	for _, category := range []string{"tents", "lamps"} {
+		some, err := s.Search([]float32{1, 2}, k, map[string]string{"category": category})
+		if err != nil {
+			log.Fatal(err)
+		}
+		hits = append(hits, some...)
+	}
+	slices.SortFunc(hits, func(a, b store.Hit) int { return cmp.Compare(b.Score, a.Score) })
+	for _, h := range hits[:min(k, len(hits))] {
+		fmt.Println(h.ID)
+	}
+	// Output:
+	// tents3
+	// lamps1
 }
 
 // How many documents a customer has, and how to delete them. A loop over All is
