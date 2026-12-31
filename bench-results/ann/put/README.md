@@ -13,3 +13,5 @@ The documents are the consumer complaints of [store](../store), vectors of 384 v
 3. **Rows that a search for themselves misses**, without a filter, for ten hits, at `ef` 200, 1,000, 4,000 and a sixteenth of the documents, where a store compares the query with all. A common row is one without another above cosine 0.95.
    - The advice to users is the smallest of these `ef` at which at most 1 common row in 50,000 is missed in the store of 100,000. It is picked from the stores of 20,000 and 100,000 and then checked on the largest and on sift, which do not change it. If it fails there, that is told.
 4. **Filling on 2 cores**, 1,000 documents in each `Put`, over three rounds: the ratio of the seconds, and of those of all cores.
+
+**Picked by 3 on 2026-12-31, before the vectors of the largest store were made: `ef` 1,000.** Of 100,000 documents it misses 1 common one, for 23 at the default of 200, and of 20,000 none (`self.tsv`). A sixteenth of the documents misses none, since it compares the query with all.
