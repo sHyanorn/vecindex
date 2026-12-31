@@ -2,6 +2,15 @@
 
 The changelog of 0.13.0 said that a `Put` of one document takes as long as before. A user measured about 1.2 times as long. This directory measures it, and two more things that the user asked about.
 
+**What came out** ([tables.md](tables.md) has all figures):
+
+- A `Put` of one document takes 1.12 to 1.22 times as long as with v0.12.0 where the links of the index do not lead to every document, among 100,000 and 560,000 complaints. Single rounds are between 0.97 and 1.37. Among 20,000 the links lead to all, and it is 0.97 to 1.03 times. So the sentence of the changelog went.
+- 18% of the time of such a `Put` is the second search that finds the new node its place on the ring.
+- A search for a document by its own vector can miss it, also if it has no near copy. `ef` 1,000 leaves 1 such of 100,000, for 23 at the default of 200. **In the store of 560,000 it breaks the line of rule 3**: 33 are 1 in 17,000, where 1 in 50,000 is allowed. At 200 it is 289 there and at 4,000 5. The advice stays, and the reference gives these figures. Of 200,000 rows of sift none is missed at any `ef`.
+- On 2 cores a new store fills in 0.75 to 0.80 times the time for complaints, with 1.10 to 1.17 times the CPU time, and in 0.56 times for sift, with as much CPU time as before.
+
+Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz", 16 GB, Linux 6.18.44-fc-v5796, ext4 on a virtual disk, go1.27.5, on 2026-12-31.
+
 ## What is measured, and the rules, written before the first figure
 
 The documents are the consumer complaints of [store](../store), vectors of 384 values by `Cosine`. `more.py` takes more of the same file for the largest store, and the rows of sift from [fill](../fill) are beside them, 128 values by `L2`. v0.12.0 and the checked out version take turns, each run is a process of its own, and nothing else runs meanwhile.
@@ -15,3 +24,54 @@ The documents are the consumer complaints of [store](../store), vectors of 384 v
 4. **Filling on 2 cores**, 1,000 documents in each `Put`, over three rounds: the ratio of the seconds, and of those of all cores.
 
 **Picked by 3 on 2026-12-31, before the vectors of the largest store were made: `ef` 1,000.** Of 100,000 documents it misses 1 common one, for 23 at the default of 200, and of 20,000 none (`self.tsv`). A sixteenth of the documents misses none, since it compares the query with all.
+
+One thing differs from rule 3: in the largest store the `ef` of a sixteenth was not run, since it would have taken hours.
+
+## A `Put` of one document
+
+The median of 1,500 Puts in ms, over six rounds:
+
+| Documents there, and what is put | Cores | v0.12.0 | 0.13.0 | ratio |
+|---|---|---|---|---|
+| complaints, 20000, new | 1 | 0.689 (0.675 to 0.754) | 0.674 (0.653 to 0.739) | 0.99 (0.87 to 1.08) |
+| complaints, 20000, replaced | 1 | 0.698 (0.646 to 0.803) | 0.718 (0.635 to 0.765) | 1.02 (0.84 to 1.16) |
+| complaints, 20000, new | 4 | 0.679 (0.581 to 0.783) | 0.667 (0.643 to 0.735) | 0.97 (0.82 to 1.17) |
+| complaints, 20000, replaced | 4 | 0.724 (0.648 to 0.829) | 0.734 (0.711 to 0.774) | 1.03 (0.86 to 1.10) |
+| complaints, 20000, new, beside searches | 2 | 0.855 (0.773 to 0.941) | 0.835 (0.820 to 0.852) | 0.98 (0.87 to 1.10) |
+| complaints, 20000, new, beside searches | 4 | 0.673 (0.658 to 0.740) | 0.691 (0.633 to 0.801) | 1.02 (0.94 to 1.08) |
+| complaints, 20000, new, own store | 4 | 0.679 (0.581 to 0.783) | 0.669 (0.606 to 0.840) | 1.03 (0.87 to 1.14) |
+| complaints, 100000, new | 1 | 0.944 (0.913 to 1.059) | 1.117 (1.029 to 1.181) | 1.16 (1.04 to 1.24) |
+| complaints, 100000, replaced | 1 | 0.960 (0.924 to 1.041) | 1.141 (1.124 to 1.157) | 1.19 (1.09 to 1.22) |
+| complaints, 100000, new | 4 | 0.907 (0.815 to 1.016) | 1.063 (1.031 to 1.172) | 1.22 (1.04 to 1.32) |
+| complaints, 100000, replaced | 4 | 0.998 (0.906 to 1.021) | 1.110 (0.991 to 1.149) | 1.12 (0.97 to 1.23) |
+| complaints, 100000, new, beside searches | 2 | 0.985 (0.919 to 1.008) | 1.180 (1.037 to 1.231) | 1.20 (1.06 to 1.25) |
+| complaints, 100000, new, beside searches | 4 | 0.791 (0.739 to 0.835) | 0.980 (0.900 to 1.055) | 1.22 (1.14 to 1.37) |
+| complaints, 100000, new, own store | 4 | 0.907 (0.815 to 1.016) | 1.097 (1.007 to 1.130) | 1.20 (1.07 to 1.32) |
+| complaints, 560000, new | 1 | 1.119 (1.066 to 1.250) | 1.352 (1.255 to 1.393) | 1.20 (1.00 to 1.31) |
+| complaints, 560000, replaced | 1 | 1.413 (1.352 to 1.438) | 1.617 (1.546 to 1.753) | 1.14 (1.11 to 1.23) |
+| complaints, 560000, new | 4 | 1.105 (1.070 to 1.127) | 1.277 (1.210 to 1.322) | 1.16 (1.13 to 1.20) |
+| complaints, 560000, replaced | 4 | 1.351 (1.321 to 1.378) | 1.560 (1.546 to 1.592) | 1.17 (1.12 to 1.18) |
+| complaints, 560000, new, beside searches | 2 | 1.271 (1.154 to 1.316) | 1.482 (1.428 to 1.524) | 1.18 (1.11 to 1.24) |
+| complaints, 560000, new, beside searches | 4 | 1.036 (0.992 to 1.077) | 1.220 (1.135 to 1.224) | 1.16 (1.13 to 1.23) |
+| complaints, 560000, new, own store | 4 | 1.105 (1.070 to 1.127) | 1.297 (1.276 to 1.335) | 1.19 (1.13 to 1.23) |
+
+The 99th percentile moves less: 1.01 to 1.17 times in the store of 100,000 and 1.05 to 1.13 in that of 560,000, with single rounds between 0.68 and 1.66.
+
+## Where the time goes
+
+`profile.txt` has 4.52 s of samples of Puts into the store of 100,000 on one core. `place` takes 0.81 s of them. While the links may not lead to every node, it searches layer 0 again for the new row, with a list of 64, to find the node behind which the row goes on the ring. That search takes 0.75 s, and its distances 0.61 s. Over 1,500 Puts it computes 1,072,689 distances, and 1,068,618 of them, 99.6%, had just been computed by the search for the row's neighbors.
+
+`trial.diff` keeps these distances for `place`. The median `Put` then takes 0.91 times as long (0.87 to 0.98 over six rounds, `trial.tsv`), and the 99th percentile 0.92 (0.83 to 1.04). It has 32 added lines and takes 8 bytes a slot. Rule 2 allows 20 lines and asks for 0.95 in each round, so it is not proposed (D093). Its graphs and files were not compared as a whole.
+
+## Commands
+
+DATA is the output of [`store/docs.py`](../store) for 100,000 documents, MORE an empty directory, SIFT the output of [`fill/sift.py`](../fill), and WORK an empty directory on a disk. A run that is started again goes on.
+
+```bash
+python -I more.py DATA MORE 600000               # 100 minutes
+./run.sh put MORE SIFT WORK puts.tsv
+SIZES="complaints:560000" ./run.sh put MORE SIFT WORK puts.tsv
+ROUNDS=3 SIZES="complaints:60000 complaints:100000 complaints:560000 sift:200000" ./run.sh fill MORE SIFT WORK fills.tsv
+ROUNDS=1 SIZES="complaints:20000 complaints:100000 complaints:560000 sift:200000" ./run.sh self MORE SIFT WORK self.tsv
+python3 tables.py > tables.md
+```

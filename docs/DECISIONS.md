@@ -890,6 +890,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - A `Put` of one document takes as long as before
   - Documents that replace others go in hardly faster while searches run. Each waits by itself for the searches that run then. 100,000 with other vectors, 1,000 in each `Put`, take 61 to 65 s beside two goroutines that search without pause, where 26489b8 takes 68 to 71 s. Without searches they take 17 s for 39 to 40
   - Where the links do not lead to every document the gain is smaller (D067). 100,000 complaints of 384 values take 24 to 27 s, for 44 to 47 s with 0.12.0, and 11 of these seconds are searches for places on the ring ([store](../bench-results/ann/store))
+- Amended 2026-12-31: the first of these limits is wrong where the links do not lead to every document. A `Put` of one document takes 1.12 to 1.22 times as long as with v0.12.0 there, among 100,000 and 560,000 complaints, and as long as before among 20,000, where they do ([put](../bench-results/ann/put)). D093 says where the time goes
 
 ## D069 The rows of a round count once, and no search begins at them
 - Date: 2026-12-27
@@ -931,3 +932,14 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Alternatives, none of them built or measured: links chosen by another distance than the search's, as a new `Metric` or in place of what `InnerProduct` does, which `hnsw/hash_test.go` pins, and the graphs of ip-NSW and what followed it
 - To be looked at again if someone searches with such queries, or if a way is found that mends them and costs the other sets no recall and no speed
 - Limits: up to 257,000 rows, an `Index` in float32, one thread. A `Mutable`, filters and M above 16 were not measured
+
+## D093 A store's ef stays 200, and the documents advise 1,000 to those who must not miss a document
+- Date: 2026-12-31
+- Question: a user found that 12 of 122,891 documents did not come back for their own vector, none of them with a near copy, and that a `Put` of one document takes 1.2 times as long as with v0.12.0. What should the documents say, and is there a waste to remove?
+- Measured on consumer complaints, by rules written down before ([put](../bench-results/ann/put)):
+  1. Of 100,000 documents a search for each by its own vector misses 23 at `ef` 200 that have no other above cosine 0.95, 1 at 1,000 and none at 4,000. With v0.12.0 it is 37, 11 and 8. Of 560,000 it is 289, 33 and 5, with v0.12.0 356, 82 and 47
+  2. 18% of the time of a `Put` goes to `place`, the second search of layer 0 that finds the new node its place on the ring. 99.6% of its distances had just been computed by the insert itself
+- Decided:
+  1. The advice is `SetEf(1000)`, the smallest `ef` measured that misses at most 1 such document in 50,000 in the store of 100,000. **In that of 560,000, which was to check it, it does not hold the line**: 33 are 1 in 17,000. The advice stays, as the rule says, since it leaves a ninth of the misses at the default, and the reference gives the figures of both stores. The default stays too, since a search takes three to four times as long at 1,000
+  2. `place` stays as it is. Keeping the distances for it (`trial.diff`) brings the `Put` to 0.91 times (0.87 to 0.98 over six rounds) for 32 lines and 8 bytes a slot. The rule allowed 20 lines and asked for 0.95 in each round
+- Limits: one model of 384 values by `Cosine`, on one machine. Of 200,000 rows of sift by `L2` none is missed at 200. The graphs and files of the trial were not compared as a whole
