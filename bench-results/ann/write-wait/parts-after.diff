@@ -1,0 +1,226 @@
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index b6f33dd..3273a51 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -8,10 +8,21 @@ import (
+ 	"slices"
+ 	"sync"
+ 	"sync/atomic"
++	"time"
+ 
+ 	"github.com/sHyanorn/vecindex/vec"
+ )
+ 
++// Trace is told how long each part of a write took.
++var Trace func(part string, took time.Duration)
++
++func trace(part string, t *time.Time) {
++	if now := time.Now(); Trace != nil {
++		Trace(part, now.Sub(*t))
++		*t = time.Now()
++	}
++}
++
+ // Mutable is an HNSW graph that takes inserts and deletes after it is made
+ // (docs/DECISIONS.md D019). It copies each inserted row into the next of
+ // its slots, allocated at once and raised by Grow (D032), and maps the
+@@ -406,12 +417,16 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
+ 		}
+ 		round = append(round, r)
+ 	}
++	t := time.Now()
+ 	if !first {
+ 		m.seekAll(round)
++		trace("insert, find neighbors", &t)
+ 		if m.round.phase == relinking {
+ 			m.relinkAhead(round)
++			trace("insert, new lists of a repair ahead", &t)
+ 		}
+ 	}
++	defer func() { trace("insert, link", &t) }()
+ 	for k, r := range round {
+ 		last := k == len(round)-1
+ 		if entry && last {
+diff --git a/hnsw/repair.go b/hnsw/repair.go
+index 28cafe5..bcf99a3 100644
+--- a/hnsw/repair.go
++++ b/hnsw/repair.go
+@@ -5,6 +5,7 @@ import (
+ 	"slices"
+ 	"sync"
+ 	"sync/atomic"
++	"time"
+ )
+ 
+ // A repair goes over the graph in rounds of small parts, one for eight deletes, and other
+@@ -116,6 +117,8 @@ func (m *Mutable) owe() {
+ 		m.begin()
+ 	}
+ 	if m.round.owed++; m.round.phase != resting && m.round.owed%partEvery == 1%partEvery {
++		t, name := time.Now(), []string{"", "repair 1, a part, mostly new lists", "repair 2, a part, empties lists", "repair 3, a part, frees slots", "repair 4, a part, walks over the lists", "repair 5, a part, places lost rows"}[m.round.phase]
++		defer trace(name, &t)
+ 		m.part(max(partWork, int(min(0.1*float64(partWork)/m.share, math.MaxInt32))))
+ 	}
+ }
+@@ -136,8 +139,10 @@ func (m *Mutable) part(work int) {
+ 			}
+ 			work -= m.relinkAll(nodes) * relinkWork
+ 			if r.at == used {
++				t := time.Now()
+ 				m.mu.Lock() // a search under way may have a doomed node at hand
+ 				m.mu.Unlock()
++				trace("(of a repair, wait for searches once)", &t)
+ 				r.phase, r.at = clearing, 0
+ 			}
+ 		case clearing:
+@@ -384,8 +389,10 @@ func (m *Mutable) placeLost(work int) int {
+ 		return work
+ 	}
+ 	// A search beside it could miss a node that moves along the ring.
++	t := time.Now()
+ 	m.mu.Lock()
+ 	defer m.mu.Unlock()
++	trace("(of a repair, wait for searches to move rows)", &t)
+ 	for _, v := range moves {
+ 		if x.follower(v.from) != v.i {
+ 			continue // another one is between them now
+diff --git a/store/parts.go b/store/parts.go
+new file mode 100644
+index 0000000..1d65cc5
+--- /dev/null
++++ b/store/parts.go
+@@ -0,0 +1,65 @@
++package store
++
++import (
++	"fmt"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/sHyanorn/vecindex/hnsw"
++)
++
++// Parts holds how long each part of the writes took, each time.
++type Parts struct {
++	mu    sync.Mutex
++	times map[string][]time.Duration
++	sums  map[string]time.Duration
++}
++
++// Traced is that of the writes of all stores.
++var Traced Parts
++
++func init() { hnsw.Trace = Traced.add }
++
++func (p *Parts) add(part string, took time.Duration) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	if p.times == nil {
++		p.times, p.sums = map[string][]time.Duration{}, map[string]time.Duration{}
++	}
++	p.times[part] = append(p.times[part], took)
++	p.sums[part] += took
++}
++
++// Sum returns how long a part took in all, and how many times it came.
++func (p *Parts) Sum(part string) (sum time.Duration, times int) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	return p.sums[part], len(p.times[part])
++}
++
++func part(name string, t *time.Time) {
++	Traced.add(name, time.Since(*t))
++	*t = time.Now()
++}
++
++// Print prints them, with their share of the time wall.
++func (p *Parts) Print(wall time.Duration) {
++	p.mu.Lock()
++	defer p.mu.Unlock()
++	var names []string
++	for name := range p.times {
++		names = append(names, name)
++	}
++	slices.SortFunc(names, func(a, b string) int { return strings.Compare(strings.TrimPrefix(a, "("), strings.TrimPrefix(b, "(")) })
++	for _, name := range names {
++		t := p.times[name]
++		var sum time.Duration
++		for _, d := range t {
++			sum += d
++		}
++		slices.Sort(t)
++		fmt.Printf("  %-42s %7d times, %5.1f%% of the time; ms: median %.3f, longest %.1f\n", name, len(t), 100*sum.Seconds()/wall.Seconds(), t[len(t)/2].Seconds()*1000, t[len(t)-1].Seconds()*1000)
++	}
++}
+diff --git a/store/store.go b/store/store.go
+index 2eb1c49..bbdcfa2 100644
+--- a/store/store.go
++++ b/store/store.go
+@@ -37,6 +37,7 @@ import (
+ 	"sync"
+ 	"sync/atomic"
+ 	"syscall"
++	"time"
+ 
+ 	"github.com/sHyanorn/vecindex/hnsw"
+ 	"github.com/sHyanorn/vecindex/vec"
+@@ -403,9 +404,11 @@ func (s *Store) write(r record) error {
+ 	if s.err != nil {
+ 		return s.err
+ 	}
++	t := time.Now()
+ 	if err := writeLog(s.log, b, s.end.Len); err != nil {
+ 		return s.cutBack(err)
+ 	}
++	part("log, write and sync", &t)
+ 	s.end = s.end.add(b)
+ 	slots := s.index.Cap()
+ 	if s.err = s.apply(r.Docs, r.Deleted); s.err != nil {
+@@ -413,7 +416,9 @@ func (s *Store) write(r record) error {
+ 	}
+ 	// A write that had to wait for more slots leaves the save to the next one.
+ 	if !s.saving && s.logged >= max(saveEvery, len(s.ids)/10) && s.index.Cap() == slots {
++		t := time.Now()
+ 		s.save()
++		part("save, all that a write waits for", &t)
+ 	}
+ 	return nil
+ }
+@@ -462,9 +467,11 @@ func (s *Store) apply(docs []Doc, deleted []string) error {
+ 					added++
+ 				}
+ 			}
++			t := time.Now()
+ 			if err := s.index.Grow(max(n+n/4, used+len(labels), used+added)); err != nil {
+ 				return err
+ 			}
++			part("more slots", &t)
+ 		}
+ 		s.hide(labels)
+ 		if err := s.index.InsertAll(labels, rows); err != nil {
+@@ -509,11 +516,13 @@ func (s *Store) hide(labels []int32) {
+ // swap takes olds out and puts news in for all searches at once. The index deletes the
+ // labels of olds afterwards, while searches run, since that is when it repairs itself.
+ func (s *Store) swap(olds, news []*entry) error {
++	t := time.Now()
+ 	if len(olds) > 0 {
+ 		// A search under way may have a label of olds: wait for it. A search
+ 		// that begins now waits too.
+ 		s.gate.Lock()
+ 	}
++	part("swap, wait for searches", &t)
+ 	var gone []int32
+ 	in := map[field][]int32{}
+ 	for _, e := range olds {
+@@ -540,6 +549,8 @@ func (s *Store) swap(olds, news []*entry) error {
+ 	if len(olds) > 0 {
+ 		s.gate.Unlock()
+ 	}
++	part("swap, the maps", &t)
++	defer part("swap, delete from the index and repair", &t)
+ 	for _, label := range gone {
+ 		if err := s.index.Delete(label); err != nil {
+ 			return err

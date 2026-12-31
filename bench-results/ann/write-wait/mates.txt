@@ -1,0 +1,6 @@
+M 16, EfConstruction 200, old rows deleted: 0 of 600 rows link to their round alone, 0 of 6 groups have no link to others, the lists do not lead to 0 rows, and searches miss 0
+M 16, EfConstruction 200, after a repair: 488 of 600 rows link to their round alone, 0 of 6 groups have no link to others, the lists do not lead to 0 rows, and searches miss 0
+M 16, EfConstruction 200, amid a repair: 493 of 600 rows link to their round alone, 0 of 6 groups have no link to others, the lists do not lead to 0 rows, and searches miss 0
+M 4, EfConstruction 20, old rows deleted: 103 of 600 rows link to their round alone, 0 of 6 groups have no link to others, the lists do not lead to 200 rows, and searches miss 0
+M 4, EfConstruction 20, after a repair: 593 of 600 rows link to their round alone, 2 of 6 groups have no link to others, the lists do not lead to 500 rows, and searches miss 0
+M 4, EfConstruction 20, amid a repair: 596 of 600 rows link to their round alone, 3 of 6 groups have no link to others, the lists do not lead to 500 rows, and searches miss 0

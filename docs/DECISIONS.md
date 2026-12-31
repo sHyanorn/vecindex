@@ -888,7 +888,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - What it changes: D039 names the first load on one core as a limit
 - Limits:
   - A `Put` of one document takes as long as before
-  - Documents that replace others go in hardly faster while searches run. Each waits by itself for the searches that run then. 100,000 with other vectors, 1,000 in each `Put`, take 61 to 65 s beside two goroutines that search without pause, where 26489b8 takes 68 to 71 s. Without searches they take 17 s for 39 to 40
+  - Documents that replace others go in hardly faster while searches run. Each waits by itself for the searches that run then. 100,000 with other vectors, 1,000 in each `Put`, take 61 to 65 s beside two goroutines that search without pause, where 26489b8 takes 68 to 71 s. Without searches they take 17 s for 39 to 40. D078 ends this
   - Where the links do not lead to every document the gain is smaller (D067). 100,000 complaints of 384 values take 24 to 27 s, for 44 to 47 s with 0.12.0, and 11 of these seconds are searches for places on the ring ([store](../bench-results/ann/store))
 - Amended 2026-12-31: the first of these limits is wrong where the links do not lead to every document. A `Put` of one document takes 1.12 to 1.22 times as long as with v0.12.0 there, among 100,000 and 560,000 complaints, and as long as before among 20,000, where they do ([put](../bench-results/ann/put)). D093 says where the time goes
 
@@ -918,6 +918,80 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
      - Among 890,000 selections over 56 inputs the new form has no search that begins only at rows of its round, and no neighbor that is selected twice. 1f494cb has 70,933 and 140,881
      - None of 2,176 kills lost a document, and a store of 100,000 documents that was put again has files of 233 MB, where it was 353 MB
 - From here on a line for a time is a ratio within one run, in turns, and no number of seconds
+
+## D076 The rule by which a repair in parts is judged
+- Date: 2026-12-27
+- Question: a repair holds every other write up until all of it is done, 0.8 s with 100,000 rows of sift and 9 s with 1,000,000 ([write-wait](../bench-results/ann/write-wait)). The change does it in parts, a few slots for each delete, and takes documents out of a store up to 128 at a time. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- cbdfa86 gets two more changes that are not of this entry: which rows a round of `InsertAll` starts from on the next layer, and for how many documents a `Put` makes room. So the runs that count compare the version with these two and the change merged with it. Runs with cbdfa86 itself are rough ones
+- Compared are cbdfa86 and the change, in turns, three rounds, each run in a process of its own with nothing else running. A figure is the median of the rounds, and a ratio the median of those within the rounds
+- **Waits**, by the program of `write-wait`, beside two goroutines that search without pause:
+  1. At 1,000,000 rows, with one document in each `Put`, the longest `Put` takes at most 30 ms. The write and the sync of the log do not count, nor do a `Put` that gives the index more slots and one that begins a save. With these two the longest takes at most 0.6 s, and what each of them takes is told
+  2. At 1,000,000 rows, with 1,000 documents in each `Put`, the longest, counted in the same way, takes at most twice as long as the one in the middle
+  3. At 100,000 rows, with one document in each `Delete`, the one in the middle takes at most 1.5 times as long as with cbdfa86, and the longest at most 10 ms, without the log
+  4. The longest search beside the writes takes at most 1.1 times as long as with cbdfa86, in the runs of 1 and 2
+- **Rate**: in the runs of 1 at least 0.9 times as many documents a second as with cbdfa86, and in those of 2 at least as many
+- **Replacing all**, added before a time of the change was seen: a second reader replaced 100,000 documents beside two goroutines that search without pause. That took 137.5 s with cbdfa86, nearly all of it spent waiting for searches. Here each document of a store of 100,000 is replaced once, 1,000 in each `Put`, beside two such goroutines. That takes at most 0.6 times as long as with the version before
+- **Recall@10** is nowhere more than 0.002 lower, on the five sets of D066 at `ef` 10, 50 and 200, in the mean over their three draws, after 20 rounds that each delete a random tenth of the rows and insert it again under the same labels, 128 rows at a time
+- **Rows found**: after these rounds searches for themselves at `ef` 100 miss at most as many rows as with cbdfa86 and 2 in 1,000 of all rows
+- **No row is lost**: after each call, and before each list that changes, every node that is to stay leads to every other, as D056 has it
+- The lines do not move
+- Known when this was written: the waits and rates of cbdfa86, one run each. Nothing of the change
+- **Outcome**, bf5d56d against e319a0f, which has the change merged with it ([times](../bench-results/ann/write-wait/times.md)). Of 10 lines on time 8 hold and 2 are broken:
+  - All in, the longest `Put` of one document took 0.87 s, where the line is 0.6 s. The `Put` that gave the index more slots also made the table of equal rows anew. D079 ends that. It was made after this result was known, and the same run then gave 0.61 s, which still breaks the line
+  - The longest `Put` of 1,000 documents took 2.4 times as long as the one in the middle, 0.60 s and 0.25 s, where the line is 2. The first 1,000 deletes of a round do most of its work, 125 parts of up to 10 ms
+  - The longest `Put` of one document fell from 8.7 s to 18 ms, and of 1,000 from 10.8 s to 0.60 s. To replace all of 100,000 took 0.43 times as long
+- Of 20 lines on recall and rows found 17 hold and 3 are broken (`compare.py`). At `ef` 10 recall is 0.0022 lower on groups of near copies and 0.0035 lower on rows that differ in length by a factor of 10. With two other seeds the first is 0.0008 lower and the second 0.0015 higher, so both are chance (`chance.txt`). Of the rows that differ in length searches miss 11,502 of 30,000 after 20 rounds, where it was 11,387 and 60 more were allowed. With the other seeds it is 101 more. For 8,226 of them no search returns them, however exact, since ten longer rows come first (`exact.txt`). So of those that a search can find it misses 3,276, where it was 3,161
+- No row is lost: each test that walks over the graph after each call holds
+
+## D077 A repair goes on in parts between the writes
+- Date: 2026-12-27
+- Decision:
+  1. Once deleted nodes reach the share, a round of the repair begins over the nodes deleted by then, the doomed. The `Delete` that begins it and every eighth after that do a part of it, and other writes and searches run between the parts. The nodes deleted meanwhile are left for the next round
+  2. A round has five phases. New lists for the nodes with a doomed neighbor, by the rule of D021, 128 nodes in a part. Then the lists of the doomed are emptied, their slots are freed, a walk over the lists tells whether these lead from each node to every other, and rows that they do not lead to get places on the ring. Of the last four a part does 8,192 steps, or gives 32 rows new places
+  3. What a part does follows from the calls alone, so the graph is the same on any number of goroutines and on every CPU. With the default share a round of n slots ends after n/15 deletes, and after up to n/3 where the lists lead to hardly any row and all have to get places. With a smaller share the parts are larger, so that a round still ends before the next is due
+  4. New lists read only the node's own list and those of the doomed, which do not change. So they are those of one repair at once, and the file is that of v0.12.0 to the byte unless an insert comes amid a round
+  5. An insert amid a round takes no doomed node for a neighbor or for the one before it on the ring: its searches leave them out of their results. The nodes that it does take get their new lists first. The new row selects up to 2M neighbors on layer 0, as one in a freed slot does (D021), since the round is about to free slots. The entry point moves to a node that stays when the round begins. A doomed node's row does not come back for an equal one. `Check` verifies that no list that the round has been at links to a doomed node, nor one of a node inserted meanwhile, and that none links to a free slot
+     Where the lists led to every node before the round, the new row gets no place of its own on the ring. The end of the round gives one to those that turn out to need it
+  6. The lists of the doomed are emptied once the searches that ran when the last new list was written have ended. Each round waits for searches this once, and when it moves the entry point or rows along the ring
+  7. Searches go along the ring from the beginning of a round to its end, so that every row stays in reach (D056). After that they do so only if the walk left out a node or found no way back, or if an insert since the walk began dropped a link and found no way round
+  8. A row whose place on the ring was behind a doomed node gets another at the end of the round, and so does one whose place was behind such a row
+  9. `Repair` does all of it at once, as does an insert that finds no slot. New lists are made in one way for both. Places on the ring are given in two: a build, a load and `Repair` lay the whole ring, with one bound on the effort for all rows (D056), and a round moves the rows that need it, a few in each part. With the second way for both a `Repair` of rows around one searched 14,867 times where a test allows 1,250
+  10. A file holds no round. Of the doomed it has only those to which a node that stays still links, as deleted rows. The others are free slots in it, and no link leads to them. So a file has no doomed node once all new lists are written. A row that is inserted again after a load can take the place of a deleted node (D036). In that of a doomed one a search by the links would hardly come to it, or not at all once the round has emptied the lists. The doomed above the highest node that stays are left out in any case, since the entry point of a file is on its highest level. v0.12.0 and v0.11.1 open such files. The later graph of an index loaded amid a round is not that of the one that was saved
+  11. `Delete` marks its node without waiting for searches, unless the row has copies (D036)
+  12. `ReadMutable` makes the table by which inserts find equal rows, beside the walk over the lists. The first insert after it made this before, and at 1,000,000 rows of 128 values took about 0.4 s for it, by the times in D079
+- Rationale: at 1,000,000 rows of sift 89% of a repair is new lists, and each takes about 20 µs of one core, whatever the number of rows ([write-wait](../bench-results/ann/write-wait)). Only a repair at once has to wait for all of them. The parts cost as much in all as before
+- How it came to this: 3e59dbb took the neighbors of new rows as they were, amid lists that still had doomed nodes in them, and new rows in new slots linked to M nodes. In the mean over four draws of the rows of the cycle test of D021, 20 rounds that delete 5% and insert it again left recall@10 at `ef` 40 at 0.9132, where it is 0.9180 with bf5d56d, which repairs at once. With 5 as it is now it is 0.9178 (`cycle.txt` in [write-wait](../bench-results/ann/write-wait)). `TestCycle` asked for 0.038 more than after the build on one of these draws and asks for 0.036 now: the parts end 0.0376 above, and a repair that fills lists to their capacity 0.0341
+- Up to 4b55db6 a file had all the doomed as deleted rows. A second reader found that rows which had been deleted twice and came again after a load had no links then, and that the entry point could be a node that leads nowhere. Of 54,000 such rows, with M 8, a search by 0.12.0 missed 1,545 and one by 4b55db6 522 (`versions-4b55db6.txt` in [write-wait](../bench-results/ann/write-wait)), where it is 7 and 4 now (`versions.txt`). The kills and the files of before showed none of it, since no vector came a second time in either. `Check` cannot tell it: a repair also leaves a row without links where all its neighbors go and theirs too, and the ring leads to that row
+- Rows that come in one round of `InsertAll` amid a repair can link to each other alone. Where new versions of six groups of 100 near copies come while the old ones are doomed, 493 of the 600 do, and 488 do after a repair at once (`mates.txt`). With M 16 the lists lead to all of them all the same. With M 4 and `EfConstruction` 20 up to half of the groups have no link out in either case, and only the ring leads to 500 rows. No search for such a row misses it
+- Prior art: an incremental garbage collector goes on with its marking at each allocation in the same way (Baker 1978)
+- Tests: each action amid each phase: a save and a load, `Repair`, `Grow`, `InsertAll`, an insert that finds no slot, and a delete of the entry point. The stream of 6,000 steps on 1, 2 and 7 goroutines, equal to the byte along the ring too. The 95 files of ccdf77e, by `Repair` and by rounds that no insert comes into. Every node in reach after each step and before each list that changes. Searches beside the rounds, one parked at a doomed node, one that reads a list amid its change, and one that runs when rows are to get another place on the ring. A save after each part, loaded again, with rows that were deleted twice and come again, and a round that takes out all nodes of the highest levels. Links that inserts drop behind the walk. The faults planted, and which test finds each, are in `mutants.txt` of [write-wait](../bench-results/ann/write-wait)
+- Alternatives:
+  - A repair on a copy that applies what changed meanwhile: every insert during it is made twice, and a writer that is faster than the repair still waits
+  - A few deleted nodes at a time and more often: each time all lists are looked through for links to them, or each node keeps those that link to it, 132 bytes a row at M 16
+  - hnswlib's way, by which a new row takes the slot of a deleted one with the links to it: another graph, slower inserts (D021)
+- What it changes: D026 has a repair write into copies of the arrays and swap them in. That copy is gone, 13.7 MB for 100,000 rows at M 16. D041 has the store repair after it has released the gate, and D021 has a `Delete` that repairs all at once
+- Limits: a round goes on with deletes alone. If they end amid one, the index stays as it is, with the doomed in the graph and searches along the ring, until more deletes, `Repair` or a load.
+
+## D078 A store takes documents out up to 128 at a time
+- Date: 2026-12-27
+- Decision:
+  1. A `Put` of many documents and a `Delete` of many wait for the searches under way once for up to 128 documents, where they waited for each. So searches find up to 128 new documents at once
+  2. The index deletes the old rows after searches go on. Until then they leave out the old labels, as they leave out new ones that are not in the maps yet (D041)
+  3. All labels of the 128 leave the list of a field in one pass over it. A label is taken out by moving what follows it, which at 1,000,000 documents took 0.4 ms each
+  4. The index repairs itself at the share 0.1, as it does by itself, and no longer at the hand of the store. The files keep their form, and earlier versions turn that off when they open them
+- Rationale: with 1,000 documents in each `Put` the wait for searches took 47% to 57% of the time, and the lists 29% at 1,000,000 documents ([write-wait](../bench-results/ann/write-wait))
+- Tests: those of D041, and lists from which random labels are taken
+- Limits: a `Put` of one document waits for the searches under way as before, and at 1,000,000 documents spends 0.4 ms on the list of all, which grows with their number
+
+## D079 Grow keeps the table that finds equal rows
+- Date: 2026-12-27
+- Question: `Grow` left out the table by which an insert finds equal rows (D036), and the next insert made it from all rows. A store grows and inserts in one `Put`, so at 1,000,000 rows of 128 values that `Put` took 0.87 s: 0.5 s for the copy of the index and the rest for the table. This is done after D076 had been judged, for its line of 0.6 s, which this wait broke
+- Decision: the table also keeps the hash of each row, 4 bytes a slot. `Grow` makes the larger table from these, in the order in which it is made from the rows, and reads no row
+- Tests: after each `Grow` among 400 rows, of which every fifth is equal to another, with deletes and amid repairs, the table equals the one made from the rows entry by entry
+- Alternatives:
+  - The old table as it is, which needs no hashes, but fits only while the number of buckets stays. That doubles with every third `Grow` or so
+  - `Grow` and the save in parts, as the repair is (D077). What is left of the pauses is told in the reference. They come once for each quarter that a store grows and once for each tenth of it that is written, and a second and a third copy in parts beside searches and writes is not worth that
+- What came of it: that `Put` takes 0.61 s in the median of three rounds, 0.46 to 0.63 s ([times](../bench-results/ann/write-wait/times.md)). `Open` of a store of 1,000,000 documents takes 3.7 s, where it was 3.8 s, and leaves 942 MB in use, where it was 922 MB (`open.txt`)
 
 ## D081 A graph by InnerProduct stays as it is, and the documents say that it can miss
 - Date: 2026-12-27

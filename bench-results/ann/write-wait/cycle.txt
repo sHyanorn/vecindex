@@ -1,0 +1,12 @@
+bf5d56d	draw 7	after the inserts 0.8799	after 20 rounds 0.9195
+3e59dbb	draw 7	after the inserts 0.8799	after 20 rounds 0.9147
+e319a0f	draw 7	after the inserts 0.8799	after 20 rounds 0.9175
+bf5d56d	draw 21	after the inserts 0.8732	after 20 rounds 0.9183
+3e59dbb	draw 21	after the inserts 0.8732	after 20 rounds 0.9127
+e319a0f	draw 21	after the inserts 0.8732	after 20 rounds 0.9186
+bf5d56d	draw 22	after the inserts 0.8750	after 20 rounds 0.9154
+3e59dbb	draw 22	after the inserts 0.8750	after 20 rounds 0.9107
+e319a0f	draw 22	after the inserts 0.8750	after 20 rounds 0.9169
+bf5d56d	draw 23	after the inserts 0.8780	after 20 rounds 0.9188
+3e59dbb	draw 23	after the inserts 0.8780	after 20 rounds 0.9147
+e319a0f	draw 23	after the inserts 0.8780	after 20 rounds 0.9182

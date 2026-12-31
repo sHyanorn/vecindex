@@ -50,15 +50,24 @@ func (x *Index) equal(i, j int32) bool {
 }
 
 // table finds nodes by their rows: per bucket of hashes its first node, and
-// per node the next one of its bucket, each plus 1, so that 0 is none.
-type table struct{ first, next []int32 }
+// per node the next one of its bucket, each plus 1, so that 0 is none, and the
+// hash, so that a larger table is made without the rows (D079).
+type table struct {
+	first, next []int32
+	hash        []uint32
+}
+
+// bucket returns the bucket of node i by its hash: the top bits.
+func (t *table) bucket(i int32) *int32 {
+	return &t.first[t.hash[i]>>(32-bits.TrailingZeros(uint(len(t.first))))]
+}
 
 // newTable makes the table that find reads, empty.
 func (x *Index) newTable() {
-	x.rows = &table{make([]int32, 1<<bits.Len(uint(x.n))), make([]int32, x.n)}
+	x.rows = &table{make([]int32, 1<<bits.Len(uint(x.n))), make([]int32, x.n), make([]uint32, x.n)}
 }
 
-// bucket returns the bucket of row i, the same for equal rows: the top bits of
+// bucket returns the bucket of row i, the same for equal rows, by the top half of
 // a hash, which each value reaches by the multiplications. For Cosine it
 // takes the values scaled to unit length in steps of 1/4096: rows that differ
 // in length rarely lie on two sides of a step, and are then not found equal.
@@ -71,7 +80,8 @@ func (x *Index) bucket(i int32) *int32 {
 		}
 		h = (h ^ uint64(b)) * 0x9e3779b97f4a7c15
 	}
-	return &x.rows.first[h>>(64-bits.TrailingZeros(uint(len(x.rows.first))))]
+	x.rows.hash[i] = uint32(h >> 32)
+	return x.rows.bucket(i)
 }
 
 // add enters node i in its bucket.
@@ -81,7 +91,7 @@ func (x *Index) add(bucket *int32, i int32) {
 
 // remove takes node i out.
 func (x *Index) remove(i int32) {
-	p := x.bucket(i)
+	p := x.rows.bucket(i)
 	for *p != i+1 {
 		p = &x.rows.next[*p-1]
 	}
@@ -91,21 +101,22 @@ func (x *Index) remove(i int32) {
 // find looks in the bucket of i for nodes with its row. i is not there. node is
 // one that i can be a copy of: it is not marked in deleted, lives on as many
 // layers as i or more, and on the most of these. gone is one of two or more
-// marked in deleted, and lives on more layers than each node that is not.
+// marked in deleted, and lives on more layers than each node that is not. Nodes that
+// a repair is taking out do not count.
 // Either is -1 if there is none. Equal numbers of layers go to the lower
 // node, so that the graph alone decides.
-func (x *Index) find(bucket *int32, i int32, deleted []bool) (node, gone int32) {
+func (x *Index) find(bucket *int32, i int32, deleted []int32) (node, gone int32) {
 	node, gone = -1, -1
 	if x.mut.unchained {
 		return node, gone
 	}
 	n := 0
 	for j := *bucket - 1; j >= 0; j = x.rows.next[j] - 1 {
-		if !x.equal(i, j) {
+		if x.out != nil && x.out(j) || !x.equal(i, j) {
 			continue
 		}
 		best := &node
-		if deleted != nil && deleted[j] {
+		if deleted != nil && deleted[j] != 0 {
 			best = &gone
 			n++
 		}
@@ -144,7 +155,7 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.set(c, 2, l[1])
 	} else {
 		if int(l[0]) > x.m0-2 {
-			s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+			s.whole, s.gone = x.tracks(), s.gone[:0]
 			x.relink(s, r, 0, nil, x.m0-2)
 			x.settle(s, true)
 		}

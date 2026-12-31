@@ -1,0 +1,1 @@
+101 processes killed after 502918 documents put in all: none that was confirmed is lost, of the Puts under way 95 were there whole and 6 not at all, and 0 of 20200 searches miss a document like the query

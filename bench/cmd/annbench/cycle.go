@@ -115,7 +115,8 @@ func cycle(args []string) error {
 		repairs, repairT := 0, time.Duration(0)
 		start := time.Now()
 		// A delete or an insert that leaves fewer deleted nodes than it
-		// found plus its own ran a repair; its time is the repair's.
+		// found plus its own ran a repair or, since v0.14.0, a part of one
+		// that freed slots; its time is the repair's.
 		for _, l := range labels {
 			before, t := ix.Deleted(), time.Now()
 			if err := ix.Delete(l); err != nil {

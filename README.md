@@ -26,7 +26,7 @@ In a module of yours (`go mod init`), with Go 1.26 or later:
 go get github.com/sHyanorn/vecindex/store@latest
 ```
 
-This page describes v0.13.0.
+This page describes v0.14.0.
 
 ## Search documents
 
@@ -131,7 +131,7 @@ An `Index` never changes. A `Mutable` takes inserts and deletes under labels you
 - A `Mutable` copies each row. Labels are int32. All slots are allocated at once: an insert into a full index is an error, and `Grow` adds slots.
 - `InsertAll` inserts many rows on several goroutines. `NewMutableFrom` turns a built index into a `Mutable`.
 - Searches run during inserts. Writes run one at a time.
-- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes [wait for it](docs/REFERENCE.md#repairs). Searches go on.
+- Deleted rows stay in the graph until they are a tenth of it. From then on every eighth `Delete` does a part of [a repair](docs/REFERENCE.md#repairs) that takes them out, so no write waits for all of it while there is a free slot. An insert that finds none does all of it. So make 1.25 slots for each row that is to be live at a time, and 1.5 for one-hot rows and the like. Searches go on.
 
 [The reference](docs/REFERENCE.md#mutable) lists every method and who waits for whom.
 

@@ -86,6 +86,10 @@ type Index struct {
 	next []int32     // per node on layer 0 the one after it on the ring, by follower; nil where an Index needs none
 	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
 
+	out     func(int32) bool // while a Mutable's repair takes nodes out, which: an insert links to none of them and goes behind none on the ring
+	spare   bool             // while such a repair runs and the lists led to all nodes before it: an insert searches no place on the ring, since the repair ends with those that need one
+	proving bool             // while a repair finds out whether the lists lead from each node to every other, whether each change since has kept that so
+
 	locks   []sync.Mutex // per node, during a parallel build only
 	global  sync.Mutex   // during a parallel build: guards entry and top
 	rows    *table       // finds equal rows, for Build and for a Mutable's inserts, which make it when they need it
@@ -693,7 +697,10 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 	var ep int32
 	for layer := min(level, top); layer >= 0; layer-- {
 		ep = s.eps[0].id
-		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
+		x.searchLayer(s, q, s.eps, x.efc, layer, x.out)
+		if len(s.res) == 0 { // only nodes that a repair takes out are there
+			x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, entry), entry}), x.efc, layer, x.out)
+		}
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
 		// link to i, so i can find itself (faiss skips it the same way).
@@ -723,7 +730,7 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 // Mutable it also puts i on the ring and keeps cut up to date. A node above the top
 // level becomes the entry point.
 func (x *Index) join(s *searcher, i int32, top int, back []int32) {
-	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+	s.whole, s.gone = x.tracks(), s.gone[:0]
 	from, k := min(int(x.levels[i]), top), 0
 	for layer := from; layer >= 0; layer-- {
 		sel := back[k+1 : k+1+int(back[k])]
@@ -731,7 +738,7 @@ func (x *Index) join(s *searcher, i int32, top int, back []int32) {
 		x.connect(s, i, layer, sel)
 	}
 	if x.next != nil {
-		if ep, nearest := back[k], back[k+1]; x.cut.Load() {
+		if ep, nearest := back[k], back[k+1]; x.cut.Load() && !x.spare {
 			x.place(s, i, x.unit(s, x.vec(i)), ep)
 		} else {
 			x.enter(i, nearest, false)
@@ -870,7 +877,7 @@ func (x *Index) Check() error {
 	if err := x.check(); err != nil || x.n == 0 {
 		return err
 	}
-	return x.checkRing(func(int32) bool { return true })
+	return x.checkRing(func(int32) bool { return true }, func(int32) bool { return false })
 }
 
 // check is Check without the ring, which a graph just read does not have yet.

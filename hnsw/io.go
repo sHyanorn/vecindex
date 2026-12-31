@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 )
@@ -323,10 +324,10 @@ func (c *countWriter) Write(p []byte) (int, error) {
 // reads both back. It writes the index as it is when WriteTo is called, or
 // after an insert it waits for. It holds the read lock, as Search does, while
 // it copies the links and the slots' state, and writes them after releasing
-// it, and the rows from the index itself, so searches and a repair's
-// computation run meanwhile, and inserts, deletes and the swaps of a repair
-// or a Grow wait only for that copy. A row overwritten before it is written
-// is kept for the save.
+// it, and the rows from the index itself, so searches run meanwhile, and
+// inserts, deletes, the parts of a repair and a Grow wait only for that copy.
+// A row overwritten before it is written is kept for the save. Of the nodes
+// that a repair under way takes out it writes only those that others link to.
 func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	m.lmu.RLock()
 	m.mu.RLock()
@@ -341,10 +342,13 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	label := slices.Clone(m.label)
 	marks := make([]uint8, x.n)
 	for i := range marks {
-		if m.deleted[i] {
-			marks[i] = 1
-		} else if m.freed[i] {
+		switch {
+		case m.freed[i]:
 			marks[i] = 2
+		case m.doomed(int32(i)):
+			marks[i] = 3
+		case m.deleted[i] != 0:
+			marks[i] = 1
 		}
 	}
 	s := &rowSave{x: x, old: map[int32][]float32{}}
@@ -358,6 +362,9 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 		m.saves = slices.DeleteFunc(m.saves, func(t *rowSave) bool { return t == s })
 		m.rmu.Unlock()
 	}()
+	if slices.Contains(marks, 3) {
+		c.leaveOut(marks)
+	}
 	h := crc32.NewIEEE()
 	n, err := c.write(io.MultiWriter(w, h), magic, more, []any{c.links0, c.upperOff, c.upper, c.levels, m.savedRows(s), label, marks})
 	if err != nil {
@@ -365,6 +372,39 @@ func (m *Mutable) WriteTo(w io.Writer) (int64, error) {
 	}
 	k, err := w.Write(binary.LittleEndian.AppendUint32(nil, h.Sum32()))
 	return n + int64(k), err
+}
+
+// leaveOut makes free slots of the nodes marked 3, which a repair is taking out, and
+// deleted nodes of those that another node still links to. A row that is inserted again
+// can take the place of a deleted node (find). In one to which only such nodes link a
+// search hardly finds it, and once the repair has emptied the lists it leads nowhere.
+// Those above the top level are left out in any case, since the entry point of a file is
+// on the highest level, and x's stays. No deleted node is a copy or has any (D036), so the
+// first link of a node with copies stays the one to its copy.
+func (x *Index) leaveOut(marks []uint8) {
+	linked := make([]bool, x.n)
+	for i := range int32(x.n) {
+		for layer := 0; marks[i] != 3 && layer <= int(x.levels[i]); layer++ {
+			l := x.list(i, layer)
+			for _, j := range l[1 : 1+l[0]] {
+				linked[j] = true
+			}
+		}
+	}
+	out := func(i int32) bool { return marks[i] == 3 && (!linked[i] || int(x.levels[i]) > x.top) }
+	for i := range int32(x.n) {
+		for layer := 0; layer <= int(x.levels[i]); layer++ {
+			l := x.list(i, layer)
+			l[0] = int32(len(slices.DeleteFunc(l[1:1+l[0]], func(j int32) bool { return out(i) || out(j) })))
+		}
+	}
+	for i := range int32(x.n) {
+		if out(i) {
+			marks[i] = 2
+		} else if marks[i] == 3 {
+			marks[i] = 1
+		}
+	}
 }
 
 // rowSave is a WriteTo that has released the locks and not yet written all
@@ -500,7 +540,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		x:       x,
 		label:   label,
 		slot:    make(map[int32]int32),
-		deleted: make([]bool, n),
+		deleted: make([]int32, n),
+		turn:    1,
 		freed:   make([]bool, n),
 		share:   share,
 		workers: max(1, workers),
@@ -511,8 +552,8 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	for i, k := range marks {
 		switch {
 		case k == 1:
-			m.deleted[i] = true
-			m.ndel++
+			m.deleted[i] = 1
+			m.ndel.Add(1)
 		case k == 2:
 			m.freed[i] = true
 			m.free = append(m.free, int32(i))
@@ -548,7 +589,10 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, err
 	}
 	x.seeCopies()
+	var wg sync.WaitGroup
+	wg.Go(m.makeTable) // which the first insert would have to wait for
 	x.thread(m.s, nil, m.inGraph)
+	wg.Wait()
 	return m, nil
 }
 
