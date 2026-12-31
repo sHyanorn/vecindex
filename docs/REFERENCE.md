@@ -326,7 +326,7 @@ These rules hold for `Index` and `Mutable`.
 - A hit is a `vec.Hit`, of an `ID` and a `Score`. A search returns none for an empty index or k <= 0.
 - `Search` and `SearchFiltered` return an error for a query whose length is not `Dim()`, for one with a NaN or an infinite value, and for one of a Euclidean length above 1e18. By `Cosine` a length below 1e-18 is an error too, as that of a query of zeros is. The error says what the query has and what the index takes. An empty index refuses the same queries.
 - These, and the errors of [`allowed`](#searchfiltered), are the only ones. So a service whose clients send the queries answers 400 to each, and package `store` passes them on (D087).
-- The check takes one inner product of the query with itself. What that costs is in the record ([query-check](../bench-results/ann/query-check)).
+- The check takes one inner product of the query with itself. A search took 0.996 to 1.011 times as long as without the check in twelve cases, where the version before beside itself gave 0.988 to 1.008, and one within 10 allowed rows 1.02 to 1.07 times ([query-check](../bench-results/ann/query-check)).
 
 ### SearchFiltered
 

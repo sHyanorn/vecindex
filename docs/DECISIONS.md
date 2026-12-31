@@ -1132,7 +1132,9 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - The check is. Turned on and off within one process it took 1.1% of a search over 768 values in the mean of six figures, at `ef` 100 as at 10, and 0.1% over 128 (`inside-dot.txt`). The product alone takes 0.1 µs, 0.02% of a search at `ef` 100. So it slows what comes after it. It runs on AVX2 and that search on AVX-512. That this change is the reason was not measured by itself
   - With `Dot32` the six figures are 0.9995 in the mean, and with `Dot` in the same run 1.0057 (`inside.txt`). So the check takes `Dot32` for float32
   - The new check against the same line, with 14 runs: 10 figures held, 1 was broken, 1.017 by `Cosine` with 128 values at `ef` 100, and 1 was void (`compare-dot32.txt`). The machine was slower and less even than before: f24541e beside itself ran at 0.915 to 1.108 from run to run
-  - So the rule above asks for all of it again, with 28 runs. It is the last, and what it says stands. This is written before it, and the outcome follows
+  - So the rule above asks for all of it again, with 28 runs. It was declared the last before it began, and what it says stands: **10 figures hold, 1 is broken and 1 is void** (`compare-dot32-28.txt`). Broken is `L2` with 128 values at `ef` 10, 1.011, where f24541e beside itself gives 1.008. Void is `L2` with 128 values at `ef` 100, 0.996 where chance gives 0.988
+  - All 12 lie between 0.996 and 1.011, and 1.003 in the mean. With 768 values they are 0.997 to 1.004. No figure broke in both runs of the new check. So the line is not shown to hold in full, and what is left of the check is within what this machine can tell
+  - A filtered search within 10 rows takes 1.02 to 1.07 times as long, which has no line
 - Limits: rows longer than 1e18 are still taken by `InnerProduct` and `L2`, and a search for such a row by itself is refused. The programs in `bench-results/` that record earlier versions call `Search` in the old way, and build with the commits that their records name
 
 ## D088 WriteFile replaces a file in one step
