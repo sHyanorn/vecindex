@@ -140,6 +140,16 @@ for _, h := range ix.Search([]float32{2, 2}, 3, 100, nil) {
 
 By inner product node 3 would come first.
 
+### A graph by inner product that misses
+
+If a graph by `InnerProduct` finds much less than a scan on your queries, search the same rows by `L2` with one more value (D081):
+
+- After each row x comes sqrt(max² - |x|²), where max is the largest length of all rows, and of those that you will insert. Compute it in float64. After each query comes 0.
+- The order by `L2` is then that by the inner product, but for rounding, since all rows have one length. The score is another: the inner product is (max² + |q|² + `Score`) / 2 for a query q.
+- **Do not add it where `InnerProduct` finds enough.** At the same `ef` it found less on the three sets of text and of a recommender that were measured: 0.927 for 0.976 on one of them at `ef` 200.
+
+Over the attention keys of two language models a graph by `InnerProduct` finds 0.18 and 0.45 of the ten best at `ef` 2,560. With the value it finds 0.98 of them, at 4.4 and 3.5 times the queries a second of a scan ([record](../bench-results/ann/inner)).
+
 ## Equal rows
 
 Rows are equal if the metric sees no difference. By `InnerProduct` and `L2` they have the same values, 0 and -0 alike. By `Cosine` rows that differ in length only are equal. Scaling to length one rounds, so there each value may differ by 5e-7 of its size, and rows that are almost that close count as equal too.

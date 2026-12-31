@@ -127,6 +127,7 @@ jobs:
             go run ./cmd/annbench report -builds "$m/builds.tsv" -in "$(ls -d "$m"slot-*/rec | paste -sd, -)" -out "$m/all" > "$m/all.txt"
             tables+=("$m/all/tables.md")
           done
+          python3 -I ../bench-results/ann/inner/tables.py > ../bench-results/ann/inner/tables.md
           git diff --exit-code ../bench-results/ann
           test -z "$(git ls-files --others ../bench-results/ann)"
           python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' "${tables[@]}"
