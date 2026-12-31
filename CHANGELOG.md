@@ -17,7 +17,7 @@ If you check queries before a search, or recover from its panic, you can stop do
 
 ### Changed
 
-- `Search` and `SearchFiltered` of `hnsw` return an error for a query of another length than the index's, on which they panicked, and for one with a NaN or an infinite value, whose hits had the score NaN or an infinite one. Allowed IDs that do not increase or are no nodes are an error in place of a panic. So is a query longer than 1e18, and by `Cosine` one of zeros or shorter than 1e-18, as in a store. Of these only queries longer than 1e18, and by `Cosine` those shorter than 1e-18 but not of zeros, had hits with a score before. An empty index, which took every query, refuses the same ones. The hits of all other queries are those of 0.14.0 to the bit (D087; 37d9e54)
+- `Search` and `SearchFiltered` of `hnsw` return an error for a query of another length than the index's, on which they panicked, and for one with a NaN or an infinite value, whose hits had the score NaN or an infinite one. Allowed IDs that do not increase or are no nodes are an error in place of a panic. So is a query longer than 1e18, and by `Cosine` one of zeros or shorter than 1e-18, as in a store. Of these only queries longer than 1e18, and by `Cosine` those shorter than 1e-18 but not of zeros, had hits with a score before. An empty index, which took every query, refuses the same ones. The hits of all other queries are those of 0.14.0 to the bit. A search takes 0.996 to 1.011 times as long, and one within 10 allowed rows 1.02 to 1.07 times ([record](bench-results/ann/query-check)) (D086, D087; 37d9e54, c5b712e)
 - A `Search` of a store refuses the same queries as before, in other words: the message says what was wrong and what the store takes (D087; 37d9e54)
 
 ### Added
