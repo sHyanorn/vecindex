@@ -44,7 +44,7 @@ Made by judge.py from runs.txt and runs-grow.txt. Each figure is the median of t
 
 ## Once more after a change that was made when these figures were known
 
-The line of 600 ms was broken, since the insert after a `Grow` made the table of equal rows anew. `Grow` keeps it now (D079). The figures above stay, and only these were taken again, with 08bbdfc.
+The line of 600 ms was broken, since the insert after a `Grow` made the table of equal rows anew. `Grow` keeps it now (D079). The figures above stay, and only these were taken again, with bcfde58.
 
 1,000,000 rows, one document in each `Put`
 
