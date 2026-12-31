@@ -1,0 +1,92 @@
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index e726e3d..f3651ed 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -347,6 +347,14 @@ func (x *Index) dist(q []float32, i int32) float32 {
+ // x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
++	if s.memoIs == 2 {
++		for k, id := range ids {
++			if s.dots[k] = s.memo[id].dot; s.memo[id].at != s.memoAt {
++				s.dots[k] = -x.dist(q, id)
++			}
++		}
++		return s.dots
++	}
+ 	rows := x.usedRows()
+ 	if x.metric == L2 {
+ 		vec.L2Sq32Rows(q, rows, ids, s.dots)
+@@ -479,9 +487,17 @@ type searcher struct {
+ 	scored  []int32   // the rows scored, if not nil
+ 	steps   int       // the steps along the ring from the node expanded
+ 	ties    int       // how many more of them along ties the search takes in all, below 0 any number
++	memo    []known   // the scores of the last search of layer 0 by seek, for place
++	memoIs  int8      // 1 while dots writes memo, 2 while it reads it
++	memoAt  uint32
+ 	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
+ }
+ 
++type known struct {
++	dot float32
++	at  uint32
++}
++
+ func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n), ties: -1} }
+ 
+ func (s *searcher) nextEpoch() {
+@@ -586,6 +602,11 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
+ 					}
+ 				}
+ 			}
++			if s.memoIs == 1 {
++				for k, id := range s.next {
++					s.memo[id] = known{s.dots[k], s.memoAt}
++				}
++			}
+ 			if s.scored != nil {
+ 				s.scored = append(s.scored, s.next...)
+ 			}
+@@ -693,6 +714,13 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
+ 	var ep int32
+ 	for layer := min(level, top); layer >= 0; layer-- {
+ 		ep = s.eps[0].id
++		if s.memoIs == 3 && layer == 0 && x.cut.Load() {
++			if len(s.memo) != x.n {
++				s.memo = make([]known, x.n)
++			}
++			s.memoAt++
++			s.memoIs = 1
++		}
+ 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
+ 		s.w = sortedNear(s.w, s.res)
+ 		// In a parallel build a node inserted at the same time may already
+diff --git a/hnsw/mutable.go b/hnsw/mutable.go
+index ac411da..45f6bc4 100644
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -391,6 +391,9 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
+ 		round = append(round, r)
+ 	}
+ 	if !first {
++		if m.s.memoIs = 0; len(round) == 1 {
++			m.s.memoIs = 3
++		}
+ 		m.seekAll(round)
+ 	}
+ 	for k, r := range round {
+diff --git a/hnsw/ring.go b/hnsw/ring.go
+index 58c3a4c..6a010e9 100644
+--- a/hnsw/ring.go
++++ b/hnsw/ring.go
+@@ -99,8 +99,9 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
+ 	if s.ring = true; s.scored == nil { // for an insert
+ 		s.ties = placeEf
+ 	}
++	s.memoIs *= 2
+ 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
+-	s.ring, s.ties = false, -1
++	s.ring, s.ties, s.memoIs = false, -1, 0
+ 	e, least := x.entry, float32(math.Inf(1))
+ 	for h := range s.res {
+ 		// Where all rows are at one distance i spreads them over the ring.

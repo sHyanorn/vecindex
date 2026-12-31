@@ -1,0 +1,76 @@
+# 6,000 Puts of new documents into a store of 100,000 complaints on one core: the lines on hnsw, store and vec of
+# go tool pprof -top -cum over three runs of -step put -puts 2000 -prof, and then those below place alone (-focus).
+
+v0.12.0
+Duration: 5.38s, Total samples = 3.75s (69.65%)
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      3.75s   100%  github.com/sHyanorn/vecindex/store.(*Store).Put
+     0.01s  0.27%  0.27%      3.75s   100%  github.com/sHyanorn/vecindex/store.(*Store).write
+         0     0%  0.27%      2.91s 77.60%  github.com/sHyanorn/vecindex/store.(*Store).apply
+         0     0%  0.27%      2.87s 76.53%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).Insert
+         0     0%  0.27%      2.68s 71.47%  github.com/sHyanorn/vecindex/hnsw.(*Index).insert
+     0.16s  4.27%  4.53%      2.26s 60.27%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+     0.01s  0.27%  4.80%      1.92s 51.20%  github.com/sHyanorn/vecindex/hnsw.(*Index).dots
+         0     0%  4.80%      1.91s 50.93%  github.com/sHyanorn/vecindex/vec.Dot32Rows
+     1.90s 50.67% 55.47%      1.90s 50.67%  github.com/sHyanorn/vecindex/vec.dot32RowsAVX512
+     0.01s  0.27% 55.73%      0.60s 16.00%  github.com/sHyanorn/vecindex/store.init.func1
+     0.01s  0.27% 71.73%      0.27s  7.20%  github.com/sHyanorn/vecindex/hnsw.(*Index).between
+     0.01s  0.27% 72.00%      0.26s  6.93%  github.com/sHyanorn/vecindex/vec.Dot32
+         0     0% 72.00%      0.25s  6.67%  github.com/sHyanorn/vecindex/hnsw.(*Index).selectNeighbors
+     0.25s  6.67% 78.67%      0.25s  6.67%  github.com/sHyanorn/vecindex/vec.dot32AVX512
+         0     0% 78.67%      0.23s  6.13%  github.com/sHyanorn/vecindex/store.encode
+         0     0% 78.67%      0.17s  4.53%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).makeTable
+     0.15s  4.00% 82.67%      0.15s  4.00%  github.com/sHyanorn/vecindex/hnsw.(*Index).bucket
+     0.02s  0.53% 84.27%      0.08s  2.13%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer.func1
+     0.08s  2.13% 86.40%      0.08s  2.13%  github.com/sHyanorn/vecindex/hnsw.closer (inline)
+
+0.13.0
+Duration: 6.14s, Total samples = 4.52s (73.66%)
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      4.52s   100%  github.com/sHyanorn/vecindex/store.(*Store).Put
+         0     0%     0%      4.52s   100%  github.com/sHyanorn/vecindex/store.(*Store).write
+     0.01s  0.22%  0.22%      3.67s 81.19%  github.com/sHyanorn/vecindex/store.(*Store).apply
+         0     0%  0.22%      3.57s 78.98%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).InsertAll
+     0.02s  0.44%  0.66%      3.57s 78.98%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).insertRound
+     0.21s  4.65%  5.31%      2.77s 61.28%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+         0     0%  5.31%      2.43s 53.76%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).seekAll
+     0.01s  0.22%  5.53%      2.43s 53.76%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).seekAll.func1 (inline)
+         0     0%  5.53%      2.42s 53.54%  github.com/sHyanorn/vecindex/hnsw.(*Index).seek
+     0.04s  0.88%  6.42%      2.23s 49.34%  github.com/sHyanorn/vecindex/hnsw.(*Index).dots
+     0.01s  0.22%  6.64%      2.18s 48.23%  github.com/sHyanorn/vecindex/vec.Dot32Rows
+     2.17s 48.01% 54.65%      2.17s 48.01%  github.com/sHyanorn/vecindex/vec.dot32RowsAVX512
+         0     0% 54.65%      0.91s 20.13%  github.com/sHyanorn/vecindex/hnsw.(*Index).join
+     0.01s  0.22% 54.87%      0.81s 17.92%  github.com/sHyanorn/vecindex/hnsw.(*Index).place
+         0     0% 54.87%      0.68s 15.04%  github.com/sHyanorn/vecindex/store.init.func1
+     0.01s  0.22% 69.69%      0.41s  9.07%  github.com/sHyanorn/vecindex/hnsw.(*Index).between
+     0.01s  0.22% 69.91%      0.40s  8.85%  github.com/sHyanorn/vecindex/vec.Dot32
+     0.39s  8.63% 78.54%      0.39s  8.63%  github.com/sHyanorn/vecindex/vec.dot32AVX512
+     0.01s  0.22% 78.76%      0.34s  7.52%  github.com/sHyanorn/vecindex/hnsw.(*Index).selectNeighbors
+         0     0% 78.76%      0.18s  3.98%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).makeTable
+         0     0% 78.76%      0.17s  3.76%  github.com/sHyanorn/vecindex/store.encode
+     0.15s  3.32% 82.08%      0.15s  3.32%  github.com/sHyanorn/vecindex/hnsw.(*Index).bucket
+         0     0% 82.08%      0.11s  2.43%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer.func1
+     0.08s  1.77% 83.85%      0.11s  2.43%  github.com/sHyanorn/vecindex/hnsw.popFar
+     0.02s  0.44% 84.29%      0.10s  2.21%  github.com/sHyanorn/vecindex/hnsw.(*Index).connect
+
+0.13.0, below place
+      flat  flat%   sum%        cum   cum%
+     0.01s  0.22%  0.22%      0.81s 17.92%  github.com/sHyanorn/vecindex/hnsw.(*Index).place
+         0     0%  0.22%      0.81s 17.92%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).InsertAll
+         0     0%  0.22%      0.81s 17.92%  github.com/sHyanorn/vecindex/hnsw.(*Mutable).insertRound
+     0.04s  0.88%  1.11%      0.75s 16.59%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer
+     0.01s  0.22%  1.33%      0.61s 13.50%  github.com/sHyanorn/vecindex/hnsw.(*Index).dots
+     0.01s  0.22%  1.55%      0.60s 13.27%  github.com/sHyanorn/vecindex/vec.Dot32Rows
+     0.59s 13.05% 14.60%      0.59s 13.05%  github.com/sHyanorn/vecindex/vec.dot32RowsAVX512
+         0     0% 14.60%      0.05s  1.11%  github.com/sHyanorn/vecindex/hnsw.(*Index).between
+         0     0% 14.60%      0.05s  1.11%  github.com/sHyanorn/vecindex/hnsw.(*Index).far
+         0     0% 14.60%      0.05s  1.11%  github.com/sHyanorn/vecindex/vec.Dot32
+     0.05s  1.11% 15.71%      0.05s  1.11%  github.com/sHyanorn/vecindex/vec.dot32AVX512
+     0.04s  0.88% 16.59%      0.04s  0.88%  github.com/sHyanorn/vecindex/hnsw.prefetch
+         0     0% 16.59%      0.03s  0.66%  github.com/sHyanorn/vecindex/hnsw.(*Index).searchLayer.func1
+     0.03s  0.66% 17.26%      0.03s  0.66%  github.com/sHyanorn/vecindex/hnsw.popFar
+     0.02s  0.44% 17.70%      0.02s  0.44%  github.com/sHyanorn/vecindex/hnsw.pushNear (inline)
+     0.01s  0.22% 17.92%      0.01s  0.22%  github.com/sHyanorn/vecindex/hnsw.popNear
+
+# The distances that place computes, and those of them that the insert's own search had computed, over 1,500 Puts, counted in a copy of the code
+place 1072689, again 1068618, the insert's search 2719043
