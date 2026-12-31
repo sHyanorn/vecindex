@@ -33,6 +33,7 @@ var (
 	n       = flag.Int("n", 0, "documents in the store")
 	puts    = flag.Int("puts", 1500, "put: how many, one after the other")
 	replace = flag.Bool("replace", false, "put: each in place of a random document")
+	among   = flag.Bool("among", false, "put: two goroutines search without pause meanwhile")
 	sift    = flag.Bool("sift", false, "128 values by L2, without texts")
 	prof    = flag.String("prof", "", "fill, put: write a CPU profile to this file")
 
@@ -149,7 +150,7 @@ func fill() {
 
 // put prints the median, the 99th percentile and the longest of the Puts in ms, the
 // median of as many syncs of a file with as many bytes each, and whether searches go
-// along the ring before and after. It ends without Close, so `save` stays as it was.
+// along the ring before and after, and how many searches ran beside. It ends without Close, so `save` stays as it was.
 func put() {
 	docs, s := load(*n, *puts), open()
 	if s.Len() != *n {
@@ -163,6 +164,20 @@ func put() {
 			}
 		}
 	}
+	var end atomic.Bool
+	var wg sync.WaitGroup
+	var searches atomic.Int64
+	if *among {
+		q := queries()
+		for g := range 2 {
+			wg.Go(func() {
+				for i := g; !end.Load(); i += 7 {
+					must(s.Search(row(q, i%1000), 10, nil))
+					searches.Add(1)
+				}
+			})
+		}
+	}
 	runtime.GC()
 	before, took, stop := cut(s), make([]time.Duration, *puts), profile()
 	for i, d := range docs {
@@ -171,6 +186,8 @@ func put() {
 		took[i] = time.Since(t)
 	}
 	stop()
+	end.Store(true)
+	wg.Wait()
 	after, f := cut(s), must(os.CreateTemp(*dir, "sync"))
 	defer os.Remove(f.Name())
 	syncs := make([]time.Duration, *puts)
@@ -181,7 +198,15 @@ func put() {
 		syncs[i] = time.Since(t)
 	}
 	slices.Sort(syncs)
-	fmt.Printf("%s\t%.3f\t%s\t%s\n", times(took), ms(syncs[*puts/2]), before, after)
+	fmt.Printf("%s\t%.3f\t%s\t%s\t%d\n", times(took), ms(syncs[*puts/2]), before, after, searches.Load())
+}
+
+// queries returns 1,000 that are not in the store.
+func queries() []float32 {
+	if *sift {
+		return matrix(*data+"/query.f32", 0, 1000)
+	}
+	return matrix(*data+"/q.f32", 0, 1000)
 }
 
 func must[T any](v T, err error) T {
@@ -197,11 +222,10 @@ func must[T any](v T, err error) T {
 // the times and recall@10 of 1,000 queries that are not in the store, one at a time.
 func self() {
 	docs, s := load(0, *n), open()
-	name, same := "/q.f32", 1-1e-6
+	q, same := queries(), 1-1e-6
 	if *sift {
-		name, same = "/query.f32", 0
+		same = 0
 	}
-	q := matrix(*data+name, 0, 1000)
 	least := make([]float64, 1000) // the score of the tenth best
 	each(len(least), func(i int) {
 		scores := make([]float64, *n)
