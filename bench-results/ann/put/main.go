@@ -35,10 +35,15 @@ var (
 	replace = flag.Bool("replace", false, "put: each in place of a random document")
 	among   = flag.Bool("among", false, "put: two goroutines search without pause meanwhile")
 	sift    = flag.Bool("sift", false, "128 values by L2, without texts")
+	inBytes = flag.Bool("bytes", false, "a store of OpenBytes")
 	prof    = flag.String("prof", "", "fill, put: write a CPU profile to this file")
 
 	dim    = 384
 	metric = hnsw.Cosine
+
+	// openBytes is store.OpenBytes where bytes.go is built too: versions before 0.15.0 do
+	// not have it.
+	openBytes func(dir string, dim int, metric hnsw.Metric) (*store.Store, error)
 )
 
 func check(err error) {
@@ -129,7 +134,11 @@ func main() {
 }
 
 func open() *store.Store {
-	s, err := store.Open(*dir, dim, metric)
+	open := store.Open
+	if *inBytes {
+		open = openBytes
+	}
+	s, err := open(*dir, dim, metric)
 	check(err)
 	return s
 }
@@ -219,7 +228,8 @@ func must[T any](v T, err error) T {
 // to the query, as it is where ten copies of the document are. A missed one is
 // lonely if no other has a cosine above 0.95 with it. The last ef is the least at which
 // a store of this size compares the query with every document. For each it also prints
-// the times and recall@10 of 1,000 queries that are not in the store, one at a time.
+// the times and recall@10 of 1,000 queries that are not in the store, one at a time. With
+// bytes a hit counts by its float32 vector.
 func self() {
 	docs, s := load(0, *n), open()
 	q, same := queries(), 1-1e-6
@@ -237,6 +247,10 @@ func self() {
 		slices.Sort(scores)
 		least[i] = scores[*n-10]
 	})
+	vectors := map[string][]float32{}
+	for _, d := range docs {
+		vectors[d.ID] = d.Vector
+	}
 	efs := []int{200, 1000, 4000}
 	if *n <= 200000 { // more would take hours, for searches that miss nothing
 		efs = append(efs, *n/16+1)
@@ -270,6 +284,9 @@ func self() {
 			hits := must(s.Search(row(q, i), 10, nil))
 			took[i] = time.Since(t)
 			for _, h := range hits {
+				if *inBytes {
+					h.Score = float64(vec.Dot32(row(q, i), vectors[h.ID]))
+				}
 				if h.Score >= least[i]-1e-6 { // both round the cosine in their own way
 					found++
 				}

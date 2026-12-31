@@ -11,6 +11,16 @@ Two things are measured here. The release, `Config.Bytes` and `store.OpenBytes`,
 | `vec-amd64.txt`, `vec-arm64.txt` | the kernels of `vec` (D074) at b672fae: `go test -run '^$' -bench 'DotBytesRows\|Dot32Rows' ./vec` with each `GODEBUG` named there, on arm64 by that workflow as of b672fae. `vec-amd64-merged.txt` is the same on the merged code, with rounds far apart |
 | `mutants.py`, `mutants.txt` | errors planted in `vec`, `hnsw` and `store`, and the tests that catch them |
 
+## Bytes beside the added value of D081
+
+For graphs by `InnerProduct` that miss much the reference says to add a value to each row and search by `L2`. That value can be far larger than the others of its row, and such rows lose much in bytes. The rule, written before the first figure: `release/added.txt` has the exact search by the bytes over llama-128 and yi-128 with the value. If it finds less than 0.98 of the ten best on one of them, the reference says what is lost and to keep such rows in float32.
+
+```bash
+# DIR has llama-128 and yi-128 of ../inner/sets.txt, written by bench/py/bytes_rows.py
+for s in llama-128 yi-128; do python -I release/added.py DIR/$s DIR/$s-added; done
+go run -C ../../../bench ./cmd/bytes exact l2:DIR/llama-128-added l2:DIR/yi-128-added
+```
+
 ## The prototype
 
 One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 values and more, and 44% on sift. On one thread it answers 2.1 to 3.0 times as many queries at recall 0.98 on the sets of 768 values and more, and 1.2 times as many on sift. **It passes the five points of D071.** On one set, laion-clip-512, that takes the best 20 rows scored again by float32: bytes alone do not reach recall 0.95 there with `ef` up to 2,560.

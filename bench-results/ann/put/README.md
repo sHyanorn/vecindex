@@ -98,3 +98,17 @@ On 2026-12-31, on a machine with the same description as above ([tables.md](0.14
 - **A `Put` of one document takes 0.99 to 1.17 times as long** in the median, and three of the seven lines are above 1.05. So "as long as with v0.13.0" is not said. A run of 1,500 takes 1.3 s, and single rounds go from 0.88 to 1.22. After these were seen, two rounds of 8,000 new documents on 4 cores gave 0.89 and 0.96 (`0.14.0/long.txt`).
 - **The longest `Put`** is the first after `Open` in 0.13.0, since it makes the table of equal rows, 50 to 91 ms. 0.14.0 makes it in `Open`. With 15,000 replaced the longest is 57 ms, for 525 ms with the whole repair of 0.13.0.
 - **A new store fills in 0.97 to 0.98 times the time.**
+
+## 0.15.0, whose stores can have their vectors in bytes
+
+These rules were written before the first figure of a store in bytes.
+
+1. **A store in float32** keeps the figures above if its index has the same bytes as that of 0.14.0, from the same documents. Searches and inserts in float32 were timed beside the version before for D073.
+2. **Which documents a store of `OpenBytes` misses** is measured as above, on 100,000 complaints, at the same `ef`. The advice `SetEf(1000)` is given for it too if at most 1 common document in 50,000 is missed there. Otherwise the reference tells what is missed. A hit counts for recall by its vector in float32.
+3. **A `Put` of one document** into such a store is timed beside one in float32, over six rounds in turns. The ratios are told, without a line.
+
+```bash
+./bytes.sh put MORE WORK 0.15.0/puts.tsv
+ROUNDS=1 ./bytes.sh self MORE WORK 0.15.0/self.tsv
+python3 tables.py float32 bytes 0.15.0 > 0.15.0/tables.md
+```
