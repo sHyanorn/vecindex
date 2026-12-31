@@ -29,7 +29,8 @@ func filterLimit(n, ef, m int) int {
 // k <= 0.
 //
 // It returns an error, also then, for a query that Search refuses, and if allowed
-// is not increasing or has an ID that is no node.
+// is not increasing or has an ID that is no node. Rows longer than 1e18 score as in
+// Search.
 func (x *Index) SearchFiltered(q []float32, k, ef int, allowed []int32) ([]vec.Hit, error) {
 	if err := x.checkQuery(q); err != nil {
 		return nil, err
