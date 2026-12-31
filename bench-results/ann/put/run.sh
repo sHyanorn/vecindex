@@ -56,6 +56,9 @@ for round in $(seq ${ROUNDS:-6}); do
 					run "$set, $n, new" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n
 					run "$set, $n, replaced" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n -replace
 				done
+				for cpus in ${CPUS:-0,1 0-3}; do
+					run "$set, $n, new, beside searches" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n -among
+				done
 				# A store that the version filled itself; for v0.12.0 it is the one above.
 				[ $v = new ] && run "$set, $n, new, own store" $v ${CPUS:-0-3} $set-$v-$n -step put $(of $set) -n $n
 				;;
