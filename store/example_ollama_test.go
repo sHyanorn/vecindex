@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/sHyanorn/vecindex/hnsw"
 	"github.com/sHyanorn/vecindex/store"
@@ -17,7 +18,8 @@ func embed(texts ...string) ([][]float32, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := http.Post("http://localhost:11434/api/embed", "application/json", bytes.NewReader(body))
+	client := http.Client{Timeout: time.Minute} // the first request loads the model
+	r, err := client.Post("http://localhost:11434/api/embed", "application/json", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
