@@ -73,11 +73,11 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inByte
 	r := rand.New(rand.NewPCG(5, 6))
 	for i := range nq {
 		q := queries[i*dim : (i+1)*dim]
-		if got, want := ix.Search(q, n, n, nil), exactAmong(ix, q, allIDs(n), n); !sameBits(got, want) {
+		if got, want := must(ix.Search(q, n, n, nil)), exactAmong(ix, q, allIDs(n), n); !sameBits(got, want) {
 			t.Fatalf("query %d: Search %v, want %v", i, got[:10], want[:10])
 		}
 		allowed := randomIDs(r, n, 50) // below the limit of 800 at ef 40: scanned
-		if got, want := ix.SearchFiltered(q, 10, 40, allowed), exactAmong(ix, q, allowed, 10); !sameBits(got, want) {
+		if got, want := must(ix.SearchFiltered(q, 10, 40, allowed)), exactAmong(ix, q, allowed, 10); !sameBits(got, want) {
 			t.Fatalf("query %d: SearchFiltered %v, want %v", i, got, want)
 		}
 	}
@@ -178,10 +178,10 @@ func wrongMetricIsCaught(t *testing.T, metric Metric, lo, hi float64, ef int) {
 	ipCfg := cfg
 	ipCfg.Metric = InnerProduct
 	deleted := func(l int32) bool { return l%4 == 0 }
-	recall := func(search func(q []float32, k, ef int, skip func(int32) bool) []vec.Hit, skip func(int32) bool) float64 {
+	recall := func(search func(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit, error), skip func(int32) bool) float64 {
 		return metricRecall(metric, func(q []float32) []int32 {
 			var ids []int32
-			for _, h := range search(q, k, ef, nil) {
+			for _, h := range must(search(q, k, ef, nil)) {
 				ids = append(ids, h.ID)
 			}
 			return ids
@@ -354,8 +354,8 @@ func TestL2Hashes(t *testing.T) {
 		x            *Index
 		search       func(q []float32, ef int, skip func(int32) bool) []vec.Hit
 	}{
-		"Build":   {built.WriteAligned, built, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return built.Search(q, ef, ef, skip) }},
-		"Mutable": {m.x.WriteAligned, m.x, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return m.Search(q, ef, ef, skip) }},
+		"Build":   {built.WriteAligned, built, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return must(built.Search(q, ef, ef, skip)) }},
+		"Mutable": {m.x.WriteAligned, m.x, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return must(m.Search(q, ef, ef, skip)) }},
 	} {
 		if n := reachable(c.x); n != hashRows {
 			t.Errorf("%s: searches come to %d rows", name, n)
@@ -440,7 +440,7 @@ func metricFiles(t *testing.T, by Metric) {
 	}
 	for i := range nq {
 		q := queries[i*dim : (i+1)*dim]
-		if a, b := ix.Search(q, 10, 40, nil), v.Search(q, 10, 40, nil); !sameBits(a, b) {
+		if a, b := must(ix.Search(q, 10, 40, nil)), must(v.Search(q, 10, 40, nil)); !sameBits(a, b) {
 			t.Fatalf("query %d: viewed %v, built %v", i, b, a)
 		}
 	}

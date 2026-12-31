@@ -1,5 +1,6 @@
 // Command inner measures what a graph by inner product misses, and the ways around it
-// (bench-results/ann/inner). It uses no function of the library that v0.12.0 lacks.
+// (bench-results/ann/inner). The records there are by its form before Search returned an
+// error (D087), which v0.12.0 builds with too.
 //
 // A set is a directory with train.f32 and test.f32, which py/inner_rows.py writes.
 package main
@@ -224,7 +225,9 @@ func recall(form, dir, file string) error {
 	for _, ef := range efs {
 		hits := make([][]vec.Hit, test.Rows)
 		for i := range hits {
-			hits[i] = x.Search(test.Row(i), k, ef, nil)
+			if hits[i], err = x.Search(test.Row(i), k, ef, nil); err != nil {
+				return err
+			}
 		}
 		fmt.Printf("%s\t%s\t%d\t%.4f\n", s.name, form, ef, s.recall(hits, truth))
 	}

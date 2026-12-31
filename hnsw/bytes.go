@@ -46,17 +46,10 @@ func asBytes(words []float32) []int8 {
 // codes returns the codes of a row, and zeros up to the end of its last word.
 func codes(row []float32) []int8 { return asBytes(row[headWords:]) }
 
-// encode writes v into row, of width words. A v with a NaN or an infinite value
-// gives a row whose distances are NaN.
+// encode writes v, of finite values, into row, of width words.
 func (x *Index) encode(v, row []float32) {
 	clear(row)
 	g := headOf(&row[0])
-	// A float64 holds the sum of the squares of any finite values. Dot32 would run on
-	// AVX-512, which lowers the clock for the search that follows, all of it in AVX2.
-	if n := vec.Dot(v, v); n-n != 0 {
-		*g = head{step: float32(math.NaN()), mid: float32(math.NaN())}
-		return
-	}
 	lo, hi := v[0], v[0]
 	for _, a := range v { // min and max take several times as long
 		if a < lo {

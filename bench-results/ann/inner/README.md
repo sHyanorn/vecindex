@@ -48,7 +48,7 @@ Each has the first 1,000 queries of its source, or 1,000 drawn at random with a 
 - **What a user can do**: search by `L2` or by `Cosine` with one more value, sqrt(max² - |x|²) after a row x and 0 after a query, or scan with `vec.Dot32Rows`. To scale the rows to one length is `-unit`, and its recall is of the order by cosine.
 - **Times**: one thread, 200 queries a pass, each form at each `ef` and the scan in turns in random order, 10 rounds, with nothing else running. Told are the median and the range of the ratio to the scan of the same round.
 
-`run.sh` runs it, with `bench/cmd/inner` and `bench/py/inner*.py`.
+`run.sh` runs it, with `bench/cmd/inner` and `bench/py/inner*.py`. Check out 139b882 or 86eb574 for it: from 0.16.0 on `Search` returns an error, and the program does not build with 0.12.0 any more.
 
 ## Notes
 

@@ -1117,6 +1117,55 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - To be looked at again if someone searches with such queries, or if a way is found that mends them and costs the other sets no recall and no speed
 - Limits: up to 257,000 rows, an `Index` in float32, one thread. A `Mutable`, filters and M above 16 were not measured
 
+## D086 The line that the check of a query holds
+- Date: 2026-12-30, before the check is written and timed
+- Question: D087 has each search look at the query's length and values before it begins. This entry fixes what that may cost
+- **The line**: a single search without a filter takes at most 1.01 times as long as with f24541e, for each metric, on 128 and 768 values, at `ef` 10 and 100. These are 12 figures, and each has to hold
+- **How it is measured**, by `compare.py` of [query-check](../bench-results/ann/query-check): 20,000 rows of normally distributed values, few so that a search is short and the check a large part of it. Both versions make the same searches in turns on one goroutine, 40 rounds of about 15 ms in each of 7 runs, each run in new processes. A figure is the median over the runs of the median ratio within the rounds
+- f24541e runs a second time in each round, against itself. Where that gives less than 0.99 or more than 1.01, chance is larger than what is asked and the figure is void. Then all of it runs again with twice the runs, and both outputs are kept
+- No line, but told: a filtered search within 10 rows, which computes ten scores and nothing else
+- The line does not move
+- Known when this was written: one `Dot32` of a query with itself takes 9 ns with 128 values and 51 ns with 768, and a search at `ef` 10 about 13 and 61 µs, in one run
+
+## D087 A query or a filter that cannot be searched is an error
+- Date: 2026-12-30
+- Question: `Search` and `SearchFiltered` of `Index` and `Mutable` panicked on a query of another length and on allowed IDs that do not increase, as on a fault of the program. But a service gets its queries from clients, or from a model that somebody changed. `net/http` recovers such a panic and cuts the connection without an answer. In a goroutine of the service's own the process ends. A query with a NaN gave any k rows, scored NaN, which `encoding/json` then refuses, after the status 200 was sent
+- Decision:
+  1. The four methods return `([]vec.Hit, error)`. The error says what came and what the index takes
+  2. An error is a query of another length than `Dim()`, with a NaN or an infinite value, or of a Euclidean length above 1e18, by `Cosine` also one below 1e-18, which are the rules of `store`. So are allowed IDs that do not increase and, for an `Index`, those that are no nodes. A `Mutable` leaves out labels that are not live, as before
+  3. An empty index and a `k` of 0 check the same, so a service that starts empty finds a wrong model before its first row
+  4. There is no type of error for this. Each error of these methods is the fault of who made the query, and of those of `store.Search` each that is not `os.ErrClosed`. `store` passes on the errors of `hnsw`
+  5. **The signature changes, which departs from the rule that new behavior is added beside the existing functions.** That rule guards the hits and the files, and both stay the same to the bit. Before 1.0 a signature may change with a decision of its own
+- `hnsw/hash_test.go` calls `Search` in the new way. No hash changed
+- The check takes the product of the query with itself, for float32 by `Dot32` and for bytes by `Dot`. Each runs on the registers that the search after it takes, since the other kind slows that search (below, and D075). What is not between 1e-30 and 1e30 by `Dot32` is looked at again by `Dot`: a float64 holds the sum of the squares of any finite values, so the sum is not finite only if a value is not
+- Prior art: USearch's Go package and chromem-go return an error for a query of another length, and coder/hnsw panics. chromem-go gives hits scored NaN for a query with a NaN. In the standard library what comes from outside is an error and a fault of the program a panic, as `cipher.AEAD`'s `Open` returns an error and `bytes.Repeat` panics
+- Alternatives:
+  - A second function that checks: four more methods, and the first ones still end a service that did not know of them
+  - A check that the user calls: forgotten by those who need it
+- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Seventeen errors planted in the checks and two in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
+- **Outcome of D086**: the line broke, and the check was changed
+  - The check first took `Dot` for float32 too, for fear of AVX-512. In the first run 8 of the 12 figures held, 2 were broken and 2 void (`compare.txt`). In the second, with twice the runs, 9 held and 3 were broken, all with 768 values: 1.016 and 1.022 by `Cosine` and 1.017 by `InnerProduct` (`compare-14.txt`)
+  - Where the code lies in the cache lines is not the cause. The version before with its code moved as in the one after is no slower (`why.txt`)
+  - The check is. Turned on and off within one process it took 1.1% of a search over 768 values in the mean of six figures, at `ef` 100 as at 10, and 0.1% over 128 (`inside-dot.txt`). The product alone takes 0.1 µs, 0.02% of a search at `ef` 100. So it slows what comes after it. It runs on AVX2 and that search on AVX-512. That this change is the reason was not measured by itself
+  - With `Dot32` the six figures are 0.9995 in the mean, and with `Dot` in the same run 1.0057 (`inside.txt`). So the check takes `Dot32` for float32
+  - The new check against the same line, with 14 runs: 10 figures held, 1 was broken, 1.017 by `Cosine` with 128 values at `ef` 100, and 1 was void (`compare-dot32.txt`). The machine was slower and less even than before: f24541e beside itself ran at 0.915 to 1.108 from run to run
+  - So the rule above asks for all of it again, with 28 runs. It was declared the last before it began, and what it says stands: **10 figures hold, 1 is broken and 1 is void** (`compare-dot32-28.txt`). Broken is `L2` with 128 values at `ef` 10, 1.011, where f24541e beside itself gives 1.008. Void is `L2` with 128 values at `ef` 100, 0.996 where chance gives 0.988
+  - All 12 lie between 0.996 and 1.011, and 1.003 in the mean. With 768 values they are 0.997 to 1.004. No figure broke in both runs of the new check. So the line is not shown to hold in full, and what is left of the check is within what this machine can tell
+  - A filtered search within 10 rows takes 1.02 to 1.07 times as long, which has no line
+- Limits: rows longer than 1e18 are still taken by `InnerProduct` and `L2`, and a search for such a row by itself is refused. The programs in `bench-results/` that record earlier versions call `Search` in the old way, and build with the commits that their records name
+
+## D088 WriteFile replaces a file in one step
+- Date: 2026-12-30
+- Question: a save over the old file loses both if the process stops partway. The documents told each user to write a new file, sync it and rename it, 20 lines that `store` has for itself. A copy of our example with `os.CreateTemp` made a file that only its owner may read, so a service under another user could not load the index
+- Decision: `hnsw.WriteFile(path, write)` takes what `WriteTo` and `WriteAligned` are, `func(io.Writer) (int64, error)`. It writes a new file beside the old one, syncs it, renames it and syncs the directory. The file has the permissions of the old one, or those that `os.Create` gives, and has them from its first byte on. Otherwise others could read what an old file of 0600 kept from them, during the write and after a kill
+- One function and no method for each type: it serves `Mutable.WriteTo`, `Index.WriteAligned`, `Index.WriteTo` and what a user writes beside them, such as rows
+- There is no function to load by path. `os.Open` and `ReadMutable` are enough, and `View` takes a map that only the user can release
+- The new file has a random number in its name, so that two programs that save at once do not write into one file. The last rename wins. In return a kill leaves the unfinished file there, which a fixed name would write over
+- `store` keeps its own code for this. It works in a directory held open (D052) and its test stops it between the steps
+- Prior art: `renameio` of Google does the same, and is a dependency. coder/hnsw, USearch and chromem-go each save by path
+- Tests: a new file and one over an old one, with their permissions, a write that fails partway and a process killed partway. A write within another, one over a link and one over a directory. Eleven planted errors are caught, among them a write in place, one name for all new files, an unfinished file left there and permissions that come only at the end. That the file and the directory are synced is not tested, since no test here cuts the power
+- Limits: on Windows the directory is not synced, and a file that a program holds open or mapped cannot be replaced. A symbolic link at the path is replaced, and so is a named pipe. Where the path is a directory the write goes through and fails only at the rename. The new file belongs to who runs the program, and not to the owner of the old one
+
 ## D093 A store's ef stays 200, and the documents advise 1,000 to those who must not miss a document
 - Date: 2026-12-31
 - Question: a user found that 12 of 122,891 documents did not come back for their own vector, none of them with a near copy, and that a `Put` of one document takes 1.2 times as long as with v0.12.0. What should the documents say, and is there a waste to remove?

@@ -4,6 +4,29 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
+Changes since 0.15.0. The graphs and files are those of 0.15.0 to the byte, and both versions open each other's.
+
+**What to do.** `Search` and `SearchFiltered` of `hnsw`'s `Index` and `Mutable` return an error too, so each call needs one more variable. `store` stays as it is.
+
+```go
+hits := ix.Search(q, 10, 100, nil)      // before
+hits, err := ix.Search(q, 10, 100, nil) // now
+```
+
+If you check queries before a search, or recover from its panic, you can stop doing so. Rows are another matter: `InnerProduct` and `L2` take rows longer than 1e18, and these can still score infinite or NaN.
+
+### Changed
+
+- `Search` and `SearchFiltered` of `hnsw` return an error for a query of another length than the index's, on which they panicked, and for one with a NaN or an infinite value, whose hits had the score NaN or an infinite one. Allowed IDs that do not increase or are no nodes are an error in place of a panic. So is a query longer than 1e18, and by `Cosine` one of zeros or shorter than 1e-18, as in a store. Of these only queries longer than 1e18, and by `Cosine` those shorter than 1e-18 but not of zeros, had hits with a score before. An empty index, which took every query, refuses the same ones. The hits of all other queries are those of 0.15.0 to the bit. A search takes 0.996 to 1.011 times as long, and one within 10 allowed rows 1.02 to 1.07 times ([record](bench-results/ann/query-check)) (D086, D087; 37d9e54, c5b712e)
+- A `Search` of a store refuses the same queries as before, in other words: the message says what was wrong and what the store takes (D087; 37d9e54)
+
+### Added
+
+- `hnsw.WriteFile(path, m.WriteTo)` saves an index so that a crash leaves the old file or the new one, whole. It takes `x.WriteAligned` too (D088; 6cb57d8, 6dcb7d1)
+- Examples to copy: a new store each night that a service takes without a stop, a search for one of several categories, and vectors from Ollama ([reference](docs/REFERENCE.md#in-a-service))
+
+## [0.15.0]
+
 Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
 
 **What to do.** Nothing.

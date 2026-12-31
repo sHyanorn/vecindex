@@ -137,7 +137,7 @@ func TestBytesScores(t *testing.T) {
 						}
 					}
 				}
-				if hit := x.Search(data[int(i)*dim:][:dim], 1, n, nil)[0]; metric == L2 && hit.Score != 0 {
+				if hit := must(x.Search(data[int(i)*dim:][:dim], 1, n, nil))[0]; metric == L2 && hit.Score != 0 {
 					t.Fatalf("%d values: the nearest to row %d has the score %v", dim, i, hit.Score)
 				}
 			}
@@ -181,7 +181,7 @@ func TestBytesExtremes(t *testing.T) {
 			}
 			s := x.newSearcher()
 			for i, q := range rows {
-				hits := x.Search(q, len(rows), len(rows), nil)
+				hits := x.search(s, x.unit(s, q), len(rows), len(rows), nil) // Search refuses the longest
 				if len(hits) != len(rows) {
 					t.Fatalf("metric %d, %d values: %d of %d rows found", metric, dim, len(hits), len(rows))
 				}
@@ -324,7 +324,7 @@ func TestBytesHashes(t *testing.T) {
 		}
 		var hits []byte
 		for i := range hashQueries {
-			for _, h := range x.Search(queries[i*hashDim:][:hashDim], 50, 50, nil) {
+			for _, h := range must(x.Search(queries[i*hashDim:][:hashDim], 50, 50, nil)) {
 				hits = binary.LittleEndian.AppendUint32(hits, uint32(h.ID))
 				hits = binary.LittleEndian.AppendUint64(hits, math.Float64bits(h.Score))
 			}
@@ -371,7 +371,7 @@ func TestBytesView(t *testing.T) {
 			}
 			for i := range n {
 				q := data[i*dim:][:dim]
-				if a, b := x.Search(q, 5, 20, nil), y.Search(q, 5, 20, nil); !sameBits(a, b) {
+				if a, b := must(x.Search(q, 5, 20, nil)), must(y.Search(q, 5, 20, nil)); !sameBits(a, b) {
 					t.Fatalf("metric %d, query %d: %v, and from the file %v", metric, i, a, b)
 				}
 			}
@@ -432,26 +432,11 @@ func TestBytesView(t *testing.T) {
 	}
 }
 
-// What has no score has NaN, as with float32, and a row is refused as with float32.
+// A row is refused as with float32.
 func TestBytesRefuses(t *testing.T) {
 	nan, inf := float32(math.NaN()), float32(math.Inf(1))
 	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
 		cfg := Config{M: 4, EfConstruction: 20, Metric: metric, Bytes: true}
-		x, err := Build([]float32{1, 2, 3, 4, 5, 7}, 2, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		queries := [][]float32{{nan, 1}, {1, nan}, {1, inf}, {-inf, inf}}
-		if metric == Cosine {
-			queries = append(queries, []float32{0, 0})
-		}
-		for _, q := range queries {
-			for _, h := range x.Search(q, 3, 3, nil) {
-				if !math.IsNaN(h.Score) {
-					t.Errorf("metric %d, query %v: a score of %v", metric, q, h.Score)
-				}
-			}
-		}
 		for _, row := range [][]float32{{1, nan}, {inf, 1}, {0, 0}} {
 			_, err := Build(append([]float32{1, 2}, row...), 2, cfg)
 			if refused := metric == Cosine || row[0] != 0; (err != nil) != refused || refused && !strings.Contains(err.Error(), "row 1") {
@@ -481,7 +466,7 @@ func TestBytesLongestRows(t *testing.T) {
 		if err = errors.Join(err, m.InsertAll(upTo(2), data)); err != nil {
 			t.Fatal(err)
 		}
-		hits := m.Search(data[:mostBytes], 2, 2, nil)
+		hits := must(m.Search(data[:mostBytes], 2, 2, nil))
 		if len(hits) != 2 || hits[0].ID != 0 || hits[1].ID != 1 || math.Abs(hits[1].Score-want) > 1e-6*math.Abs(want) {
 			t.Errorf("metric %d: hits %v, want 0 and then 1 with the score %v", metric, hits, want)
 		}
@@ -562,7 +547,7 @@ func TestBytesMutable(t *testing.T) {
 			}
 			for i := range hashQueries {
 				q := queries[i*hashDim:][:hashDim]
-				if a, b := m.Search(q, rows, rows, nil), g.Search(q, rows, rows, nil); len(a) != rows || !sameBits(a, b) {
+				if a, b := must(m.Search(q, rows, rows, nil)), must(g.Search(q, rows, rows, nil)); len(a) != rows || !sameBits(a, b) {
 					t.Fatalf("metric %d, query %d: %v, and from the file %v", metric, i, a, b)
 				}
 			}

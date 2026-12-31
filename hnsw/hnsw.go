@@ -47,9 +47,8 @@ const (
 	// lengths: vec.Dot32 of the row and of the query scaled to unit length,
 	// times the inverse of the row's length, which the index keeps in 4
 	// bytes a row beside the rows as they were given (D035). A row shorter
-	// than 1e-18 or longer than 1e18, such as a row of zeros, is an error. A
-	// query of zeros or with a NaN or infinite value has no cosine, and its
-	// hits score NaN.
+	// than 1e-18 or longer than 1e18, such as a row of zeros, is an error,
+	// and so is such a query.
 	Cosine
 )
 
@@ -337,14 +336,11 @@ func (x *Index) usedRows() []float32 {
 }
 
 // unit returns q as dist takes it: for Cosine a copy on s, scaled to unit
-// length or, where q has no direction, with a NaN that makes each score NaN. With
-// bytes it is coded as the rows are.
+// length. With bytes it is coded as the rows are.
 func (x *Index) unit(s *searcher, q []float32) []float32 {
 	if x.metric == Cosine {
 		s.q = append(s.q[:0], q...)
-		if vec.Normalize(s.q, x.dim) != nil {
-			s.q[0] = float32(math.NaN())
-		}
+		vec.Normalize(s.q, x.dim) // no error: checkQuery passed q, or q is a row
 		q = s.q
 	}
 	if x.bytes {
@@ -894,18 +890,48 @@ func sortedNear(dst, h []item) []item {
 // the inner product, for L2 minus the squared distance, by which the nearest
 // node comes first and an identical row scores 0, or for Cosine the cosine.
 // Nodes for which skip returns true are not returned; skip may be nil.
-// It returns nil for an empty index or k <= 0; otherwise it panics if q
-// does not have the index's dimension.
-func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
-	if x.n == 0 || k <= 0 {
-		return nil
-	}
-	if len(q) != x.dim {
-		panic(fmt.Sprintf("hnsw: query of %d values, rows of %d", len(q), x.dim))
+// It returns no hits for an empty index or k <= 0.
+//
+// It returns an error, also then, if q does not have the index's dimension, has a
+// NaN or an infinite value or is longer than 1e18, and for Cosine if it is shorter
+// than 1e-18, as a query of zeros is. There is no other error: each is the fault of
+// who made the query.
+//
+// Rows longer than 1e18, which InnerProduct and L2 take, can still score infinite or
+// NaN.
+func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit, error) {
+	if err := x.checkQuery(q); err != nil || x.n == 0 || k <= 0 {
+		return nil, err
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	return x.search(s, x.unit(s, q), k, ef, skip)
+	return x.search(s, x.unit(s, q), k, ef, skip), nil
+}
+
+// checkQuery returns an error for a query that Search refuses (D087). Its product
+// runs on the registers that the search takes, or the search after it is slower:
+// Dot32 can take AVX-512, as a search of float32 does, and Dot as one of bytes does
+// not. Dot has the last word, since a float64 holds the sum of the squares of any
+// finite values.
+func (x *Index) checkQuery(q []float32) error {
+	if len(q) != x.dim {
+		return fmt.Errorf("hnsw: query of %d values, the index takes %d", len(q), x.dim)
+	}
+	if !x.bytes {
+		if n := vec.Dot32(q, q); n > 1e-30 && n < 1e30 {
+			return nil
+		}
+	}
+	switch n := math.Sqrt(vec.Dot(q, q)); {
+	case n-n != 0:
+		i := nonFinite(q)
+		return fmt.Errorf("hnsw: query with %v as value %d, the index takes finite ones", q[i], i)
+	case n > 1e18:
+		return fmt.Errorf("hnsw: query of Euclidean length %.10g, the index takes at most 1e18", n)
+	case x.metric == Cosine && n < 1e-18:
+		return fmt.Errorf("hnsw: query of Euclidean length %.10g, Cosine takes 1e-18 to 1e18", n)
+	}
+	return nil
 }
 
 // Check verifies the graph's invariants: list sizes and offsets, links to

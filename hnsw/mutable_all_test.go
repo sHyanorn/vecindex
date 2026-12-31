@@ -50,7 +50,7 @@ func TestInsertAllHashes(t *testing.T) {
 				b := saveMutable(t, m)
 				for _, s := range hashSearches {
 					for i := range hashQueries {
-						for _, h := range m.Search(queries[i*hashDim:][:hashDim], s.ef, s.ef, s.skip) {
+						for _, h := range must(m.Search(queries[i*hashDim:][:hashDim], s.ef, s.ef, s.skip)) {
 							b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
 							b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
 						}
@@ -182,7 +182,7 @@ func TestNearCopiesInOneCall(t *testing.T) {
 				miss[way] = own(m, data, dim, upTo(n)[base:])
 				for l := int32(base); l < n; l++ {
 					g := (l - base) / size
-					hits := m.Search(data[l*dim:][:dim], 1, 64, func(j int32) bool { return j != l && (j == g*100 || j >= base && (j-base)/size == g) })
+					hits := must(m.Search(data[l*dim:][:dim], 1, 64, func(j int32) bool { return j != l && (j == g*100 || j >= base && (j-base)/size == g) }))
 					if len(hits) != 1 || hits[0].ID != l {
 						alone[way]++
 					}
@@ -213,7 +213,7 @@ func TestInsertAllBesideOthers(t *testing.T) {
 	for w := range 2 {
 		others.Go(func() {
 			for i := w; !done.Load(); i++ {
-				m.Search(data[i%n*nearDim:][:nearDim], 10, 64, nil)
+				must(m.Search(data[i%n*nearDim:][:nearDim], 10, 64, nil))
 			}
 		})
 	}
@@ -391,7 +391,7 @@ func TestInsertAllTakesNodesBesideSearches(t *testing.T) {
 	for range 2 {
 		searches.Go(func() {
 			for !done.Load() {
-				m.Search(data[:dim], 10, 20, nil)
+				must(m.Search(data[:dim], 10, 20, nil))
 			}
 		})
 	}
