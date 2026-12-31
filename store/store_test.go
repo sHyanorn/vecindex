@@ -375,6 +375,21 @@ func TestCopies(t *testing.T) {
 	compare(t, s, map[string]Doc{"a": want}, want.Vector, 1, map[string]string{"f": "1"})
 }
 
+// A search refuses a query by each of the two ways that it goes, over the graph too.
+func TestSearchRefusesOverTheGraph(t *testing.T) {
+	s := open(t, t.TempDir(), hnsw.L2)
+	s.SetEf(1) // or a store of so few documents would score all
+	docs := make([]Doc, 40)
+	for i := range docs {
+		docs[i] = Doc{ID: fmt.Sprint(i), Vector: slices.Repeat([]float32{float32(i)}, dim)}
+	}
+	must(t, s.Put(docs...))
+	if hits, err := s.Search(slices.Repeat([]float32{float32(math.NaN())}, dim), 1, nil); err == nil {
+		t.Errorf("a query of NaN returns %v and no error", hits)
+	}
+	must(t, s.Close())
+}
+
 // What the store does not take is an error that says what is wrong, and
 // changes nothing.
 func TestRefuses(t *testing.T) {

@@ -894,6 +894,9 @@ func sortedNear(dst, h []item) []item {
 // NaN or an infinite value or is longer than 1e18, and for Cosine if it is shorter
 // than 1e-18, as a query of zeros is. There is no other error: each is the fault of
 // who made the query.
+//
+// Rows longer than 1e18, which InnerProduct and L2 take, can still score infinite or
+// NaN.
 func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit, error) {
 	if err := x.checkQuery(q); err != nil || x.n == 0 || k <= 0 {
 		return nil, err
@@ -922,9 +925,9 @@ func (x *Index) checkQuery(q []float32) error {
 		i := nonFinite(q)
 		return fmt.Errorf("hnsw: query with %v as value %d, the index takes finite ones", q[i], i)
 	case n > 1e18:
-		return fmt.Errorf("hnsw: query of Euclidean length %.6g, the index takes at most 1e18", n)
+		return fmt.Errorf("hnsw: query of Euclidean length %.10g, the index takes at most 1e18", n)
 	case x.metric == Cosine && n < 1e-18:
-		return fmt.Errorf("hnsw: query of Euclidean length %.6g, Cosine takes 1e-18 to 1e18", n)
+		return fmt.Errorf("hnsw: query of Euclidean length %.10g, Cosine takes 1e-18 to 1e18", n)
 	}
 	return nil
 }
