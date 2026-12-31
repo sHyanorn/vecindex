@@ -20,6 +20,13 @@
 | complaints, 100000, new, beside searches | 2 | 0.985 (0.919 to 1.008) | 1.180 (1.037 to 1.231) | 1.20 (1.06 to 1.25) | true |
 | complaints, 100000, new, beside searches | 4 | 0.791 (0.739 to 0.835) | 0.980 (0.900 to 1.055) | 1.22 (1.14 to 1.37) | true |
 | complaints, 100000, new, own store | 4 | 0.907 (0.815 to 1.016) | 1.097 (1.007 to 1.130) | 1.20 (1.07 to 1.32) | true |
+| complaints, 560000, new | 1 | 1.119 (1.066 to 1.250) | 1.352 (1.255 to 1.393) | 1.20 (1.00 to 1.31) | true |
+| complaints, 560000, replaced | 1 | 1.413 (1.352 to 1.438) | 1.617 (1.546 to 1.753) | 1.14 (1.11 to 1.23) | true |
+| complaints, 560000, new | 4 | 1.105 (1.070 to 1.127) | 1.277 (1.210 to 1.322) | 1.16 (1.13 to 1.20) | true |
+| complaints, 560000, replaced | 4 | 1.351 (1.321 to 1.378) | 1.560 (1.546 to 1.592) | 1.17 (1.12 to 1.18) | true |
+| complaints, 560000, new, beside searches | 2 | 1.271 (1.154 to 1.316) | 1.482 (1.428 to 1.524) | 1.18 (1.11 to 1.24) | true |
+| complaints, 560000, new, beside searches | 4 | 1.036 (0.992 to 1.077) | 1.220 (1.135 to 1.224) | 1.16 (1.13 to 1.23) | true |
+| complaints, 560000, new, own store | 4 | 1.105 (1.070 to 1.127) | 1.297 (1.276 to 1.335) | 1.19 (1.13 to 1.23) | true |
 
 ## The 99th percentile, ms
 
@@ -39,6 +46,13 @@
 | complaints, 100000, new, beside searches | 2 | 1.901 (1.711 to 2.038) | 2.160 (1.921 to 2.718) | 1.16 (1.02 to 1.38) | true |
 | complaints, 100000, new, beside searches | 4 | 3.183 (2.760 to 4.246) | 3.903 (2.580 to 4.625) | 1.12 (0.79 to 1.53) | true |
 | complaints, 100000, new, own store | 4 | 1.817 (1.494 to 2.748) | 1.964 (1.811 to 2.139) | 1.14 (0.70 to 1.29) | true |
+| complaints, 560000, new | 1 | 2.438 (2.272 to 2.581) | 2.673 (2.525 to 3.601) | 1.10 (1.00 to 1.41) | true |
+| complaints, 560000, replaced | 1 | 2.719 (2.593 to 3.796) | 3.058 (2.816 to 6.300) | 1.10 (1.05 to 1.66) | true |
+| complaints, 560000, new | 4 | 2.325 (2.197 to 2.788) | 2.542 (2.428 to 2.636) | 1.08 (0.95 to 1.11) | true |
+| complaints, 560000, replaced | 4 | 2.551 (2.502 to 2.674) | 2.873 (2.722 to 3.043) | 1.13 (1.02 to 1.20) | true |
+| complaints, 560000, new, beside searches | 2 | 2.815 (2.682 to 3.351) | 3.057 (2.830 to 3.735) | 1.08 (0.84 to 1.33) | true |
+| complaints, 560000, new, beside searches | 4 | 3.397 (2.382 to 4.386) | 2.862 (2.478 to 4.450) | 1.05 (0.72 to 1.32) | true |
+| complaints, 560000, new, own store | 4 | 2.325 (2.197 to 2.788) | 2.668 (2.504 to 2.808) | 1.11 (1.01 to 1.22) | true |
 
 ## Filling a new store, 1,000 documents in each `Put`
 
@@ -50,6 +64,8 @@
 | complaints, 100000 | 2 | of all cores | 43.6 (42.2 to 46.3) | 48.1 (47.7 to 50.2) | 1.10 (1.08 to 1.13) |
 | sift, 200000 | 2 | seconds | 48.6 (46.8 to 52.8) | 27.7 (27.3 to 28.2) | 0.56 (0.53 to 0.59) |
 | sift, 200000 | 2 | of all cores | 50.5 (48.8 to 54.8) | 50.2 (49.5 to 51.0) | 0.98 (0.93 to 1.03) |
+| complaints, 560000 | 2 | seconds | 364.5 (321.5 to 368.0) | 283.6 (282.2 to 295.1) | 0.80 (0.78 to 0.88) |
+| complaints, 560000 | 2 | of all cores | 390.6 (346.0 to 396.8) | 447.0 (443.8 to 463.7) | 1.17 (1.14 to 1.28) |
 
 ## Rows that a search for themselves misses, and 1,000 other queries
 

@@ -16,3 +16,9 @@
 3	complaints, 100000	new	0,1	31.10	50.19	true
 3	sift, 200000	v0.12.0	0,1	48.56	50.53	-
 3	sift, 200000	new	0,1	27.26	49.51	false
+1	complaints, 560000	v0.12.0	0,1	321.50	346.03	-
+1	complaints, 560000	new	0,1	282.25	443.81	true
+2	complaints, 560000	new	0,1	295.08	463.67	true
+2	complaints, 560000	v0.12.0	0,1	367.99	396.77	-
+3	complaints, 560000	v0.12.0	0,1	364.47	390.61	-
+3	complaints, 560000	new	0,1	283.55	446.98	true
