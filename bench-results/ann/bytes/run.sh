@@ -34,7 +34,7 @@ prepare() { # the files, each in a directory of its own, and the programs
 	rows simplewiki-openai-3072-normalized simplewiki-openai-1536 0 1536
 	rows llama-128-ip llama-128
 	mkdir "$S/proto" # the library with the prototype, and the bench beside it
-	git -C "$root" archive ff5d54b9d7f3e8e917f533c6786b73b0f25c7fc7 | tar x -C "$S/proto"
+	git -C "$root" archive 26489b83fa0375c9a53d228ca5fdc3a158d2c6bd | tar x -C "$S/proto"
 	rm -r "$S/proto/bench"
 	cp -r "$root/bench" "$S/proto/bench"
 	patch -d "$S/proto" -p1 < "$root/bench/cmd/bytes/prototype.patch"

@@ -2,7 +2,7 @@
 
 A program replaces the documents of a store, one or 1,000 in each `Put`, while two goroutines search it without pause. At 1,000,000 documents the longest `Put` of one took 8.7 s, nearly all of it in one repair of the index. Now the repair goes on in parts between the writes (D077), and that `Put` takes 18 ms.
 
-The medians of three rounds, before (bf5d56d) and after (e319a0f), without the log, the writes that begin a save and those that give the index more slots:
+The medians of three rounds, before (d4469b9) and after (5d365f1), without the log, the writes that begin a save and those that give the index more slots:
 
 | Documents | in each `Put` | longest `Put` | the one in the middle | documents a second | longest search |
 |---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Machine: a cloud machine with 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GH
 
 ## What held a write up before
 
-With cbdfa86, one run each. The longest of each in ms (`small.txt`, `big.txt`). The first figure is with one document in each `Put`, the second with 1,000:
+With 1f494cb, one run each. The longest of each in ms (`small.txt`, `big.txt`). The first figure is with one document in each `Put`, the second with 1,000:
 
 | | 100,000 | 1,000,000 |
 |---|---|---|
@@ -42,7 +42,7 @@ So cores and caches took 5% to 10%, a graph that changes about as much again, an
 ## Other checks
 
 - **Kills** (`kills.txt`): 101 processes that replaced documents were killed at random moments. Every confirmed document was there, and those of the `Put` under way whole or not at all. No vector came a second time, so this does not tell what becomes of a row that is deleted and put again.
-- **Versions** (`versions.txt`): indexes and a store saved amid repairs open in v0.11.1, 0.12.0 (711660e) and 0.13.0 (c93c8f8). What these change and save opens again. After the load 100 rows that were deleted twice come again. With M 8 0.12.0 does not find 7 of 54,000 of them. In files of 4b55db6, which had every node that a repair takes out as a deleted row, it was 1,545 (`versions-4b55db6.txt`). Before that the program put no row again, and showed nothing.
+- **Versions** (`versions.txt`): indexes and a store saved amid repairs open in v0.11.1, 0.12.0 (711660e) and 0.13.0 (211c8c6). What these change and save opens again. After the load 100 rows that were deleted twice come again. With M 8 0.12.0 does not find 7 of 54,000 of them. In files of e95dd6e, which had every node that a repair takes out as a deleted row, it was 1,545 (`versions-e95dd6e.txt`). Before that the program put no row again, and showed nothing.
 - **Slots** (`slots.txt`): a `Mutable` of 60,000 rows, of which half are replaced. With 1.12 slots for each row inserts find no free one and do all of a repair, 0.8 s, and with 1.15 to 1.25 they do not. Of 3,000 one-hot rows, all replaced, they do with 1.25 and not with 1.3 to 1.5. A store is not affected, since it gets more slots before it runs out.
 - **Faults** (`mutants.txt`): 53, each planted alone, with the tests that fail. Two are not found, since they cost time alone: a search for a place on the ring in each insert amid a repair, and one that starts at the entry point.
 - **Recall after rounds of deletes**: `rounds-before.txt`, `rounds-after.txt`, `chance.txt` with other seeds, and `exact.txt`, the rows of `lengths` that no search for them returns. `cycle.txt` has the cycle test of D021 on four draws.
@@ -51,12 +51,12 @@ So cores and caches took 5% to 10%, a graph that changes about as much again, an
 
 ## Commands
 
-DATA and WORK are empty directories on a disk, and `sift-128-euclidean.hdf5` is the file that `annbench fetch` checks. `parts.diff` times each part of a write in bf5d56d, its form in commit b5443b3 does so in cbdfa86, and `parts-after.diff` in e319a0f and 08bbdfc.
+DATA and WORK are empty directories on a disk, and `sift-128-euclidean.hdf5` is the file that `annbench fetch` checks. `parts.diff` times each part of a write in d4469b9, its form in commit 40380a2 does so in 1f494cb, and `parts-after.diff` in 5d365f1 and bcfde58.
 
 ```bash
 python -I sift.py sift-128-euclidean.hdf5 DATA
-git worktree add --detach BEFORE bf5d56d && git -C BEFORE apply "$PWD/parts.diff"
-git worktree add --detach AFTER e319a0f && patch -d AFTER -p1 -F3 < parts-after.diff
+git worktree add --detach BEFORE d4469b9 && git -C BEFORE apply "$PWD/parts.diff"
+git worktree add --detach AFTER 5d365f1 && patch -d AFTER -p1 -F3 < parts-after.diff
 # for BEFORE and AFTER, each in a copy of this directory:
 go mod edit -replace "github.com/sHyanorn/vecindex=BEFORE" -replace "github.com/sHyanorn/vecindex/bench=BEFORE/bench"
 go build -o waits . && go build -o rounds ./rounds && go build -o kills ./kills
@@ -64,17 +64,17 @@ go build -o waits . && go build -o rounds ./rounds && go build -o kills ./kills
 ./waits -data DATA -dir WORK/a100 -step fill -n 100000
 ./waits -data DATA -dir WORK/a1000 -step fill -n 1000000      # 2 minutes
 ./run.sh DATA WORK BEFORE/waits AFTER/waits > runs.txt        # an hour
-./run-grow.sh DATA WORK BEFORE/waits AFTER/waits > runs-grow.txt   # with 08bbdfc in place of e319a0f
+./run-grow.sh DATA WORK BEFORE/waits AFTER/waits > runs-grow.txt   # with bcfde58 in place of 5d365f1
 python judge.py > times.md
 ./rounds DATA > rounds-after.txt                              # with each version, then
 python compare.py rounds-before.txt rounds-after.txt
 ./rounds DATA lengths 10                                      # chance.txt, also groups and 20
 ./rounds DATA exact > exact.txt
-./cycle.sh WORK bf5d56d 3e59dbb e319a0f > cycle.txt
+./cycle.sh WORK d4469b9 b8c2d24 5d365f1 > cycle.txt
 ./open.sh DATA WORK BEFORE/waits AFTER/waits > open.txt
 ./kills DATA WORK/killed 101 > kills.txt                      # 7 minutes
 go run ./slots > slots.txt                                    # 14 minutes
-./versions.sh WORK v0.11.1 711660e c93c8f8 2a35a17 > versions.txt
+./versions.sh WORK v0.11.1 711660e 211c8c6 7ca6341 > versions.txt
 python mutants.py > mutants.txt                               # 30 minutes
-./small.sh DATA WORK ./waits > small.txt                      # with cbdfa86, as big.sh and why.sh
+./small.sh DATA WORK ./waits > small.txt                      # with 1f494cb, as big.sh and why.sh
 ```

@@ -86,16 +86,16 @@ def arm64(run):
 
 
 def turns(run):
-    """Bytes over float32 by the code of 15e47ee and by that of the run, which took turns."""
+    """Bytes over float32 by the code of 6d2ee69 and by that of the run, which took turns."""
     of = {}
     for r in lines(f"{run}/beside.txt"):
         of.setdefault((r[0], r[3]), []).extend(r[6:])
-    return [ratio(of[p, "float32"], of[p, "byte"]) for p in ("bytes-15e47ee", "bytes")]
+    return [ratio(of[p, "float32"], of[p, "byte"]) for p in ("bytes-6d2ee69", "bytes")]
 
 
 HEAD = ["CPU", "Code", "over float32 at 0.95", "over float32 at 0.98", "over FAISS `HNSW32,SQ8` at 0.98"]
-print("Queries with bytes on GitHub's arm64 machines, over sift-128. Each line is one run on one machine, with the ratios over 20 rounds. Line 5 of D073 is judged by the second. On the last three machines the code of 15e47ee and that of the line also ran in turns, over 30 rounds at recall 0.98:\n")
-table(HEAD + ["15e47ee in turns, over float32", "this code in turns, over float32"], [arm64(run) + ["", ""] for run in ("arm64-15e47ee", "arm64")] + [arm64(run) + turns(run) for run in ("arm64-again/1", "arm64-again/2", "arm64-again/3")])
+print("Queries with bytes on GitHub's arm64 machines, over sift-128. Each line is one run on one machine, with the ratios over 20 rounds. Line 5 of D073 is judged by the second. On the last three machines the code of 6d2ee69 and that of the line also ran in turns, over 30 rounds at recall 0.98:\n")
+table(HEAD + ["6d2ee69 in turns, over float32", "this code in turns, over float32"], [arm64(run) + ["", ""] for run in ("arm64-6d2ee69", "arm64")] + [arm64(run) + turns(run) for run in ("arm64-again/1", "arm64-again/2", "arm64-again/3")])
 print("The same over the first 100,000 rows of ccnews-nomic-768:\n")
 table(HEAD, [arm64(f"arm64-long/{i}") for i in (1, 2, 3)])
 print("Recall@10 of an exact search by float32 and by bytes, over the first 100,000 rows of ccnews-nomic-768, whose first value was made so many times as large as the largest of the others, in the queries too:\n")

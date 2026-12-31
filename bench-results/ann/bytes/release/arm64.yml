@@ -1,7 +1,7 @@
 # Times an index in bytes beside one in float32 and FAISS on GitHub's arm64
 # machines (D073, line 5). On this branch only, never merged. It runs when this
-# file changes: at 15e47ee, at cc0d758 after the last merge, where the line broke, and
-# then on three machines at once, with the program of 15e47ee in turns.
+# file changes: at 6d2ee69, at 79dd193 after the last merge, where the line broke, and
+# then on three machines at once, with the program of 6d2ee69 in turns.
 name: arm64-bytes
 on:
   push:
@@ -32,8 +32,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/env"
           "$RUNNER_TEMP/env/bin/pip" install -q numpy==2.5.3 h5py==3.16.0 faiss-cpu==1.16.0 usearch==2.26.6
           go build -C bench -o "$RUNNER_TEMP/bytes" ./cmd/bytes
-          git worktree add --detach "$RUNNER_TEMP/first" 15e47ee
-          go build -C "$RUNNER_TEMP/first/bench" -o "$RUNNER_TEMP/bytes-15e47ee" ./cmd/bytes
+          git worktree add --detach "$RUNNER_TEMP/first" 6d2ee69
+          go build -C "$RUNNER_TEMP/first/bench" -o "$RUNNER_TEMP/bytes-6d2ee69" ./cmd/bytes
           mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/file" "$RUNNER_TEMP/graphs"
           { lscpu; free -h; uname -a; date -u; echo "vecindex $GITHUB_SHA"; go version; } | tee "$RUNNER_TEMP/out/machine.txt"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/file/sift-128-euclidean.hdf5" 'https://ann-benchmarks.com/sift-128-euclidean.hdf5'
@@ -51,10 +51,10 @@ jobs:
             GODEBUG=$off taskset -c 1 "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py duel "l2:$RUNNER_TEMP/sift-128" "$RUNNER_TEMP/graphs" 20 0.95,0.98 \
               "$RUNNER_TEMP/bytes" "$RUNNER_TEMP/graphs/float32" "$RUNNER_TEMP/graphs/byte" $names | tee "$RUNNER_TEMP/out/duel${off:+-go}.txt"
           done
-      - name: Beside the program of 15e47ee
+      - name: Beside the program of 6d2ee69
         run: |
           for i in 1 2 3 4 5 6; do
-            for of in bytes-15e47ee bytes; do
+            for of in bytes-6d2ee69 bytes; do
               taskset -c 1 "$RUNNER_TEMP/env/bin/python" -I bench/py/bytes_duel.py duel "l2:$RUNNER_TEMP/sift-128" "$RUNNER_TEMP/graphs" 5 0.98 \
                 "$RUNNER_TEMP/$of" "$RUNNER_TEMP/graphs/float32" "$RUNNER_TEMP/graphs/byte" | sed "s/^/$of\t/"
             done

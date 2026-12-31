@@ -25,36 +25,36 @@ If you check queries before a search, or recover from its panic, you can stop do
 - `hnsw.WriteFile(path, m.WriteTo)` saves an index so that a crash leaves the old file or the new one, whole. It takes `x.WriteAligned` too (D088; 6cb57d8, 6dcb7d1)
 - Examples to copy: a new store each night that a service takes without a stop, a search for one of several categories, and vectors from Ollama ([reference](docs/REFERENCE.md#in-a-service))
 
-## [0.15.0]
+## [0.15.0] - 2027-01-21
 
-Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
+An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
 
 **What to do.** Nothing.
 
 ### Added
 
-- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 1aa9a37, 8124c66, 99ab41a)
+- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 6932fb7, 7ec23bb, b55afa6)
   - A `Put` of one document among 100,000 texts takes 0.64 to 0.71 times as long as with float32. [`SetEf(1000)`](docs/REFERENCE.md#what-a-search-finds) helps there as with float32: of 100,000 texts, each searched for by itself, 21 without near copies did not come back at the default `ef` of 200, and 1 at 1,000 (D096)
   - Keep rows in float32 that have [the value added](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) by which `L2` ranks as the inner product does. An exact search by the bytes finds 0.735 and 0.866 of their ten best (D096)
-- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; b672fae)
+- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; cd5351d)
 
-## [0.14.0]
+## [0.14.0] - 2027-01-14
 
-Changes since 0.13.0. After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
+After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
 
-The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), on which this version and the code of 0.13.0 (bf5d56d) took turns, beside two goroutines that searched without pause ([write-wait](bench-results/ann/write-wait/times.md)). Those of 0.13.0 below are from other machines and do not compare with them.
+The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), on which this version and the code of 0.13.0 (d4469b9) took turns, beside two goroutines that searched without pause ([write-wait](bench-results/ann/write-wait/times.md)). Those of 0.13.0 below are from other machines and do not compare with them.
 
 **What to do.** Nothing.
 
 ### Changed
 
-- No write of a store waits for a whole repair. Once a tenth of the rows is deleted every eighth `Delete` does a part of it, and other writes and searches run between. With 1,000,000 documents of 128 values the longest `Put` of one took 18 ms, where it was 8.7 s, and the longest of 1,000 documents 0.60 s, where it was 10.8 s, both without what grows with the store as before: a `Put` that gives the index more slots takes 0.5 to 0.6 s there, one that begins a save 0.3 to 0.4 s, and a sync of the log up to 0.2 s. What it costs: 99.9% of the `Put`s of one take up to 4.9 ms, where it was 3.2, and the slots of deleted rows are free later, by about a fifteenth as many deletes as there are slots. `Repair` still does all of it at once, and so does an insert into a `Mutable` without a free slot, which 1.25 slots for each live row avoid, and 1.5 where the links lead to hardly any row, as among one-hot rows. A store gets more slots by itself (D076, D077; 3e59dbb, 95749e9, 24cbbf4, 49ba5df, 53aedec, c2449e2)
-- After a repair that inserts came into the graph is another than in 0.13.0. After 20 rounds that delete a tenth and insert it again recall@10 at `ef` 50 and 200 is at most 0.0012 lower on five sets. At `ef` 10 it is 0.0035 lower on rows that differ in length by a factor of 10, and at most 0.0022 on the others. The later graph of an index that was saved amid a repair and loaded is not that of the index that went on (D076, D077; 2a35a17)
+- No write of a store waits for a whole repair. Once a tenth of the rows is deleted every eighth `Delete` does a part of it, and other writes and searches run between. With 1,000,000 documents of 128 values the longest `Put` of one took 18 ms, where it was 8.7 s, and the longest of 1,000 documents 0.60 s, where it was 10.8 s, both without what grows with the store as before: a `Put` that gives the index more slots takes 0.5 to 0.6 s there, one that begins a save 0.3 to 0.4 s, and a sync of the log up to 0.2 s. What it costs: 99.9% of the `Put`s of one take up to 4.9 ms, where it was 3.2, and the slots of deleted rows are free later, by about a fifteenth as many deletes as there are slots. `Repair` still does all of it at once, and so does an insert into a `Mutable` without a free slot, which 1.25 slots for each live row avoid, and 1.5 where the links lead to hardly any row, as among one-hot rows. A store gets more slots by itself (D076, D077; b8c2d24, 33f639a, 365c0a5, 8e8abd6, e56e046, 525bcab)
+- After a repair that inserts came into the graph is another than in 0.13.0. After 20 rounds that delete a tenth and insert it again recall@10 at `ef` 50 and 200 is at most 0.0012 lower on five sets. At `ef` 10 it is 0.0035 lower on rows that differ in length by a factor of 10, and at most 0.0022 on the others. The later graph of an index that was saved amid a repair and loaded is not that of the index that went on (D076, D077; 7ca6341)
 - If deletes stop amid a repair it stands still. Searches of such an index go along the ring until more deletes, `Repair` or a load (D077)
-- Documents that replace others go in faster while searches run, which 0.13.0 names as a known limit. A `Put` waits for the searches under way once for up to 128 of them, where it waited for each. All of 100,000 documents, 1,000 at a time, were replaced in 28 s, where it was 65 s, and in a store of 1,000,000 4.9 times as many a second. Searches find up to 128 new documents at once (D078; 3657aab)
-- `Delete` of a `Mutable` no longer waits for searches, unless the row has copies. A search that runs meanwhile can still return the label (D077; 3e59dbb)
+- Documents that replace others go in faster while searches run, which 0.13.0 names as a known limit. A `Put` waits for the searches under way once for up to 128 of them, where it waited for each. All of 100,000 documents, 1,000 at a time, were replaced in 28 s, where it was 65 s, and in a store of 1,000,000 4.9 times as many a second. Searches find up to 128 new documents at once (D078; 8c65b96)
+- `Delete` of a `Mutable` no longer waits for searches, unless the row has copies. A search that runs meanwhile can still return the label (D077; b8c2d24)
 - A `Put` of one document among 100,000 texts took 0.99 to 1.17 times as long as with 0.13.0 in the median, by the cores and the searches beside it, with single rounds from 0.88 to 1.22. Two runs of 8,000 gave 0.89 and 0.96. Of 15,000 that replaced others, so that a repair began, the longest took 57 ms, where it was 0.52 s, and 99% took up to 2.6 ms, where it was 1.8 ([record](bench-results/ann/put/0.14.0/tables.md)) (D095)
-- `Grow` keeps the table that finds equal rows, and `ReadMutable` makes it, so that the next insert does not have to: 0.4 s at 1,000,000 rows of 128 values. A `Mutable` takes 7 bytes more a slot (D077, D079; 95749e9, 038072c)
+- `Grow` keeps the table that finds equal rows, and `ReadMutable` makes it, so that the next insert does not have to: 0.4 s at 1,000,000 rows of 128 values. A `Mutable` takes 7 bytes more a slot (D077, D079; 33f639a, 38d46d6)
 
 ### Known limits
 

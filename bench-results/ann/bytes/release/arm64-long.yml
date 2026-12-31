@@ -1,6 +1,6 @@
 # Times an index in bytes beside one in float32 and FAISS on GitHub's arm64
 # machines, over 100,000 rows of 768 values. On this branch only, never merged. It
-# runs when this file changes. As of 15a2180 it did the same over sift-128 (D073).
+# runs when this file changes. As of 6e79188 it did the same over sift-128 (D073).
 name: arm64-bytes
 on:
   push:
