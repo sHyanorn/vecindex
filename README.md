@@ -3,7 +3,7 @@
 [![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sHyanorn/vecindex.svg)](https://pkg.go.dev/github.com/sHyanorn/vecindex)
 
-vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. It finds ten among 100,000 documents in about 1 ms on one core. chromem-go, which compares the query with every document, takes 59 to 62 ms on four ([record](bench-results/ann/store)). The main limit is that all vectors have to fit on one machine.
+vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. It finds ten among 100,000 documents in about 1 ms on one core, and 0.9956 of the ten nearest on average. chromem-go, which compares the query with every document and so finds all, takes 59 to 62 ms on four ([record](bench-results/ann/store)). The main limit is that all vectors have to fit on one machine.
 
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 rows under int32 labels. Both use no cgo, and their one dependency is `golang.org/x/sys`.
 
@@ -57,7 +57,7 @@ for _, h := range hits {
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get` and `Len` too, and `All` yields the documents that have given fields.
 - A write that returned nil is there after a kill. The store saves itself in the background.
 - **To fill a store**, `Put` a thousand documents or more at a time, which works on all cores. 200,000 rows of 128 values take 17 to 18 s on 4 cores of an Intel Xeon at 2.1 GHz, and 54 to 60 s on one ([record](bench-results/ann/fill)).
-- There a search among 100,000 documents of 384 values takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest ([record](bench-results/ann/store)). If you must not miss a document, [call `SetEf(1000)`](docs/REFERENCE.md#what-a-search-finds).
+- A search can miss a document. If that matters to you, [call `SetEf(1000)`](docs/REFERENCE.md#what-a-search-finds), which takes longer.
 - **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. 200,000 documents of 768 values take 504 MB, and 1,518 with float32 ([record](bench-results/ann/bytes/release/fill.txt)). **[Measure on your own vectors first](docs/REFERENCE.md#one-byte-a-value)**: some lose more, such as 0.876 of the ten nearest for 0.915, and that cannot be seen from them. `Get` returns rounded values, so keep your vectors elsewhere.
 
 ## In a service
