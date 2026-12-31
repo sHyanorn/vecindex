@@ -39,7 +39,7 @@ Vulnerability Tsx async abort:           Not affected
 Vulnerability Vmscape:                   Not affected
 Linux runnervm0bzw9 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
 Sun Dec 27 07:20:36 UTC 2026
-vecindex b672faecf5194459aea024f4dc463517fdea0f84
+vecindex cd5351db19c0e954e11cc3ee88ca6a563e4998d3
 go version go1.27.3 linux/arm64
 GODEBUG=
 goos: linux

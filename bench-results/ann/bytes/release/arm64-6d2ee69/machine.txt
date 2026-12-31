@@ -42,5 +42,5 @@ Mem:            15Gi       1.4Gi        12Gi        47Mi       2.4Gi        14Gi
 Swap:          3.0Gi          0B       3.0Gi
 Linux runnervm0bzw9 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
 Sun Dec 27 10:19:21 UTC 2026
-vecindex 15e47ee2d7c71baafe175395fa0d736d4cf1d500
+vecindex 6d2ee69f196f0b33bcbd0db82192e2e2aca9be97
 go version go1.27.3 linux/arm64

@@ -973,7 +973,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 ## D073 The lines that vectors of one byte a value hold before they are released
 - Date: 2026-12-27, before any of the code is written
 - What is built: the form `row-offset` of D072 for `Build`, `Mutable` and `store`, chosen by one field of `hnsw.Config` and by a function that opens a store. Nothing is scored again. The kernels are in AVX2, in NEON with the instructions that every arm64 CPU has, and in Go, and equal each other to the bit. What a store returns for a document, its vector and its score, is the same before and after a save and after the store is opened again
-- **The lines.** The prototype is `bench/cmd/bytes` at 3f0ab23 with `GODEBUG=cpu.avx512f=off`, since the release has no kernel in VNNI. Graphs have M 16, `EfConstruction` 200 and one goroutine. Times are the median ratio of 20 rounds in turns
+- **The lines.** The prototype is `bench/cmd/bytes` at e252f1b with `GODEBUG=cpu.avx512f=off`, since the release has no kernel in VNNI. Graphs have M 16, `EfConstruction` 200 and one goroutine. Times are the median ratio of 20 rounds in turns
   1. Memory: an `Index` over 1,000,000 rows of sift, opened as in `memory.txt`, has at most 1.05 times what the prototype has
   2. Recall at `ef` 80, 200 and 400 is at most 0.002 from the prototype's on sift, ccnews-nomic-768 and simplewiki-openai-1536
   3. Speed: at recall 0.98 at least 0.95 times the prototype's queries on these three sets
@@ -983,7 +983,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - A line that breaks is not moved. Its cause is looked for, and the entry of the release tells it
 - Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
 - README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
-- Outcome, on the code that has the repairs in parts of D077 (cc0d758): **lines 1 to 4 and 6 hold, and line 5 broke**. The records are in [bytes](../bench-results/ann/bytes). All but line 5 is of one Intel Xeon at 2.3 GHz
+- Outcome, on the code that has the repairs in parts of D077 (79dd193): **lines 1 to 4 and 6 hold, and line 5 broke**. The records are in [bytes](../bench-results/ann/bytes). All but line 5 is of one Intel Xeon at 2.3 GHz
   1. 295 MB, 1.003 times the prototype's 294
   2. At most 0.0004 apart on the three sets
   3. 0.972 times the prototype's queries on sift (0.820 to 1.124), 0.992 on ccnews-nomic-768 (0.798 to 1.217) and 1.011 on simplewiki-openai-1536 (0.836 to 1.465)
@@ -993,7 +993,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
      - So the machines differ, and why was not found. It is likely that most of the time goes into waiting for the rows, of which bytes need a quarter more, with `ef` 120 for 96
      - Beside FAISS's `HNSW32,SQ8` bytes answered 1.31 to 1.64 times the queries in all five runs
      - Rows of 768 values were timed afterwards, and no line was set for them. Over 100,000 of ccnews-nomic-768 bytes answered 1.70 to 1.95 times float32's queries at recall 0.98 and 2.07 to 2.36 times FAISS's, in three runs on Neoverse-N2. Bytes are for such rows. **Decided: the documents tell both, and README does not say that bytes are faster on arm64**
-  6. `hnsw/hash_test.go` is as it was. Against 4b55db6 searches ran at 0.991 times the speed on sift (0.921 to 1.107) and at 1.033 on ccnews-nomic-768 (0.888 to 1.135), and bulk inserts at 0.997 and 0.999 (`float32/compare-merged.txt`)
+  6. `hnsw/hash_test.go` is as it was. Against e95dd6e searches ran at 0.991 times the speed on sift (0.921 to 1.107) and at 1.033 on ccnews-nomic-768 (0.888 to 1.135), and bulk inserts at 0.997 and 0.999 (`float32/compare-merged.txt`)
      - In a run before the merge the searches over ccnews-nomic-768 were at 0.972, below the line, with rounds from 0.862 to 1.227 (`compare.txt`). With new processes in each round it was 0.992 then (`again.txt`) and is 1.003 now. The code before this work beside itself was at 1.007 then and at 0.981 now (`again-merged.txt`), so chance alone moves this figure by as much as the line allows
 
 ## D074 The kernels for rows of one byte a value
@@ -1005,7 +1005,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. The row kernels ask for rows ahead by the bytes of the data, as D046 has it for float32
   5. No kernel in VNNI (D072), and none for SDOT, which not every arm64 CPU has
 - One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
-- Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md)). These are of b672fae. The kernel in AVX2 takes 16 values at once since 99ab41a too, which none of the lengths timed there has left over. A second run on the merged code had rounds far apart, and there it is 1.2 to 4.7 times (`vec-amd64-merged.txt`)
+- Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md)). These are of cd5351d. The kernel in AVX2 takes 16 values at once since b55afa6 too, which none of the lengths timed there has left over. A second run on the merged code had rounds far apart, and there it is 1.2 to 4.7 times (`vec-amd64-merged.txt`)
 - Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of the errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)
 
 ## D075 Rows of one byte a value in hnsw and store

@@ -10,10 +10,10 @@ Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs,
 
 ### Added
 
-- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 1aa9a37, 8124c66, 99ab41a)
+- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 6932fb7, 7ec23bb, b55afa6)
   - A `Put` of one document among 100,000 texts takes 0.64 to 0.71 times as long as with float32. [`SetEf(1000)`](docs/REFERENCE.md#what-a-search-finds) helps there as with float32: of 100,000 texts, each searched for by itself, 21 without near copies did not come back at the default `ef` of 200, and 1 at 1,000 (D096)
   - Keep rows in float32 that have [the value added](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) by which `L2` ranks as the inner product does. An exact search by the bytes finds 0.735 and 0.866 of their ten best (D096)
-- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; b672fae)
+- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; cd5351d)
 
 ## [0.14.0] - 2027-01-14
 

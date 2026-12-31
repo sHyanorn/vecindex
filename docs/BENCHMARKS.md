@@ -1554,23 +1554,23 @@ Queries a second on one thread, each index at its least `ef` for the recall, wit
 | simplewiki-openai-3072 | 0.98 | vecindex, float32 | 83 | 546 |  |  |
 | simplewiki-openai-3072 | 0.98 | vecindex, bytes | 99 | 1226 | 2.25 (1.68 to 2.78) |  |
 
-Queries with bytes on GitHub's arm64 machines, over sift-128. Each line is one run on one machine, with the ratios over 20 rounds. Line 5 of D073 is judged by the second. On the last three machines the code of 15e47ee and that of the line also ran in turns, over 30 rounds at recall 0.98:
+Queries with bytes on GitHub's arm64 machines, over sift-128. Each line is one run on one machine, with the ratios over 20 rounds. Line 5 of D073 is judged by the second. On the last three machines the code of 6d2ee69 and that of the line also ran in turns, over 30 rounds at recall 0.98:
 
-| CPU | Code | over float32 at 0.95 | over float32 at 0.98 | over FAISS `HNSW32,SQ8` at 0.98 | 15e47ee in turns, over float32 | this code in turns, over float32 |
+| CPU | Code | over float32 at 0.95 | over float32 at 0.98 | over FAISS `HNSW32,SQ8` at 0.98 | 6d2ee69 in turns, over float32 | this code in turns, over float32 |
 |---|---|---|---|---|---|---|
-| Neoverse-N2 | 15e47ee | 1.16 (1.08 to 1.28) | 1.01 (0.94 to 1.25) | 1.64 (1.53 to 1.93) |  |  |
-| Neoverse-N2 | cc0d758 | 1.03 (0.99 to 1.05) | 0.89 (0.88 to 0.91) | 1.31 (1.29 to 1.44) |  |  |
-| Neoverse-V3 | 15a2180 | 0.87 (0.84 to 0.95) | 0.76 (0.68 to 0.81) | 1.34 (1.21 to 1.45) | 0.77 (0.70 to 0.83) | 0.76 (0.69 to 0.80) |
-| Neoverse-V3 | 15a2180 | 0.93 (0.90 to 0.98) | 0.81 (0.79 to 1.07) | 1.53 (1.50 to 1.56) | 0.82 (0.77 to 0.92) | 0.81 (0.78 to 0.90) |
-| Neoverse-N2 | 15a2180 | 1.33 (1.15 to 1.48) | 1.07 (1.03 to 1.29) | 1.55 (1.48 to 1.86) | 1.16 (0.99 to 1.31) | 1.06 (0.96 to 1.25) |
+| Neoverse-N2 | 6d2ee69 | 1.16 (1.08 to 1.28) | 1.01 (0.94 to 1.25) | 1.64 (1.53 to 1.93) |  |  |
+| Neoverse-N2 | 79dd193 | 1.03 (0.99 to 1.05) | 0.89 (0.88 to 0.91) | 1.31 (1.29 to 1.44) |  |  |
+| Neoverse-V3 | 6e79188 | 0.87 (0.84 to 0.95) | 0.76 (0.68 to 0.81) | 1.34 (1.21 to 1.45) | 0.77 (0.70 to 0.83) | 0.76 (0.69 to 0.80) |
+| Neoverse-V3 | 6e79188 | 0.93 (0.90 to 0.98) | 0.81 (0.79 to 1.07) | 1.53 (1.50 to 1.56) | 0.82 (0.77 to 0.92) | 0.81 (0.78 to 0.90) |
+| Neoverse-N2 | 6e79188 | 1.33 (1.15 to 1.48) | 1.07 (1.03 to 1.29) | 1.55 (1.48 to 1.86) | 1.16 (0.99 to 1.31) | 1.06 (0.96 to 1.25) |
 
 The same over the first 100,000 rows of ccnews-nomic-768:
 
 | CPU | Code | over float32 at 0.95 | over float32 at 0.98 | over FAISS `HNSW32,SQ8` at 0.98 |
 |---|---|---|---|---|
-| Neoverse-N2 | a36680f | 2.19 (2.05 to 2.69) | 1.93 (1.56 to 2.09) | 2.36 (1.91 to 2.61) |
-| Neoverse-N2 | a36680f | 2.32 (2.19 to 2.70) | 1.95 (1.77 to 2.16) | 2.32 (2.11 to 2.56) |
-| Neoverse-N2 | a36680f | 2.11 (1.99 to 2.29) | 1.70 (1.63 to 1.82) | 2.07 (1.96 to 2.14) |
+| Neoverse-N2 | 08f66bb | 2.19 (2.05 to 2.69) | 1.93 (1.56 to 2.09) | 2.36 (1.91 to 2.61) |
+| Neoverse-N2 | 08f66bb | 2.32 (2.19 to 2.70) | 1.95 (1.77 to 2.16) | 2.32 (2.11 to 2.56) |
+| Neoverse-N2 | 08f66bb | 2.11 (1.99 to 2.29) | 1.70 (1.63 to 1.82) | 2.07 (1.96 to 2.14) |
 
 Recall@10 of an exact search by float32 and by bytes, over the first 100,000 rows of ccnews-nomic-768, whose first value was made so many times as large as the largest of the others, in the queries too:
 
