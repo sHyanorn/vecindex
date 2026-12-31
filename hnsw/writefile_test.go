@@ -13,6 +13,14 @@ import (
 	"time"
 )
 
+// sameFile fails unless the file at path is want.
+func sameFile(t *testing.T, path string, want []byte) {
+	t.Helper()
+	if got := must(os.ReadFile(path)); !bytes.Equal(got, want) {
+		t.Fatalf("%s has %d bytes, want %d", path, len(got), len(want))
+	}
+}
+
 // holds fails unless dir has one file, "index", with want and the permissions of like.
 func holds(t *testing.T, dir string, want []byte, like string) {
 	t.Helper()
@@ -20,9 +28,10 @@ func holds(t *testing.T, dir string, want []byte, like string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := must(os.ReadFile(filepath.Join(dir, "index"))); len(files) != 1 || !bytes.Equal(got, want) {
-		t.Fatalf("%v with an index of %d bytes, want one file of %d", files, len(got), len(want))
+	if len(files) != 1 {
+		t.Fatalf("%v, want one file", files)
 	}
+	sameFile(t, filepath.Join(dir, "index"), want)
 	if got, want := must(os.Stat(filepath.Join(dir, "index"))).Mode(), must(os.Stat(like)).Mode(); got != want {
 		t.Fatalf("permissions %v, want %v", got, want)
 	}
@@ -48,6 +57,25 @@ func TestWriteFile(t *testing.T) {
 		}
 		holds(t, dir, graph.Bytes(), like)
 	}
+	if err := errors.Join(os.Chmod(like, 0o600), os.Chmod(path, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(path, func(w io.Writer) (int64, error) {
+		for _, f := range must(os.ReadDir(dir)) { // the new file too, while it is written
+			if got, want := must(f.Info()).Mode(), must(os.Stat(like)).Mode(); got != want {
+				t.Errorf("%s has permissions %v amid the write, want %v", f.Name(), got, want)
+			}
+		}
+		// Another program that saves amid this one has a file of its own.
+		if err := WriteFile(path, m.WriteTo); err != nil {
+			t.Error(err)
+		}
+		sameFile(t, path, index.Bytes())
+		return x.WriteAligned(w)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, dir, graph.Bytes(), like)
 	broken := errors.New("broken")
 	err := WriteFile(path, func(w io.Writer) (int64, error) {
 		n, err := w.Write(index.Bytes()[:index.Len()/2])
@@ -57,9 +85,38 @@ func TestWriteFile(t *testing.T) {
 		t.Fatalf("a write that broke returns %v", err)
 	}
 	holds(t, dir, graph.Bytes(), like)
+	full := t.TempDir()
+	if err := os.Mkdir(filepath.Join(full, "index"), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	must(os.Create(filepath.Join(full, "index", "file"))).Close()
+	if err := WriteFile(filepath.Join(full, "index"), m.WriteTo); err == nil || len(must(os.ReadDir(full))) != 1 {
+		t.Fatalf("over a directory: %v, and %v is there", err, must(os.ReadDir(full)))
+	}
 	if err := WriteFile(filepath.Join(dir, "none", "index"), m.WriteTo); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a directory that is not there: %v", err)
 	}
+}
+
+// A link at the path is replaced by a file with the permissions of the one that it led
+// to, which stays as it was.
+func TestWriteFileOverLink(t *testing.T) {
+	dir, far := t.TempDir(), filepath.Join(t.TempDir(), "far")
+	path, text := filepath.Join(dir, "index"), []byte("new")
+	if err := os.WriteFile(far, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(far, path); err != nil {
+		t.Skip(err) // Windows lets few users make one
+	}
+	if err := WriteFile(path, func(w io.Writer) (int64, error) { return io.Copy(w, bytes.NewReader(text)) }); err != nil {
+		t.Fatal(err)
+	}
+	holds(t, dir, text, far)
+	if fi := must(os.Lstat(path)); !fi.Mode().IsRegular() {
+		t.Errorf("the link is still there: %v", fi.Mode())
+	}
+	sameFile(t, far, []byte("old"))
 }
 
 // A process killed partway through a write leaves the old file, and the next write
