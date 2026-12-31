@@ -1131,7 +1131,8 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - Where the code lies in the cache lines is not the cause. The version before with its code moved as in the one after is no slower (`why.txt`)
   - The check is. Turned on and off within one process it took 1.1% of a search over 768 values in the mean of six figures, at `ef` 100 as at 10, and 0.1% over 128 (`inside-dot.txt`). The product alone takes 0.1 µs, 0.02% of a search at `ef` 100. So it slows what comes after it. It runs on AVX2 and that search on AVX-512. That this change is the reason was not measured by itself
   - With `Dot32` the six figures are 0.9995 in the mean, and with `Dot` in the same run 1.0057 (`inside.txt`). So the check takes `Dot32` for float32
-  - The new check is measured once by `compare.py` with 14 runs, against the same line. This is written before that run, and the outcome follows
+  - The new check against the same line, with 14 runs: 10 figures held, 1 was broken, 1.017 by `Cosine` with 128 values at `ef` 100, and 1 was void (`compare-dot32.txt`). The machine was slower and less even than before: f24541e beside itself ran at 0.915 to 1.108 from run to run
+  - So the rule above asks for all of it again, with 28 runs. It is the last, and what it says stands. This is written before it, and the outcome follows
 - Limits: rows longer than 1e18 are still taken by `InnerProduct` and `L2`, and a search for such a row by itself is refused. The programs in `bench-results/` that record earlier versions call `Search` in the old way, and build with the commits that their records name
 
 ## D088 WriteFile replaces a file in one step
