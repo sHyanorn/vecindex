@@ -1,4 +1,4 @@
-994 rings made twice over the same graph, by e4bd885 and by the version after it, and 9 differ.
+994 rings made twice over the same graph, by bc8a980 and by the version after it, and 9 differ.
 -dir DIR/rings.NKik/index open	29900 rows of 64 values, metric 1, load false	1 rings, 0 differ
 -dir DIR/rings.NKik/index open	29900 rows of 64 values, metric 1, load true	2 rings, 0 differ
 -dir DIR/rings.NKik/index save	29900 rows of 64 values, metric 1, load false	1 rings, 0 differ

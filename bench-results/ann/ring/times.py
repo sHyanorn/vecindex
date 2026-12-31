@@ -1,5 +1,5 @@
 # times.py: makes time.txt from what time.sh leaves in parts/, and slowest-second.txt
-# and onehot-second.txt from the five runs of b1694db (pauses.sh 5 0), and tables and
+# and onehot-second.txt from the five runs of 3c8be8f (pauses.sh 5 0), and tables and
 # verdicts of them for tables.py.
 import collections
 import glob
@@ -74,7 +74,7 @@ def judge(name, table):
             lines.append([what, f"{b[0]:.2f}", f"{r[0]:.2f}" + (" ✗" if bad else ""), f"{r[0] / b[0]:.2f}", b[1], r[1]])
             if bad:
                 broken.append(("ring", "4, the longest `Insert`"))
-    table("## The longest single `Insert` of b1694db in ms, the median of five runs in turns\n\nPoint 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.", ["Input", "711660e", "`ring`", "over it", "711660e, all inserts", "`ring`, all inserts"], lines)
+    table("## The longest single `Insert` of 3c8be8f in ms, the median of five runs in turns\n\nPoint 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.", ["Input", "711660e", "`ring`", "over it", "711660e, all inserts", "`ring`, all inserts"], lines)
     return broken
 
 

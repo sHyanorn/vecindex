@@ -53,7 +53,7 @@ Point 3, on the groups moved by 0.001, the titles and the one-hot rows.
 
 ## Searches of 1,000 for a row, with a filter that takes one row of each group, that miss it
 
-D053's point 2: none after a build. Point 3: at most 2 more than a027ef5 after ten rounds and after builds on 4 goroutines.
+D053's point 2: none after a build. Point 3: at most 2 more than 9984c67 after ten rounds and after builds on 4 goroutines.
 
 | Set | 711660e | `detour-mended` | `detour-split` | `ring` |
 |---|---|---|---|---|
@@ -287,7 +287,7 @@ Builds are on one goroutine unless they say otherwise. Point 4 sets the limits.
 | repair of titles | 0.17 s | 1.083 | 1.059 to 1.088 |  |
 | repair of sift-1M | 5.19 s | 1.089 | 1.087 to 1.119 |  |
 
-## The longest single `Insert` of b1694db in ms, the median of five runs in turns
+## The longest single `Insert` of 3c8be8f in ms, the median of five runs in turns
 
 Point 4 of D055: at most twice 711660e's. The last two columns are of the run in the middle, for the ring's lost rows see `Unreachable` there.
 
@@ -333,7 +333,7 @@ Point 5: none, with nothing called after `ReadMutable`.
 |---|---|---|---|---|
 | 100 of each, moved by 0.001, 29,900 rows | 1,271 ✗ | 1,271 ✗ | 1,271 ✗ | 0 |
 
-## What an `Insert` of b1694db costs, by D057
+## What an `Insert` of 3c8be8f costs, by D057
 
 Times in ms. What an insert costs is the least of its times over the runs. The last three columns are about the line of point 4 of D055, that the longest `Insert` takes at most twice as long by the median of five runs. They say how often five runs of the second version would break it over five of the first, over all ways to take them from the runs here.
 
@@ -511,7 +511,7 @@ D058, line 3: a repair takes at most 3.53 times as long, and where that is more 
 
 ## The points that each candidate breaks
 
-By D055 as it was written. Its half of point 4 on the longest `Insert` was judged for b1694db.
+By D055 as it was written. Its half of point 4 on the longest `Insert` was judged for 3c8be8f.
 
 - 711660e: 1 (D053, 1), 1 (D053, 2) or 3, 3, 5
 - `detour-mended`: 2, 5

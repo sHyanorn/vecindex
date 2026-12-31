@@ -100,7 +100,7 @@ if "titles, 50,000 rows" in real_own:
     own["titles, 50,000 rows, after a build"] = real_own["titles, 50,000 rows"]
 rule3 = lambda name: re.match(r"(100|300|1000) of each, moved by 0\.001|titles|one-hot", name) and "4 goroutines" not in name and not ("300 of each" in name and "after 0 rounds" in name)
 grid("## Rows that a search for themselves misses, `ef` 100\n\nPoint 3, on the groups moved by 0.001, the titles and the one-hot rows.", own, "3", lambda n, v, c: rule3(n) and nine_tenths(n, v, c))
-grid("## Searches of 1,000 for a row, with a filter that takes one row of each group, that miss it\n\nD053's point 2: none after a build. Point 3: at most 2 more than a027ef5 after ten rounds and after builds on 4 goroutines.", filtered, "1 (D053, 2) or 3",
+grid("## Searches of 1,000 for a row, with a filter that takes one row of each group, that miss it\n\nD053's point 2: none after a build. Point 3: at most 2 more than 9984c67 after ten rounds and after builds on 4 goroutines.", filtered, "1 (D053, 2) or 3",
      lambda n, v, c: c[v] > 0 if n.endswith("after a build") else "0 rounds" not in n.replace("10 rounds", "") and "beside" not in n and v != "a" and c[v] > c.get("a", 0) + 2)
 grid("## Rows of 50,000 that a search for themselves misses with a filter that takes a fifth\n\nD053's point 2: at most 1 in 1,000 of the titles. Rows behind ten that are equal are left out.", real_filter, "1 (D053, 2)", lambda n, v, c: "titles" in n and c[v] > 50)
 
@@ -164,9 +164,9 @@ if os.path.exists("files.txt"):
         if m := re.search(r"\t(\S+), files of v0\.11\.1\topened the Mutable\t(\d+) lost", line):
             opened[SHORT[m[1]]] = int(m[2])
     grid("## Rows lost after opening a `Mutable` of v0.11.1\n\nPoint 5: none, with nothing called after `ReadMutable`.", {"100 of each, moved by 0.001, 29,900 rows": opened}, "5", lambda n, v, c: c[v] > 0)
-for name, title in ("pauses-second.txt", "What an `Insert` of b1694db costs, by D057"), ("pauses.txt", "What an `Insert` costs with the ring as it is now"), ("costs.txt", "What opening, searches and repairs cost, by D058"):
+for name, title in ("pauses-second.txt", "What an `Insert` of 3c8be8f costs, by D057"), ("pauses.txt", "What an `Insert` costs with the ring as it is now"), ("costs.txt", "What opening, searches and repairs cost, by D058"):
     if os.path.exists(name):
         print(f"\n## {title}\n\n" + open(name, encoding="utf-8").read().strip())
-print("\n## The points that each candidate breaks\n\nBy D055 as it was written. Its half of point 4 on the longest `Insert` was judged for b1694db.\n")
+print("\n## The points that each candidate breaks\n\nBy D055 as it was written. Its half of point 4 on the longest `Insert` was judged for 3c8be8f.\n")
 for v in VERSIONS:
     print(f"- {NAMES[v]}: {', '.join(sorted(set(broken[v]))) or 'none'}")

@@ -35,7 +35,7 @@
 +	f.Close()
 +}
 +
-+var asBefore bool // e4bd885
++var asBefore bool // bc8a980
 +
 +func (x *Index) threadOnce(s *searcher, old []int32, in func(int32) bool) {
  	x.next = make([]int32, x.n)

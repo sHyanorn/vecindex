@@ -53,15 +53,15 @@ def tables(file, before, after):
             row(runs, name, "another `Put`, longest, ms", r"other Puts: median [\d.]+ ms, longest ([\d.]+)", 0)
 
 
-print("\n## The form of D069 beside ff5d54b (`runs.txt`)")
-tables("runs.txt", "ff5d54b", "f98d628")
-print("\n## The form of D069 beside cbdfa86, on the same machine (`runs-cbdfa86.txt`)")
-tables("runs-cbdfa86.txt", "cbdfa86", "f98d628")
-print("\n## cbdfa86 beside ff5d54b, on another machine (`runs-first.txt`)")
-tables("runs-first.txt", "ff5d54b", "cbdfa86")
+print("\n## The form of D069 beside 26489b8 (`runs.txt`)")
+tables("runs.txt", "26489b8", "19b7b70")
+print("\n## The form of D069 beside 1f494cb, on the same machine (`runs-1f494cb.txt`)")
+tables("runs-1f494cb.txt", "1f494cb", "19b7b70")
+print("\n## 1f494cb beside 26489b8, on another machine (`runs-first.txt`)")
+tables("runs-first.txt", "26489b8", "1f494cb")
 print("\n## Where the time goes, and the recall")
 print("""
-Of ff5d54b, one run each, the share of the time in percent (`parts.txt`):
+Of 26489b8, one run each, the share of the time in percent (`parts.txt`):
 
 | Rows there, and in each `Put` | seconds | graph | log | sync | the rest | cores at work |
 |---|---|---|---|---|---|---|""")
@@ -84,12 +84,12 @@ for line in (here / "recall.txt").read_text().splitlines():
     if len(cells) > 1 and cells[1] == "mean":
         print(f"| {cells[0]} | {cells[2]} | {cells[3]} | {cells[4]} | {cells[5]} |")
 print("""
-With small M and `EfConstruction` (`recall-small.txt` and `recall-small-cbdfa86.txt`), and
+With small M and `EfConstruction` (`recall-small.txt` and `recall-small-1f494cb.txt`), and
 what `Insert` with other levels differs by. `spread` is noted and has no line:
 
-| M | `EfConstruction` | Set | `ef` | `Insert` | `InsertAll` | difference | that of cbdfa86 | of other levels |
+| M | `EfConstruction` | Set | `ef` | `Insert` | `InsertAll` | difference | that of 1f494cb | of other levels |
 |---|---|---|---|---|---|---|---|---|""")
-old, new = ((here / f"recall-small{x}.txt").read_text().splitlines() for x in ("-cbdfa86", ""))
+old, new = ((here / f"recall-small{x}.txt").read_text().splitlines() for x in ("-1f494cb", ""))
 for a, b in zip(old, new):
     a, b = a.split("\t"), b.split("\t")
     if len(b) > 3 and b[3] == "mean":

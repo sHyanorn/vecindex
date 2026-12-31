@@ -1,5 +1,5 @@
 #!/bin/bash
-# parts.sh DATA WORK: where the time of a fill goes in ff5d54b. parts.diff makes that
+# parts.sh DATA WORK: where the time of a fill goes in 26489b8. parts.diff makes that
 # version print the seconds that its writes spent in each part when a store closes,
 # with those of the process on all cores.
 set -e
@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 data=$(realpath "$1") work=$(realpath "$2")
 if [ ! -d "$work/parts" ]; then
 	cd "$here"
-	git worktree add -f --detach "$work/parts" ff5d54b >&2
+	git worktree add -f --detach "$work/parts" 26489b8 >&2
 	(cd "$work/parts" && git apply "$here/parts.diff")
 	cp -r "$here" "$work/program-parts"
 	(cd "$work/program-parts" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/parts" -replace "github.com/sHyanorn/vecindex/bench=$work/parts/bench" && go build -o "$work/of-parts" .)

@@ -37,7 +37,7 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      # macOS's race tests of hnsw took 1,335 to 1,756 s at fefa569 and ff5d54b, and
+      # macOS's race tests of hnsw took 1,335 to 1,756 s at 04fc19c and 26489b8, and
       # ran into a limit of 30 minutes with 100 s more of tests.
       - run: go test -race -timeout 45m ./...
       # The Go code of the kernels on amd64 too: the hash tests hold on both paths.

@@ -8,9 +8,9 @@ The documents are consumer complaints: texts cut at 500 characters, three fields
 
 ## Since a Put works on all cores
 
-`versions.tsv`, by `versions.sh`, on 2026-12-27: v0.11.1, 0.12.0 (711660e), bf5d56d, whose `Put` inserts on all cores (D068), and chromem-go took turns over three rounds, with nothing else running. The machine has 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz" (family 6, model 207), 16 GB and go1.27.5. It is another than those of the sections below, so times compare within this table alone. 1,000 documents are in each `Put`.
+`versions.tsv`, by `versions.sh`, on 2026-12-27: v0.11.1, 0.12.0 (711660e), d4469b9, whose `Put` inserts on all cores (D068), and chromem-go took turns over three rounds, with nothing else running. The machine has 4 vCPUs of an "Intel(R) Xeon(R) Processor @ 2.10GHz" (family 6, model 207), 16 GB and go1.27.5. It is another than those of the sections below, so times compare within this table alone. 1,000 documents are in each `Put`.
 
-| | bf5d56d | 0.12.0 | v0.11.1 | chromem-go |
+| | d4469b9 | 0.12.0 | v0.11.1 | chromem-go |
 |---|---|---|---|---|
 | Put 100,000 documents | 23.9 to 26.6 s | 43.5 to 47.0 s | 46.3 to 48.3 s | 1.8 to 1.9 s |
 | Open after a `Close` | 0.67 to 0.68 s | 0.61 to 0.64 s | 0.60 to 0.63 s | 3.4 to 3.5 s |

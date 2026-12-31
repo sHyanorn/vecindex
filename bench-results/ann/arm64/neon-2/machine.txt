@@ -44,7 +44,7 @@ Swap:          3.0Gi          0B       3.0Gi
 always [madvise] never
 Linux runnervm0bzw9 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
 Sun Dec 27 03:24:06 UTC 2026
-vecindex 71f2ecbc48daa8fb85a597b9649b67288f166be8
+vecindex 78d3afc51ef56ce6c59af58a1bcbc234c2b2bf77
 go version go1.27.3 linux/arm64
 Python 3.14.11
 faiss-cpu==1.16.1

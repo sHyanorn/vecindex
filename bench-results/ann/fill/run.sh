@@ -1,13 +1,13 @@
 #!/bin/bash
 # run.sh DATA WORK OUT [COMMIT]: the times of README.md. DATA has the files of sift.py, WORK is
-# an empty directory on a disk, and the output is appended to OUT. ff5d54b and the
+# an empty directory on a disk, and the output is appended to OUT. 26489b8 and the
 # checked out version take turns, and the one that is first changes each round.
 # Started again it goes on with the first run that OUT does not have. With COMMIT, and
-# another WORK, that takes the place of ff5d54b, and only new stores are filled.
+# another WORK, that takes the place of 26489b8, and only new stores are filled.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 touch "$3"
-data=$(realpath "$1") work=$(realpath "$2") out=$(realpath "$3") old=${4:-ff5d54b}
+data=$(realpath "$1") work=$(realpath "$2") out=$(realpath "$3") old=${4:-26489b8}
 cd "$here"
 if [ ! -d "$work/$old" ]; then
 	git worktree add -f --detach "$work/$old" "$old" >&2
@@ -15,7 +15,7 @@ if [ ! -d "$work/$old" ]; then
 	(cd "$work/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/$old" -replace "github.com/sHyanorn/vecindex/bench=$work/$old/bench" && go build -o "$work/before" .)
 	go build -o "$work/after" .
 fi
-if [ "$old" = ff5d54b ] && [ ! -d "$work/base" ]; then
+if [ "$old" = 26489b8 ] && [ ! -d "$work/base" ]; then
 	# The store of 200,000 rows that others come to, one of 100,000 whose rows are put
 	# again, and one that a process left after a Put of 20,000 more than 200,000.
 	"$work/before" -data "$data" -dir "$work/base" -batch 200000 >&2
@@ -38,7 +38,7 @@ run() { # name, the store to begin with or none, then the arguments of fill
 }
 for round in 1 2 3; do
 	run "Build" none -step build
-	if [ "$old" != ff5d54b ]; then
+	if [ "$old" != 26489b8 ]; then
 		for batch in 100 1000 200000; do
 			run "new store, $batch at a time" none -batch $batch
 		done

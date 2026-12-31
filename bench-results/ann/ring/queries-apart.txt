@@ -1,4 +1,4 @@
-711660e and a copy of the same program, in turns, 15 runs each: searches of 1,000 queries timed as costs.sh of fcdaaba does, the mean of a query in µs in each run
+711660e and a copy of the same program, in turns, 15 runs each: searches of 1,000 queries timed as costs.sh of a22c848 does, the mean of a query in µs in each run
 random-100000-128, ef 160	711660e	280.7 235.1 255.6 233.2 236.5 255.9 281.5 280.5 280.0 255.1 276.3 272.7 278.4 280.1 273.6
 random-100000-128, ef 160	its copy	310.5 277.7 278.9 280.6 283.7 241.7 277.1 250.0 272.6 272.8 243.3 286.6 248.1 272.8 287.2
 random-100000-128, ef 160	the copy over it	1.038 by the least time of each query, 0.880 to 1.203 run by run

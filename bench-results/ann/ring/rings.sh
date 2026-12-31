@@ -1,11 +1,11 @@
 #!/bin/bash
-# rings.sh SETS DIR: makes each ring that the tables need by e4bd885 and by 1a377bd, the
+# rings.sh SETS DIR: makes each ring that the tables need by bc8a980 and by b08453e, the
 # version after it, over the same graph, and compares them entry by entry (rings.diff,
 # D060). DIR is that of costs.sh. Writes rings.txt: for each kind of input how many
 # rings were made and how many differ, and each that does.
 cd "$(dirname "$0")/../near-copies"
 sets=$1 dir=$2
-./prepare.sh rings 1a377bd ../ring/rings.diff
+./prepare.sh rings b08453e ../ring/rings.diff
 tmp=$(mktemp -d "$dir/rings.XXXX")
 trap 'rm -r "$tmp"' EXIT
 one() { RINGS=$1 ./near-rings.bin "${@:2}" > /dev/null 2>&1 || echo "failed: ${*:2}"; }

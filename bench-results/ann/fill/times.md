@@ -3,9 +3,9 @@
 `times.py` makes this file. A figure is the median of three rounds, with the lowest and
 the highest in brackets, and the last column is that of the ratios within the rounds.
 
-## The form of D069 beside ff5d54b (`runs.txt`)
+## The form of D069 beside 26489b8 (`runs.txt`)
 
-| Seconds for | ff5d54b | f98d628 | after / before |
+| Seconds for | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | Build | 12.82 (12.51 to 13.07) | 13.03 (12.46 to 13.43) | 1.02 (1.00 to 1.03) |
 | new store, 100 at a time | 59.99 (57.03 to 61.50) | 20.22 (19.46 to 20.63) | 0.34 (0.33 to 0.34) |
@@ -20,7 +20,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | Open after a kill and a Put of 20,000 | 7.89 (7.50 to 8.10) | 2.66 (2.56 to 2.76) | 0.34 (0.34 to 0.34) |
 | 100,000 with other vectors, 1000 at a time | 39.24 (38.57 to 39.94) | 17.16 (16.83 to 17.30) | 0.43 (0.43 to 0.44) |
 
-| The longest `Put`, s | ff5d54b | f98d628 | after / before |
+| The longest `Put`, s | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 0.167 (0.149 to 0.171) | 0.106 (0.098 to 0.106) | 0.63 (0.62 to 0.66) |
 | 200,000 there, 100 at a time | 0.315 (0.266 to 0.327) | 0.247 (0.231 to 0.250) | 0.76 (0.73 to 0.93) |
@@ -31,7 +31,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | 100,000 put again, 1000 at a time | 0.111 (0.106 to 0.135) | 0.064 (0.062 to 0.064) | 0.56 (0.47 to 0.60) |
 | 100,000 with other vectors, 1000 at a time | 0.896 (0.873 to 0.981) | 0.598 (0.573 to 0.608) | 0.66 (0.61 to 0.68) |
 
-| Peak memory, MB | ff5d54b | f98d628 | after / before |
+| Peak memory, MB | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 835 (823 to 868) | 955 (955 to 971) | 1.16 (1.10 to 1.16) |
 | 200,000 there, 100 at a time | 1530 (1482 to 1611) | 1438 (1407 to 1440) | 0.92 (0.89 to 0.97) |
@@ -42,7 +42,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | 100,000 put again, 1000 at a time | 689 (688 to 690) | 667 (667 to 668) | 0.97 (0.97 to 0.97) |
 | 100,000 with other vectors, 1000 at a time | 705 (688 to 706) | 713 (709 to 716) | 1.01 (1.01 to 1.04) |
 
-| new store beside others, 1000 at a time | ff5d54b | f98d628 | after / before |
+| new store beside others, 1000 at a time | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | the `Put`s, s | 54.06 (50.73 to 54.31) | 30.79 (30.51 to 32.93) | 0.60 (0.57 to 0.61) |
 | a search, median, ms | 0.24 (0.22 to 0.24) | 0.23 (0.22 to 0.24) | 1.00 (0.96 to 1.00) |
@@ -50,14 +50,14 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | longest, ms | 20.5 (8.2 to 33.5) | 18.5 (16.5 to 61.2) | 2.02 (0.55 to 2.98) |
 | another `Put`, longest, ms | 754 (734 to 775) | 490 (486 to 525) | 0.66 (0.65 to 0.68) |
 
-| new store beside others, 200000 at a time | ff5d54b | f98d628 | after / before |
+| new store beside others, 200000 at a time | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | the `Put`s, s | 50.30 (49.12 to 50.44) | 27.82 (27.79 to 28.32) | 0.56 (0.55 to 0.57) |
 | 99th percentile, ms | 0.39 (0.37 to 0.40) | 0.37 (0.37 to 0.38) | 0.95 (0.95 to 1.00) |
 | longest, ms | 138.3 (74.7 to 259.1) | 100.1 (39.7 to 233.3) | 0.53 (0.39 to 1.69) |
 | another `Put`, longest, ms | 49679 (48596 to 49682) | 27470 (27397 to 27740) | 0.56 (0.55 to 0.57) |
 
-| 100,000 put again beside others, 1000 at a time | ff5d54b | f98d628 | after / before |
+| 100,000 put again beside others, 1000 at a time | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | the `Put`s, s | 41.72 (40.59 to 43.41) | 41.79 (41.22 to 41.83) | 1.00 (0.96 to 1.02) |
 | a search, median, ms | 0.40 (0.39 to 0.41) | 0.39 (0.39 to 0.40) | 1.00 (0.95 to 1.00) |
@@ -65,7 +65,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | longest, ms | 16.8 (12.9 to 17.8) | 52.7 (19.1 to 71.3) | 3.14 (1.48 to 4.02) |
 | another `Put`, longest, ms | 890 (844 to 1093) | 916 (891 to 948) | 1.03 (0.87 to 1.06) |
 
-| 100,000 with other vectors beside others, 1000 at a time | ff5d54b | f98d628 | after / before |
+| 100,000 with other vectors beside others, 1000 at a time | 26489b8 | 19b7b70 | after / before |
 |---|---|---|---|
 | the `Put`s, s | 69.46 (68.42 to 70.61) | 63.56 (60.92 to 64.71) | 0.92 (0.86 to 0.95) |
 | a search, median, ms | 0.48 (0.47 to 0.49) | 0.34 (0.33 to 0.36) | 0.70 (0.69 to 0.75) |
@@ -73,30 +73,30 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | longest, ms | 25.8 (23.8 to 37.9) | 24.7 (24.4 to 40.9) | 0.94 (0.65 to 1.72) |
 | another `Put`, longest, ms | 1396 (1391 to 1407) | 1606 (1294 to 1806) | 1.15 (0.92 to 1.29) |
 
-## The form of D069 beside cbdfa86, on the same machine (`runs-cbdfa86.txt`)
+## The form of D069 beside 1f494cb, on the same machine (`runs-1f494cb.txt`)
 
-| Seconds for | cbdfa86 | f98d628 | after / before |
+| Seconds for | 1f494cb | 19b7b70 | after / before |
 |---|---|---|---|
 | Build | 12.84 (12.69 to 13.93) | 13.08 (12.95 to 13.10) | 1.01 (0.94 to 1.03) |
 | new store, 100 at a time | 21.06 (20.76 to 21.70) | 20.64 (20.57 to 21.56) | 0.99 (0.95 to 1.02) |
 | new store, 1000 at a time | 18.47 (18.01 to 18.82) | 18.61 (18.45 to 19.04) | 1.01 (1.01 to 1.02) |
 | new store, 200000 at a time | 17.02 (16.71 to 17.20) | 16.68 (16.42 to 16.72) | 0.98 (0.97 to 0.98) |
 
-| The longest `Put`, s | cbdfa86 | f98d628 | after / before |
+| The longest `Put`, s | 1f494cb | 19b7b70 | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 0.112 (0.106 to 0.113) | 0.107 (0.105 to 0.117) | 0.99 (0.95 to 1.04) |
 | new store, 1000 at a time | 0.216 (0.213 to 0.231) | 0.214 (0.200 to 0.233) | 1.00 (0.87 to 1.08) |
 | new store, 200000 at a time | 17.017 (16.710 to 17.199) | 16.676 (16.419 to 16.723) | 0.98 (0.97 to 0.98) |
 
-| Peak memory, MB | cbdfa86 | f98d628 | after / before |
+| Peak memory, MB | 1f494cb | 19b7b70 | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 987 (975 to 1032) | 969 (960 to 1032) | 0.99 (0.93 to 1.05) |
 | new store, 1000 at a time | 965 (947 to 1090) | 986 (986 to 1038) | 1.02 (0.95 to 1.04) |
 | new store, 200000 at a time | 733 (733 to 734) | 734 (733 to 734) | 1.00 (1.00 to 1.00) |
 
-## cbdfa86 beside ff5d54b, on another machine (`runs-first.txt`)
+## 1f494cb beside 26489b8, on another machine (`runs-first.txt`)
 
-| Seconds for | ff5d54b | cbdfa86 | after / before |
+| Seconds for | 26489b8 | 1f494cb | after / before |
 |---|---|---|---|
 | Build | 8.98 (8.79 to 9.12) | 8.87 (8.76 to 8.90) | 0.99 (0.97 to 1.00) |
 | new store, 100 at a time | 39.57 (37.16 to 41.67) | 14.51 (13.42 to 15.37) | 0.37 (0.36 to 0.37) |
@@ -109,7 +109,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | 200,000 there, 40,000 rows one by one | 16.07 (15.65 to 19.24) | 16.02 (15.82 to 19.37) | 1.01 (1.00 to 1.01) |
 | Open after a kill and a Put of 20,000 | 4.96 (4.84 to 5.18) | 1.91 (1.82 to 1.93) | 0.37 (0.37 to 0.39) |
 
-| The longest `Put`, s | ff5d54b | cbdfa86 | after / before |
+| The longest `Put`, s | 26489b8 | 1f494cb | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 0.113 (0.106 to 0.130) | 0.089 (0.089 to 0.114) | 0.79 (0.68 to 1.08) |
 | 200,000 there, 100 at a time | 0.260 (0.220 to 0.261) | 0.207 (0.199 to 0.212) | 0.82 (0.76 to 0.94) |
@@ -118,7 +118,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | new store, 200000 at a time | 37.390 (36.407 to 40.946) | 11.559 (11.176 to 13.436) | 0.31 (0.31 to 0.33) |
 | 200,000 there, 200000 at a time | 49.237 (47.624 to 51.049) | 15.574 (14.543 to 18.599) | 0.33 (0.30 to 0.36) |
 
-| Peak memory, MB | ff5d54b | cbdfa86 | after / before |
+| Peak memory, MB | 26489b8 | 1f494cb | after / before |
 |---|---|---|---|
 | new store, 100 at a time | 899 (866 to 909) | 956 (956 to 966) | 1.06 (1.05 to 1.12) |
 | 200,000 there, 100 at a time | 1529 (1482 to 1535) | 1438 (1438 to 1590) | 0.94 (0.94 to 1.07) |
@@ -127,7 +127,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | new store, 200000 at a time | 827 (826 to 875) | 728 (728 to 729) | 0.88 (0.83 to 0.88) |
 | 200,000 there, 200000 at a time | 1398 (1398 to 1399) | 1206 (1206 to 1206) | 0.86 (0.86 to 0.86) |
 
-| new store beside others, 1000 at a time | ff5d54b | cbdfa86 | after / before |
+| new store beside others, 1000 at a time | 26489b8 | 1f494cb | after / before |
 |---|---|---|---|
 | the `Put`s, s | 36.39 (35.88 to 38.53) | 23.39 (23.27 to 24.63) | 0.64 (0.64 to 0.65) |
 | a search, median, ms | 0.15 (0.15 to 0.16) | 0.15 (0.15 to 0.16) | 1.00 (1.00 to 1.00) |
@@ -135,7 +135,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | longest, ms | 9.3 (8.4 to 44.1) | 15.3 (13.3 to 16.4) | 1.59 (0.37 to 1.64) |
 | another `Put`, longest, ms | 473 (458 to 504) | 344 (288 to 435) | 0.75 (0.61 to 0.86) |
 
-| new store beside others, 200000 at a time | ff5d54b | cbdfa86 | after / before |
+| new store beside others, 200000 at a time | 26489b8 | 1f494cb | after / before |
 |---|---|---|---|
 | the `Put`s, s | 35.06 (35.00 to 35.60) | 21.46 (21.43 to 21.46) | 0.61 (0.60 to 0.61) |
 | 99th percentile, ms | 0.24 (0.24 to 0.24) | 0.22 (0.22 to 0.22) | 0.92 (0.92 to 0.92) |
@@ -144,7 +144,7 @@ the highest in brackets, and the last column is that of the ratios within the ro
 
 ## Where the time goes, and the recall
 
-Of ff5d54b, one run each, the share of the time in percent (`parts.txt`):
+Of 26489b8, one run each, the share of the time in percent (`parts.txt`):
 
 | Rows there, and in each `Put` | seconds | graph | log | sync | the rest | cores at work |
 |---|---|---|---|---|---|---|
@@ -177,10 +177,10 @@ Recall@10 of the form of D069, the mean over three draws (`recall.txt`). The lin
 | lengths | 50 | 0.8637 | 0.8638 | +0.0000 |
 | lengths | 200 | 0.9846 | 0.9847 | +0.0001 |
 
-With small M and `EfConstruction` (`recall-small.txt` and `recall-small-cbdfa86.txt`), and
+With small M and `EfConstruction` (`recall-small.txt` and `recall-small-1f494cb.txt`), and
 what `Insert` with other levels differs by. `spread` is noted and has no line:
 
-| M | `EfConstruction` | Set | `ef` | `Insert` | `InsertAll` | difference | that of cbdfa86 | of other levels |
+| M | `EfConstruction` | Set | `ef` | `Insert` | `InsertAll` | difference | that of 1f494cb | of other levels |
 |---|---|---|---|---|---|---|---|---|
 | 4 | 20 | groups | 10 | 0.2111 | 0.2318 | +0.0207 | +0.0176 | -0.0138 |
 | 4 | 20 | groups | 50 | 0.4027 | 0.4440 | +0.0414 | +0.0258 | -0.0214 |

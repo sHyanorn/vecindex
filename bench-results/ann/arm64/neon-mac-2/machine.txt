@@ -8,7 +8,7 @@ ProductVersion:		26.7.3
 BuildVersion:		25G342
 Darwin sjc22-bt147-d83288fc-0666-4cf0-8c63-27ce6b4a2459-8A402BDB3E56.local 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE arm64
 Sun Dec 27 05:10:39 UTC 2026
-vecindex ed2a143d98ffea67bc1245d74145b6c702763868
+vecindex 52c0ecddfbcbfa820be1cbf4da3c4508643af204
 go version go1.27.3 darwin/arm64
 Python 3.14.11
 faiss-cpu==1.16.1

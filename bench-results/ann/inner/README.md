@@ -12,7 +12,7 @@ Recall@10 at `ef` 200, M 16:
 | msmarco-mpnet-768 | 0.983 | 0.983 | 0.983 | 0.986 | 0.980 |
 | yambda-als-128 | 0.996 | 0.996 | 0.996 | 0.995 | 0.969 |
 
-[tables.md](tables.md) has all figures. The column vecindex was measured on code that comes after 0.13.0. 0.13.0 finds the same by `InnerProduct` over llama-128 and yi-128 at each `ef`, to four digits ([0.13.0.tsv](0.13.0.tsv), at 50d145a on 2026-12-31). It was not run on the other three.
+[tables.md](tables.md) has all figures. The column vecindex was measured on code that comes after 0.13.0. 0.13.0 finds the same by `InnerProduct` over llama-128 and yi-128 at each `ef`, to four digits ([0.13.0.tsv](0.13.0.tsv), at 696435f on 2026-12-31). It was not run on the other three.
 
 - **It comes from the distance that a graph links and searches by.** One more value keeps the rows and the answers and changes that distance alone, and llama-128 goes from 0.080 to 0.658 at `ef` 200 and to 0.983 at 2,560.
 - **The lengths alone do not tell which set it hits.** Those of llama-128 lie between 0.77 and 1.14 times the median, from the 1st to the 99th percentile, and those of yambda-als-128 between 0.22 and 10.9.
