@@ -2,9 +2,9 @@
 query with itself, in turns within one process, where code and rows lie in the same
 places.
 
-usage: python3 -I inside.py 89d20d8 > inside.txt
+usage: python3 -I inside.py 6d90ac7 > inside.txt
 
-  Dot    as in 89d20d8: a sum in float64, on AVX2
+  Dot    as in 6d90ac7: a sum in float64, on AVX2
   Dot32  a sum in float32, on the registers that the search takes: AVX-512 here
 
 inside-dot.txt is an earlier run of 8 runs, without Dot32 and with 128 values too.

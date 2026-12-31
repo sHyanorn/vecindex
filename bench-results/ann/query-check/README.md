@@ -1,14 +1,14 @@
 # What the check of a query costs a search
 
-Since D087 a search first looks at the length and the values of its query. D086 asks that a single search takes at most 1.01 times as long as before, f24541e, in 12 cases: three metrics, 128 and 768 values, `ef` 10 and 100.
+Since D087 a search first looks at the length and the values of its query. D086 asks that a single search takes at most 1.01 times as long as before, 4656474, in 12 cases: three metrics, 128 and 768 values, `ef` 10 and 100.
 
 **The check of the release:** 10 of the 12 figures hold, one is broken by a thousandth and one is void. They lie between 0.996 and 1.011, with a mean of 1.003. A search within 10 allowed rows takes 1.02 to 1.07 times as long. D087 tells how it came to that.
 
 | Output | What | Holds, broken, void |
 |---|---|---|
-| `compare.txt` | the first check, by `Dot`, 7 runs, 37d9e54 | 8, 2, 2 |
-| `compare-14.txt` | the same, 14 runs, 89d20d8 | 9, 3, 0 |
-| `compare-dot32.txt` | the check by `Dot32`, 14 runs, c5b712e | 10, 1, 1 |
+| `compare.txt` | the first check, by `Dot`, 7 runs, a4799b8 | 8, 2, 2 |
+| `compare-14.txt` | the same, 14 runs, 6d90ac7 | 9, 3, 0 |
+| `compare-dot32.txt` | the check by `Dot32`, 14 runs, ff241e1 | 10, 1, 1 |
 | `compare-dot32-28.txt` | the same, 28 runs | 10, 1, 1 |
 | `why.txt` | whether the place of the code in the cache lines slows the first check: no | |
 | `inside-dot.txt` | the first check on and off within one process: 1.011 with 768 values in the mean, 1.001 with 128 | |
