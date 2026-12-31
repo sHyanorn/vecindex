@@ -35,7 +35,7 @@ Every row is in reach of a search, a store fills on all cores, and arm64 has ass
 ### Known limits
 
 - With a usual `ef` a search can still miss a row where more rows than `ef` are nearly equal to it (D056)
-- A graph by `InnerProduct` still misses most of the best rows where 0.12.0 does. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, for 0.07 and 0.24. New is [what to do](docs/REFERENCE.md#a-graph-by-inner-product-that-misses): one more value a row and `L2` find 0.98 of them at `ef` 2,560 (D081; 3075617, f714423)
+- A graph by `InnerProduct` still misses most of the best rows where 0.12.0 does. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib 0.07 and 0.24. New is [what to do](docs/REFERENCE.md#a-graph-by-inner-product-that-misses): one more value a row and `L2` find 0.98 of them at `ef` 2,560 (D081; 3075617, f714423)
 - Documents that replace others go in hardly faster while searches run, since each waits for those that run at that moment. Beside two goroutines that searched without pause 100,000 documents with new vectors, 1,000 in each `Put`, took 61 to 65 s, and 68 to 71 s on one core. Without searches it was 17 s and 39 to 40 s (D068)
 
 ## [0.12.0] - 2026-12-31
