@@ -17,6 +17,7 @@ The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 
 - If deletes stop amid a repair it stands still. Searches of such an index go along the ring until more deletes, `Repair` or a load (D077)
 - Documents that replace others go in faster while searches run, which 0.13.0 names as a known limit. A `Put` waits for the searches under way once for up to 128 of them, where it waited for each. All of 100,000 documents, 1,000 at a time, were replaced in 28 s, where it was 65 s, and in a store of 1,000,000 4.9 times as many a second. Searches find up to 128 new documents at once (D078; 3657aab)
 - `Delete` of a `Mutable` no longer waits for searches, unless the row has copies. A search that runs meanwhile can still return the label (D077; 3e59dbb)
+- A `Put` of one document among 100,000 texts took 0.99 to 1.17 times as long as with 0.13.0 in the median, by the cores and the searches beside it, with single rounds from 0.88 to 1.22. Two runs of 8,000 gave 0.89 and 0.96. Of 15,000 that replaced others, so that a repair began, the longest took 57 ms, where it was 0.52 s, and 99% took up to 2.6 ms, where it was 1.8 ([record](bench-results/ann/put/0.14.0/tables.md)) (D095)
 - `Grow` keeps the table that finds equal rows, and `ReadMutable` makes it, so that the next insert does not have to: 0.4 s at 1,000,000 rows of 128 values. A `Mutable` takes 7 bytes more a slot (D077, D079; 95749e9, 038072c)
 
 ### Known limits

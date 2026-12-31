@@ -1,0 +1,90 @@
+1	complaints, 100000, new	86eb574	0	0.764	1.311	53.7	0.147	true	true	0
+1	complaints, 100000, replaced	86eb574	0	0.774	1.337	53.6	0.115	true	true	0
+1	complaints, 100000, new	86eb574	0-3	0.760	1.445	54.2	0.084	true	true	0
+1	complaints, 100000, replaced	86eb574	0-3	0.795	1.480	55.4	0.111	true	true	0
+1	complaints, 100000, new, beside searches	86eb574	0,1	0.867	1.768	91.8	0.106	true	true	5329
+1	complaints, 100000, new, beside searches	86eb574	0-3	0.701	3.714	50.2	0.108	true	true	7566
+1	complaints, 100000, new	new	0	0.865	2.072	4.6	0.136	true	true	0
+1	complaints, 100000, replaced	new	0	0.829	1.426	2.5	0.129	true	true	0
+1	complaints, 100000, new	new	0-3	0.925	2.018	3.1	0.131	true	true	0
+1	complaints, 100000, replaced	new	0-3	0.824	1.650	3.7	0.130	true	true	0
+1	complaints, 100000, new, beside searches	new	0,1	0.785	1.363	11.9	0.090	true	true	4324
+1	complaints, 100000, new, beside searches	new	0-3	0.661	2.278	8.0	0.123	true	true	6345
+1	complaints, 100000, new, own store	new	0-3	0.725	1.250	2.8	0.127	true	true	0
+2	complaints, 100000, new	new	0	0.775	1.319	3.0	0.109	true	true	0
+2	complaints, 100000, replaced	new	0	0.816	1.381	3.6	0.088	true	true	0
+2	complaints, 100000, new	new	0-3	0.765	1.406	2.8	0.146	true	true	0
+2	complaints, 100000, replaced	new	0-3	0.829	1.524	8.1	0.118	true	true	0
+2	complaints, 100000, new, beside searches	new	0,1	0.761	1.305	21.1	0.142	true	true	4343
+2	complaints, 100000, new, beside searches	new	0-3	0.677	1.732	6.4	0.100	true	true	6517
+2	complaints, 100000, new, own store	new	0-3	0.802	1.622	5.9	0.133	true	true	0
+2	complaints, 100000, new	86eb574	0	0.788	1.590	52.7	0.156	true	true	0
+2	complaints, 100000, replaced	86eb574	0	0.835	1.450	55.6	0.117	true	true	0
+2	complaints, 100000, new	86eb574	0-3	0.721	1.314	52.7	0.135	true	true	0
+2	complaints, 100000, replaced	86eb574	0-3	0.788	1.376	53.3	0.101	true	true	0
+2	complaints, 100000, new, beside searches	86eb574	0,1	0.869	1.510	91.2	0.131	true	true	4981
+2	complaints, 100000, new, beside searches	86eb574	0-3	0.708	3.755	49.4	0.094	true	true	7149
+3	complaints, 100000, new	86eb574	0	0.852	1.621	55.2	0.167	true	true	0
+3	complaints, 100000, replaced	86eb574	0	0.854	1.540	53.6	0.145	true	true	0
+3	complaints, 100000, new	86eb574	0-3	0.790	2.034	60.2	0.094	true	true	0
+3	complaints, 100000, replaced	86eb574	0-3	0.812	1.458	56.9	0.101	true	true	0
+3	complaints, 100000, new, beside searches	86eb574	0,1	0.842	1.569	70.9	0.109	true	true	4783
+3	complaints, 100000, new, beside searches	86eb574	0-3	0.690	3.775	55.1	0.098	true	true	6950
+3	complaints, 100000, new	new	0	0.803	1.370	3.4	0.150	true	true	0
+3	complaints, 100000, replaced	new	0	0.880	1.540	2.6	0.145	true	true	0
+3	complaints, 100000, new	new	0-3	0.816	1.470	3.0	0.118	true	true	0
+3	complaints, 100000, replaced	new	0-3	0.783	1.370	2.7	0.119	true	true	0
+3	complaints, 100000, new, beside searches	new	0,1	0.881	1.558	6.3	0.098	true	true	4474
+3	complaints, 100000, new, beside searches	new	0-3	0.822	3.849	6.9	0.185	true	true	7516
+3	complaints, 100000, new, own store	new	0-3	0.850	1.691	3.2	0.109	true	true	0
+4	complaints, 100000, new	new	0	0.961	1.912	2.7	0.162	true	true	0
+4	complaints, 100000, replaced	new	0	0.962	1.999	4.2	0.138	true	true	0
+4	complaints, 100000, new	new	0-3	0.862	1.756	2.5	0.111	true	true	0
+4	complaints, 100000, replaced	new	0-3	0.847	1.561	3.3	0.118	true	true	0
+4	complaints, 100000, new, beside searches	new	0,1	0.891	1.522	3.8	0.100	true	true	4884
+4	complaints, 100000, new, beside searches	new	0-3	0.777	2.194	6.6	0.201	true	true	6648
+4	complaints, 100000, new, own store	new	0-3	0.870	1.663	3.7	0.112	true	true	0
+4	complaints, 100000, new	86eb574	0	0.865	16.255	69.4	0.123	true	true	0
+4	complaints, 100000, replaced	86eb574	0	0.922	1.728	58.6	0.101	true	true	0
+4	complaints, 100000, new	86eb574	0-3	0.783	1.411	53.4	0.093	true	true	0
+4	complaints, 100000, replaced	86eb574	0-3	0.832	1.584	54.4	0.130	true	true	0
+4	complaints, 100000, new, beside searches	86eb574	0,1	0.844	1.579	90.7	0.097	true	true	4815
+4	complaints, 100000, new, beside searches	86eb574	0-3	0.657	2.586	49.1	0.099	true	true	6578
+5	complaints, 100000, new	86eb574	0	0.734	1.258	53.7	0.143	true	true	0
+5	complaints, 100000, replaced	86eb574	0	0.798	1.389	51.1	0.095	true	true	0
+5	complaints, 100000, new	86eb574	0-3	0.739	1.335	52.4	0.081	true	true	0
+5	complaints, 100000, replaced	86eb574	0-3	0.778	1.329	52.7	0.123	true	true	0
+5	complaints, 100000, new, beside searches	86eb574	0,1	0.783	1.428	88.0	0.121	true	true	4926
+5	complaints, 100000, new, beside searches	86eb574	0-3	0.665	1.285	47.9	0.105	true	true	6764
+5	complaints, 100000, new	new	0	0.726	1.261	1.8	0.106	true	true	0
+5	complaints, 100000, replaced	new	0	0.816	1.647	4.3	0.115	true	true	0
+5	complaints, 100000, new	new	0-3	0.739	1.467	5.4	0.109	true	true	0
+5	complaints, 100000, replaced	new	0-3	0.844	1.620	5.5	0.149	true	true	0
+5	complaints, 100000, new, beside searches	new	0,1	0.918	1.627	4.4	0.110	true	true	4157
+5	complaints, 100000, new, beside searches	new	0-3	0.786	3.205	6.6	0.124	true	true	6308
+5	complaints, 100000, new, own store	new	0-3	0.845	1.613	29.6	0.085	true	true	0
+6	complaints, 100000, new	new	0	0.856	1.426	2.2	0.155	true	true	0
+6	complaints, 100000, replaced	new	0	1.004	1.871	5.2	0.133	true	true	0
+6	complaints, 100000, new	new	0-3	0.943	1.848	5.4	0.139	true	true	0
+6	complaints, 100000, replaced	new	0-3	0.956	1.821	4.7	0.167	true	true	0
+6	complaints, 100000, new, beside searches	new	0,1	0.961	2.111	18.1	0.156	true	true	4677
+6	complaints, 100000, new, beside searches	new	0-3	0.841	3.314	8.1	0.145	true	true	6613
+6	complaints, 100000, new, own store	new	0-3	0.919	1.770	6.8	0.121	true	true	0
+6	complaints, 100000, new	86eb574	0	0.933	1.672	58.9	0.119	true	true	0
+6	complaints, 100000, replaced	86eb574	0	0.939	3.621	56.6	0.139	true	true	0
+6	complaints, 100000, new	86eb574	0-3	0.858	1.593	54.7	0.128	true	true	0
+6	complaints, 100000, replaced	86eb574	0-3	0.870	1.503	56.9	0.129	true	true	0
+6	complaints, 100000, new, beside searches	86eb574	0,1	0.844	1.486	94.5	0.156	true	true	4739
+6	complaints, 100000, new, beside searches	86eb574	0-3	0.722	3.648	52.2	0.097	true	true	6854
+1	complaints, 100000, 15,000 replaced	86eb574	0-3	0.897	1.639	523.6	0.132	true	true	0
+1	complaints, 100000, 15,000 replaced	new	0-3	0.923	2.181	49.9	0.098	true	true	0
+2	complaints, 100000, 15,000 replaced	new	0-3	0.883	2.343	65.9	0.161	true	true	0
+2	complaints, 100000, 15,000 replaced	86eb574	0-3	0.881	1.643	525.0	0.115	true	true	0
+3	complaints, 100000, 15,000 replaced	86eb574	0-3	0.958	1.849	524.1	0.137	true	true	0
+3	complaints, 100000, 15,000 replaced	new	0-3	1.002	2.622	66.5	0.117	true	true	0
+4	complaints, 100000, 15,000 replaced	new	0-3	0.901	2.622	47.6	0.118	true	true	0
+4	complaints, 100000, 15,000 replaced	86eb574	0-3	0.899	1.808	487.5	0.138	true	true	0
+5	complaints, 100000, 15,000 replaced	86eb574	0-3	0.935	1.839	617.2	0.105	true	true	0
+5	complaints, 100000, 15,000 replaced	new	0-3	0.946	2.862	63.3	0.131	true	true	0
+6	complaints, 100000, 15,000 replaced	new	0-3	0.947	2.551	48.6	0.137	true	true	0
+6	complaints, 100000, 15,000 replaced	86eb574	0-3	0.955	1.881	620.4	0.106	true	true	0

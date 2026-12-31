@@ -88,5 +88,13 @@ README and the reference tell the figures above of 0.14.0 too, whose repairs go 
 OLD=86eb574 SIZES="complaints:100000" ./run.sh put MORE SIFT WORK 0.14.0/puts.tsv
 OLD=86eb574 SIZES="complaints:100000" ./run.sh repair MORE SIFT WORK 0.14.0/puts.tsv
 OLD=86eb574 ROUNDS=3 CPUS=0-3 SIZES="complaints:100000 sift:200000" ./run.sh fill MORE SIFT WORK 0.14.0/fills.tsv
+OLD=86eb574 ROUNDS=1 SIZES="complaints:100000" ./run.sh self MORE SIFT WORK 0.14.0/self.tsv   # the new version alone was run
 python3 tables.py 0.13.0 0.14.0 0.14.0 > 0.14.0/tables.md
 ```
+
+On 2026-12-31, on a machine with the same description as above ([tables.md](0.14.0/tables.md)):
+
+- **The same documents are missed.** The index in `save` differs in 12 of its 191,236,897 bytes: the share at which it repairs itself, and the checksum. Rule 1 asks for the same `save`, so the searches ran again (`0.14.0/self.tsv`), with the same numbers missed at each `ef`.
+- **A `Put` of one document takes 0.99 to 1.17 times as long** in the median, and three of the seven lines are above 1.05. So "as long as with v0.13.0" is not said. A run of 1,500 takes 1.3 s, and single rounds go from 0.88 to 1.22. After these were seen, two rounds of 8,000 new documents on 4 cores gave 0.89 and 0.96 (`0.14.0/long.txt`).
+- **The longest `Put`** is the first after `Open` in 0.13.0, since it makes the table of equal rows, 50 to 91 ms. 0.14.0 makes it in `Open`. With 15,000 replaced the longest is 57 ms, for 525 ms with the whole repair of 0.13.0.
+- **A new store fills in 0.97 to 0.98 times the time.**

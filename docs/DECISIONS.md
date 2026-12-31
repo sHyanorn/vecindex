@@ -1017,3 +1017,13 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   1. The advice is `SetEf(1000)`, the smallest `ef` measured that misses at most 1 such document in 50,000 in the store of 100,000. **In that of 560,000, which was to check it, it does not hold the line**: 33 are 1 in 17,000. The advice stays, as the rule says, since it leaves a ninth of the misses at the default, and the reference gives the figures of both stores. The default stays too, since a search takes three to four times as long at 1,000
   2. `place` stays as it is. Keeping the distances for it (`trial.diff`) brings the `Put` to 0.91 times (0.87 to 0.98 over six rounds) for 32 lines and 8 bytes a slot. The rule allowed 20 lines and asked for 0.95 in each round
 - Limits: one model of 384 values by `Cosine`, on one machine. Of 200,000 rows of sift by `L2` none is missed at 200. The graphs and files of the trial were not compared as a whole
+
+## D095 The figures of 0.13.0 for a store are measured again where later code can change them
+- Date: 2026-12-31
+- Question: README and the reference tell what a `Put` of one document costs and which documents a search misses (D093). These figures are of 0.13.0. Do they hold for 0.14.0, whose repairs go on in parts (D077)?
+- Measured by rules written down before ([put](../bench-results/ann/put), the part on 0.14.0), beside 86eb574, the finished 0.13.0, in turns:
+  1. The graph of a store of 100,000 complaints is the same to the byte. `save` differs, since the file of the index also has the share at which it repairs itself, which 0.13.0 left to the store (D078). The rule asked for the same `save`, so the searches were run again, and they miss the same numbers of documents
+  2. The median `Put` of one document takes 0.99 to 1.17 times as long, by the cores and the searches beside it. The rule allows "as long as with v0.13.0" up to 1.05, so the documents give the range. Two longer runs gave 0.89 and 0.96, and the profiles of both versions have the same functions with the same shares, so no cause was found
+  3. A new store fills in 0.97 to 0.98 times the time
+- Decided: D093 stays as it is for 0.14.0, with its advice, and the documents name the version of each time
+- Limits: up to 100,000 documents of one model. Of the 15,000 documents that replaced others about 3,900 came after the repair began, which is half of what it takes to end it

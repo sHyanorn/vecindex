@@ -1,0 +1,6 @@
+# main.go -step put -n 100000 -puts 8000, built by run.sh, into the store of 100,000 complaints that 0.13.0 filled
+# round, version, then the columns of puts.tsv from the median on
+1	86eb574	0.903	1.923	54.5	0.099	true	true	0
+1	new	0.815	1.564	8.9	0.113	true	true	0
+2	86eb574	0.832	1.540	54.6	0.096	true	true	0
+2	new	0.802	1.481	17.7	0.105	true	true	0
