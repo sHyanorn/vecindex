@@ -89,7 +89,7 @@ func sameState(a, b *Mutable) error {
 		return fmt.Errorf("used %d and %d, deleted %d and %d", a.used(), b.used(), a.Deleted(), b.Deleted())
 	case x.metric != y.metric:
 		return fmt.Errorf("metrics %d and %d", x.metric, y.metric)
-	case !slices.Equal(x.data, y.data):
+	case x.bytes != y.bytes || !slices.Equal(asBytes(x.data), asBytes(y.data)):
 		return fmt.Errorf("rows differ")
 	case !slices.Equal(x.inv, y.inv):
 		return fmt.Errorf("inverse lengths differ")

@@ -1,0 +1,57 @@
+vec/bytes_amd64.s: none: no test fails
+vec/bytes_amd64.s: the sign of a is dropped in a block of 64: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+vec/bytes_amd64.s: a and b change places where one has no sign: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+vec/bytes_amd64.s: half of the sums is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestRowsBeyond4GB, TestKernelsUnaligned
+vec/bytes_amd64.s: a block of 32 is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+vec/bytes_amd64.s: a block of 16 is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+vec/bytes_amd64.s: 8 values are taken where 7 are left: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, StayInside by a crash, TestRowsBeyond4GB, TestKernelsUnaligned
+vec/bytes_amd64.s: the last value is left out: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+vec/bytes_amd64.s: a last value is read without its sign: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+vec/bytes_amd64.s: rows: the offset is cut to 32 bits: TestRowsBeyond4GB
+vec/bytes_amd64.s: rows: one sum more is written: TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, StayInside by a crash, TestKernelsUnaligned
+vec/bytes_amd64.s: rows: no ids are taken for some: TestDotBytesRowsEqualsDotBytes
+vec/neon_arm64.s: none: no test fails
+vec/neon_arm64.s: the first products are taken without a sign: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned, TestWords
+vec/neon_arm64.s: 16 values of b are used twice: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned, TestWords
+vec/neon_arm64.s: four sums go to another register, which changes no result: TestWords
+vec/neon_arm64.s: four sums are left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestRowsBeyond4GB, TestKernelsUnaligned
+vec/neon_arm64.s: a block of 32 is left out: TestDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+vec/neon_arm64.s: the last value is left out: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+vec/neon_arm64.s: a last value is read without its sign: TestDotBytes, FuzzDotBytes, TestDotBytesRowsEqualsDotBytes, TestKernelsUnaligned
+vec/neon_arm64.s: one value more is read: StayInside by a crash
+vec/neon_arm64.s: rows: the bytes of a row are taken as float32: TestDotBytesRowsEqualsDotBytes, TestRowKernelsStayInside, Beyond4GB by a crash
+hnsw/bytes.go: none: no test fails
+hnsw/bytes.go: the codes of the row before stay: TestBytesEqualValues
+hnsw/bytes.go: a row has no offset: TestBytesRows, TestBytesExtremes, TestBytesEqualValues, TestBytesHashes, TestBytesMutable, TestCopies
+hnsw/bytes.go: a code of -128: TestBytesRows, TestBytesScores, TestBytesExtremes, TestBytesHashes, TestBytesLongestRows, TestBytesMutable, TestBytesGrowFindsCopies, TestCopies, TestBytesGrowFindsCopies
+hnsw/bytes.go: a query of NaN is coded: TestBytesRefuses
+hnsw/bytes.go: the codes come back in another order: TestBytesRows, TestBytesScores, TestBytesExtremes, TestBytesMutable, TestBytesGrowFindsCopies, TestBytesGrowFindsCopies
+hnsw/bytes.go: the head of a query is not 0: TestBytesScores, TestBytesExtremes, TestBytesHashes, TestBytesLongestRows, TestBytesMutable, TestCopies
+hnsw/bytes.go: the squares of the query's codes are left out: TestBytesScores, TestBytesExtremes, TestBytesHashes, TestBytesLongestRows, TestBytesMutable, TestCopies
+hnsw/bytes.go: a distance is below 0: TestBytesNearlyEqual
+hnsw/bytes.go: Cosine leaves the length of a row out: TestBytesScores, TestBytesExtremes, TestBytesHashes, TestBytesLongestRows, TestBytesMutable, TestCopies
+hnsw/bytes.go: rows with the same codes are equal whatever their heads: TestBytesScores, TestBytesNearlyEqual
+hnsw/bytes.go: rows of one direction are not equal: TestBytesNearlyEqual
+hnsw/bytes.go: a head with NaN is taken: TestBytesView, TestBytesMutableRefuses
+hnsw/bytes.go: Cosine hashes the step before it is scaled: TestBytesNearlyEqual
+hnsw/bytes.go: Cosine hashes the middle before it is scaled: TestBytesNearlyEqual
+hnsw/bytes.go: the middle can be -0: TestBytesNearlyEqual
+hnsw/bytes.go: rows of one value more than fits are taken: TestBytesRefuses, TestBytesLongestRows, TestBytesMutableRefuses
+hnsw/bytes.go: values from the 4,097th on do not come back: TestBytesRows
+hnsw/bytes.go: Build refuses no length: TestBytesRefuses
+hnsw/mutable.go: Grow makes a float32 index: TestBytesGrowFindsCopies, TestCopies, TestMetricExhaustiveSearchIsExact, TestBytesGrowFindsCopies, TestMutableGrowEqualsLarger, TestMutableGrowWithMarks, TestGrowKeepsTable, TestMutableInsertConcurrent, TestWriteToAmidWrites, TestEveryNodeStaysInReach
+hnsw/mutable.go: Vector returns the words: TestBytesMutable, TestBytesAmidARound, TestBytesGrowFindsCopies, TestBytesGrowFindsCopies, TestMutableInsertConcurrent
+hnsw/mutable.go: NewMutableFrom takes any config: TestBytesMutableRefuses
+hnsw/repair.go: Repair makes the ring over float32: TestBytesMutable, TestCopies, TestEveryNodeStaysInReach
+hnsw/ring.go: the ring goes by the inner product: TestBytesScores
+hnsw/io.go: a save counts float32: Bytes by its time
+hnsw/io.go: View takes rows beside the file: TestBytesView
+hnsw/io.go: WriteTo writes a graph without its rows: TestBytesView
+hnsw/io.go: any metric is taken: TestBytesView
+hnsw/io.go: ReadMutable takes rows of any length: TestBytesLongestRows
+hnsw/io.go: View looks at no checksum of the file: TestBytesView
+hnsw/io.go: ReadMutable looks at no head: TestBytesMutableRefuses
+store/file.go: Open and OpenBytes take each other's stores: TestOtherKind
+store/file.go: a later version is taken: TestDamage
+store/file.go: a store in bytes makes an index in float32: TestKill, TestFullDisk, TestModel, TestOtherKind, ExampleOpenBytes
+store/file.go: the head of a store in bytes says version 1: TestKill, TestFullDisk, TestModel, TestOtherKind

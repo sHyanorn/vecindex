@@ -1,0 +1,276 @@
+Architecture:                            aarch64
+CPU op-mode(s):                          64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Vendor ID:                               ARM
+Model name:                              Neoverse-V3
+Model:                                   1
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r0p1
+BogoMIPS:                                2000.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve asimdfhm uscat ilrcpc flagm sb paca pacg dcpodp sve2 sveaes svebitperm svesha3 svesm4 flagm2 frint svei8mm svebf16 i8mm bf16 rng ecv afp
+L1d cache:                               256 KiB (4 instances)
+L1i cache:                               256 KiB (4 instances)
+L2 cache:                                12 MiB (4 instances)
+L3 cache:                                96 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-3
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; CSV2, but not BHB
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+Linux runnervm0bzw9 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+Sun Dec 27 07:20:36 UTC 2026
+vecindex b672faecf5194459aea024f4dc463517fdea0f84
+go version go1.27.3 linux/arm64
+GODEBUG=
+goos: linux
+goarch: arm64
+pkg: github.com/sHyanorn/vecindex/vec
+BenchmarkDotBytesRows/32KB/100-4         	 4191865	       286.1 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 4191068	       285.9 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 4197321	       286.2 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 4193079	       286.0 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 4188410	       286.1 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	 5749762	       208.2 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	 5765290	       208.1 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	 5766778	       208.1 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	 5766614	       208.1 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	 5759282	       208.1 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	 3929845	       304.9 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	 3935745	       304.7 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	 3937267	       304.8 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	 3935852	       304.8 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	 3934024	       304.7 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	 2234024	       537.2 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	 2215164	       539.7 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	 2232728	       537.2 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	 2233520	       537.1 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	 2234125	       537.1 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	 1000000	      1020 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	 1000000	      1020 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	 1000000	      1020 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	 1000000	      1020 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	 1000000	      1020 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	  600672	      1991 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	  601239	      1991 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	  602443	      1991 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	  601315	      1992 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	  599300	      1991 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	 1980832	       603.3 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	 1965559	       606.2 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	 1971052	       607.2 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	 1956286	       611.9 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	 2000900	       598.7 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	 2267716	       527.0 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	 2334397	       520.8 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	 2295405	       521.9 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	 2267845	       521.7 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	 2382146	       512.5 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	 1751750	       681.3 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	 1735976	       681.7 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	 1771869	       671.9 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	 1748541	       685.0 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	 1737345	       681.4 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	  990152	      1218 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	  986622	      1240 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	 1000000	      1228 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	  986980	      1235 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	 1000000	      1229 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	  513056	      2308 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	  515329	      2313 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	  537337	      2290 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	  531745	      2267 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	  525871	      2322 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	  254019	      4654 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	  255736	      4643 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	  256207	      4642 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	  260220	      4616 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	  260349	      4631 ns/op
+BenchmarkDot32Rows/32KB/100-4            	 2600635	       461.3 ns/op
+BenchmarkDot32Rows/32KB/100-4            	 2601400	       461.2 ns/op
+BenchmarkDot32Rows/32KB/100-4            	 2598909	       461.3 ns/op
+BenchmarkDot32Rows/32KB/100-4            	 2601326	       461.3 ns/op
+BenchmarkDot32Rows/32KB/100-4            	 2601966	       461.1 ns/op
+BenchmarkDot32Rows/32KB/128-4            	 2289801	       523.9 ns/op
+BenchmarkDot32Rows/32KB/128-4            	 2290080	       523.9 ns/op
+BenchmarkDot32Rows/32KB/128-4            	 2283190	       524.5 ns/op
+BenchmarkDot32Rows/32KB/128-4            	 2289652	       523.9 ns/op
+BenchmarkDot32Rows/32KB/128-4            	 2289085	       524.0 ns/op
+BenchmarkDot32Rows/32KB/200-4            	 1531600	       783.4 ns/op
+BenchmarkDot32Rows/32KB/200-4            	 1531893	       783.3 ns/op
+BenchmarkDot32Rows/32KB/200-4            	 1531995	       783.3 ns/op
+BenchmarkDot32Rows/32KB/200-4            	 1531574	       783.4 ns/op
+BenchmarkDot32Rows/32KB/200-4            	 1531830	       783.3 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  829048	      1444 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  829227	      1444 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  829687	      1444 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  826166	      1444 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  829083	      1444 ns/op
+BenchmarkDot32Rows/32KB/768-4            	  408736	      2935 ns/op
+BenchmarkDot32Rows/32KB/768-4            	  408643	      2934 ns/op
+BenchmarkDot32Rows/32KB/768-4            	  408568	      2934 ns/op
+BenchmarkDot32Rows/32KB/768-4            	  408662	      2936 ns/op
+BenchmarkDot32Rows/32KB/768-4            	  408762	      2934 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  976153	      1134 ns/op
+BenchmarkDot32Rows/512MB/100-4           	 1000000	      1090 ns/op
+BenchmarkDot32Rows/512MB/100-4           	 1000000	      1102 ns/op
+BenchmarkDot32Rows/512MB/100-4           	 1000000	      1102 ns/op
+BenchmarkDot32Rows/512MB/100-4           	 1000000	      1110 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  931802	      1308 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  905520	      1276 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  928135	      1280 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  942783	      1260 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  963280	      1263 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  597648	      2021 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  609435	      1996 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  602340	      2011 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  613261	      1988 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  604966	      2003 ns/op
+BenchmarkDot32Rows/512MB/384-4           	  240565	      4937 ns/op
+BenchmarkDot32Rows/512MB/384-4           	  241616	      4905 ns/op
+BenchmarkDot32Rows/512MB/384-4           	  244186	      4907 ns/op
+BenchmarkDot32Rows/512MB/384-4           	  245404	      4843 ns/op
+BenchmarkDot32Rows/512MB/384-4           	  244405	      4836 ns/op
+BenchmarkDot32Rows/512MB/768-4           	  112659	     10814 ns/op
+BenchmarkDot32Rows/512MB/768-4           	  111301	     11769 ns/op
+BenchmarkDot32Rows/512MB/768-4           	  107265	     11086 ns/op
+BenchmarkDot32Rows/512MB/768-4           	  108541	     10951 ns/op
+BenchmarkDot32Rows/512MB/768-4           	  112164	     10820 ns/op
+PASS
+ok  	github.com/sHyanorn/vecindex/vec	131.385s
+GODEBUG=cpu.asimd=off
+GODEBUG: unknown cpu feature "asimd"
+goos: linux
+goarch: arm64
+pkg: github.com/sHyanorn/vecindex/vec
+BenchmarkDotBytesRows/32KB/100-4         	 1000000	      1155 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 1000000	      1155 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 1000000	      1155 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 1000000	      1155 ns/op
+BenchmarkDotBytesRows/32KB/100-4         	 1000000	      1155 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	  794844	      1519 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	  793934	      1525 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	  789056	      1528 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	  795656	      1525 ns/op
+BenchmarkDotBytesRows/32KB/128-4         	  786577	      1522 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	  510580	      2354 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	  508969	      2353 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	  509786	      2354 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	  510032	      2353 ns/op
+BenchmarkDotBytesRows/32KB/200-4         	  508636	      2353 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	  253809	      4736 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	  253842	      4740 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	  256281	      4734 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	  254136	      4748 ns/op
+BenchmarkDotBytesRows/32KB/384-4         	  252519	      4744 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	  123424	      9721 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	  124292	      9686 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	  125353	      9692 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	  123855	      9700 ns/op
+BenchmarkDotBytesRows/32KB/768-4         	  123902	      9720 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	   61855	     19463 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	   62032	     19407 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	   62282	     19274 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	   61854	     19407 ns/op
+BenchmarkDotBytesRows/32KB/1536-4        	   61922	     19420 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	  232819	      5207 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	  200937	      5164 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	  185857	      5437 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	  231988	      5156 ns/op
+BenchmarkDotBytesRows/512MB/100-4        	  230568	      5155 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	  196551	      5601 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	  193311	      5847 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	  203067	      5517 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	  191869	      5694 ns/op
+BenchmarkDotBytesRows/512MB/128-4        	  197656	      5792 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	  148864	      7896 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	  141141	      7568 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	  152744	      7751 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	  158262	      7504 ns/op
+BenchmarkDotBytesRows/512MB/200-4        	  164491	      7550 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	   98856	     12003 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	   96216	     12447 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	   96624	     11959 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	   99888	     12260 ns/op
+BenchmarkDotBytesRows/512MB/384-4        	   97756	     12283 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	   70077	     16540 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	   75303	     15887 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	   75000	     15969 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	   71383	     16629 ns/op
+BenchmarkDotBytesRows/512MB/768-4        	   71199	     16478 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	   44596	     26359 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	   45525	     26465 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	   45308	     26172 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	   45279	     26230 ns/op
+BenchmarkDotBytesRows/512MB/1536-4       	   46470	     26115 ns/op
+BenchmarkDot32Rows/32KB/100-4            	  424578	      2812 ns/op
+BenchmarkDot32Rows/32KB/100-4            	  426013	      2810 ns/op
+BenchmarkDot32Rows/32KB/100-4            	  424888	      2811 ns/op
+BenchmarkDot32Rows/32KB/100-4            	  424722	      2812 ns/op
+BenchmarkDot32Rows/32KB/100-4            	  425163	      2813 ns/op
+BenchmarkDot32Rows/32KB/128-4            	  332809	      3575 ns/op
+BenchmarkDot32Rows/32KB/128-4            	  334923	      3575 ns/op
+BenchmarkDot32Rows/32KB/128-4            	  334496	      3575 ns/op
+BenchmarkDot32Rows/32KB/128-4            	  334556	      3574 ns/op
+BenchmarkDot32Rows/32KB/128-4            	  333616	      3575 ns/op
+BenchmarkDot32Rows/32KB/200-4            	  225498	      5308 ns/op
+BenchmarkDot32Rows/32KB/200-4            	  225738	      5307 ns/op
+BenchmarkDot32Rows/32KB/200-4            	  225237	      5311 ns/op
+BenchmarkDot32Rows/32KB/200-4            	  225727	      5310 ns/op
+BenchmarkDot32Rows/32KB/200-4            	  225476	      5309 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  118264	     10133 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  118284	     10132 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  118208	     10133 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  118072	     10138 ns/op
+BenchmarkDot32Rows/32KB/384-4            	  118045	     10138 ns/op
+BenchmarkDot32Rows/32KB/768-4            	   60292	     19889 ns/op
+BenchmarkDot32Rows/32KB/768-4            	   60332	     19881 ns/op
+BenchmarkDot32Rows/32KB/768-4            	   60220	     19893 ns/op
+BenchmarkDot32Rows/32KB/768-4            	   60358	     19879 ns/op
+BenchmarkDot32Rows/32KB/768-4            	   60330	     19885 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  134869	      8572 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  145309	      8427 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  135630	      8453 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  137526	      8577 ns/op
+BenchmarkDot32Rows/512MB/100-4           	  129622	      8777 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  112014	     10483 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  111362	     10183 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  113914	     10366 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  117134	     10550 ns/op
+BenchmarkDot32Rows/512MB/128-4           	  114580	      9846 ns/op
+BenchmarkDot32Rows/512MB/200-4           	   95257	     12690 ns/op
+BenchmarkDot32Rows/512MB/200-4           	   90325	     12637 ns/op
+BenchmarkDot32Rows/512MB/200-4           	   91960	     12202 ns/op
+BenchmarkDot32Rows/512MB/200-4           	  100461	     12201 ns/op
+BenchmarkDot32Rows/512MB/200-4           	   96093	     12552 ns/op
+BenchmarkDot32Rows/512MB/384-4           	   65496	     18221 ns/op
+BenchmarkDot32Rows/512MB/384-4           	   67816	     17781 ns/op
+BenchmarkDot32Rows/512MB/384-4           	   64476	     18291 ns/op
+BenchmarkDot32Rows/512MB/384-4           	   67848	     18136 ns/op
+BenchmarkDot32Rows/512MB/384-4           	   63218	     18098 ns/op
+BenchmarkDot32Rows/512MB/768-4           	   43791	     27096 ns/op
+BenchmarkDot32Rows/512MB/768-4           	   43881	     27418 ns/op
+BenchmarkDot32Rows/512MB/768-4           	   42993	     31217 ns/op
+BenchmarkDot32Rows/512MB/768-4           	   43275	     27644 ns/op
+BenchmarkDot32Rows/512MB/768-4           	   41452	     28408 ns/op
+PASS
+ok  	github.com/sHyanorn/vecindex/vec	131.089s

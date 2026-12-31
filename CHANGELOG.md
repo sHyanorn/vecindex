@@ -4,6 +4,17 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
+Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
+
+**What to do.** Nothing.
+
+### Added
+
+- `store.OpenBytes` and `hnsw.Config.Bytes` keep vectors in one byte a value and no float32. It is for vectors that do not fit in memory otherwise: a process with a store of 200,000 documents of 768 values and no texts has 504 MB in use, where it is 1,518 MB. Measure on your own vectors first. On nine of eleven sets by cosine and `L2` a search finds 0.002 to 0.016 less of the ten nearest, on those of OpenAI's ada-002 0.975 for 0.998 and on those of CLIP 0.876 for 0.915. At recall 0.98 searches run 1.46 to 2.55 times as fast on one Xeon. On arm64 it is 1.70 to 1.95 times with 768 values, and 0.76 to 1.07 with 128. `Get` and `Vector` return rounded values (D072, D073, D075; 1aa9a37, 8124c66, 99ab41a)
+- `DotBytes` and `DotBytesRows` of `vec` are the inner product of rows of int8, in assembly on amd64 and arm64 (D074; b672fae)
+
+## [0.14.0]
+
 Changes since 0.13.0. After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
 
 The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), on which this version and the code of 0.13.0 (bf5d56d) took turns, beside two goroutines that searched without pause ([write-wait](bench-results/ann/write-wait/times.md)). Those of 0.13.0 below are from other machines and do not compare with them.

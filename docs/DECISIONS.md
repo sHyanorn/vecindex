@@ -919,6 +919,116 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
      - None of 2,176 kills lost a document, and a store of 100,000 documents that was put again has files of 233 MB, where it was 353 MB
 - From here on a line for a time is a ratio within one run, in turns, and no number of seconds
 
+## D071 The rule that says whether vectors of one byte a value are worth building
+- Date: 2026-12-27
+- Question: float32 vectors are most of the memory of an index: 512 of about 650 bytes a row on sift, 6,144 of about 6,300 at 1,536 values. This entry fixes what one byte a value must give to be built, and how its form is chosen, before anything is counted. The outcome is D072
+- Sets: sift-128 by `L2`, glove-100, nytimes-256 and yandex-200 by `Cosine`, which the project measures with already. Embeddings, from VIBE at 07b3878: laion-clip-512, ccnews-nomic-768, simplewiki-openai-3072 and its first 1,536 values, all by `Cosine`. Rows of other lengths than 1: landmark-dino-768 by `Cosine` and agnews-mxbai-1024 by `L2`, the first 500,000 rows of each, and llama-128 by `InnerProduct`. The first 1,000 queries of each
+- Recall is recall@10 without the tolerance of `bench/ann`: a hit counts if its distance in float64 is at most that of the tenth true neighbor. The tolerance of 0.001 there is wide for embeddings, whose neighbors lie close together
+- Forms, a code c of a value x:
+  1. `one`: c = round(127 x / A), A the largest |x| of all rows
+  2. `one-offset`: 256 steps from the smallest to the largest value of all rows
+  3. `dim`: 256 steps from the smallest to the largest value of the dimension, as `Int8` (D009) and FAISS's SQ8
+  4. `row`: c = round(127 x / A), A the largest |x| of the row
+  5. `row-offset`: 256 steps from the smallest to the largest value of the row
+- The form is chosen by the recall of a scan of all rows, which no graph can pass:
+  1. `row` or `row-offset`, which code a row without a look at others, unless one of 1 to 3 finds more than 0.01 more on sift or on a set of 512 values or more
+  2. The one without an offset, unless the offset finds more than 0.005 more on one of these sets
+  3. The query is coded as the rows are, unless a query in float32 finds more than 0.005 more on one of these sets
+- Then graphs with M 16, `EfConstruction` 200 and one goroutine, linked by float32 and by bytes. **One byte a value is worth building if all of this holds**:
+  1. A process that has opened the index over 1,000,000 rows of sift has at most 330 MB resident, and on each set of 768 values or more at most 0.34 of what it has with float32
+  2. At `ef` 200, that of a store, recall is at most 0.01 below float32's on sift and on each set of 512 values or more, by bytes alone or with the best scored again by float32 from a file. On each set of 768 values or more some `ef` reaches 0.98
+  3. One thread, in turns with float32, each at its least `ef` that reaches the recall: at 0.98 at least 0.8 times float32's queries on sift, and at least as many as float32 on the sets of 768 values or more. The reader's figures for FAISS, 3,800 against 6,600 here, are 0.58
+  4. On sift and on one set of 768 values or more, at recall 0.98, at least 0.8 times the queries of FAISS 1.16.0 with `HNSW32,SQ8`, in at most 1.1 times its memory. Here with M 32 too if that is better
+  5. A graph linked by bytes loses at most 0.005 at `ef` 200 to one linked by float32 that is searched in the same way. It takes at most as long to build on the sets of 512 values or more, and at most 1.2 times as long on sift
+- What the float32 are still for:
+  1. They are scored again only if bytes alone are more than 0.01 below float32 at `ef` 200 on sift or a set of 512 values or more. As many are scored again as bring recall to within 0.002 of float32's there, of 10, 20, 30, 50, 100 and 200
+  2. They come from the file by read. If that takes more than a fifth of the queries at recall 0.98 with the file in the page cache, scoring again is the caller's choice and not the default. By mmap only if it answers more than 1.1 times as many, since a mapped file that is cut kills the process
+- Told, and deciding nothing: USearch 2.26.6 with i8, kernels in AVX2, AVX-512 with VNNI and Go at 128, 512, 768 and 1,536 values, a file that is not in the page cache, and what the form does not fit. That is a range from the first hundredth of rows that grow tenfold, one value a hundred times as large in one row and in a hundredth of them, a dimension thirty times as large as the others, rows of other lengths, and rows far from zero, on 100,000 rows of ccnews
+- Times are the median over rounds in turns, with the lowest and highest round
+
+## D072 What the bars of D071 say, and a form that they did not pick
+- Date: 2026-12-27
+- Question: whether vectors of one byte a value are worth building by D071, and in which form
+- Outcome: **the five points hold, measured with `row-offset`, which is not the form that D071's rule picks** ([tables.md](../bench-results/ann/bytes/tables.md)). Point 2 holds on laion-clip-512 only with the best scored again by float32. All figures are of the prototype, with its kernel in VNNI unless they say otherwise, and not of what a release has
+  1. sift opened has 294 MB resident, where 330 are allowed. The sets of 768 values or more have 0.264 to 0.293 of what they have with float32
+  2. At `ef` 200 bytes alone are 0.0082 below float32 on sift and 0.0024 to 0.0089 on the sets of 768 values or more, which all reach 0.98. laion-clip-512 is 0.0390 below, and 0.0041 with 20 rows scored again
+  3. At recall 0.98 bytes alone answer 1.23 times float32's queries on sift, with single rounds from 0.95 to 1.37, and 2.09 to 2.99 times on the sets of 768 values or more
+  4. Beside FAISS's `HNSW32,SQ8` they answer 1.63 times the queries on sift, 1.79 on ccnews-nomic-768 and 1.42 on simplewiki-openai-1536, in 0.73, 0.91 and 0.97 times its memory. M 32 was not needed
+  5. A graph linked by bytes loses at most 0.0022 to one linked by float32 on the sets of point 2 when bytes search both, and at most 0.0036 with 20 scored again, both on laion-clip-512. 50,000 rows take 0.87 times as long to build on sift and 0.29 to 0.50 times on the others
+- The form: point 1 of D071's choice picks `dim`, with a query in float32, for one set. On laion-clip-512 a scan by it finds 0.9844 and by `row-offset` 0.9521. On the other sets that count `row-offset` finds from 0.0016 less to 0.0054 more. The graphs were built with `row-offset` all the same, so points 1 to 5 above say nothing of `dim`
+  1. For `dim`: it needs no row scored again. Over the graphs linked by float32, at `ef` 200, it is 0.0100 below float32 on sift, 0.0094 on laion-clip-512 and 0.0027 to 0.0073 on the others, so it holds point 2 by itself (`recall-dim.tsv`, added after the other tables). Its points 1 and 3 to 5 were not measured
+  2. Against `dim`: it takes its range from the rows, and a store starts without any. With the range of the first hundredth of rows that grow tenfold it finds 0.5680 by `L2` and 0.2508 by `InnerProduct`, `row-offset` 0.9923 and 0.9904. The product of two rows coded by it has a weight for each dimension, which a kernel for bytes does not give, and an insert needs such products
+  3. For `row-offset`: the code of a row depends on that row alone. So a store can begin with it, and a log that is read again gives the same codes
+  4. **Decided: `row-offset`**, since a `Mutable` and a store are what this is for, and they begin empty. The rule stays as it was written, and this departs from it. An index that is built once can have `dim` by hand, with `Int8` and `SearchFunc` (D009)
+- By points 2 and 3 of the choice the offset is needed, for 0.0246 on laion-clip-512 and 0.0089 on sift, and a query in float32 is not: it finds at most 0.0029 more
+- To keep 1, 2 or 4 values of a row in float32 was tried after the first tables. With 4 a scan of laion-clip-512 finds 0.9776, still more than 0.01 less than float32. So it is left out
+- What the float32 are still for: by the rule 20 rows are scored again, from the file by read, and that is the default. **Decided: the first version scores nothing again.** One of the seven sets that count needs it. A store would need a second file of float32 with rules of its own for a kill and a backup, since the vectors in a log are in a gob and cannot be read in place. So sets like laion-clip-512 are for float32, and the documents say so and show how to measure the loss on queries of one's own
+  1. 10 change nothing, since they are the hits themselves, and more than 30 add nothing. On laion-clip-512 the graph linked by bytes stays 0.0041 below float32 with 200 too, where 0.002 was asked: its links lose that, not the count
+  2. At recall 0.98 and with the file in the page cache that costs at most 6% of the queries, and on four of six sets nothing, since a smaller `ef` reaches the recall. With the file out of the page cache a search takes 2.0 to 2.9 ms, for 0.3 to 0.8
+  3. By mmap it is 1.01 to 1.14 times the queries by read, above 1.1 on some sets and below on others, which D071 did not foresee. With the file out of the page cache it takes twice as long as by read. So by read
+- Noted: point 3 holds without AVX-512 too on the three sets that were timed so, with 1.52 times float32's queries on sift, and 2.15 and 2.66 on two sets of 768 values or more. So the first version has no kernel in VNNI. In turns over 20 rounds the prototype by AVX2 answered 1.24 times the queries of VNNI on sift, 1.02 on ccnews-nomic-768 and 0.84 on simplewiki-openai-1536 (`avx2.txt`), so one in VNNI would be for long rows alone
+- Not measured: a `Mutable` and a store over bytes, a filter, several threads, arm64
+
+## D073 The lines that vectors of one byte a value hold before they are released
+- Date: 2026-12-27, before any of the code is written
+- What is built: the form `row-offset` of D072 for `Build`, `Mutable` and `store`, chosen by one field of `hnsw.Config` and by a function that opens a store. Nothing is scored again. The kernels are in AVX2, in NEON with the instructions that every arm64 CPU has, and in Go, and equal each other to the bit. What a store returns for a document, its vector and its score, is the same before and after a save and after the store is opened again
+- **The lines.** The prototype is `bench/cmd/bytes` at 3f0ab23 with `GODEBUG=cpu.avx512f=off`, since the release has no kernel in VNNI. Graphs have M 16, `EfConstruction` 200 and one goroutine. Times are the median ratio of 20 rounds in turns
+  1. Memory: an `Index` over 1,000,000 rows of sift, opened as in `memory.txt`, has at most 1.05 times what the prototype has
+  2. Recall at `ef` 80, 200 and 400 is at most 0.002 from the prototype's on sift, ccnews-nomic-768 and simplewiki-openai-1536
+  3. Speed: at recall 0.98 at least 0.95 times the prototype's queries on these three sets
+  4. Filling a store with 200,000 rows takes at most 1.2 times as long as with float32, on sift and on ccnews-nomic-768
+  5. On GitHub's `ubuntu-24.04-arm`, over the 1,000,000 rows of sift and measured as in D061, bytes answer at least 0.9 times float32's queries at recall 0.98
+  6. float32 stays as it is: `hnsw/hash_test.go` does not change, and against the commit before this work a single search and a bulk insert run at no less than 0.98 times the speed
+- A line that breaks is not moved. Its cause is looked for, and the entry of the release tells it
+- Checked besides, with tests: inserts, updates, deletes and repairs of a `Mutable`, filters, several goroutines under `-race`, a kill at each step of a save, a full disk, a file of this version in an older one, and files of older versions in this one
+- README and `docs/BENCHMARKS.md` take their figures from the release and none from the prototype
+- Outcome, on the code that has the repairs in parts of D077 (cc0d758): **lines 1 to 4 and 6 hold, and line 5 broke**. The records are in [bytes](../bench-results/ann/bytes). All but line 5 is of one Intel Xeon at 2.3 GHz
+  1. 295 MB, 1.003 times the prototype's 294
+  2. At most 0.0004 apart on the three sets
+  3. 0.972 times the prototype's queries on sift (0.820 to 1.124), 0.992 on ccnews-nomic-768 (0.798 to 1.217) and 1.011 on simplewiki-openai-1536 (0.836 to 1.465)
+  4. 0.871 times as long as with float32 on sift (0.806 to 0.989) and 0.460 times on ccnews-nomic-768 (0.418 to 0.501)
+  5. **Broken: 0.895 times float32's queries at recall 0.98** (0.877 to 0.914) on a Neoverse-N2. In a run before the merge it was 1.009 (0.937 to 1.253) on another
+     - Neither the merge nor what came after that run is the cause. On three more machines, with both codes in turns, bytes answered 0.77, 0.82 and 1.16 times float32's queries by the one and 0.76, 0.81 and 1.06 by the other. The first two are a Neoverse-V3 and the third is an N2
+     - So the machines differ, and why was not found. It is likely that most of the time goes into waiting for the rows, of which bytes need a quarter more, with `ef` 120 for 96
+     - Beside FAISS's `HNSW32,SQ8` bytes answered 1.31 to 1.64 times the queries in all five runs
+     - Rows of 768 values were timed afterwards, and no line was set for them. Over 100,000 of ccnews-nomic-768 bytes answered 1.70 to 1.95 times float32's queries at recall 0.98 and 2.07 to 2.36 times FAISS's, in three runs on Neoverse-N2. Bytes are for such rows. **Decided: the documents tell both, and README does not say that bytes are faster on arm64**
+  6. `hnsw/hash_test.go` is as it was. Against 4b55db6 searches ran at 0.991 times the speed on sift (0.921 to 1.107) and at 1.033 on ccnews-nomic-768 (0.888 to 1.135), and bulk inserts at 0.997 and 0.999 (`float32/compare-merged.txt`)
+     - In a run before the merge the searches over ccnews-nomic-768 were at 0.972, below the line, with rounds from 0.862 to 1.227 (`compare.txt`). With new processes in each round it was 0.992 then (`again.txt`) and is 1.003 now. The code before this work beside itself was at 1.007 then and at 0.981 now (`again-merged.txt`), so chance alone moves this figure by as much as the line allows
+
+## D074 The kernels for rows of one byte a value
+- Date: 2026-12-27
+- Decision:
+  1. `vec` gets `DotBytes`, the inner product of two rows of int8 in int32, and `DotBytesRows`, the same of one with many rows, in the forms of `Dot32` and `Dot32Rows`. L2 and cosine follow from it with what a row has beside its bytes. They have assembly in AVX2 and in NEON, and Go code
+  2. The values go from -127 to 127. The product of two fits in int16 with a second one then, and AVX2 has no instruction that takes two signed operands: it gets the first without its sign and the second with the sign changed. -128 has no opposite in int8. So the codes of `Int8` (D009), which use it, are not for these functions. Where the first is 0 the second may be any, since the bytes beside a row are multiplied with zeros
+  3. The sums are whole numbers and wrap in int32, which up to 133,144 values cannot happen. So the order of the additions is free, and the three forms equal each other to the bit
+  4. The row kernels ask for rows ahead by the bytes of the data, as D046 has it for float32
+  5. No kernel in VNNI (D072), and none for SDOT, which not every arm64 CPU has
+- One instruction of the NEON kernel, SADALP, is not known to any Go. Its `WORD` is compared with its code in Arm's manual by `TestWords`. The macros that go over pairs and rows are shared with the kernels of D063, whose machine code is the same as before
+- Speed: `DotBytesRows` is 1.7 to 3.4 times as fast as `Dot32Rows` on an Intel Xeon with AVX2 or AVX-512 and 1.6 to 4.7 times on a Neoverse-V3, most over rows that are in no cache. In Go code it is 1.3 to 2.4 times ([tables.md](../bench-results/ann/bytes/tables.md)). These are of b672fae. The kernel in AVX2 takes 16 values at once since 99ab41a too, which none of the lengths timed there has left over. A second run on the merged code had rounds far apart, and there it is 1.2 to 4.7 times (`vec-amd64-merged.txt`)
+- Tests: those of D045 run over these kernels too, and the definition written out element by element at each length from 0 to 300 and at the longest sum that fits. Of the errors planted in the assembly the tests catch all, one of which changes no result and fails `TestWords` alone (`bench-results/ann/bytes/mutants.txt`)
+
+## D075 Rows of one byte a value in hnsw and store
+- Date: 2026-12-27
+- Decision:
+  1. `hnsw.Config.Bytes` makes `Build`, `NewMutable` and `NewMutableFrom` keep each row in one byte a value and no float32, for each metric. `store.OpenBytes` opens a store of such vectors. It is a function, since a store takes its dimension and metric as arguments and has no `Config` (D039)
+  2. A row has 255 steps from its smallest to its largest value. A code from -127 to 127 stands for the middle plus so many steps. Beside the codes a row has 16 bytes: the step, the middle, the sum of the codes, and the sum of their squares or for `Cosine` the inverse of the row's length. A query is coded as the rows are
+  3. A score is that of the values that the bytes stand for. It is computed in float64 from the whole sums, with each product converted (D004), so it is the same on every CPU. By `L2` equal rows are at distance 0
+  4. The coded rows lie in the `[]float32` that holds the rows otherwise, four codes to a word. So what copies, grows, saves, moves and repairs rows is one code for both. Only what computes a distance, hashes or compares a row, takes a row or returns one has a case for bytes
+  5. `Mutable.Vector`, `Get` and `All` return the values that the bytes stand for, from the insert on. They do not change with a save
+  6. An `Index` writes `vecindex-hnsw-5` with its rows, since nobody else has them, and `View` takes no rows with it. Its CRC-32 is of the whole file, as in a `Mutable`: that of `vecindex-hnsw-4` is of the rows alone, and a changed metric in its header goes unseen. A `Mutable` writes `vecindex-mutable-3`. `Index.WriteTo` returns an error: its format is pinned and has no rows. Files of float32 are the same to the byte
+  7. The head of a store's files says version 2 where the vectors are in bytes. Earlier versions refuse that and say that vecindex must be updated. The head gets no field for it: a gob names its fields, so each head of a float32 store would change too
+  8. The log of such a store keeps float32. A code depends on its row alone, so the writes of a log give the same bytes again. Bytes in the log would need a second kind of record for less writing until the next save, and more code
+  9. `Open` and `OpenBytes` refuse each other's stores with an error that names the function to use. Nothing converts a store. To change its kind, put the documents into a new one with their vectors
+- Rationale: D072
+- Tests: those of a `Mutable` and a store that compare with a model run with bytes too: reach after each step, copies, `Grow`, saves amid writes and in each phase of a repair, searches beside inserts under `-race`, random writes to a store, processes killed amid writes, and a full disk. The scores are compared with the definition, and hashes pin files and hits. The errors planted in this code and the tests that catch them are in `bench-results/ann/bytes/mutants.txt`
+- The words of a coded row are bits and not numbers, and some are NaN as float32. Growing, saving, moving and repairing only copy them. Hashes, files and equality read them as bits or as bytes. The tests, with the hashes of files and hits, pass under emulation on s390x, whose bytes have the other order, on ppc64le, mips64le and riscv64
+- What a query is coded with matters for the whole search. A first form looked for NaN with `Dot32`, which runs on AVX-512 where the CPU has it, and all that follows is in AVX2. On a Xeon with AVX-512 it answered 0.92 to 0.93 times the prototype's queries on sift for that alone, since 512 bits lower the clock for a while (D045). `Dot` has no such form, and with it the release is as fast as the prototype
+- Alternatives:
+  - The codes and what is beside them in arrays of their own, as the prototype had the codes: each place that moves a row needs a second case, and searches read one more cache line a row
+  - A field of `head` or a file of its own for the kind of the store: changes the files of float32, or adds one that can be lost
+- Limits: rows of up to 133,144 values, beyond which the sum of the squares does not fit in int32. What the bytes lose hangs on how far apart the scores of the nearest are beside the rounding, so it has to be measured on the vectors at hand. Those with one value far larger than the others lose much, as laion-clip-512 (D072), and some others do too
+- Found by a second reader before the release, and measured again here ([tables.md](../bench-results/ann/bytes/release/tables.md)). An exact search by the bytes finds 0.976 of the ten nearest with OpenAI's ada-002, 0.934 with yi-128 and 0.850 with llama-128, the last two by inner product, and 0.949 on 10 columns of Covertype, where it is 0.985 once they are scaled. ada-002 has a value 3.3 times as large as the next, as laion-clip-512 has one of 2.5 times (`release/largest.tsv`). The others have 1.4 to 1.7 times, where agnews-mxbai-1024 with 2.1 loses little, so the largest value does not tell. 20 hits scored again by the caller's float32 give back all but at most 0.005 at `ef` 200 on the eleven sets by cosine and `L2`, so the documents tell how. D072 stays: the store itself scores nothing again
+
 ## D076 The rule by which a repair in parts is judged
 - Date: 2026-12-27
 - Question: a repair holds every other write up until all of it is done, 0.8 s with 100,000 rows of sift and 9 s with 1,000,000 ([write-wait](../bench-results/ann/write-wait)). The change does it in parts, a few slots for each delete, and takes documents out of a store up to 128 at a time. This entry fixes what that has to hold, before it is measured. The outcome is added below

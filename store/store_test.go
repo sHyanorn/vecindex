@@ -27,7 +27,12 @@ const dim = 8
 
 func open(t testing.TB, dir string, metric hnsw.Metric) *Store {
 	t.Helper()
-	s, err := Open(dir, dim, metric)
+	return openAs(t, dir, metric, false)
+}
+
+func openAs(t testing.TB, dir string, metric hnsw.Metric, inBytes bool) *Store {
+	t.Helper()
+	s, err := openStore(dir, dim, metric, inBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +88,31 @@ func matches(d Doc, where map[string]string) bool {
 	return true
 }
 
+// kept returns v as s returns it.
+func kept(s *Store, v []float32) []float32 {
+	if s.bytes {
+		v, _ = alone(s, v).Vector(0)
+	}
+	return v
+}
+
+// alone returns an index in bytes that holds v and nothing else.
+func alone(s *Store, v []float32) *hnsw.Mutable {
+	m, err := hnsw.NewMutable(dim, 1, hnsw.Config{M: 2, EfConstruction: 1, Metric: s.metric, Bytes: true})
+	if err = errors.Join(err, m.Insert(0, v)); err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// scoreIn returns the score of a document with the vector v in s for q.
+func scoreIn(s *Store, q, v []float32) float64 {
+	if s.bytes {
+		return alone(s, v).Search(q, 1, 1, nil)[0].Score
+	}
+	return score(s.metric, q, v)
+}
+
 // score returns the score of v for q as hnsw computes it.
 func score(metric hnsw.Metric, q, v []float32) float64 {
 	switch metric {
@@ -104,16 +134,17 @@ func compare(t testing.TB, s *Store, want map[string]Doc, q []float32, k int, wh
 	t.Helper()
 	var scores []float64
 	n := 0
+	as := func(d Doc) Doc { d.Vector = kept(s, d.Vector); return d }
 	for d := range s.All(where) {
-		if n++; !reflect.DeepEqual(d, want[d.ID]) || !matches(d, where) {
+		if n++; !reflect.DeepEqual(d, as(want[d.ID])) || !matches(d, where) {
 			t.Fatalf("All of %v yields %+v, want %+v", where, d, want[d.ID])
 		}
 	}
 	for id, d := range want {
 		if matches(d, where) {
-			scores = append(scores, score(s.metric, q, d.Vector))
+			scores = append(scores, scoreIn(s, q, d.Vector))
 		}
-		if got, ok := s.Get(id); !ok || !reflect.DeepEqual(got, d) {
+		if got, ok := s.Get(id); !ok || !reflect.DeepEqual(got, as(d)) {
 			t.Fatalf("Get returns %+v, %v; want %+v", got, ok, d)
 		}
 	}
@@ -127,7 +158,7 @@ func compare(t testing.TB, s *Store, want map[string]Doc, q []float32, k int, wh
 	seen := map[string]bool{}
 	for i, h := range hits {
 		d := want[h.ID]
-		if seen[h.ID] || i >= len(scores) || h.Score != scores[i] || !matches(d, where) || !reflect.DeepEqual(h, Hit{d.ID, d.Text, d.Fields, score(s.metric, q, d.Vector)}) {
+		if seen[h.ID] || i >= len(scores) || h.Score != scores[i] || !matches(d, where) || !reflect.DeepEqual(h, Hit{d.ID, d.Text, d.Fields, scoreIn(s, q, d.Vector)}) {
 			t.Fatalf("where %v, k %d: hit %d is %+v; want the scores %v", where, k, i, h, scores)
 		}
 		seen[h.ID] = true
@@ -143,17 +174,19 @@ func compare(t testing.TB, s *Store, want map[string]Doc, q []float32, k int, wh
 func TestModel(t *testing.T) {
 	fewer(t, 40)
 	for metric := range hnsw.Cosine + 1 {
-		t.Run(fmt.Sprint(metric), func(t *testing.T) {
-			t.Parallel()
-			model(t, metric)
-		})
+		for _, inBytes := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d, bytes %v", metric, inBytes), func(t *testing.T) {
+				t.Parallel()
+				model(t, metric, inBytes)
+			})
+		}
 	}
 }
 
-func model(t *testing.T, metric hnsw.Metric) {
+func model(t *testing.T, metric hnsw.Metric, inBytes bool) {
 	r := rand.New(rand.NewPCG(1, uint64(metric)))
 	dir, want := t.TempDir(), map[string]Doc{}
-	s := open(t, dir, metric)
+	s := openAs(t, dir, metric, inBytes)
 	s.next = math.MaxInt32 - 300
 	saves, large, wrapped := 0, 0, false
 	for range 1500 {
@@ -192,7 +225,7 @@ func model(t *testing.T, metric hnsw.Metric) {
 				dir = copied
 			}
 			must(t, s.Close())
-			s = open(t, dir, metric)
+			s = openAs(t, dir, metric, inBytes)
 		}
 		wrapped = wrapped || s.next < math.MaxInt32/2
 		if all := s.lists[field{}]; len(all) > 0 && all[0] < 0 {
@@ -388,6 +421,29 @@ func TestRefuses(t *testing.T) {
 			}
 		}
 		compare(t, s, map[string]Doc{"a": {ID: "a", Vector: good}}, good, 10, nil)
+	}
+}
+
+// Each of Open and OpenBytes refuses the other's store, names the function that opens
+// it, and changes nothing.
+func TestOtherKind(t *testing.T) {
+	for _, inBytes := range []bool{false, true} {
+		dir := t.TempDir()
+		s := openAs(t, dir, hnsw.L2, inBytes)
+		want := map[string]Doc{"a": {ID: "a", Vector: randomVector(rand.New(rand.NewPCG(1, 1)))}}
+		must(t, s.Put(want["a"]))
+		must(t, s.Close())
+		other, by := OpenBytes, "float32: open it with Open"
+		if inBytes {
+			other, by = Open, "one byte a value: open it with OpenBytes"
+		}
+		if _, err := other(dir, dim, hnsw.L2); err == nil || !strings.HasSuffix(err.Error(), by) {
+			t.Errorf("bytes %v: %v, want an error that ends in %q", inBytes, err, by)
+		}
+		compare(t, openAs(t, dir, hnsw.L2, inBytes), want, want["a"].Vector, 1, nil)
+	}
+	if _, err := OpenBytes(t.TempDir(), 1<<20, hnsw.L2); err == nil {
+		t.Error("OpenBytes takes vectors of 1,048,576 values")
 	}
 }
 

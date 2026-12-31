@@ -45,7 +45,20 @@ import (
 // 8 bytes, their CRC-32, and that of these 12 bytes. A power cut can leave
 // zeros for the end of a write, and no whole one ends with a zero.
 
-const version = 1
+// The versions of the files. In a store of OpenBytes the index is in another form,
+// which earlier versions of vecindex cannot read. The head has no field for that,
+// since a new one would change the bytes of every head.
+const (
+	version      = 1
+	versionBytes = 2
+)
+
+func (s *Store) version() int {
+	if s.bytes {
+		return versionBytes
+	}
+	return version
+}
 
 type head struct {
 	Version, Dim int
@@ -123,8 +136,14 @@ func (s *Store) readHead(r io.Reader) (h head, end span, err error) {
 	b, err := decode(r, &h)
 	if err == io.EOF {
 		err = errDamaged
-	} else if err == nil && h.Version > version {
-		err = fmt.Errorf("the file has format %d, and this version of vecindex reads up to %d: update vecindex", h.Version, version)
+	} else if err == nil && h.Version > versionBytes {
+		err = fmt.Errorf("the file has format %d, and this version of vecindex reads up to %d: update vecindex", h.Version, versionBytes)
+	} else if err == nil && h.Version != s.version() {
+		kind, by := "float32", "Open"
+		if h.Version == versionBytes {
+			kind, by = "one byte a value", "OpenBytes"
+		}
+		err = fmt.Errorf("the store has its vectors in %s: open it with %s", kind, by)
 	} else if err == nil && (h.Dim != s.dim || h.Metric != s.metric) {
 		names := []string{"InnerProduct", "L2", "Cosine"}
 		err = fmt.Errorf("the store has vectors of %d values by %s, and was opened for %d by %s", h.Dim, names[h.Metric], s.dim, names[s.metric])
@@ -175,7 +194,7 @@ func (s *Store) begin(last int) (err error) {
 			return errMissing(s.path("save"))
 		}
 	}
-	s.index, err = hnsw.NewMutable(s.dim, 64, hnsw.Config{M: links, EfConstruction: 200, Workers: runtime.GOMAXPROCS(0), Metric: s.metric})
+	s.index, err = hnsw.NewMutable(s.dim, 64, hnsw.Config{M: links, EfConstruction: 200, Workers: runtime.GOMAXPROCS(0), Metric: s.metric, Bytes: s.bytes})
 	if err != nil {
 		return err
 	}
@@ -323,7 +342,7 @@ func (s *Store) at(err error) error {
 }
 
 func (s *Store) nextHead() head {
-	return head{version, s.dim, s.metric, s.head.Log + 1, s.end}
+	return head{s.version(), s.dim, s.metric, s.head.Log + 1, s.end}
 }
 
 // newLog makes the next log and sends the writes there.

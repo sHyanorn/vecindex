@@ -1,0 +1,411 @@
+diff --git a/hnsw/bytes.go b/hnsw/bytes.go
+new file mode 100644
+index 0000000..f5c2115
+--- /dev/null
++++ b/hnsw/bytes.go
+@@ -0,0 +1,146 @@
++package hnsw
++
++import (
++	"math"
++	"unsafe"
++
++	"github.com/sHyanorn/vecindex/vec"
++)
++
++// A prototype for docs/DECISIONS.md D071: rows of one byte a value. Each row
++// is 16 bytes, its codeHead, and a code from -127 to 127 for each value,
++// which stands for mid + step*code.
++
++// DotCodes and DotCodesRows are the kernels, set by the program that measures.
++var (
++	DotCodes     func(a, b []int8) int32
++	DotCodesRows func(q, rows []int8, ids, out []int32)
++)
++
++// NoOffset codes rows with mid 0, the form "row" of D071.
++var NoOffset bool
++
++const headLen = 16
++
++type codeHead struct {
++	step, mid float32 // for Cosine scaled so that the row has length 1
++	sum       float32 // step times the sum of the codes
++	norm      float32 // the squared length of what the code stands for
++}
++
++// coded is a query or the row being inserted: its code behind headLen zeros,
++// so that a product with a whole row leaves that row's head out.
++type coded struct {
++	code           []int8
++	step, mid, all float64 // all is the sum of the values
++	norm           float64
++}
++
++func (x *Index) codeRow(i int32) []int8 {
++	n := headLen + x.dim
++	return x.codes[int(i)*n:][:n]
++}
++
++func headOf(row []int8) *codeHead { return (*codeHead)(unsafe.Pointer(&row[0])) }
++
++// encode codes v into row, a head and len(v) codes.
++func encode(v []float32, row []int8, metric Metric) {
++	lo, hi := v[0], v[0]
++	for _, x := range v {
++		lo, hi = min(lo, x), max(hi, x)
++	}
++	if NoOffset {
++		hi = max(-lo, hi)
++		lo = -hi
++	}
++	mid, step := (float64(lo)+float64(hi))/2, (float64(hi)-float64(lo))/254
++	var sum, squares int64
++	per := 0.0
++	if step > 0 {
++		per = 1 / step
++	}
++	for j, x := range v {
++		c := min(max(math.RoundToEven(float64((float64(x)-mid)*per)), -127), 127)
++		row[headLen+j] = int8(c)
++		sum += int64(c)
++		squares += int64(c) * int64(c)
++	}
++	norm := float64(float64(len(v))*mid*mid) + float64(2*mid*step*float64(sum)) + float64(step*step*float64(squares))
++	if metric == Cosine {
++		inv := 1 / math.Sqrt(norm)
++		mid, step, norm = mid*inv, step*inv, 1
++	}
++	*headOf(row) = codeHead{float32(step), float32(mid), float32(step * float64(sum)), float32(norm)}
++}
++
++// load makes s ready to score rows against row, a coded one.
++func (x *Index) load(s *searcher, row []int8) {
++	s.c.code = append(s.c.code[:0], row...)
++	h := *headOf(row)
++	clear(s.c.code[:headLen])
++	s.c.step, s.c.mid, s.c.norm = float64(h.step), float64(h.mid), float64(h.norm)
++	s.c.all = float64(h.sum) + float64(float64(h.mid)*float64(x.dim))
++}
++
++// score is the score of a row with head h, whose codes have the product p with
++// those of c.
++func (x *Index) score(c *coded, h *codeHead, p int32) float32 {
++	ip := float64(float64(c.step*float64(h.step))*float64(p)) + float64(c.mid*float64(h.sum)) + float64(c.all*float64(h.mid))
++	if x.metric == L2 {
++		return float32(float64(2*ip) - c.norm - float64(h.norm))
++	}
++	return float32(ip)
++}
++
++func (x *Index) codeDist(s *searcher, i int32) float32 {
++	row := x.codeRow(i)
++	return -x.score(&s.c, headOf(row), DotCodes(s.c.code, row))
++}
++
++func (x *Index) codeDots(s *searcher, ids []int32) []float32 {
++	s.sums = append(s.sums[:0], ids...)
++	DotCodesRows(s.c.code, x.codes, ids, s.sums)
++	for k, id := range ids {
++		s.dots[k] = x.score(&s.c, headOf(x.codeRow(id)), s.sums[k])
++	}
++	return s.dots
++}
++
++// codeBetween is the distance of rows i and j by metric.
++func (x *Index) codeBetween(i, j int32, metric Metric) float32 {
++	a, b := x.codeRow(i), x.codeRow(j)
++	h, g := headOf(a), headOf(b)
++	ip := float64(float64(h.step)*float64(g.step)*float64(DotCodes(a[headLen:], b[headLen:]))) + float64(float64(h.mid)*float64(g.sum)) +
++		float64((float64(h.sum)+float64(float64(h.mid)*float64(x.dim)))*float64(g.mid))
++	if metric == L2 {
++		return float32(float64(h.norm) + float64(g.norm) - float64(2*ip))
++	}
++	return float32(-ip)
++}
++
++// Codes returns the coded rows of data for the metric, for ViewCodes.
++func Codes(data []float32, dim int, metric Metric) []int8 {
++	n := len(data) / dim
++	codes := make([]int8, n*(headLen+dim))
++	for i := range n {
++		encode(data[i*dim:(i+1)*dim], codes[i*(headLen+dim):], metric)
++	}
++	return codes
++}
++
++// Recode makes a graph linked by float32 one that is searched by bytes.
++func (x *Index) Recode(codes []int8) { x.codes = codes }
++
++// DropRows forgets the float32 rows, which nothing but a build needs.
++func (x *Index) DropRows() { x.data, x.inv = nil, nil }
++
++// ViewCodes is View over coded rows alone.
++func ViewCodes(buf []byte, codes []int8, dim int) (*Index, error) {
++	viewed = codes
++	defer func() { viewed = nil }()
++	return View(buf, nil, dim)
++}
++
++var viewed []int8
++
++var _ = vec.Dot32
+diff --git a/hnsw/copies_test.go b/hnsw/copies_test.go
+index 22788bd..b045ad7 100644
+--- a/hnsw/copies_test.go
++++ b/hnsw/copies_test.go
+@@ -386,7 +386,7 @@ func TestCopiesExhaustive(t *testing.T) {
+ 				s := x.newSearcher()
+ 				u := x.unit(s, q)
+ 				for _, ef := range []int{1, 10, 64, 500} {
+-					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(u, j) }, ef, skip), x.Search(q, ef, ef, skip); !slices.Equal(got, want) || len(got) != ef {
++					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(nil, u, j) }, ef, skip), x.Search(q, ef, ef, skip); !slices.Equal(got, want) || len(got) != ef {
+ 						t.Fatalf("metric %d, query %d, ef %d: SearchFunc returns %d hits, Search %d, not the same", metric, i, ef, len(got), len(want))
+ 					}
+ 				}
+diff --git a/hnsw/filter.go b/hnsw/filter.go
+index 4c481e2..a327039 100644
+--- a/hnsw/filter.go
++++ b/hnsw/filter.go
+@@ -87,7 +87,7 @@ func (x *Index) scan(s *searcher, q []float32, k int, ids []int32) []vec.Hit {
+ 
+ // search is Search on s.
+ func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
+-	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
++	cur := x.greedy(s, q, item{x.dist(s, q, x.entry), x.entry}, x.top, 0)
+ 	ef = max(ef, k)
+ 	for s.ring = x.cut.Load(); ; s.ring = true { // again if an insert cuts a row off meanwhile
+ 		x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
+@@ -96,7 +96,7 @@ func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) boo
+ 		}
+ 	}
+ 	if x.chained.Load() {
+-		x.addCopies(s, func(i int32) float32 { return x.dist(q, i) }, k, ef, skip)
++		x.addCopies(s, func(i int32) float32 { return x.dist(s, q, i) }, k, ef, skip)
+ 	}
+ 	return best(s, k)
+ }
+diff --git a/hnsw/hnsw.go b/hnsw/hnsw.go
+index 9810783..3ec40a7 100644
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -28,6 +28,7 @@ type Config struct {
+ 	Seed           uint64 // seed of the level draw
+ 	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's repair, whose result is the same for any number
+ 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
++	Bytes          bool   // link and search by rows of one byte a value
+ }
+ 
+ // Metric is the score an index ranks rows by, higher is better.
+@@ -80,6 +81,7 @@ type Index struct {
+ 
+ 	metric Metric
+ 	inv    []float32 // for Cosine, per row the inverse of its length
++	codes  []int8    // the rows in one byte a value, if not nil
+ 
+ 	next []int32     // per node on layer 0 the one after it on the ring, by follower; nil where an Index needs none
+ 	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
+@@ -159,6 +161,9 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
+ 	if err := x.invert(n); err != nil {
+ 		return nil, err
+ 	}
++	if cfg.Bytes {
++		x.codes = Codes(data, dim, cfg.Metric)
++	}
+ 	if mut.layer0M {
+ 		x.m0 = x.m
+ 	}
+@@ -318,6 +323,12 @@ func (x *Index) usedRows() []float32 {
+ // unit returns q as dist takes it: for Cosine a copy on s, scaled to unit
+ // length or, where q has no direction, with a NaN that makes each score NaN.
+ func (x *Index) unit(s *searcher, q []float32) []float32 {
++	if x.codes != nil {
++		s.row = slices.Grow(s.row[:0], headLen+x.dim)[:headLen+x.dim]
++		encode(q, s.row, x.metric)
++		x.load(s, s.row)
++		return q
++	}
+ 	if x.metric != Cosine {
+ 		return q
+ 	}
+@@ -328,8 +339,20 @@ func (x *Index) unit(s *searcher, q []float32) []float32 {
+ 	return s.q
+ }
+ 
++// unitRow is unit of row i.
++func (x *Index) unitRow(s *searcher, i int32) []float32 {
++	if x.codes != nil {
++		x.load(s, x.codeRow(i))
++		return nil
++	}
++	return x.unit(s, x.vec(i))
++}
++
+ // dist is the distance from q, which unit returned, to node i.
+-func (x *Index) dist(q []float32, i int32) float32 {
++func (x *Index) dist(s *searcher, q []float32, i int32) float32 {
++	if x.codes != nil {
++		return x.codeDist(s, i)
++	}
+ 	switch x.metric {
+ 	case L2:
+ 		return vec.L2Sq32(q, x.vec(i))
+@@ -345,6 +368,9 @@ func (x *Index) dist(q []float32, i int32) float32 {
+ // x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
++	if x.codes != nil {
++		return x.codeDots(s, ids)
++	}
+ 	rows := x.usedRows()
+ 	if x.metric == L2 {
+ 		vec.L2Sq32Rows(q, rows, ids, s.dots)
+@@ -366,6 +392,9 @@ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
+ // the links a build or a repair chooses; the mutation innerProduct links by
+ // inner product whatever the metric.
+ func (x *Index) between(i, j int32) float32 {
++	if x.codes != nil {
++		return x.codeBetween(i, j, x.metric)
++	}
+ 	switch a, b := x.vec(i), x.vec(j); {
+ 	case x.metric == InnerProduct || x.mut.innerProduct:
+ 		return -vec.Dot32(a, b)
+@@ -469,6 +498,9 @@ type searcher struct {
+ 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
+ 	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+ 	q       []float32 // for Cosine, the query scaled by unit
++	c       coded     // the query in one byte a value
++	row     []int8    // its code
++	sums    []int32   // the products of codes that dots asks for
+ 	writer  bool      // a Mutable's insert, which reads the lists in place
+ 	ring    bool      // whether the search goes along the ring
+ 	whole   bool      // whether the lists led from each node to every other when the insert began
+@@ -509,7 +541,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
+ 			if it.id = x.after(s, it.id, skip); it.id < 0 {
+ 				return
+ 			}
+-			it.d = x.dist(q, it.id)
++			it.d = x.dist(s, q, it.id)
+ 		}
+ 		s.res = pushFar(s.res, it)
+ 		if len(s.res) > ef {
+@@ -655,7 +687,7 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
+ // inserts into a freed slot, where it is 2M (D021). In a Mutable it also puts i
+ // on the ring and keeps cut up to date.
+ func (x *Index) insert(s *searcher, i int32, sel0 int) {
+-	q := x.unit(s, x.vec(i))
++	q := x.unitRow(s, i)
+ 	level := int(x.levels[i])
+ 	held := false
+ 	if x.locks != nil {
+@@ -668,7 +700,7 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
+ 		held = false
+ 	}
+ 	// A node above the top level keeps the global lock until it is the entry point (hnswlib).
+-	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
++	cur := x.greedy(s, q, item{x.dist(s, q, entry), entry}, top, level)
+ 	s.eps = append(s.eps[:0], cur)
+ 	s.back = s.back[:0]
+ 	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+diff --git a/hnsw/io.go b/hnsw/io.go
+index 1d3be29..5a4bd2e 100644
+--- a/hnsw/io.go
++++ b/hnsw/io.go
+@@ -256,6 +256,12 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
+ 		head[i] = int64(binary.LittleEndian.Uint64(buf[len(alignedMagic)+8*i:]))
+ 	}
+ 	x, err := newIndex(head, data, dim)
++	if viewed != nil {
++		x = &Index{dim: dim, n: int(head[0]), codes: viewed, m: int(head[2]), m0: int(head[3]), efc: int(head[4]), entry: int32(head[5]), top: int(head[6])}
++		if err = nil; !headerInRange(head) || int64(len(viewed)) != head[0]*int64(headLen+dim) {
++			err = errors.New("hnsw: the codes are not the graph's")
++		}
++	}
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -271,13 +277,15 @@ func View(buf []byte, data []float32, dim int) (*Index, error) {
+ 			return nil, err
+ 		}
+ 	}
+-	if len(head) > 8 {
++	if len(head) > 8 && viewed == nil {
+ 		if got := int64(rowsCRC(data)); got != head[8] {
+ 			return nil, fmt.Errorf("hnsw: data has CRC-32 %08x, the graph was built over rows with %08x", got, head[8])
+ 		}
+ 	}
+-	if err := x.invert(x.n); err != nil {
+-		return nil, err
++	if viewed == nil {
++		if err := x.invert(x.n); err != nil {
++			return nil, err
++		}
+ 	}
+ 	x.links0, off = int32s(buf, off, int(n0))
+ 	x.upperOff, off = int32s(buf, off, int(n))
+diff --git a/hnsw/reach_test.go b/hnsw/reach_test.go
+index 6a24c60..6f9647c 100644
+--- a/hnsw/reach_test.go
++++ b/hnsw/reach_test.go
+@@ -398,7 +398,7 @@ func sameHitsViewed(t *testing.T, x *Index) {
+ 		for _, ef := range []int{1, 10, x.n} {
+ 			if a, b := x.Search(x.vec(i), ef, ef, nil), y.Search(x.vec(i), ef, ef, nil); !sameBits(a, b) {
+ 				t.Fatalf("a search for node %d with ef %d returns %v, and from its file %v", i, ef, a, b)
+-			} else if q := x.unit(s, x.vec(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
++			} else if q := x.unit(s, x.vec(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(nil, q, j) }, ef, nil)) {
+ 				t.Fatalf("a search for node %d with ef %d returns %v, and SearchFunc other hits", i, ef, a)
+ 			}
+ 		}
+@@ -988,7 +988,7 @@ func TestInsertsFindPlacesThatSearchesPass(t *testing.T) {
+ 		q, s := data[int(i)*dim:][:dim], m.s
+ 		ground := i > 0 && x.levels[i] == 0
+ 		if ground {
+-			end := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
++			end := x.greedy(s, q, item{x.dist(s, q, x.entry), x.entry}, x.top, 0)
+ 			s = x.newSearcher()
+ 			s.ring, s.writer = true, true
+ 			x.searchLayer(s, q, []item{end}, placeEf, 0, nil)
+diff --git a/hnsw/ring.go b/hnsw/ring.go
+index 58c3a4c..9207f90 100644
+--- a/hnsw/ring.go
++++ b/hnsw/ring.go
+@@ -99,7 +99,7 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
+ 	if s.ring = true; s.scored == nil { // for an insert
+ 		s.ties = placeEf
+ 	}
+-	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, nil)
++	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(s, q, ep), ep}), placeEf, 0, nil)
+ 	s.ring, s.ties = false, -1
+ 	e, least := x.entry, float32(math.Inf(1))
+ 	for h := range s.res {
+@@ -128,6 +128,9 @@ func (x *Index) place(s *searcher, i int32, q []float32, ep int32) (e int32) {
+ func (x *Index) far(i, j int32) float32 {
+ 	switch x.metric {
+ 	case InnerProduct:
++		if x.codes != nil {
++			return x.codeBetween(i, j, L2)
++		}
+ 		return vec.L2Sq32(x.vec(i), x.vec(j))
+ 	case Cosine:
+ 		return 1 + float32(x.between(i, j)) // not fused with its product (D004)
+@@ -262,7 +265,7 @@ func (x *Index) placeAll(s *searcher, lost, low []int32, all float64) (left floa
+ 			}
+ 		}
+ 		s.scored = s.scored[:0]
+-		low[i] = ^x.place(s, i, x.unit(s, x.vec(i)), e)
++		low[i] = ^x.place(s, i, x.unitRow(s, i), e)
+ 		took = searchEffort + float64(len(s.scored)+placeEf+2)*row
+ 		left -= took
+ 		s.w = sortedNear(s.w, s.res)
+@@ -475,9 +478,9 @@ func (x *Index) settle(s *searcher, linked bool) {
+ 		if !linked {
+ 			break
+ 		}
+-		q := x.unit(s, x.vec(g.to))
++		q := x.unitRow(s, g.to)
+ 		s.goal = ^g.to
+-		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, g.from), g.from}), 2*x.efc, 0, nil)
++		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(s, q, g.from), g.from}), 2*x.efc, 0, nil)
+ 		s.goal = 0
+ 		linked = s.visited[g.to] == s.epoch
+ 	}

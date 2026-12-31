@@ -30,7 +30,7 @@ const clients = 4
 // test can kill a process that does.
 func TestMain(m *testing.M) {
 	if dir := os.Getenv("STORE_DIR"); dir != "" {
-		if err := child(dir, os.Getenv("STORE_ROUND"), os.Getenv("STORE_KILL")); err != nil {
+		if err := child(dir, os.Getenv("STORE_ROUND"), os.Getenv("STORE_KILL"), os.Getenv("STORE_BYTES") != ""); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -52,7 +52,7 @@ func errFull(f *os.File) error {
 // prints the client after each write that is confirmed. Every 30th write finds
 // the disk full once nothing, half or all of it is in the log, and is made
 // again. The process kills itself at the step kill.
-func child(dir, round, kill string) error {
+func child(dir, round, kill string, inBytes bool) error {
 	saveEvery = 50
 	slog.SetLogLoggerLevel(slog.LevelError) // a write that the last kill cut short is no error
 	step = func(at string) {
@@ -71,7 +71,7 @@ func child(dir, round, kill string) error {
 		f.WriteAt(b[:part%3*len(b)/2], at)
 		return errFull(f)
 	}
-	s, err := Open(dir, dim, hnsw.Cosine)
+	s, err := openStore(dir, dim, hnsw.Cosine, inBytes)
 	if err != nil {
 		return err
 	}
@@ -142,6 +142,11 @@ func (w *writer) next() (put []Doc, deleted []string) {
 // confirmed write or after the one that was under way, and the next process
 // goes on from there.
 func TestKill(t *testing.T) {
+	t.Run("float32", func(t *testing.T) { t.Parallel(); killed(t, false) })
+	t.Run("bytes", func(t *testing.T) { t.Parallel(); killed(t, true) })
+}
+
+func killed(t *testing.T, inBytes bool) {
 	dir := t.TempDir()
 	want := make([]map[string]Doc, clients)
 	for c := range want {
@@ -152,6 +157,9 @@ func TestKill(t *testing.T) {
 		round += "+"
 		cmd := exec.Command(os.Args[0])
 		cmd.Env = append(os.Environ(), "STORE_DIR="+dir, "STORE_ROUND="+round, "STORE_KILL="+kill)
+		if inBytes {
+			cmd.Env = append(cmd.Env, "STORE_BYTES=1")
+		}
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		stdout, err := cmd.StdoutPipe()
@@ -173,15 +181,18 @@ func TestKill(t *testing.T) {
 		// The next process has to open what this one left, not what Close leaves.
 		copied := t.TempDir()
 		must(t, os.CopyFS(copied, os.DirFS(dir)))
-		s := open(t, copied, hnsw.Cosine)
+		s := openAs(t, copied, hnsw.Cosine, inBytes)
 		all, underWay := map[string]Doc{}, 0
+		same := func(got, want map[string]Doc) bool {
+			return maps.EqualFunc(got, want, func(a, b Doc) bool { b.Vector = kept(s, b.Vector); return reflect.DeepEqual(a, b) })
+		}
 		for c := range want {
 			got := map[string]Doc{}
 			for d := range s.All(map[string]string{"client": fmt.Sprint(c)}) {
 				got[d.ID] = d
 			}
 			w := newWriter(round, c)
-			for i := 0; i < confirmed[c] || i == confirmed[c] && !reflect.DeepEqual(got, want[c]); i++ {
+			for i := 0; i < confirmed[c] || i == confirmed[c] && !same(got, want[c]); i++ {
 				if i == confirmed[c] {
 					underWay++
 				}
@@ -193,10 +204,10 @@ func TestKill(t *testing.T) {
 					delete(want[c], id)
 				}
 			}
-			if !reflect.DeepEqual(got, want[c]) {
+			if !same(got, want[c]) {
 				t.Fatalf("round %d, kill %q: after %d confirmed writes client %d has %d documents that differ from the %d it wrote", len(round), kill, confirmed[c], c, len(got), len(want[c]))
 			}
-			maps.Copy(all, got)
+			maps.Copy(all, want[c])
 		}
 		compare(t, s, all, randomVector(rand.New(rand.NewPCG(8, 8))), 1000, map[string]string{"client": "0"})
 		must(t, s.index.Check())
@@ -291,7 +302,7 @@ func TestDamage(t *testing.T) {
 		if name == "save" {
 			refused(name, "one byte less", "restore the directory from a backup")
 		}
-		later, err := encode(head{Version: version + 1, Dim: dim, Metric: hnsw.Cosine, Log: 2})
+		later, err := encode(head{Version: versionBytes + 1, Dim: dim, Metric: hnsw.Cosine, Log: 2})
 		must(t, err)
 		must(t, os.WriteFile(path, append(later, whole...), 0o600))
 		refused(name, "a later version", "update vecindex")
@@ -704,14 +715,19 @@ func failWrites(t *testing.T, n func(b []byte) int, fail func(f *os.File) error)
 // log, is an error that is ENOSPC and leaves nothing behind, also after a kill.
 // The store goes on taking writes.
 func TestFullDisk(t *testing.T) {
-	s := open(t, t.TempDir(), hnsw.Cosine)
+	fullDisk(t, false)
+	fullDisk(t, true)
+}
+
+func fullDisk(t *testing.T, inBytes bool) {
+	s := openAs(t, t.TempDir(), hnsw.Cosine, inBytes)
 	r := rand.New(rand.NewPCG(12, 12))
 	want := map[string]Doc{}
 	asAfterKill := func() {
 		t.Helper()
 		dir := t.TempDir()
 		must(t, os.CopyFS(dir, os.DirFS(s.dir)))
-		killed := open(t, dir, hnsw.Cosine)
+		killed := openAs(t, dir, hnsw.Cosine, inBytes)
 		compare(t, killed, want, randomVector(r), 5, nil)
 		must(t, killed.Close())
 	}

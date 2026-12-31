@@ -22,7 +22,7 @@ func TestREADMEBlocks(t *testing.T) {
 	// The examples whose bodies, with their output as comments, each page
 	// shows, in order.
 	pageBlocks(t, "../README.md", "../store/example_test.go Example", "example_test.go Example")
-	pageBlocks(t, "../docs/REFERENCE.md", "example_test.go Example_l2", "example_test.go ExampleMutable")
+	pageBlocks(t, "../docs/REFERENCE.md", "example_test.go Example_l2", "../store/example_test.go ExampleOpenBytes", "example_test.go ExampleMutable")
 }
 
 func pageBlocks(t *testing.T, page string, examples ...string) {

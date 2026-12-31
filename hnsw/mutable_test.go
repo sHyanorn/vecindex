@@ -72,9 +72,10 @@ func TestMutableInsertsEqualBuild(t *testing.T) {
 // score of their rows for q by m's metric, ties to the lower slot.
 func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit {
 	var all []vec.Hit
+	score := scores(m.x, q)
 	for i := range int32(m.used()) {
 		if !m.gone(i) && !m.freed[i] && (skip == nil || !skip(m.label[i])) {
-			all = append(all, vec.Hit{ID: i, Score: score(m.x.metric, q, m.x.vec(i))})
+			all = append(all, vec.Hit{ID: i, Score: score(i)})
 		}
 	}
 	slices.SortFunc(all, func(a, b vec.Hit) int {

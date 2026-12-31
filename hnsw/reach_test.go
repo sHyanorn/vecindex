@@ -329,20 +329,20 @@ func TestEveryNodeStaysInReach(t *testing.T) {
 		for part := range uint64(4) {
 			t.Run("", func(t *testing.T) {
 				t.Parallel()
-				for seed := part; seed < 108; seed += 4 {
-					one := seed < 72
+				for seed := part; seed < 180; seed += 4 { // from 108 on in bytes
+					one := seed < 72 || seed >= 144
 					r := rand.New(rand.NewPCG(seed, 9))
 					kind, n := int(seed)%hardKinds, 30+r.IntN(170)
 					rows, dim := hardRows(r, kind, n)
 					row := func(l int) []float32 { return rows[l*dim:][:dim] }
-					cfg := Config{M: 2 + r.IntN(8), EfConstruction: 1 + r.IntN([]int{4, 80}[r.IntN(2)]), Seed: seed, Workers: 1 + r.IntN(3), Metric: hardMetric(r, kind)}
+					cfg := Config{M: 2 + r.IntN(8), EfConstruction: 1 + r.IntN([]int{4, 80}[r.IntN(2)]), Seed: seed, Workers: 1 + r.IntN(3), Metric: hardMetric(r, kind), Bytes: seed >= 108}
 					m, err := NewMutable(dim, n-5, cfg)
 					check := func(step string) {
 						if err = errors.Join(err, m.Check(), allLead(m.x, slices.Collect(maps.Values(m.slot)))); err == nil && m.Unreachable() > 0 {
 							err = fmt.Errorf("%d rows are lost", m.Unreachable())
 						}
 						// Products of rows of kind 10 overflow, and scores that are NaN end a search early.
-						if live := m.Len(); live > 0 && err == nil && (kind != 10 || cfg.Metric != InnerProduct) {
+						if live := m.Len(); live > 0 && err == nil && (kind != 10 || cfg.Metric != InnerProduct || cfg.Bytes) {
 							if hits := m.Search(row(r.IntN(n)), live, live, nil); len(hits) != live {
 								err = fmt.Errorf("a search with ef %d returns %d rows", live, len(hits))
 							}
@@ -418,16 +418,20 @@ func sameHitsViewed(t *testing.T, x *Index) {
 		t.Fatal(err)
 	}
 	buf, _ := aligned(file.Bytes())
-	y, err := View(buf, x.data, x.dim)
+	rows, row := x.data, x.vec
+	if x.bytes {
+		rows, row = nil, func(i int32) []float32 { return x.decode(x.vec(i)) }
+	}
+	y, err := View(buf, rows, x.dim)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := x.newSearcher()
 	for i := range int32(min(x.n, 20)) {
 		for _, ef := range []int{1, 10, x.n} {
-			if a, b := x.Search(x.vec(i), ef, ef, nil), y.Search(x.vec(i), ef, ef, nil); !sameBits(a, b) {
+			if a, b := x.Search(row(i), ef, ef, nil), y.Search(row(i), ef, ef, nil); !sameBits(a, b) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and from its file %v", i, ef, a, b)
-			} else if q := x.unit(s, x.vec(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
+			} else if q := x.unit(s, row(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and SearchFunc other hits", i, ef, a)
 			}
 		}

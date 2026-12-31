@@ -1,0 +1,5 @@
+23d76fdbb0808909d02be83f95c074c3ccf54018b03a80d54e8e31ad1815071e yi-128 https://huggingface.co/datasets/vector-index-bench/vibe/resolve/07b387891a221b7b073b83d2f752b76462e5fa03/yi-128-ip.hdf5
+81c446646185677e1c8a348595064acd8ebd51b23b1159281aec050f9bd3f1db ada-0 https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M/resolve/af9b8869cc2d8debbd254d77737865bb09a2067f/data/train-00000-of-00026-3c7b99d1c7eda36e.parquet
+3312fdf9f4e5787017abf696d7e62f0e52f78f5d618484fd2549b9385eab4f43 ada-1 https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M/resolve/af9b8869cc2d8debbd254d77737865bb09a2067f/data/train-00001-of-00026-2b24035a6390fdcb.parquet
+42f31fab88c22717cf79da46e768ccd2bf987f979e485cd8659257bbca3d41cb ada-2 https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M/resolve/af9b8869cc2d8debbd254d77737865bb09a2067f/data/train-00002-of-00026-b05ce48965853dad.parquet
+89a975c2457cd48e824238ae43c5a3cb762e42c4b4078d9b44a4514055105f6d covertype https://archive.ics.uci.edu/static/public/31/covertype.zip

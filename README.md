@@ -12,7 +12,7 @@ Package `store` keeps documents on disk: string IDs, texts, fields to filter by,
 - **Speed on amd64.** On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, on a server without AVX-512. On a machine with it v0.12.0 ran at 1.17 to 1.66 times hnswlib's speed at the same settings ([numbers](#speed-and-recall)).
 - **Speed on arm64.** Over 1,000,000 rows of sift, on two machines with a Neoverse-N2, one thread of v0.13.0 answered 2.57 to 2.71 times as many queries as hnswlib and 1.29 to 1.34 times as many as FAISS, at recall 0.95 and 0.99 ([record](bench-results/ann/arm64/table.md)).
 - **Changes while it serves.** You insert and delete rows while searches run.
-- **Filters.** A search within a few allowed rows, such as one customer's, is exact.
+- **Filters.** A search within a few allowed rows, such as one customer's, is exact, and with vectors in bytes it is so by [their scores](docs/REFERENCE.md#one-byte-a-value).
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
 - **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
 
@@ -26,7 +26,7 @@ In a module of yours (`go mod init`), with Go 1.26 or later:
 go get github.com/sHyanorn/vecindex/store@latest
 ```
 
-This page describes v0.14.0.
+This page describes v0.15.0.
 
 ## Search documents
 
@@ -60,6 +60,7 @@ for _, h := range hits {
 - A write that returned nil is there after a kill. The store saves itself in the background.
 - **To fill a store**, `Put` a thousand documents or more at a time, which works on all cores. 200,000 rows of 128 values take 17 to 18 s on 4 cores of an Intel Xeon at 2.1 GHz, and 54 to 60 s on one ([record](bench-results/ann/fill)). On 2 cores they take 0.56 times as long as with v0.12.0, and 100,000 texts 0.75 times ([record](bench-results/ann/put)).
 - There a search among 100,000 documents of 384 values takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, `store` in 24 to 27 s and v0.12.0 in 44 to 47 s ([record](bench-results/ann/store)).
+- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. With 200,000 documents of 768 values and no texts a process in use has 504 MB, where it is 1,518 MB with float32 ([record](bench-results/ann/bytes/release/fill.txt)). **[Measure on your own vectors first](docs/REFERENCE.md#one-byte-a-value)**, since how much it loses cannot be seen from them. On nine of eleven sets by cosine and `L2` it finds 0.002 to 0.016 less of the ten nearest, such as 0.986 for 0.995. With OpenAI's ada-002 it is 0.975 for 0.998 and with CLIP 0.876 for 0.915. To ask for 20 hits and score them again with your own vectors gives nearly all of that back. `Get` returns the rounded values, so keep your vectors elsewhere.
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has its files, waits and limits.
 
 ## Build and search an index

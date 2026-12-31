@@ -4,6 +4,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 - [Store](#store)
 - [Metrics](#metrics)
+- [One byte a value](#one-byte-a-value)
 - [Equal rows](#equal-rows)
 - [Rows never found](#rows-never-found)
 - [Index](#index)
@@ -13,6 +14,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [What stays the same to the bit](#what-stays-the-same-to-the-bit)
 - [Measured](#measured)
 - [Tests](#tests)
+
+**New in v0.15.0:** `Config.Bytes` and `store.OpenBytes` keep vectors in [one byte a value](#one-byte-a-value).
 
 **New in v0.14.0:** no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
 
@@ -33,6 +36,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 Package `store` keeps documents in a directory: a string ID, a text, fields and a vector each (D039). It holds a `Mutable` with `M` 16 and efConstruction 200. The README has [an example](../README.md#search-documents).
 
 - `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it. The store keeps to this directory if it is moved, or if dir is relative and the process changes its own (D052). Messages go on naming the path that it had.
+- `OpenBytes(dir, dim, metric)` is `Open` for a store that keeps its vectors in [one byte a value](#one-byte-a-value). Each of the two refuses the other's stores and names the one to use.
 - `Put(docs...)` writes documents, each in place of the one with its ID. All of one call are on the disk after one sync, or none. A document is replaced as a whole, so with a new text goes the vector of that text. An empty ID, an ID given twice and a vector that the store does not take are errors that name the document, and nothing is written. The store copies the fields and the vector.
 - `Delete(ids...)` removes documents, with one sync. An ID that the store does not have is no error.
 - `Get(id)` returns a copy of a document, and false if there is none.
@@ -47,7 +51,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 
 ### What a search finds
 
-- **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200.
+- **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200. In a store of `OpenBytes` it is exact by the [scores of the bytes](#one-byte-a-value).
 - **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them ([store](../bench-results/ann/store)).
 - **A search can miss a document. If that matters to you, call `SetEf(1000)`.** It happens to documents without near copies too. Of 100,000 complaints a search for each by its own vector missed 23 that have no other above cosine 0.95 at `ef` 200, 1 at 1,000 and none at 4,000. A search takes 0.5, 2.0 and 6.3 ms there. Among 560,000 it missed 289, 33 and 5, in 0.9, 3.1 and 10.8 ms, so 1,000 leaves out more in a larger store. With `ef` at a sixteenth of the documents or more a search compares the query with all and misses none, in 12.6 ms among 100,000 ([put](../bench-results/ann/put), D093).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
@@ -122,6 +126,8 @@ Beside a `Put` of 1,000 documents after the other into a new store, up to 200,00
 
 Texts, fields and vectors are held in memory. A process that has just opened the 100,000 documents above has 361 to 380 MB resident. **In use it has 700 to 780 MB**, and after a kill 630 to 720 MB from the start ([store](../bench-results/ann/store)). The live heap is 319 MB, 3.2 KB a document, of which the vector is 1.5 KB, and Go lets the heap grow to twice that before it collects garbage. [`GOGC` and `GOMEMLIMIT`](https://go.dev/doc/gc-guide) change it. While the index gets more slots it is there twice, and a save takes a copy of the links and a list of the documents, 25 MB by their sizes. There is a process per directory, and no way to read it from a second one.
 
+With [one byte a value](#one-byte-a-value) 200,000 documents of 768 values without texts take 504 MB in use, where it is 1,518 MB with float32, and 261 MB for 828 once open. With 128 values it is 240 MB for 365, and 124 for 203 ([record](../bench-results/ann/bytes/release/fill.txt)).
+
 ## Metrics
 
 A graph links and searches by its `Config.Metric`. That holds for `Index` and `Mutable`, for `SearchFiltered`, and for an index loaded from a file. The README says [when to take which](../README.md#which-metric).
@@ -162,6 +168,92 @@ If a graph by `InnerProduct` finds much less than a scan on your queries, search
 - **Do not add it where `InnerProduct` finds enough.** At the same `ef` it found less on the three sets of text and of a recommender that were measured: 0.927 for 0.976 on one of them at `ef` 200.
 
 Over the attention keys of two language models a graph by `InnerProduct` finds 0.18 and 0.45 of the ten best at `ef` 2,560. With the value it finds 0.98 of them, at 4.4 and 3.5 times the queries a second of a scan ([record](../bench-results/ann/inner)).
+
+## One byte a value
+
+`Config.Bytes` makes an `Index` or a `Mutable` keep each row in one byte a value and no float32, and `store.OpenBytes` does so for a store (D075). It is for vectors that do not fit in memory otherwise.
+
+| Set | Rows | Values | Memory of an `Index`: float32, bytes | Recall@10 at `ef` 200: float32, bytes | Queries at recall 0.98 over float32's |
+|---|---|---|---|---|---|
+| sift-128 | 1,000,000 | 128 | 664, 295 MB | 0.9961, 0.9879 | 1.46 |
+| ccnews-nomic-768 | 495,328 | 768 | 1,610, 473 MB | 0.9947, 0.9862 | 2.14 |
+| simplewiki-openai-1536 | 260,372 | 1,536 | 1,655, 457 MB | 0.9921, 0.9897 | 2.55 |
+| ada-002-1536 | 114,386 | 1,536 | 736, 210 MB | 0.9984, 0.9751 | bytes do not reach it |
+| laion-clip-512 | 1,000,448 | 512 | 2,212, 686 MB | 0.9152, 0.8759 | bytes do not reach it |
+
+The speeds are of one Intel Xeon at 2.3 GHz, on one thread. On arm64 long vectors gain too, and short ones may lose, by the machine. Over 100,000 vectors of 768 values bytes answered 1.70 to 1.95 times float32's queries in three runs on Neoverse-N2. **Over sift-128 it was 0.76 to 1.07 times**: 0.76 and 0.81 on Neoverse-V3, and 0.89, 1.01 and 1.07 on N2. [Benchmarks](BENCHMARKS.md#one-byte-a-value) has all sets, the ranges, and FAISS beside them.
+
+- **Measure on your own vectors before you choose.** How much the bytes lose hangs on how far apart the scores of the nearest vectors are beside the rounding, which a look at them does not tell. The example below measures it. Use all of your vectors, or as many as you can: few lose less. By inner product it finds 0.920 among the first 3,000 rows of llama-128, and 0.850 among all 256,921.
+- **These lose much.** The first figure is of an exact search by the bytes, which tells what the rounding alone costs. The others are of a search at `ef` 200, that of a store.
+
+| Vectors | Exact by the bytes | Search: float32, bytes | Search, 20 hits scored again |
+|---|---|---|---|
+| OpenAI's ada-002, 1,536 values | 0.976 | 0.998, 0.975 | 0.999 |
+| CLIP, laion-clip-512 | 0.948 | 0.915, 0.876 | 0.911 |
+| llama-128, by inner product | 0.850 | | |
+| yi-128, by inner product | 0.934 | | |
+| Covertype by `L2`, a table with 10 columns of different units | 0.949 | | |
+| The same with each column scaled to standard deviation 1 | 0.985 | | |
+
+- **To get back what the rounding costs**, ask for 20 hits, score them again with your own vectors, and take the best ten. That gave recall@10 to within 0.005 of float32's at `ef` 200 on the eleven sets by cosine and `L2`, and 50 or 100 hits gave at most 0.0002 more. An exact search has 0.989 of the ten nearest of llama-128 among its first 20 and all among its first 50.
+- **Scale the columns of a table whose units differ** before you put it in, and each query with the same means and standard deviations. If only the rows are scaled, the neighbors are wrong. If nothing is, the column with the largest numbers decides, with float32 too.
+- One value far larger than the others is one cause. That of ada-002 with index 194 is 3.3 times as large as the next, in the median, and one of CLIP 2.5 times ([record](../bench-results/ann/bytes/release/largest.tsv)). The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). It is not the only one: in llama-128 the largest is 1.5 times the next, and in agnews-mxbai-1024, which loses little, 2.1 times.
+- **Keep your own vectors if you need them again.** The index and the store do not have them. `Vector`, `Get` and `All` return what the bytes stand for, each value within half a step of yours. It stays the same after a save and a load.
+- A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.
+- A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.
+- A store of one kind is not turned into the other. Put the documents into a new one with their vectors.
+- Rows have up to 133,144 values.
+
+`ExampleOpenBytes` in [example_test.go](../store/example_test.go) fills a store of each kind and tells how many of the ten best are the same:
+
+```go
+const dim = 64
+r := rand.New(rand.NewPCG(1, 1))
+vector := func() []float32 { // in place of one of yours
+	v := make([]float32, dim)
+	for i := range v {
+		v[i] = r.Float32() - 0.5
+	}
+	return v
+}
+docs := make([]store.Doc, 3000) // take all of yours, or as many as you can
+for i := range docs {
+	docs[i] = store.Doc{ID: fmt.Sprint(i), Vector: vector()}
+}
+floats, err := store.Open("floats", dim, hnsw.Cosine)
+if err != nil {
+	log.Fatal(err)
+}
+defer floats.Close()
+bytes, err := store.OpenBytes("bytes", dim, hnsw.Cosine)
+if err != nil {
+	log.Fatal(err)
+}
+defer bytes.Close()
+if err := errors.Join(floats.Put(docs...), bytes.Put(docs...)); err != nil {
+	log.Fatal(err)
+}
+same := 0
+for range 200 {
+	q := vector() // and one of your queries
+	want, err := floats.Search(q, 10, nil)
+	got, berr := bytes.Search(q, 10, nil)
+	if err := errors.Join(err, berr); err != nil {
+		log.Fatal(err)
+	}
+	in := map[string]bool{}
+	for _, h := range want {
+		in[h.ID] = true
+	}
+	for _, h := range got {
+		if in[h.ID] {
+			same++
+		}
+	}
+}
+fmt.Printf("%.3f of the ten best are the same\n", float64(same)/2000)
+// 0.987 of the ten best are the same
+```
 
 ## Equal rows
 
@@ -212,7 +304,7 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 
 `Build` makes an `Index`, and `Read` and `View` load one. It takes no inserts or deletes: `NewMutableFrom` makes a [Mutable](#mutable) of it. Any number of goroutines may search it at once.
 
-- `Build(data, dim, cfg)` keeps `data` without copying it, as `Read` and `View` do. With `Workers` 1 or less the same rows and `Config` give the same graph. With more, the graph can differ each time. A row with a NaN or infinite value is an error that names the row, the dimension and the value (D027).
+- `Build(data, dim, cfg)` keeps `data` without copying it, as `Read` and `View` do, but for an index with [`Bytes`](#one-byte-a-value), which needs it no more. With `Workers` 1 or less the same rows and `Config` give the same graph. With more, the graph can differ each time. A row with a NaN or infinite value is an error that names the row, the dimension and the value (D027).
 - `Search(q, k, ef, skip)` returns the best k of the nodes it finds, ties to the lower ID. `ef` is the size of the result list of the search on layer 0, raised to k if it is smaller. A larger `ef` is slower and finds more of the true neighbors. The search goes through the nodes that `skip` leaves out, so it computes more the more they are. See [Queries](#queries).
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
@@ -238,7 +330,7 @@ These rules hold for `Index` and `Mutable`.
 
 `allowed` lists the IDs a hit may have, in increasing order, such as the rows of one tenant or category. A list that is not increasing panics.
 
-- **Up to sqrt(n·max(ef, k)·M) allowed nodes**, n being the node count, it scores each one and returns their exact top k, ties to the lower ID, whatever `ef`. An empty list costs nothing.
+- **Up to sqrt(n·max(ef, k)·M) allowed nodes**, n being the node count, it scores each one and returns their exact top k, ties to the lower ID, whatever `ef`. With `Bytes` that is by the scores of the bytes. An empty list costs nothing.
 - **Above that limit** it returns what `Search` returns with the other nodes skipped (D024).
 
 The limit is where the two compute about as many inner products on uniform synthetic rows with allowed nodes drawn at random. A search with a skip function computes more the fewer nodes are allowed, up to one for every node it reaches when none is. On clustered rows it is cheaper, and the counts meet at about 0.6 of the limit. Above the limit, a filter whose nodes lie far from the query costs more, up to one inner product per node.
@@ -346,13 +438,15 @@ What deletes and inserts in freed slots do to recall is under [Measured](#measur
 | `Index.WriteTo` | `Read` | `recserve-hnsw-1\n` | inner product | the graph |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-1\n` | inner product | graph, rows, slots and a CRC-32 of the file |
 | `Mutable.WriteTo` | `ReadMutable` | `vecindex-mutable-2\n` | `L2` or `Cosine`, recorded | graph, rows, slots and a CRC-32 of the file |
+| `Index.WriteAligned` with `Bytes` | `View`, with nil for the rows | `vecindex-hnsw-5\n` | any, recorded | the graph, the rows in bytes and a CRC-32 of the file |
+| `Mutable.WriteTo` with `Bytes` | `ReadMutable` | `vecindex-mutable-3\n` | any, recorded | as above, with the rows in bytes |
 
-v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
+v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versions before 0.15.0 refuse the files of `Bytes`.
 
-**An `Index`'s file does not hold the rows.** `Read` and `View` need the rows the graph was built over.
+**An `Index`'s file does not hold the rows**, but for one with [`Bytes`](#one-byte-a-value). `Read` and `View` need the rows the graph was built over.
 
-- `View` compares the rows' CRC-32 with the file's and returns an error if they differ, as for the same rows in another order or with one value changed. A `vecindex-hnsw-2` file has no checksum and is viewed without this check.
-- `Read` checks only the count and the dimension of the rows: the format of `WriteTo` is pinned and has no room for a checksum or a metric. `WriteTo` returns an error for an `L2` or `Cosine` index.
+- `View` compares the rows' CRC-32 with the file's and returns an error if they differ, as for the same rows in another order or with one value changed. A `vecindex-hnsw-2` file has no checksum and is viewed without this check. The CRC-32 of `vecindex-hnsw-3` and `-4` is of the rows alone. A changed header goes unseen where it fits the rest, such as another metric in a `vecindex-hnsw-4`. That of `vecindex-hnsw-5` is of the whole file, so any changed byte is an error.
+- `Read` checks only the count and the dimension of the rows: the format of `WriteTo` is pinned and has no room for a checksum or a metric. `WriteTo` returns an error for an `L2` or `Cosine` index and for one with `Bytes`.
 - `Read` and `View` accept a row with a NaN or infinite value, which `Build` took up to v0.8.0. Searches that reach such a row score NaN or infinite (D027).
 
 **`View` uses the buffer in place**, without reading it into the heap. The buffer can be a file mapped into memory, for example with `syscall.Mmap`.
@@ -361,7 +455,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - Truncating a mapped file that is in use can crash the process. Replace a file by writing a new one and renaming it.
 - `View` reads the levels, the offsets and every list before it returns, to check them.
 - `View` needs a little-endian CPU.
-- `View` checks that the graph is well formed, and has no checksum of it. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
+- `View` checks that the graph is well formed, and has no checksum of it but for a `vecindex-hnsw-5`. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
 - A viewed graph gives the same hits as the graph it was written from, also along the ring, and writes the same `WriteTo` file. A test does this from a file mapped read-only on Linux.
 
 **A `Mutable`'s file holds everything**, so a restarted service does not insert its rows again.
@@ -381,6 +475,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - `Dot32Rows` and `L2Sq32Rows` equal `Dot32` and `L2Sq32` on every row.
 - `Normalize` scales rows to unit length in place.
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.
+- `DotBytes` and `DotBytesRows` are the inner product of rows of one byte a value, from -127 to 127, summed in int32. The codes of `Encode` can be -128 and are not for them (D074). They have AVX2 and NEON assembly and Go code, with the same results.
 - `SignBits` and `Hamming` are a binary code (D010).
 - `Matrix.TopK` searches IDs 1 and up: it never returns row 0.
 
@@ -390,6 +485,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
 - The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
 - The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067). To save an index and load it is such a call too, if a [repair](#repairs) is under way (D077).
+- The same for rows in [bytes](#one-byte-a-value), on any CPU, by hash tests of their own (D075).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
 - The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`, once a repair under way has ended and as long as no insert came amid one. A file saved amid a repair is another. With `SetRepairShare(0)` from the start none is ever left under way (D077). A store has another graph than in v0.12.0 where a `Put` had several documents (D068), and once a tenth was replaced. Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv`, where inserts come amid repairs, recall@10 is 0.0018 higher in the mean at `ef` 10 and 0.0009 at `ef` 40, and at a single step up to 0.0125 lower or 0.0115 higher.
 

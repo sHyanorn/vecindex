@@ -36,6 +36,9 @@ func (x *Index) seeCopies() {
 // 0 and -0 alike, or for Cosine in the values scaled to unit length, but for
 // their rounding.
 func (x *Index) equal(i, j int32) bool {
+	if x.bytes {
+		return x.byteEqual(i, j)
+	}
 	a, b := x.vec(i), x.vec(j)
 	if x.metric != Cosine {
 		return slices.Equal(a, b)
@@ -73,7 +76,11 @@ func (x *Index) newTable() {
 // in length rarely lie on two sides of a step, and are then not found equal.
 func (x *Index) bucket(i int32) *int32 {
 	var h uint64
-	for _, v := range x.vec(i) {
+	row := x.vec(i)
+	if x.bytes {
+		h, row = byteHash(row, x.metric), nil // and no value is left for the loop
+	}
+	for _, v := range row {
 		b := math.Float32bits(v + 0) // makes 0 of -0
 		if x.metric == Cosine {
 			b = uint32(int32(v * x.inv[i] * 4096))

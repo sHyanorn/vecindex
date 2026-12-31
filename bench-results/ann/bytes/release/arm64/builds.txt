@@ -1,0 +1,4 @@
+sift-128	float32	16	360.4 s
+sift-128	byte	16	303.5 s
+sift-128	faiss16	272 MB file	built in 128 s on 4 threads
+sift-128	faiss32	400 MB file	built in 148 s on 4 threads

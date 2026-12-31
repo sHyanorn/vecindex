@@ -1,0 +1,13 @@
+1. memory of an Index over sift-128: prototype 294 MB, release 295 MB, 1.003 times, at most 1.05 allowed
+2. recall on sift-128 at ef 80: prototype 0.9657, release 0.9661, +0.0004, at most 0.002 apart allowed
+2. recall on sift-128 at ef 200: prototype 0.9879, release 0.9879, +0.0000, at most 0.002 apart allowed
+2. recall on sift-128 at ef 400: prototype 0.9906, release 0.9906, +0.0000, at most 0.002 apart allowed
+3. queries on sift-128 at recall 0.98: prototype ef 120 178.5 ms, release ef 119 187.3 ms, release over prototype 0.972 (0.820 to 1.124), at least 0.95 asked
+2. recall on ccnews-nomic-768 at ef 80: prototype 0.9757, release 0.9758, +0.0001, at most 0.002 apart allowed
+2. recall on ccnews-nomic-768 at ef 200: prototype 0.9862, release 0.9862, +0.0000, at most 0.002 apart allowed
+2. recall on ccnews-nomic-768 at ef 400: prototype 0.9893, release 0.9893, +0.0000, at most 0.002 apart allowed
+3. queries on ccnews-nomic-768 at recall 0.98: prototype ef 106 323.5 ms, release ef 105 324.0 ms, release over prototype 0.992 (0.798 to 1.217), at least 0.95 asked
+2. recall on simplewiki-openai-1536 at ef 80: prototype 0.9789, release 0.9789, +0.0000, at most 0.002 apart allowed
+2. recall on simplewiki-openai-1536 at ef 200: prototype 0.9897, release 0.9897, +0.0000, at most 0.002 apart allowed
+2. recall on simplewiki-openai-1536 at ef 400: prototype 0.9928, release 0.9928, +0.0000, at most 0.002 apart allowed
+3. queries on simplewiki-openai-1536 at recall 0.98: prototype ef 88 512.4 ms, release ef 88 500.8 ms, release over prototype 1.011 (0.836 to 1.465), at least 0.95 asked

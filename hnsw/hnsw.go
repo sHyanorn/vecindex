@@ -28,6 +28,7 @@ type Config struct {
 	Seed           uint64 // seed of the level draw
 	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's InsertAll and repair, whose results are the same for any number
 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
+	Bytes          bool   // keep each row in one byte a value and no float32, and link and search by these; some vectors lose much, so measure on yours first (D075)
 }
 
 // Metric is the score an index ranks rows by, higher is better.
@@ -52,13 +53,17 @@ const (
 	Cosine
 )
 
-// check checks M, EfConstruction and Metric.
-func (cfg Config) check() error {
+// check checks M, EfConstruction and Metric, and whether Bytes takes rows of dim
+// values.
+func (cfg Config) check(dim int) error {
 	if cfg.M < 2 || cfg.EfConstruction < 1 {
 		return errors.New("hnsw: M must be at least 2 and EfConstruction at least 1")
 	}
 	if cfg.Metric > Cosine {
 		return fmt.Errorf("hnsw: metric %d is no Metric", cfg.Metric)
+	}
+	if cfg.Bytes && dim > maxBytesDim {
+		return fmt.Errorf("hnsw: rows of %d values, Bytes takes at most %d", dim, maxBytesDim)
 	}
 	return nil
 }
@@ -70,7 +75,7 @@ const maxLevel = 30
 // Index is an HNSW graph. It is safe for concurrent searches once built.
 type Index struct {
 	dim, n   int
-	data     []float32 // n rows of dim values, the caller's
+	data     []float32 // n rows of dim values, the caller's, or with bytes of width words, its own
 	m, m0    int       // most links per node on layers 1 and up, and on layer 0
 	efc      int
 	levels   []uint8
@@ -81,7 +86,8 @@ type Index struct {
 	top      int // level of the entry point
 
 	metric Metric
-	inv    []float32 // for Cosine, per row the inverse of its length
+	bytes  bool      // the rows are in one byte a value
+	inv    []float32 // for Cosine without bytes, per row the inverse of its length
 
 	next []int32     // per node on layer 0 the one after it on the ring, by follower; nil where an Index needs none
 	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
@@ -151,7 +157,7 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	if dim <= 0 || len(data)%dim != 0 {
 		return nil, fmt.Errorf("hnsw: %d values do not form rows of %d", len(data), dim)
 	}
-	if err := cfg.check(); err != nil {
+	if err := cfg.check(dim); err != nil {
 		return nil, err
 	}
 	n := len(data) / dim
@@ -161,8 +167,12 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 	if err := checkRows(data, dim); err != nil {
 		return nil, err
 	}
-	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric, mut: mut}
-	if err := x.invert(n); err != nil {
+	x := &Index{dim: dim, n: n, data: data, m: cfg.M, m0: 2 * cfg.M, efc: max(cfg.EfConstruction, cfg.M), metric: cfg.Metric, bytes: cfg.Bytes, mut: mut}
+	if x.bytes {
+		if err := x.encodeAll(data); err != nil {
+			return nil, err
+		}
+	} else if err := x.invert(n); err != nil {
 		return nil, err
 	}
 	if mut.layer0M {
@@ -250,9 +260,10 @@ func inverseLength(row []float32) (float32, error) {
 	return float32(1 / n), nil
 }
 
-// invert sets a Cosine index's inverse lengths of its first rows rows.
+// invert sets a Cosine index's inverse lengths of its first rows rows. Coded rows
+// have theirs in their heads.
 func (x *Index) invert(rows int) (err error) {
-	if x.metric != Cosine {
+	if x.metric != Cosine || x.bytes {
 		return nil
 	}
 	x.inv = make([]float32, x.n)
@@ -307,7 +318,11 @@ func (x *Index) Dim() int { return x.dim }
 // Metric returns what the graph links and searches by.
 func (x *Index) Metric() Metric { return x.metric }
 
-func (x *Index) vec(i int32) []float32 { return x.data[int(i)*x.dim : (int(i)+1)*x.dim] }
+// vec returns row i as the index keeps it.
+func (x *Index) vec(i int32) []float32 {
+	w := x.width()
+	return x.data[int(i)*w : (int(i)+1)*w]
+}
 
 // usedRows returns the rows without a Mutable's slots that no row has taken
 // yet: vec goes by the size of what it is given to choose how far ahead it
@@ -318,24 +333,39 @@ func (x *Index) usedRows() []float32 {
 	if x.vers == nil {
 		return x.data
 	}
-	return x.data[:int(x.used.Load())*x.dim]
+	return x.data[:int(x.used.Load())*x.width()]
 }
 
 // unit returns q as dist takes it: for Cosine a copy on s, scaled to unit
-// length or, where q has no direction, with a NaN that makes each score NaN.
+// length or, where q has no direction, with a NaN that makes each score NaN. With
+// bytes it is coded as the rows are.
 func (x *Index) unit(s *searcher, q []float32) []float32 {
-	if x.metric != Cosine {
-		return q
+	if x.metric == Cosine {
+		s.q = append(s.q[:0], q...)
+		if vec.Normalize(s.q, x.dim) != nil {
+			s.q[0] = float32(math.NaN())
+		}
+		q = s.q
 	}
-	s.q = append(s.q[:0], q...)
-	if vec.Normalize(s.q, x.dim) != nil {
-		s.q[0] = float32(math.NaN())
+	if x.bytes {
+		return x.asQuery(s, x.kept(s, q))
 	}
-	return s.q
+	return q
+}
+
+// unitRow is unit of row i.
+func (x *Index) unitRow(s *searcher, i int32) []float32 {
+	if x.bytes {
+		return x.asQuery(s, x.vec(i))
+	}
+	return x.unit(s, x.vec(i))
 }
 
 // dist is the distance from q, which unit returned, to node i.
 func (x *Index) dist(q []float32, i int32) float32 {
+	if x.bytes {
+		return x.byteDist(q, i)
+	}
 	switch x.metric {
 	case L2:
 		return vec.L2Sq32(q, x.vec(i))
@@ -351,6 +381,11 @@ func (x *Index) dist(q []float32, i int32) float32 {
 // x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+	if x.bytes {
+		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]
+		x.byteDots(q, ids, s.sums, s.dots)
+		return s.dots
+	}
 	rows := x.usedRows()
 	if x.metric == L2 {
 		vec.L2Sq32Rows(q, rows, ids, s.dots)
@@ -372,6 +407,9 @@ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 // the links a build or a repair chooses; the mutation innerProduct links by
 // inner product whatever the metric.
 func (x *Index) between(i, j int32) float32 {
+	if x.bytes {
+		return x.byteBetween(i, j, x.metric)
+	}
 	switch a, b := x.vec(i), x.vec(j); {
 	case x.metric == InnerProduct || x.mut.innerProduct:
 		return -vec.Dot32(a, b)
@@ -475,7 +513,9 @@ type searcher struct {
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
 	back    []int32   // what seek leaves for join
 	near    []item    // the nodes before an insert's own in its round, by their distances
-	q       []float32 // for Cosine, the query scaled by unit
+	q       []float32 // for Cosine, the query scaled by unit, and with bytes the coded one
+	row     []float32 // with bytes, the row that it is made of
+	sums    []int32   // and the products of codes that byteDots asks for
 	writer  bool      // a Mutable's insert, which reads the lists in place
 	ring    bool      // whether the search goes along the ring
 	whole   bool      // whether the lists led from each node to every other when the insert began
@@ -685,7 +725,7 @@ func (x *Index) insert(s *searcher, i int32) {
 // It leaves in s.back per layer, top first, the count of the nodes selected and the
 // nodes, and at the end the node where the search of layer 0 began and the nearest.
 func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, before []int32) {
-	q := x.unit(s, x.vec(i))
+	q := x.unitRow(s, i)
 	s.near = s.near[:0]
 	for k, dot := range x.dots(s, q, before) {
 		s.near = append(s.near, item{-dot, before[k]})
@@ -739,7 +779,7 @@ func (x *Index) join(s *searcher, i int32, top int, back []int32) {
 	}
 	if x.next != nil {
 		if ep, nearest := back[k], back[k+1]; x.cut.Load() && !x.spare {
-			x.place(s, i, x.unit(s, x.vec(i)), ep)
+			x.place(s, i, x.unitRow(s, i), ep)
 		} else {
 			x.enter(i, nearest, false)
 		}

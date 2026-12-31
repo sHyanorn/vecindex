@@ -128,6 +128,10 @@ jobs:
             tables+=("$m/all/tables.md")
           done
           python3 -I ../bench-results/ann/inner/tables.py > ../bench-results/ann/inner/tables.md
+          for d in ../bench-results/ann/bytes ../bench-results/ann/bytes/release; do
+            python3 -I "$d/tables.py" > "$d/tables.md"
+          done
+          tables+=(../bench-results/ann/bytes/release/tables.md)
           git diff --exit-code ../bench-results/ann
           test -z "$(git ls-files --others ../bench-results/ann)"
           python3 -c 'import sys; d = open("../docs/BENCHMARKS.md", encoding="utf-8").read(); sys.exit(any(open(f, encoding="utf-8").read() not in d for f in sys.argv[1:]))' "${tables[@]}"

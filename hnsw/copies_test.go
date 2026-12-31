@@ -86,7 +86,10 @@ func copiesFound(ix searchable, metric Metric, data []float32, group []int, live
 	n := len(group)
 	row := func(l int32) []float32 { i := int(l) % n; return data[i*copyDim : (i+1)*copyDim] }
 	in := func(l int32, g int) bool { return group[int(l)%n] == g }
-	const near = 1e-6 // of scores that differ by a rounding
+	near := 1e-6 // of scores that differ by a rounding
+	if inBytes(ix) {
+		near = .02 // or by what the codes lose of a query and a row
+	}
 	right, queries := 0, hashVectors(copyRows+100, copyDim)[copyRows*copyDim:]
 	for i := range 100 {
 		q := make([]float32, copyDim)
@@ -152,6 +155,14 @@ func copiesFound(ix searchable, metric Metric, data []float32, group []int, live
 	return nil
 }
 
+// inBytes reports whether ix has its rows in one byte a value.
+func inBytes(ix searchable) bool {
+	if m, ok := ix.(*Mutable); ok {
+		return m.x.bytes
+	}
+	return ix.(*Index).bytes
+}
+
 // Each way to make or change a graph gives one in which copies cost nothing,
 // and by L2 one that fails if equal rows are linked as up to v0.9.0.
 func TestCopies(t *testing.T) {
@@ -175,6 +186,9 @@ func TestCopies(t *testing.T) {
 				return nil, nil, err
 			}
 			buf, _ := aligned(file.Bytes())
+			if cfg.Bytes {
+				data = nil
+			}
 			ix, err = View(buf, data, copyDim)
 			return ix, upTo(len(group)), err
 		},
@@ -241,12 +255,13 @@ func TestCopies(t *testing.T) {
 			return m, live, errors.Join(err, m.Check())
 		},
 	}
-	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
+	for kind := range 6 {
+		metric := Metric(kind % 3)
 		data, group := rowsWithCopies(metric)
 		cfg := copiesCfg
-		cfg.Metric = metric
+		cfg.Metric, cfg.Bytes = metric, kind >= 3
 		for name, way := range ways {
-			t.Run(fmt.Sprintf("metric %d, %s", metric, name), func(t *testing.T) {
+			t.Run(fmt.Sprintf("metric %d, bytes %v, %s", metric, cfg.Bytes, name), func(t *testing.T) {
 				t.Parallel()
 				ix, live, err := way(data, group, cfg, mutation{})
 				if err != nil {

@@ -1,0 +1,39 @@
+sift-128	faiss16	272 MB file	built in 130 s on 4 threads
+sift-128	faiss32	400 MB file	built in 127 s on 4 threads
+sift-128	usearch	277 MB file	built in 91 s on 4 threads
+ccnews-nomic-768	faiss16	452 MB file	built in 132 s on 4 threads
+ccnews-nomic-768	faiss32	515 MB file	built in 162 s on 4 threads
+ccnews-nomic-768	usearch	454 MB file	built in 161 s on 4 threads
+simplewiki-openai-1536	faiss16	438 MB file	built in 129 s on 4 threads
+simplewiki-openai-1536	faiss32	471 MB file	built in 143 s on 4 threads
+simplewiki-openai-1536	usearch	439 MB file	built in 110 s on 4 threads
+laion-clip-512	faiss16	657 MB file	built in 208 s on 4 threads
+laion-clip-512	faiss32	784 MB file	built in 210 s on 4 threads
+laion-clip-512	usearch	661 MB file	built in 270 s on 4 threads
+sift-128	byte	32	290.6 s
+ccnews-nomic-768	byte	32	272.5 s
+simplewiki-openai-1536	byte	32	238.6 s
+sift-128	faiss16	200	0.9832
+sift-128	faiss16	800	0.9867
+sift-128	faiss32	200	0.9859
+sift-128	faiss32	800	0.9867
+sift-128	usearch	200	0.9135
+sift-128	usearch	800	0.9175
+ccnews-nomic-768	faiss16	200	0.9869
+ccnews-nomic-768	faiss16	800	0.9902
+ccnews-nomic-768	faiss32	200	0.9879
+ccnews-nomic-768	faiss32	800	0.9904
+ccnews-nomic-768	usearch	200	0.9265
+ccnews-nomic-768	usearch	800	0.9290
+simplewiki-openai-1536	faiss16	200	0.9893
+simplewiki-openai-1536	faiss16	800	0.9937
+simplewiki-openai-1536	faiss32	200	0.9916
+simplewiki-openai-1536	faiss32	800	0.9946
+simplewiki-openai-1536	usearch	200	0.9403
+simplewiki-openai-1536	usearch	800	0.9445
+laion-clip-512	faiss16	200	0.8957
+laion-clip-512	faiss16	800	0.9502
+laion-clip-512	faiss32	200	0.9158
+laion-clip-512	faiss32	800	0.9603
+laion-clip-512	usearch	200	0.7483
+laion-clip-512	usearch	800	0.7843
