@@ -3,26 +3,24 @@
 [![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sHyanorn/vecindex.svg)](https://pkg.go.dev/github.com/sHyanorn/vecindex)
 
-vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, at recall 0.90 and 0.95 on a server without AVX-512 ([all figures](docs/BENCHMARKS.md#at-a-glance)). The main limit is that it runs on one machine, and all vectors have to fit there.
+vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. On a server without AVX-512 one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib. These are seven figures on four public datasets, at recall 0.90 and 0.95, and an eighth is void ([all figures](docs/BENCHMARKS.md#at-a-glance)). The main limit is that all vectors have to fit on one machine.
 
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 rows under int32 labels. Both use no cgo, and their one dependency is `golang.org/x/sys`.
 
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
-- **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
+- **Repeatable results.** A build on one goroutine gives the same graph, file and hits, to the bit, on amd64 and arm64.
 
-Take it if your program is in Go. If comparing the query with every row is fast enough, do that: it is exact, and `vec.Dot32Rows` does it. If you need a server, replicas or filters by range, take a vector database.
+If comparing the query with every row is fast enough, do that: it is exact, and `vec.Dot32Rows` does it. If you need a server, replicas or filters by range, take a vector database.
 
 ## Install
 
-In a module of yours (`go mod init`), with Go 1.26 or later:
+In a module, with Go 1.26 or later:
 
 ```bash
 go get github.com/sHyanorn/vecindex/store@latest
 ```
-
-[The changelog](CHANGELOG.md) says what each version has.
 
 ## Search documents
 
@@ -52,17 +50,17 @@ for _, h := range hits {
 ```
 
 - You make the vectors with an embedding model, the same one for the documents and the queries. [An example](docs/REFERENCE.md#in-a-service) asks Ollama for them.
-- `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
+- `Put` replaces the document that has the same ID. There are `Delete`, `Get` and `Len` too, and `All` yields the documents that have given fields.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest ([record](bench-results/ann/store)).
-- **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values take 17 to 18 s on 4 cores ([record](bench-results/ann/fill)).
-- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. With 768 values a process needs a third of the memory, 504 MB for 1,518 ([record](bench-results/ann/bytes/release/fill.txt)). **[Measure on your own vectors first](docs/REFERENCE.md#one-byte-a-value)**: on some a search finds less, such as 0.876 of the ten nearest for 0.915, and that cannot be seen from them. `Get` returns rounded values, so keep your vectors elsewhere.
+- On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest, on an Intel Xeon at 2.1 GHz with 4 cores ([record](bench-results/ann/store)).
+- **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values, 1,000 at a time, take 17 to 18 s on such a machine ([record](bench-results/ann/fill)).
+- **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. 200,000 documents of 768 values take 504 MB, and 1,518 with float32 ([record](bench-results/ann/bytes/release/fill.txt)). **[Measure on your own vectors first](docs/REFERENCE.md#one-byte-a-value)**: some lose more, such as 0.876 of the ten nearest for 0.915, and that cannot be seen from them. `Get` returns rounded values, so keep your vectors elsewhere.
 
 ## In a service
 
 - [examples/service](examples/service/main.go) puts a store behind HTTP.
-- **Errors.** A query of the wrong length, with a NaN or an infinite value, too long, or by `Cosine` of zeros is an error. That is the client's fault, a 400. Only an error of a store that `errors.Is` finds to be `os.ErrClosed` is not.
-- **A new index each night** goes into a store of its own, which the service then takes in place of the old one while it answers.
+- **Errors.** `Search` refuses a query with too few or too many values, with a NaN or an infinite one, of a Euclidean length above 1e18, or by `Cosine` of zeros. Answer 400 to each error of a `Search` but `os.ErrClosed`, which `errors.Is` finds once a store is closed. A `Put` can also fail by a full disk.
+- **A new index each night** goes into a store of its own, which the service takes while it answers. `Get`, `Len` and `All` of a closed store find nothing, without an error.
 - **A category that is A or B** takes one search for each, merged by `Score`.
 
 [The reference](docs/REFERENCE.md#in-a-service) leads to the code.
@@ -111,10 +109,10 @@ for _, h := range hits {
 // node 3, cosine -0.89
 ```
 
-- Node i is row i. The index uses your slice without copying it, so leave the slice unchanged.
-- `ef` is the number of candidates a search keeps. A larger `ef` finds more of the true neighbors and takes longer.
+- Node i is row i. The index uses your slice, so leave it unchanged.
+- `ef` is the number of candidates a search keeps. A larger one finds more of the true neighbors and takes longer.
 - A hit is a `vec.Hit`. `skip` leaves nodes out of the results, and may be nil.
-- `SearchFiltered` scores each allowed row while there are few, and searches the graph above [a limit](docs/REFERENCE.md#searchfiltered). IDs that do not increase, or are no nodes, are an error.
+- `SearchFiltered` scores each allowed row while there are few, and searches the graph above [a limit](docs/REFERENCE.md#searchfiltered). IDs that do not increase, or are no nodes, are an error. You keep the list of each customer's rows, which `store` does for you.
 - `Workers: runtime.GOMAXPROCS(0)` builds on every core. The graph can then differ from build to build.
 - Any number of goroutines may search a built index at once.
 - `SearchFunc` searches by a distance you compute, such as one over [int8 or binary codes](docs/REFERENCE.md#vec) of the rows.
@@ -131,17 +129,17 @@ for _, h := range hits {
 
 A higher score is better under each metric.
 
-`InnerProduct` does not check lengths. On rows meant for the cosine it ranks long ones too high: above, node 2 would come first.
+On rows meant for the cosine `InnerProduct` ranks long ones too high: above, node 2 would come first.
 
-`Cosine` keeps your rows as they are and adds 4 bytes a row. It refuses a row of zeros. It searches 4% slower than `InnerProduct` ([record](bench-results/ann/cosine)). To avoid that, scale rows and queries with `vec.Normalize` and use `InnerProduct`.
+`Cosine` keeps your rows as they are and adds 4 bytes a row. It refuses a row of zeros. It searches 4% slower ([record](bench-results/ann/cosine)) than `InnerProduct` over rows and queries that `vec.Normalize` scaled.
 
 ## Inserts and deletes
 
 An `Index` never changes. A `Mutable` takes inserts and deletes under labels you choose, and searches run meanwhile ([example](docs/REFERENCE.md#mutable)).
 
 - `NewMutable` allocates all its slots at once and copies each row. An insert into a full index is an error, and `Grow` adds slots.
-- `NewMutableFrom` turns a built index into a `Mutable`, which is far faster than an `Insert` per row.
-- Deleted rows keep their slots until [a repair](docs/REFERENCE.md#repairs). Make 1.25 slots for each row that is to be live at a time, and 1.5 for one-hot rows and the like. With fewer an insert can wait for a whole repair, 0.8 s with 60,000 rows of 128 values. Package `store` gets more slots by itself.
+- `NewMutableFrom` turns a built index into a `Mutable`, far faster than an `Insert` per row.
+- Deleted rows keep their slots until [a repair](docs/REFERENCE.md#repairs). Make 1.25 slots for each row that is to be live at a time, and 1.5 for one-hot rows and the like. With fewer an insert can wait for a whole repair, 0.8 s with 60,000 rows of 128 values. A `store` gets more by itself.
 
 ## Save and load
 
@@ -166,6 +164,6 @@ Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 
 ## Links
 
-- [Reference](docs/REFERENCE.md): every method, file formats, concurrency, memory and measured costs
+- [Reference](docs/REFERENCE.md)
 - Go documentation of the last release: [store](https://pkg.go.dev/github.com/sHyanorn/vecindex/store), [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex/vec)
 - [Changelog](CHANGELOG.md), [benchmarks](docs/BENCHMARKS.md), [design decisions](docs/DECISIONS.md), [license](LICENSE)

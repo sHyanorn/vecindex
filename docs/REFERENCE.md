@@ -35,8 +35,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 The tests run these examples, but for Ollama's, which needs a server and is only compiled there. Copy what you need.
 
-- [examples/service](../examples/service/main.go) puts a store behind HTTP. It answers 400 to every error of a `Search` that is not `os.ErrClosed`, since each is the fault of who made the search.
-- **A new index each night**: [example_nightly_test.go](../store/example_nightly_test.go). One program fills a store in a new directory and renames that once it is whole. The service opens it, swaps a pointer and closes the old store, whose `Close` waits for the searches under way. A search that took the old pointer too late gets `os.ErrClosed` and tries again. Both stores are in memory while the new one is opened.
+- [examples/service](../examples/service/main.go) puts a store behind HTTP. It answers 400 to every error of a `Search` that is not `os.ErrClosed`, since each is the fault of who made the search. That holds for no other method: a `Put` also fails when the disk does.
+- **A new index each night**: [example_nightly_test.go](../store/example_nightly_test.go). One program fills a store in a new directory and renames that once it is whole. The service looks for a new night each minute, opens it, swaps a pointer and closes the old store, whose `Close` waits for the searches under way. A search that took the old pointer too late gets `os.ErrClosed` and tries again. `Get`, `Len` and `All` of a closed store find nothing and return no error, so they compare the pointer instead. A store without documents is not taken, since `Open` makes one where there is none. Both stores are in memory while the new one is opened, and the old directory is yours to remove.
 - **One of several categories**: [`ExampleStore_Search`](../store/example_test.go) searches once for each and merges the hits by `Score`. Ask each for as many hits as you want in all. Where the searches are exact, the result is that of one search for either.
 - **Vectors from Ollama**: [example_ollama_test.go](../store/example_ollama_test.go) asks a server on the same machine, after `ollama pull all-minilm`.
 - **Another model** makes other vectors, also where their length is the same, and no error tells. So give the directory of a store the name of its model.
@@ -62,7 +62,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 ### What a search finds
 
 - **Up to sqrt(n·max(ef, k)·16) matching documents**, about 18,000 of 100,000 at `ef` 200, a search scores each one and its result is exact. Without a filter that holds for a store of up to 16·max(ef, k) documents, 3,200. In a store of `OpenBytes` it is exact by the [scores of the bytes](#one-byte-a-value).
-- **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them, and a search takes 0.9 to 1.0 ms. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s ([store](../bench-results/ann/store)).
+- **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9956 without a filter and 0.9967 with one that takes half of them, and a search takes 0.9 to 1.0 ms. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s ([store](../bench-results/ann/store)).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
 - **After many changes** a store need not be built again. Deleted and replaced documents leave the graph at a [repair](#repairs), and a new one in their place gets more links. In a `Mutable` of 100,000 GloVe rows, 20 rounds that deleted 5% of them and inserted them again took recall@10 at `ef` 100 from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)). There is no record at a store's `ef` of 200.
 - Each value of each field has a list of its documents, in memory. A `Put` appends to one list per field. A search with several fields intersects their lists, which takes 0.9 to 1.0 ms for lists of 60,000 and 70,000.
@@ -325,6 +325,7 @@ These rules hold for `Index` and `Mutable`.
 
 - A hit is a `vec.Hit`, of an `ID` and a `Score`. A search returns none for an empty index or k <= 0.
 - `Search` and `SearchFiltered` return an error for a query whose length is not `Dim()`, for one with a NaN or an infinite value, and for one of a Euclidean length above 1e18. By `Cosine` a length below 1e-18 is an error too, as that of a query of zeros is. The error says what the query has and what the index takes. An empty index refuses the same queries.
+- `InnerProduct` and `L2` take rows of any length, and one longer than 1e18 can still score infinite or NaN: the row 2e38 and the query 2 have an infinite product.
 - These, and the errors of [`allowed`](#searchfiltered), are the only ones. So a service whose clients send the queries answers 400 to each, and package `store` passes them on (D087).
 - The check takes one inner product of the query with itself. A search took 0.996 to 1.011 times as long as without the check in twelve cases, where the version before beside itself gave 0.988 to 1.008, and one within 10 allowed rows 1.02 to 1.07 times ([query-check](../bench-results/ann/query-check)).
 
@@ -476,7 +477,8 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 **`WriteFile(path, write)` replaces a file** by what `write` writes, such as `m.WriteTo` (D088). At any moment, also after a kill or a power cut, `path` has the old file or the new one, whole.
 
 - It writes a new file beside the old one, syncs it to the disk, renames it to `path` and syncs the directory. On Windows it leaves the last step out.
-- The file keeps the permissions of the old one. A new one gets those of `os.Create`, so a program of another user can read it where the umask allows that.
+- The file keeps the permissions of the old one. A new one gets those of `os.Create`, so a program of another user can read it where the umask allows that. The new file has these permissions from its first byte on.
+- It belongs to who runs the program, not to the owner of the old one. What root saves with the permissions 0600 a service under another user can then no longer read.
 - If it fails, it removes the new file. A kill can leave one, named `path`, `.tmp` and a number, which you may delete.
 - A symbolic link at `path` is replaced by the file. The one that it led to stays as it was.
 

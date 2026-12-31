@@ -1125,7 +1125,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Alternatives:
   - A second function that checks: four more methods, and the first ones still end a service that did not know of them
   - A check that the user calls: forgotten by those who need it
-- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Fourteen errors planted in the checks and one in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
+- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Seventeen errors planted in the checks and two in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
 - **Outcome of D086**: the line broke, and the check was changed
   - The check first took `Dot` for float32 too, for fear of AVX-512. In the first run 8 of the 12 figures held, 2 were broken and 2 void (`compare.txt`). In the second, with twice the runs, 9 held and 3 were broken, all with 768 values: 1.016 and 1.022 by `Cosine` and 1.017 by `InnerProduct` (`compare-14.txt`)
   - Where the code lies in the cache lines is not the cause. The version before with its code moved as in the one after is no slower (`why.txt`)
@@ -1140,11 +1140,11 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 ## D088 WriteFile replaces a file in one step
 - Date: 2026-12-30
 - Question: a save over the old file loses both if the process stops partway. The documents told each user to write a new file, sync it and rename it, 20 lines that `store` has for itself. A copy of our example with `os.CreateTemp` made a file that only its owner may read, so a service under another user could not load the index
-- Decision: `hnsw.WriteFile(path, write)` takes what `WriteTo` and `WriteAligned` are, `func(io.Writer) (int64, error)`. It writes a new file beside the old one, syncs it, renames it and syncs the directory. The file has the permissions of the old one, or those that `os.Create` gives
+- Decision: `hnsw.WriteFile(path, write)` takes what `WriteTo` and `WriteAligned` are, `func(io.Writer) (int64, error)`. It writes a new file beside the old one, syncs it, renames it and syncs the directory. The file has the permissions of the old one, or those that `os.Create` gives, and has them from its first byte on. Otherwise others could read what an old file of 0600 kept from them, during the write and after a kill
 - One function and no method for each type: it serves `Mutable.WriteTo`, `Index.WriteAligned`, `Index.WriteTo` and what a user writes beside them, such as rows
 - There is no function to load by path. `os.Open` and `ReadMutable` are enough, and `View` takes a map that only the user can release
 - The new file has a random number in its name, so that two programs that save at once do not write into one file. The last rename wins. In return a kill leaves the unfinished file there, which a fixed name would write over
 - `store` keeps its own code for this. It works in a directory held open (D052) and its test stops it between the steps
 - Prior art: `renameio` of Google does the same, and is a dependency. coder/hnsw, USearch and chromem-go each save by path
-- Tests: a new file and one over an old one, with their permissions, a write that fails partway and a process killed partway. Six planted errors are caught, among them a write in place, an unfinished file left there and permissions that are not kept. That the file and the directory are synced is not tested, since no test here cuts the power
-- Limits: on Windows the directory is not synced, and a file that a program holds open or mapped cannot be replaced. A symbolic link at the path is replaced
+- Tests: a new file and one over an old one, with their permissions, a write that fails partway and a process killed partway. A write within another, one over a link and one over a directory. Eleven planted errors are caught, among them a write in place, one name for all new files, an unfinished file left there and permissions that come only at the end. That the file and the directory are synced is not tested, since no test here cuts the power
+- Limits: on Windows the directory is not synced, and a file that a program holds open or mapped cannot be replaced. A symbolic link at the path is replaced, and so is a named pipe. Where the path is a directory the write goes through and fails only at the rename. The new file belongs to who runs the program, and not to the owner of the old one
