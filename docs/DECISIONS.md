@@ -1137,3 +1137,14 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. A new store fills in 0.97 to 0.98 times the time
 - Decided: D093 stays as it is for 0.14.0, with its advice, and the documents name the version of each time
 - Limits: up to 100,000 documents of one model. Of the 15,000 documents that replaced others about 3,900 came after the repair began, which is half of what it takes to end it
+
+## D096 The advice of 0.13.0 beside vectors in bytes
+- Date: 2026-12-31
+- Question: 0.13.0 advises `SetEf(1000)` to those who must not miss a document (D093), and one more value a row where a graph by `InnerProduct` misses much (D081). Both were measured in float32 alone. Do they hold for `OpenBytes` and `Config.Bytes` (D075)?
+- Measured by rules written down before ([put](../bench-results/ann/put), the part on 0.15.0, and [bytes](../bench-results/ann/bytes)):
+  1. The index of a store in float32 has the same bytes as that of 0.14.0, over the same 100,000 complaints
+  2. In bytes a search for each of these by its own vector misses 21 common ones at `ef` 200, 1 at 1,000 and none at 4,000, for 23, 1 and none in float32. Recall@10 of other queries is 0.9886, 0.9918 and 0.9921, for 0.9956, 0.9995 and 0.9998
+  3. A `Put` of one document takes 0.64 to 0.71 times as long as in float32
+  4. An exact search by the bytes finds 0.735 of the ten best of llama-128 with the added value and 0.866 of yi-128, for 0.850 and 0.934 without it. The value is 1.5 and 1.6 times as large as the largest other of its row in the median
+- Decided: the advice `SetEf(1000)` is given for both kinds of store. The advice to add a value is for float32 alone, and the reference says so
+- Limits: one model for 2 and 3. For 4 the exact search alone, which no graph can pass

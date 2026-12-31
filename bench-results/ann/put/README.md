@@ -112,3 +112,9 @@ These rules were written before the first figure of a store in bytes.
 ROUNDS=1 ./bytes.sh self MORE WORK 0.15.0/self.tsv
 python3 tables.py float32 bytes 0.15.0 > 0.15.0/tables.md
 ```
+
+On 2026-12-31, on the machine of the part on 0.14.0 ([tables.md](0.15.0/tables.md)):
+
+- **In float32 nothing changes.** The index in `save` has the same 191,236,897 bytes as that of 0.14.0.
+- **In bytes a search misses about as many documents**: 21 common ones of 100,000 at `ef` 200, 1 at 1,000 and none at 4,000, for 23, 1 and none. So the advice stands. Recall@10 of other queries is 0.0070 to 0.0077 lower at each `ef`, since the bytes round.
+- **A `Put` of one document takes 0.64 to 0.71 times as long** as into a store in float32, with single rounds from 0.57 to 0.83.

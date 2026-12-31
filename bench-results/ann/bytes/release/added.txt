@@ -1,0 +1,7 @@
+llama-128-added: the value is 1.5 times as large as the largest other, in the median
+yi-128-added: the value is 1.6 times as large as the largest other, in the median
+set	rows	10	20	50	100
+llama-128-added	3000	0.8402	0.9822	0.9998	0.9999
+llama-128-added	256921	0.7350	0.9321	0.9949	1.0000
+yi-128-added	3000	0.8987	0.9991	1.0000	1.0000
+yi-128-added	187843	0.8655	0.9928	0.9999	0.9999
