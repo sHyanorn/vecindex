@@ -7,7 +7,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 S=$(realpath "$1")
 sets="llama-128 yi-128 msmarco-tasb-768 msmarco-mpnet-768 yambda-als-128"
-old="llama-128 yambda-als-128" # the sets of 0.12.0
 export OPENBLAS_NUM_THREADS=1
 
 prepare() { # the files, each in a directory of its own, the sets and the programs
@@ -45,13 +44,13 @@ prepare() { # the files, each in a directory of its own, the sets and the progra
 	done
 }
 
-# ours PROGRAM FORM SET, the lines under the name of the program for 0.12.0's.
+# ours PROGRAM FORM SET. 0.12.0's lines have its name before the form.
 ours() {
 	local graph="$S/graphs/$3-$2-$1"
 	{
 		"$S/$1" build "$2" "$S/data/$3" "$graph"
 		"$S/$1" recall "$2" "$S/data/$3" "$graph"
-	} | if [ "$1" = inner ]; then cat; else sed "s/\t$2\t/\t0.12.0\t/"; fi
+	} | if [ "$1" = inner ]; then cat; else sed "s/\t$2\t/\t0.12.0 $2\t/"; fi
 }
 
 count() {
@@ -64,16 +63,20 @@ count() {
 				echo "others $name $s"
 				echo "others $name $s-unit"
 			done
+			echo "ours inner-0.12.0 ip $s"
+			echo "ours inner-0.12.0 l2 $s"
+			echo "scan $s"
 		done
-		for s in $old; do echo "ours inner-0.12.0 ip $s"; done
 	} > "$S/jobs"
 	export S root
-	export -f ours others
+	export -f ours others scan
 	mkdir -p "$S/out"
 	# Four at once: recall does not depend on it, and the times of the builds decide nothing.
 	xargs -P 4 -I '{}' bash -c 'set -e; {} > "$S/out/$(echo "{}" | tr " " -)"' < "$S/jobs"
 	while read -r job; do cat "$S/out/${job// /-}"; done < "$S/jobs" > recall.tsv
 }
+
+scan() { "$S/inner" scan "$S/data/$1"; }
 
 others() { "$S/venv/bin/python" -I "$root/bench/py/inner.py" "$1" "$S/data/$2"; }
 
