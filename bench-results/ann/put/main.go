@@ -237,7 +237,11 @@ func self() {
 		slices.Sort(scores)
 		least[i] = scores[*n-10]
 	})
-	for _, ef := range []int{200, 1000, 4000, *n/16 + 1} {
+	efs := []int{200, 1000, 4000}
+	if *n <= 200000 { // more would take hours, for searches that miss nothing
+		efs = append(efs, *n/16+1)
+	}
+	for _, ef := range efs {
 		s.SetEf(ef)
 		var missed, lonely, crowded atomic.Int64
 		each(*n, func(i int) {
