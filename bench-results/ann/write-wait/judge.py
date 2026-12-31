@@ -71,7 +71,7 @@ row("longest search", "all", lambda r: r["searches beside"][2])
 row("searches a second, beside / before the writes", "all", lambda r: r["beside"])
 
 print("\n## Once more after a change that was made when these figures were known\n")
-print("The line of 600 ms was broken, since the insert after a `Grow` made the table of equal rows anew. `Grow` keeps it now (D079). The figures above stay, and only these were taken again, with 08bbdfc.\n")
+print("The line of 600 ms was broken, since the insert after a `Grow` made the table of equal rows anew. `Grow` keeps it now (D079). The figures above stay, and only these were taken again, with bcfde58.\n")
 print("1,000,000 rows, one document in each `Put`\n\n" + HEAD)
 row("longest `Put`, all of it: at most 600", "grow 1", lambda r: r["writes"][2], lambda x, _: x <= 600)
 row("of these, more slots", "grow 1", lambda r: r["parts"]["more slots"])
