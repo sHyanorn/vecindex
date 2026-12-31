@@ -75,3 +75,18 @@ ROUNDS=3 SIZES="complaints:60000 complaints:100000 complaints:560000 sift:200000
 ROUNDS=1 SIZES="complaints:20000 complaints:100000 complaints:560000 sift:200000" ./run.sh self MORE SIFT WORK self.tsv
 python3 tables.py > tables.md
 ```
+
+## 0.14.0 beside 0.13.0
+
+README and the reference tell the figures above of 0.14.0 too, whose repairs go on in parts. These rules were written before the first figure with it.
+
+1. **Which rows a search misses** depends on the graph alone. If `save` of a store of 100,000 complaints, filled by each version and closed, has the same bytes, the figures of 0.13.0 hold for 0.14.0. Otherwise they are measured again.
+2. **A `Put` of one document** is timed as above beside 86eb574, the finished 0.13.0, in a store of 100,000 that 0.13.0 filled, over six rounds in turns. **Filling** is timed on 4 cores over three rounds, 100,000 complaints and 200,000 rows of sift. "As long as with v0.13.0" is said only if each median of ratios is from 0.95 to 1.05. Otherwise the documents name the range of them.
+3. **15,000 documents in place of others**, one after the other, start a repair in both versions. The median, the 99th percentile and the longest `Put` are told, without a line.
+
+```bash
+OLD=86eb574 SIZES="complaints:100000" ./run.sh put MORE SIFT WORK 0.14.0/puts.tsv
+OLD=86eb574 SIZES="complaints:100000" ./run.sh repair MORE SIFT WORK 0.14.0/puts.tsv
+OLD=86eb574 ROUNDS=3 CPUS=0-3 SIZES="complaints:100000 sift:200000" ./run.sh fill MORE SIFT WORK 0.14.0/fills.tsv
+python3 tables.py 0.13.0 0.14.0 0.14.0 > 0.14.0/tables.md
+```

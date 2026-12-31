@@ -1,20 +1,22 @@
 #!/bin/bash
 # run.sh STEP DATA SIFT WORK OUT: the runs of README.md for STEP, which is put, fill or
-# self. DATA has the files of more.py, SIFT those of ../fill/sift.py, and WORK is a
-# directory on a disk. v0.12.0 and the checked out version take turns, and the one that
-# is first changes each round. It appends to OUT, and started again it goes on with the
+# self, or repair, which puts 15,000 in place of others. DATA has the files of more.py,
+# SIFT those of ../fill/sift.py, and WORK is a directory on a disk. OLD, a tag or commit,
+# v0.12.0 unless set, and the checked out version take turns, and the one that is first
+# changes each round. It appends to OUT, and started again it goes on with the
 # first run that OUT does not have. SIZES, ROUNDS and CPUS choose what runs.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
+old=${OLD:-v0.12.0}
 step=$1 data=$(realpath "$2") sift=$(realpath "$3") work=$(realpath "$4")
 touch "$5"
 out=$(realpath "$5")
 cd "$here"
 go build -o "$work/new" .
-if [ ! -x "$work/v0.12.0" ]; then
-	git worktree add -f --detach "$work/tree" v0.12.0 >&2
+if [ ! -x "$work/$old" ]; then
+	git worktree add -f --detach "$work/tree" "$old" >&2
 	cp -r "$here" "$work/program"
-	(cd "$work/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/tree" && go build -o "$work/v0.12.0" .)
+	(cd "$work/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$work/tree" && go build -o "$work/$old" .)
 fi
 of() { # set: its data, and -sift for that
 	[ "$1" = sift ] && echo "-data $sift -sift" || echo "-data $data"
@@ -43,24 +45,28 @@ run() { # name, version, cpus, the store to begin with or none, then the argumen
 	sed "s/^/$round	$name	$v	$cpus	/" "$work/said" >>"$out"
 }
 for round in $(seq ${ROUNDS:-6}); do
-	versions="v0.12.0 new"
-	[ $((round % 2)) = 0 ] && versions="new v0.12.0"
+	versions="$old new"
+	[ $((round % 2)) = 0 ] && versions="new $old"
 	for size in ${SIZES:-complaints:20000 complaints:100000}; do
 		set=${size%:*} n=${size#*:}
 		for v in $versions; do
 			case $step in
 			put)
-				base $set v0.12.0 $n
+				base $set $old $n
 				base $set $v $n
 				for cpus in ${CPUS:-0 0-3}; do
-					run "$set, $n, new" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n
-					run "$set, $n, replaced" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n -replace
+					run "$set, $n, new" $v $cpus $set-$old-$n -step put $(of $set) -n $n
+					run "$set, $n, replaced" $v $cpus $set-$old-$n -step put $(of $set) -n $n -replace
 				done
 				for cpus in ${CPUS:-0,1 0-3}; do
-					run "$set, $n, new, beside searches" $v $cpus $set-v0.12.0-$n -step put $(of $set) -n $n -among
+					run "$set, $n, new, beside searches" $v $cpus $set-$old-$n -step put $(of $set) -n $n -among
 				done
-				# A store that the version filled itself; for v0.12.0 it is the one above.
+				# A store that the version filled itself; for the old one it is the one above.
 				[ $v = new ] && run "$set, $n, new, own store" $v ${CPUS:-0-3} $set-$v-$n -step put $(of $set) -n $n
+				;;
+			repair)
+				base $set $old $n
+				run "$set, $n, 15,000 replaced" $v ${CPUS:-0-3} $set-$old-$n -step put $(of $set) -n $n -replace -puts 15000
 				;;
 			fill)
 				for cpus in ${CPUS:-0,1}; do
