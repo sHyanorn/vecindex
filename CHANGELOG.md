@@ -2,9 +2,9 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
-## [Unreleased]
+## [0.15.0] - 2027-01-21
 
-Changes since 0.14.0. An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
+An index or a store in float32 stays as it is: the graphs, files and hits are those of 0.14.0 to the byte, and both versions open each other's. Earlier versions refuse the files of an index or a store in bytes.
 
 **What to do.** Nothing.
 
