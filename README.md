@@ -3,19 +3,20 @@
 [![CI](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sHyanorn/vecindex/actions/workflows/ci.yml?query=branch%3Amain)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sHyanorn/vecindex.svg)](https://pkg.go.dev/github.com/sHyanorn/vecindex)
 
-vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, at recall 0.90 and 0.95 on a server without AVX-512. The main limit is that it runs on one machine, and all vectors have to fit there.
+vecindex is a Go library that finds the vectors nearest to a query inside your program, without a server. It runs on one machine, and all vectors have to fit there.
 
-It builds an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 vectors. It searches by cosine, inner product, Euclidean distance or a distance you compute. It uses no cgo, and its one dependency is `golang.org/x/sys`.
+It builds an HNSW graph ([Malkov and Yashunin](https://arxiv.org/abs/1603.09320)) over float32 vectors and searches by cosine, inner product, Euclidean distance or a distance you compute. It uses no cgo, and its one dependency is `golang.org/x/sys`.
 
 Package `store` keeps documents on disk: string IDs, texts, fields to filter by, and vectors. Package `hnsw` is the index alone, over rows under int32 labels.
 
-- **Speed.** At the same settings one thread of v0.11.0 was 1.05 to 1.15 times as fast as hnswlib on two servers, by the median of each dataset. On a third machine it ran at 0.86 to 1.11 times hnswlib's speed, and v0.12.0 at 1.17 to 1.66 times. v0.12.0 uses AVX-512, as hnswlib does on two of the four datasets ([numbers](#speed-and-recall)). v0.13.0 adds assembly for arm64, such as Apple's M chips and Graviton: on two machines with a Neoverse-N2 one thread answered 2.57 to 2.71 times as many queries as hnswlib and 1.29 to 1.34 times as many as FAISS ([record](bench-results/ann/arm64)).
+- **Speed on amd64.** On four public datasets one thread of v0.11.0 answered 0.80 to 1.61 times as many queries per second as the C++ library hnswlib, on a server without AVX-512. On a machine with it v0.12.0 ran at 1.17 to 1.66 times hnswlib's speed at the same settings ([numbers](#speed-and-recall)).
+- **Speed on arm64.** Over 1,000,000 rows of sift, on two machines with a Neoverse-N2, one thread of v0.13.0 answered 2.57 to 2.71 times as many queries as hnswlib and 1.29 to 1.34 times as many as FAISS, at recall 0.95 and 0.99 ([record](bench-results/ann/arm64/table.md)).
 - **Changes while it serves.** You insert and delete rows while searches run.
 - **Filters.** A search within a few allowed rows, such as one customer's, is exact.
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
 - **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
 
-Take it if your program is in Go. If comparing the query with every row is fast enough, do that: it is exact, and `vec.Dot32Rows` does it. If you need a server, replicas or filters by range, take a vector database.
+If comparing the query with every row is fast enough, do that with `vec.Dot32Rows`, which is exact. If you need a server, replicas or filters by range, take a vector database.
 
 ## Install
 
@@ -25,7 +26,7 @@ In a module of yours (`go mod init`), with Go 1.26 or later:
 go get github.com/sHyanorn/vecindex/store@latest
 ```
 
-This page describes v0.12.0.
+This page describes v0.13.0.
 
 ## Search documents
 
@@ -54,13 +55,12 @@ for _, h := range hits {
 // faq-1, cosine 0.89: How to pay
 ```
 
-- You make the vectors with an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
+- You make the vectors with an embedding model, the same one for documents and queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, and `store` in 24 to 27 s, where v0.12.0 takes 44 to 47 s and v0.11.1 46 to 48 s ([record](bench-results/ann/store)).
-- **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values take 17 to 18 s on 4 cores, where one core takes 54 to 60 s ([record](bench-results/ann/fill)).
-- The times of these two points are of one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207). Others on this page are of other machines.
-- [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
+- **To fill a store**, `Put` a thousand documents or more at a time, which works on all cores. 200,000 rows of 128 values take 17 to 18 s on 4 cores of an Intel Xeon at 2.1 GHz, and 54 to 60 s on one ([record](bench-results/ann/fill)).
+- There a search among 100,000 documents of 384 values takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, `store` in 24 to 27 s and v0.12.0 in 44 to 47 s ([record](bench-results/ann/store)).
+- [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has its files, waits and limits.
 
 ## Build and search an index
 
@@ -98,8 +98,8 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 // node 3, cosine -0.89
 ```
 
-- Node i is row i. The index uses your slice without copying it, so leave the slice unchanged.
-- `ef` is the number of candidates a search keeps. A larger `ef` finds more of the true neighbors and takes longer.
+- Node i is row i. The index uses your slice without copying it, so leave it unchanged.
+- `ef` is the number of candidates a search keeps. A larger one finds more of the true neighbors and takes longer.
 - `skip` leaves nodes out of the results. It may be nil.
 - `SearchFiltered` scores each allowed row while there are few, and searches the graph above [a limit](docs/REFERENCE.md#searchfiltered).
 - `Workers: runtime.GOMAXPROCS(0)` builds on every core. The graph can then differ from build to build.
@@ -116,25 +116,24 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 | `InnerProduct`, the zero value | vectors trained for the dot product, whose length is part of the score, and unit rows | the inner product |
 | `L2` | vectors compared by Euclidean distance, such as SIFT descriptors | minus the squared distance |
 
-A higher score is better under each metric.
+A higher score is better.
 
 `InnerProduct` does not check lengths. On rows meant for the cosine it ranks long ones too high: above, node 2 would come first.
 
-A graph by `InnerProduct` can miss most of the best rows without an error, so compare its hits with a scan by `vec.Dot32Rows` on queries of your own, and [add a value to each row](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) if it does. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib 0.07 and 0.24. Over passages by two text models trained for the dot product, and over the tracks of a recommender, it finds 0.976 to 0.996 ([record](bench-results/ann/inner)).
+A graph by `InnerProduct` can miss most of the best rows without an error. Compare its hits with a scan by `vec.Dot32Rows` on queries of your own, and if it misses many, [add a value to each row](docs/REFERENCE.md#a-graph-by-inner-product-that-misses). Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib 0.07 and 0.24. Over passages by two text models trained for the dot product and the tracks of a recommender v0.12.0 finds 0.976 to 0.996 ([record](bench-results/ann/inner)).
 
-`Cosine` keeps your rows as they are and adds 4 bytes a row. It refuses a row of zeros. It searches 4% slower than `InnerProduct` ([record](bench-results/ann/cosine)). To avoid that, scale rows and queries with `vec.Normalize` and use `InnerProduct`.
+`Cosine` keeps your rows as they are, adds 4 bytes a row and refuses a row of zeros. It searches 4% slower than `InnerProduct` over rows and queries scaled with `vec.Normalize`, which gives the same order ([record](bench-results/ann/cosine)).
 
 ## Inserts and deletes
 
 An `Index` never changes. A `Mutable` takes inserts and deletes under labels you choose ([example](docs/REFERENCE.md#mutable)).
 
-- A `Mutable` copies each row. Labels are int32.
-- `NewMutable` allocates all its slots at once. An insert into a full index is an error, and `Grow` adds slots.
-- `NewMutableFrom` turns a built index into a `Mutable`, in about 0.1 s for 100,000 rows of 100 values, where an `Insert` per row took 53 to 70 s.
+- A `Mutable` copies each row. Labels are int32. All slots are allocated at once: an insert into a full index is an error, and `Grow` adds slots.
+- `InsertAll` inserts many rows on several goroutines. `NewMutableFrom` turns a built index into a `Mutable`.
 - Searches run during inserts. Writes run one at a time.
-- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes wait for it: 1.0 to 1.2 s with `Workers: 4` on 100,000 rows of 384 values ([record](bench-results/ann/mutable-load)). Searches go on.
+- Deleted rows stay in the graph until they are a tenth of it. The `Delete` that reaches this share repairs the graph, and writes [wait for it](docs/REFERENCE.md#repairs). Searches go on.
 
-[The reference](docs/REFERENCE.md#mutable) lists every method and says who waits for whom.
+[The reference](docs/REFERENCE.md#mutable) lists every method and who waits for whom.
 
 ## Save and load
 
@@ -143,9 +142,9 @@ An `Index` never changes. A `Mutable` takes inserts and deletes under labels you
 | `Index` | `WriteAligned` | `View` | the graph; you keep the rows |
 | `Mutable` | `WriteTo` | `ReadMutable` | the graph and the rows |
 
-- `View` searches the file's bytes in place, so a mapped file is not read into the heap. It returns an error if the rows are not the ones the graph was built over. [Most changed bits](docs/REFERENCE.md#files) of the graph go unseen, so keep a checksum of a file that can be damaged.
+- `View` searches the file's bytes in place, so a mapped file is not read into the heap. Rows that are not those of the graph are an error. [Most changed bits](docs/REFERENCE.md#files) of the graph go unseen, so keep a checksum of a file that can be damaged.
 - `ReadMutable` returns an error if the file was cut, extended or changed in any byte.
-- Never save over the old file: a crash partway loses both. Write a temporary file, sync it, and rename it over the old one, as `save` in [example_test.go](hnsw/example_test.go) does.
+- Never save over the old file, since a crash partway loses both. Write a temporary file, sync it and rename it, as `save` in [example_test.go](hnsw/example_test.go) does.
 - A crash loses the writes after the last save, unless you log them, as `store` does.
 
 ## Speed and recall
@@ -159,40 +158,34 @@ Queries per second on one thread, vecindex v0.11.0 / hnswlib v0.9.0, and their r
 | yandex-200-cosine | 1,000,000 | 4795 / 4696, 1.02 | 2669 / 3316, 0.80 |
 | nytimes-256-angular | 289,761 | 4413 / 2735, 1.61 | 1045 / 986, 1.06 |
 
-This is a rented server with an AMD EPYC 7713, a CPU without AVX-512. On a second one, with an AMD EPYC 9655P and AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. hnswlib used AVX-512 on sift there, and has no such code for the 100 values of glove. It also uses it for 256, 384, 768 and 1,536 values, which were not timed there. v0.11.0 runs on AVX2 alone.
+This is a rented server with an AMD EPYC 7713, without AVX-512. On a second one, an AMD EPYC 9655P with AVX-512, the ratios are 1.17 and 1.14 on sift and 1.09 and 1.05 on glove. v0.11.0 runs on AVX2 alone, and hnswlib used AVX-512 on sift there. [BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-two-rented-servers) has the protocol, every point and the curves.
 
-[BENCHMARKS.md](docs/BENCHMARKS.md#s4-v0110-on-two-rented-servers) has the protocol, every point and the curves.
-
-What to know about these numbers:
-
-- A figure is the fastest measured setting that reaches the recall. A library that just misses it is read at the next, slower one. The 0.80 and the 1.61 come from that: one library missed by less than 0.002.
-- Two comparisons were added after the results were seen. At the same settings the datasets' medians are 1.05 to 1.12 times hnswlib's speed on the first server, and 1.07 and 1.15 on the second. The other is weaker evidence: a third machine with AVX-512 that other programs shared, at one setting per dataset ([record](bench-results/ann/avx512)). The ratios there:
+- A figure is the fastest setting that reaches the recall. The 0.80 and the 1.61 come from that: one library missed it by less than 0.002 and is read at the next, slower setting.
+- At the same settings the medians are 1.05 to 1.12 on the first server, and 1.07 and 1.15 on the second. This comparison and the next were added after the results were seen.
+- A third machine, with AVX-512, was shared with other programs and ran one setting per dataset, which is weaker evidence ([record](bench-results/ann/avx512)):
 
   | | sift | glove | yandex | nytimes |
   |---|---|---|---|---|
   | v0.11.0 | 1.11 | 0.99 | 1.05 | 0.86 |
   | v0.12.0 | 1.66 | 1.30 | 1.37 | 1.17 |
 
-- hnswlib is called from Python with one query per call, or with all in one call where that was more than 3% faster.
-- p99 was 1.3 to 1.8 times hnswlib's on sift, glove and yandex on the first server, by the median of each dataset. It was no higher on nytimes and on the second server. [The cause is not found](docs/BENCHMARKS.md#slowest-searches).
-- On nytimes v0.11.0 runs at 0.92 of v0.4.0's speed at recall 0.95, and at 1.37 at 0.90.
+- hnswlib is called from Python, with all queries in one call where that was more than 3% faster.
+- p99 was 1.3 to 1.8 times hnswlib's on three of the datasets on the first server. [The cause is not found](docs/BENCHMARKS.md#slowest-searches).
 
 ## Limits
 
 Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 
-- `Search` and `SearchFiltered` panic if the query's length is not the index's `Dim()`. Check vectors from your clients first.
-- `SearchFiltered` panics if the allowed IDs are not increasing.
-- A query with a NaN or infinite value is not refused: its hits score NaN or infinite. Under `Cosine` the hits of a query of zeros score NaN too.
-- `Build` and `Insert` refuse a row with a NaN or infinite value.
-- Equal rows, such as templates, empty texts or rows loaded twice, are all found and hide no others, however many there are. An index that v0.9.0 or earlier built can miss rows if one occurs more than `M` times. If it does or you do not know, [repair or rebuild it, and save it](docs/REFERENCE.md#equal-rows).
+- `Search` and `SearchFiltered` panic if the query's length is not the index's `Dim()`, and `SearchFiltered` if the allowed IDs are not increasing.
+- `Build` and `Insert` refuse a row with a NaN or infinite value. A query with one, or of zeros under `Cosine`, is not refused, and its hits score NaN or infinite.
+- Equal rows, such as templates, are all found and hide no others. An index that v0.9.0 or earlier built may [need a repair](docs/REFERENCE.md#equal-rows) for that.
 - A group of [nearly equal rows](docs/REFERENCE.md#equal-rows) larger than `ef` can keep a search from the rows beside it, and from some of its own.
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
 
 ## Links
 
-- [Reference](docs/REFERENCE.md): every method, file formats, concurrency, memory and measured costs
+- [Reference](docs/REFERENCE.md): every method, file formats, concurrency, memory and costs
 - Go documentation of the last release: [store](https://pkg.go.dev/github.com/sHyanorn/vecindex/store), [hnsw](https://pkg.go.dev/github.com/sHyanorn/vecindex/hnsw), [vec](https://pkg.go.dev/github.com/sHyanorn/vecindex/vec)
 - [Changelog](CHANGELOG.md), [benchmarks](docs/BENCHMARKS.md), [design decisions](docs/DECISIONS.md)
 - [License](LICENSE)

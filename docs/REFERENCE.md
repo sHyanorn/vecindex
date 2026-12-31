@@ -14,7 +14,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
-**New after v0.12.0, in no release yet:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)).
+**New in v0.13.0:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)). [vec](#vec) has assembly for arm64, with the same hits.
 
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
