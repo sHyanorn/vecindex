@@ -427,4 +427,4 @@ go test -run '^$' -bench . -benchmem ./vec
 test -z "$(gofmt -l .)" && go vet ./...
 ```
 
-CI runs them on Linux on amd64 and arm64, macOS on arm64 and Windows on amd64, each with Go 1.27.3 and Go 1.26. It also requires recall and returned IDs on synthetic sets to equal the committed files `ci-recall.tsv`, `ci-recall-l2.tsv` and `ci-stream.tsv` in `bench-results/ann` (D012, D020, D029). The comment of each test says what it checks.
+CI runs them on Linux on amd64 and arm64, macOS on arm64 and Windows on amd64, each with Go 1.27.5 and Go 1.26. It also requires recall and returned IDs on synthetic sets to equal the committed files `ci-recall.tsv`, `ci-recall-l2.tsv` and `ci-stream.tsv` in `bench-results/ann` (D012, D020, D029). The comment of each test says what it checks.

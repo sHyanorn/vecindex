@@ -2,9 +2,9 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
-## [Unreleased]
+## [0.14.0] - 2027-01-14
 
-Changes since 0.13.0. After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
+After the same calls of `hnsw` the graphs and files are those of 0.13.0 to the byte, whatever the rows are, once a repair under way has ended, and unless an insert came amid one (D077). A store gets another graph once documents are replaced or deleted. Both versions open each other's files and stores.
 
 The times are from one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207), on which this version and the code of 0.13.0 (d4469b9) took turns, beside two goroutines that searched without pause ([write-wait](bench-results/ann/write-wait/times.md)). Those of 0.13.0 below are from other machines and do not compare with them.
 
