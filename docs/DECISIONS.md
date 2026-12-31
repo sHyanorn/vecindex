@@ -1120,13 +1120,18 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. There is no type of error for this. Each error of these methods is the fault of who made the query, and of those of `store.Search` each that is not `os.ErrClosed`. `store` passes on the errors of `hnsw`
   5. **The signature changes, which departs from the rule that new behavior is added beside the existing functions.** That rule guards the hits and the files, and both stay the same to the bit. Before 1.0 a signature may change with a decision of its own
 - `hnsw/hash_test.go` calls `Search` in the new way. No hash changed
-- The check takes `Dot` of the query with itself and not `Dot32`, which can run on AVX-512 and lower the clock for the search after it (D075). A float64 holds the sum of the squares of any finite values, so the sum is not finite only if a value is not
+- The check takes the product of the query with itself, for float32 by `Dot32` and for bytes by `Dot`. Each runs on the registers that the search after it takes, since the other kind slows that search (below, and D075). What is not between 1e-30 and 1e30 by `Dot32` is looked at again by `Dot`: a float64 holds the sum of the squares of any finite values, so the sum is not finite only if a value is not
 - Prior art: USearch's Go package and chromem-go return an error for a query of another length, and coder/hnsw panics. chromem-go gives hits scored NaN for a query with a NaN. In the standard library what comes from outside is an error and a fault of the program a panic, as `cipher.AEAD`'s `Open` returns an error and `bytes.Repeat` panics
 - Alternatives:
   - A second function that checks: four more methods, and the first ones still end a service that did not know of them
   - A check that the user calls: forgotten by those who need it
-- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Eleven errors planted in the checks and one in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
-- **Outcome of D086**: in the first run 8 of the 12 figures hold, 2 are broken and 2 are void (`compare.txt`). So all of it runs again with twice the runs, and this entry gets the outcome then
+- Tests: each refusal, with its text, over an empty index and 300 rows, for each metric, in float32 and in bytes, with `k` 0 and 3, and queries that only just pass. Fourteen errors planted in the checks and one in `store`, such as a check after that for an empty index or a bound that is off by one, are all caught
+- **Outcome of D086**: the line broke, and the check was changed
+  - The check first took `Dot` for float32 too, for fear of AVX-512. In the first run 8 of the 12 figures held, 2 were broken and 2 void (`compare.txt`). In the second, with twice the runs, 9 held and 3 were broken, all with 768 values: 1.016 and 1.022 by `Cosine` and 1.017 by `InnerProduct` (`compare-14.txt`)
+  - Where the code lies in the cache lines is not the cause. The version before with its code moved as in the one after is no slower (`why.txt`)
+  - The check is. Turned on and off within one process it took 1.1% of a search over 768 values in the mean of six figures, at `ef` 100 as at 10, and 0.1% over 128 (`inside-dot.txt`). The product alone takes 0.1 µs, 0.02% of a search at `ef` 100. So it slows what comes after it. It runs on AVX2 and that search on AVX-512. That this change is the reason was not measured by itself
+  - With `Dot32` the six figures are 0.9995 in the mean, and with `Dot` in the same run 1.0057 (`inside.txt`). So the check takes `Dot32` for float32
+  - The new check is measured once by `compare.py` with 14 runs, against the same line. This is written before that run, and the outcome follows
 - Limits: rows longer than 1e18 are still taken by `InnerProduct` and `L2`, and a search for such a row by itself is refused. The programs in `bench-results/` that record earlier versions call `Search` in the old way, and build with the commits that their records name
 
 ## D088 WriteFile replaces a file in one step
