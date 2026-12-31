@@ -1,0 +1,18 @@
+glove-100-angular	ef 10	recall 0.49496	in S4 0.49497	other hits
+glove-100-angular	ef 20	recall 0.62383	in S4 0.62383	the same hits
+glove-100-angular	ef 40	recall 0.72932	in S4 0.72932	the same hits
+glove-100-angular	ef 80	recall 0.81087	in S4 0.81087	the same hits
+glove-100-angular	ef 120	recall 0.84873	in S4 0.84873	the same hits
+glove-100-angular	ef 200	recall 0.88858	in S4 0.88858	the same hits
+glove-100-angular	ef 400	recall 0.93264	in S4 0.93264	the same hits
+glove-100-angular	ef 600	recall 0.95220	in S4 0.95220	the same hits
+glove-100-angular	ef 800	recall 0.96279	in S4 0.96279	the same hits
+nytimes-256-angular	ef 10	recall 0.65055	in S4 0.65053	other hits
+nytimes-256-angular	ef 20	recall 0.76657	in S4 0.76655	other hits
+nytimes-256-angular	ef 40	recall 0.84723	in S4 0.84721	other hits
+nytimes-256-angular	ef 80	recall 0.89644	in S4 0.89642	other hits
+nytimes-256-angular	ef 120	recall 0.91508	in S4 0.91506	other hits
+nytimes-256-angular	ef 200	recall 0.93402	in S4 0.93401	other hits
+nytimes-256-angular	ef 400	recall 0.95620	in S4 0.95619	other hits
+nytimes-256-angular	ef 600	recall 0.96828	in S4 0.96827	other hits
+nytimes-256-angular	ef 800	recall 0.97639	in S4 0.97638	other hits

@@ -36,6 +36,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
+	s.ring = x.cut.Load()
 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
 	if x.chained.Load() {
 		x.addCopies(s, dist, ef, ef, skip)
@@ -101,68 +102,38 @@ func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []ite
 		}
 		s.cand = popNear(s.cand)
 		nb, _ := x.neighbors(s, c.id, layer)
-		for _, j := range nb {
-			if s.visited[j] == s.epoch {
-				continue
-			}
-			s.visited[j] = s.epoch
-			if d := dist(j); len(s.res) < ef || d < bound {
-				it := item{d, j}
-				s.cand = pushNear(s.cand, it)
-				keep(it)
-				if len(s.res) > 0 {
-					bound = s.res[0].d
+		s.steps = 0
+		for last, d := c.id, float32(0); ; {
+			for _, j := range nb {
+				if s.visited[j] == s.epoch {
+					continue
+				}
+				s.visited[j] = s.epoch
+				if d = dist(j); len(s.res) < ef || d < bound {
+					it := item{d, j}
+					s.cand = pushNear(s.cand, it)
+					keep(it)
+					if len(s.res) > 0 {
+						bound = s.res[0].d
+					}
 				}
 			}
+			if !s.ring {
+				break
+			}
+			if last = x.step(s, last, d, ef); last < 0 {
+				break
+			}
+			nb = append(s.nb[:0], last)
 		}
 	}
 }
 
-// StronglyConnected reports whether every node reaches every other node on
-// layer 0: the entry point reaches every node, and every node reaches the
-// entry point. Then a layer-0 search from any start can reach every node.
-// Reachable does not say this: a node it marks may be found from some of the
-// nodes where a descent can end and not from the others.
+// StronglyConnected reports whether a layer-0 search from any node can reach
+// every node, by the lists alone or along the ring as well (D056). It is true for
+// every index that this version builds or reads. Reachable does not say this: a
+// node it marks may be found from some of the nodes where a descent can end and
+// not from the others.
 func (x *Index) StronglyConnected() bool {
-	if x.n == 0 {
-		return true
-	}
-	for _, ok := range x.reach(0) {
-		if !ok {
-			return false
-		}
-	}
-	// The links reversed, as offsets into one array of sources.
-	start := make([]int, x.n+1)
-	for i := range int32(x.n) {
-		l := x.list(i, 0)
-		for _, j := range l[1 : 1+l[0]] {
-			start[j+1]++
-		}
-	}
-	for i := range x.n {
-		start[i+1] += start[i]
-	}
-	from := make([]int32, start[x.n])
-	fill := append([]int(nil), start[:x.n]...)
-	for i := range int32(x.n) {
-		l := x.list(i, 0)
-		for _, j := range l[1 : 1+l[0]] {
-			from[fill[j]] = i
-			fill[j]++
-		}
-	}
-	seen := make([]bool, x.n)
-	seen[x.entry] = true
-	queue := []int32{x.entry}
-	for h := 0; h < len(queue); h++ {
-		j := queue[h]
-		for _, i := range from[start[j]:start[j+1]] {
-			if !seen[i] {
-				seen[i] = true
-				queue = append(queue, i)
-			}
-		}
-	}
-	return len(queue) == x.n
+	return x.n == 0 || x.checkRing(func(int32) bool { return true }) == nil
 }

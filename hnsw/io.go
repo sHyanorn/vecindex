@@ -168,11 +168,12 @@ func headerInRange(head []int64) bool {
 
 // ready checks the graph and makes it searchable.
 func (x *Index) ready() (*Index, error) {
-	if err := x.Check(); err != nil {
+	if err := x.check(); err != nil {
 		return nil, err
 	}
 	x.seeCopies()
 	x.pool.New = func() any { return x.newSearcher() }
+	x.threadAll()
 	return x, nil
 }
 
@@ -414,8 +415,8 @@ func (m *Mutable) setRow(i int32, v []float32) {
 
 // ReadMutable reads an index written by Mutable.WriteTo, with the metric the
 // file records: inner product for vecindex-mutable-1, L2 or Cosine for
-// vecindex-mutable-2, whose header says which. Its repairs run on
-// workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
+// vecindex-mutable-2, whose header says which. InsertAll and
+// repairs run on workers goroutines, as NewMutable's on cfg.Workers. It returns an error if
 // the file is cut, extended or changed, by its CRC-32, or holds a NaN or
 // infinite value in a row, and checks the index (Check) before it returns
 // it. From an *os.File of a regular file or a *bytes.Reader, whose length is
@@ -530,7 +531,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err := x.invert(m.used()); err != nil {
 		return nil, err
 	}
-	err = m.Check()
+	err = m.check()
 	if err != nil {
 		// v0.9.0 may have changed a graph with chains of copies, or made a copy
 		// its entry point: without the marks the graph is one of its own (D036).
@@ -541,12 +542,13 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 				l[x.m0] = max(0, l[x.m0])
 			}
 		}
-		err = m.Check()
+		err = m.check()
 	}
 	if err != nil {
 		return nil, err
 	}
 	x.seeCopies()
+	x.thread(m.s, nil, m.inGraph)
 	return m, nil
 }
 

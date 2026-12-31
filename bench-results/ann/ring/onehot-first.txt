@@ -1,0 +1,6 @@
+400 one-hot rows, M 8, efConstruction 40	base	the longest of 5 runs 0.1, 0.2, 0.3, 0.5, 0.6 ms	372 lost at the most, after round 0
+400 one-hot rows, M 8, efConstruction 40	ring	the longest of 5 runs 0.3, 1.7, 2, 3, 7.8 ms	0 lost at the most, after round 0
+800 one-hot rows, M 16, efConstruction 200	base	the longest of 5 runs 1.6, 2, 3.6, 5.2, 5.9 ms	750 lost at the most, after round 0
+800 one-hot rows, M 16, efConstruction 200	ring	the longest of 5 runs 1.9, 2.3, 3.4, 4.4, 5.1 ms	0 lost at the most, after round 0
+400 one-hot rows, M 4, efConstruction 40	base	the longest of 5 runs 0.1, 0.1, 0.2, 0.3, 0.6 ms	382 lost at the most, after round 0
+400 one-hot rows, M 4, efConstruction 40	ring	the longest of 5 runs 0.1, 0.2, 0.3, 0.3, 0.4 ms	0 lost at the most, after round 0

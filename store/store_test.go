@@ -2,12 +2,15 @@ package store
 
 import (
 	"cmp"
+	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -152,17 +155,22 @@ func model(t *testing.T, metric hnsw.Metric) {
 	dir, want := t.TempDir(), map[string]Doc{}
 	s := open(t, dir, metric)
 	s.next = math.MaxInt32 - 300
-	saves, wrapped := 0, false
+	saves, large, wrapped := 0, 0, false
 	for range 1500 {
 		switch n := r.IntN(100); {
 		case n < 60:
 			var docs []Doc
-			for range 1 + r.IntN(4) {
+			many := 4
+			if n == 0 { // more than go into the index at once
+				many = 1000
+			}
+			for range 1 + r.IntN(many) {
 				if d := randomDoc(r, 150); !slices.ContainsFunc(docs, func(e Doc) bool { return d.ID == e.ID }) {
 					docs = append(docs, d)
 				}
 			}
 			must(t, s.Put(docs...))
+			large = max(large, len(docs))
 			for _, d := range docs {
 				want[d.ID] = d
 			}
@@ -187,6 +195,9 @@ func model(t *testing.T, metric hnsw.Metric) {
 			s = open(t, dir, metric)
 		}
 		wrapped = wrapped || s.next < math.MaxInt32/2
+		if all := s.lists[field{}]; len(all) > 0 && all[0] < 0 {
+			t.Fatalf("a document has label %d", all[0])
+		}
 		if s.head.Log > 1 {
 			saves++
 		}
@@ -194,8 +205,8 @@ func model(t *testing.T, metric hnsw.Metric) {
 		compare(t, s, want, randomVector(r), []int{1, 10, 1000}[r.IntN(3)], where)
 	}
 	compare(t, s, want, randomVector(r), 10, nil)
-	if saves == 0 || !wrapped {
-		t.Errorf("precondition: %d steps with a save, labels wrapped %v", saves, wrapped)
+	if saves == 0 || large <= putRows || !wrapped {
+		t.Errorf("precondition: %d steps with a save, a Put of %d documents, labels wrapped %v", saves, large, wrapped)
 	}
 	must(t, s.index.Check())
 	must(t, s.Close())
@@ -204,8 +215,8 @@ func model(t *testing.T, metric hnsw.Metric) {
 	}
 }
 
-// A search beside Puts that replace documents, some with the vector they have,
-// finds each document exactly once: never both versions and never none. That
+// A search beside Puts that replace documents, one or all, some with the vector they
+// have, finds each document exactly once: never both versions and never none. That
 // holds where it scores all documents, a filter's, and through the graph.
 // Others come and go meanwhile.
 func TestReplaceBesideSearches(t *testing.T) {
@@ -255,6 +266,9 @@ func TestReplaceBesideSearches(t *testing.T) {
 		}
 		must(t, errors.Join(s.Put(d), s.Put(Doc{ID: "other", Fields: map[string]string{"all": ""}, Vector: d.Vector})))
 		must(t, s.Delete("other"))
+		if i%40 == 0 {
+			must(t, errors.Join(s.Put(docs...), graph.Put(docs...)))
+		}
 	}
 	stop.Store(true)
 	wg.Wait()
@@ -444,5 +458,64 @@ func TestRecall(t *testing.T) {
 		}
 		must(t, s.Delete(old...))
 		fill(docs[:1100])
+	}
+}
+
+// A store that v0.11.1 wrote, in whose graph pruning cut documents off, finds
+// each of them once it is open, and still does after it was saved and opened
+// again. v0.11.1 missed 66 of the 1,100 in the same searches
+// (bench-results/ann/ring/oldstore made it).
+func TestOpenFindsLostDocuments(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"save", "log.2"} {
+		f, err := os.Open(filepath.Join("testdata", "v0.11.1", name+".gz"))
+		must(t, err)
+		z, err := gzip.NewReader(f)
+		must(t, err)
+		b, err := io.ReadAll(z)
+		must(t, errors.Join(err, f.Close(), os.WriteFile(filepath.Join(dir, name), b, 0o600)))
+	}
+	for _, when := range []string{"opened", "saved and opened again"} {
+		s, err := Open(dir, 24, hnsw.L2)
+		must(t, err)
+		s.SetEf(64) // below 1,100/16, or a search would score all documents
+		n := 0
+		for d := range s.All(nil) {
+			n++
+			if hits, err := s.Search(d.Vector, 1, nil); err != nil || len(hits) != 1 || hits[0].ID != d.ID {
+				t.Errorf("%s: a search for %q finds %v, %v", when, d.ID, hits, err)
+			}
+		}
+		if n != 1100 {
+			t.Fatalf("%s: %d documents", when, n)
+		}
+		for i := range 12 { // more than a hundredth, so that Close saves
+			d, _ := s.Get(fmt.Sprint("doc ", i))
+			must(t, s.Put(d))
+		}
+		must(t, s.Close())
+	}
+}
+
+// A store that is put again as a whole does not get slots for its documents a second
+// time, which its files would hold: a repair frees those of the old ones.
+func TestPutAgainTakesNoSlots(t *testing.T) {
+	const n = 2000
+	s := open(t, t.TempDir(), hnsw.L2)
+	r := rand.New(rand.NewPCG(10, 10))
+	docs := make([]Doc, n+n/2)
+	for i := range docs {
+		docs[i] = Doc{ID: fmt.Sprint(i), Vector: randomVector(r)}
+	}
+	must(t, s.Put(docs[:n]...))
+	for range 3 {
+		must(t, s.Put(docs[:n]...))
+	}
+	if c := s.index.Cap(); c > n+n/4 {
+		t.Errorf("%d documents have %d slots", n, c)
+	}
+	must(t, s.Put(docs...))
+	if c := s.index.Cap(); s.Len() != len(docs) || c > len(docs)+len(docs)/4 {
+		t.Errorf("%d documents have %d slots", s.Len(), c)
 	}
 }

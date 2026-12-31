@@ -26,7 +26,7 @@ type Config struct {
 	M              int    // links per node on layers 1 and up; 2M on layer 0
 	EfConstruction int    // result list size of the searches that insert a node
 	Seed           uint64 // seed of the level draw
-	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's repair, whose result is the same for any number
+	Workers        int    // goroutines of Build, reproducible with 1 or less, and of a Mutable's InsertAll and repair, whose results are the same for any number
 	Metric         Metric // what the graph links and searches by; the zero value is InnerProduct
 }
 
@@ -80,6 +80,9 @@ type Index struct {
 
 	metric Metric
 	inv    []float32 // for Cosine, per row the inverse of its length
+
+	next []int32     // per node on layer 0 the one after it on the ring, by follower; nil where an Index needs none
+	cut  atomic.Bool // whether searches go along the ring: the lists alone may not lead from each node to every other
 
 	locks   []sync.Mutex // per node, during a parallel build only
 	global  sync.Mutex   // during a parallel build: guards entry and top
@@ -192,13 +195,14 @@ func build(data []float32, dim int, cfg Config, mut mutation) (*Index, error) {
 				if node >= 0 {
 					x.chain(s, node, int32(i))
 				} else {
-					x.insert(s, int32(i), x.m)
+					x.insert(s, int32(i))
 				}
 			}
 		})
 	}
 	wg.Wait()
 	x.locks, x.rows = nil, nil
+	x.threadAll()
 	return x, nil
 }
 
@@ -463,12 +467,20 @@ type searcher struct {
 	ids2    []int32
 	next    []int32   // the unvisited neighbors of the node being expanded, in list order
 	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
-	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+	back    []int32   // what seek leaves for join
+	near    []item    // the nodes before an insert's own in its round, by their distances
 	q       []float32 // for Cosine, the query scaled by unit
 	writer  bool      // a Mutable's insert, which reads the lists in place
+	ring    bool      // whether the search goes along the ring
+	whole   bool      // whether the lists led from each node to every other when the insert began
+	gone    []link    // the links it dropped with no way round found yet
+	scored  []int32   // the rows scored, if not nil
+	steps   int       // the steps along the ring from the node expanded
+	ties    int       // how many more of them along ties the search takes in all, below 0 any number
+	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
-func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n), ties: -1} }
 
 func (s *searcher) nextEpoch() {
 	s.epoch++
@@ -486,6 +498,7 @@ func (s *searcher) nextEpoch() {
 // An expanded node's unvisited neighbors get their distances in one call
 // and are then admitted in list order, as one at a time would be. For a node
 // that skip leaves out stands the first of its copies that it does not (D036).
+// With s.ring nodes on the ring follow them (step).
 func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int, skip func(int32) bool) {
 	s.nextEpoch()
 	s.cand, s.res = s.cand[:0], s.res[:0]
@@ -517,15 +530,18 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 	}
 	for len(s.cand) > 0 {
 		c := s.cand[0]
-		if c.d > bound && (len(s.res) == ef || skip == nil) {
+		if c.d > bound && (len(s.res) == ef || skip == nil) || s.goal < 0 && s.visited[^s.goal] == s.epoch {
 			break
+		}
+		if s.ring {
+			prefetch(x.next[c.id:][:1])
 		}
 		s.cand = popNear(s.cand)
 		// Every neighbor is marked and written to s.next, and n counts only
 		// the unvisited ones: no branch per neighbor to mispredict, so the
 		// loads of a list's marks can all be in flight at once (D017).
 		nb, _ := x.neighbors(s, c.id, layer)
-		next := slices.Grow(s.next[:0], len(nb))[:len(nb)]
+		next := slices.Grow(s.next[:0], len(nb)+1)[:len(nb)+1]
 		visited, epoch, n := s.visited, s.epoch, 0
 		for _, j := range nb {
 			unseen := 0
@@ -536,21 +552,56 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			next[n] = j
 			n += unseen
 		}
+		// The node after c on the ring gets its distance last in the same call, if it is
+		// clear already that the search takes the step to it (step).
+		last, first := int32(-1), s.ring
+		if first {
+			v := atomic.LoadInt32(&x.next[c.id])
+			if first = v >= 0 && len(s.res)+n >= ef; !first && visited[max(v, ^v)] != epoch {
+				last, s.steps = max(v, ^v), 1
+				visited[last] = epoch
+				next[n] = last
+				n++
+			}
+		}
 		s.next = next[:n]
 		// The nearest candidate left is the likely next expansion: its list
 		// loads while the distances below are computed (hnswlib's search).
 		if len(s.cand) > 0 {
 			prefetch(x.list(s.cand[0].id, layer))
+			if s.ring {
+				prefetch(x.next[s.cand[0].id:][:1])
+			}
 		}
-		for k, dot := range x.dots(s, q, s.next) {
-			if d := -dot; len(s.res) < ef || d < bound {
-				it := item{d, s.next[k]}
-				s.cand = pushNear(s.cand, it)
-				keep(it)
-				if len(s.res) > 0 {
-					bound = s.res[0].d
+		for {
+			for k, dot := range x.dots(s, q, s.next) {
+				if d := -dot; len(s.res) < ef || d < bound {
+					it := item{d, s.next[k]}
+					s.cand = pushNear(s.cand, it)
+					keep(it)
+					if len(s.res) > 0 {
+						bound = s.res[0].d
+					}
 				}
 			}
+			if s.scored != nil {
+				s.scored = append(s.scored, s.next...)
+			}
+			if last < 0 && (!first || len(s.res) == ef) {
+				break
+			}
+			if first {
+				last, s.steps, first = c.id, 0, false
+			}
+			d := float32(0)
+			if s.steps > 0 {
+				d = -s.dots[len(s.next)-1]
+			}
+			if last = x.step(s, last, d, ef); last < 0 {
+				break
+			}
+			visited[last] = epoch
+			s.next = append(s.next[:0], last)
 		}
 	}
 }
@@ -600,11 +651,8 @@ func (x *Index) selectNeighbors(cands []item, limit int, out []item) []item {
 	return out
 }
 
-// insert is Algorithm 1 for node i. It selects up to sel0 neighbors on
-// layer 0 and up to M above. sel0 is M, except for a row that a Mutable
-// inserts into a freed slot, where it is 2M (D021).
-func (x *Index) insert(s *searcher, i int32, sel0 int) {
-	q := x.unit(s, x.vec(i))
+// insert is Algorithm 1 for node i, as Build runs it: seek, and then join.
+func (x *Index) insert(s *searcher, i int32) {
 	level := int(x.levels[i])
 	held := false
 	if x.locks != nil {
@@ -617,48 +665,97 @@ func (x *Index) insert(s *searcher, i int32, sel0 int) {
 		held = false
 	}
 	// A node above the top level keeps the global lock until it is the entry point (hnswlib).
+	x.seek(s, i, x.m, entry, top, nil)
+	x.join(s, i, top, s.back)
+	if held {
+		x.global.Unlock()
+	}
+}
+
+// seek finds the neighbors of node i in the graph with this entry point and top
+// level, and changes no list. It selects up to sel0 on layer 0 and up to M above.
+// sel0 is M, except for a row that a Mutable inserts into a freed slot, where it is
+// 2M (D021). The nodes in before, which no list links to yet, count as well (D067).
+// It leaves in s.back per layer, top first, the count of the nodes selected and the
+// nodes, and at the end the node where the search of layer 0 began and the nearest.
+func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, before []int32) {
+	q := x.unit(s, x.vec(i))
+	s.near = s.near[:0]
+	for k, dot := range x.dots(s, q, before) {
+		s.near = append(s.near, item{-dot, before[k]})
+	}
+	level := int(x.levels[i])
 	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
 	s.back = s.back[:0]
+	var ep int32
 	for layer := min(level, top); layer >= 0; layer-- {
+		ep = s.eps[0].id
 		x.searchLayer(s, q, s.eps, x.efc, layer, nil)
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already
 		// link to i, so i can find itself (faiss skips it the same way).
 		s.w = slices.DeleteFunc(s.w, func(it item) bool { return it.id == i })
+		// The next search begins at the nodes of the graph alone: no list leads
+		// out of those in before, which join the results of each layer once (D069).
+		s.eps = append(s.eps[:0], s.w...) // ep ← W
+		for _, it := range s.near {
+			if k, _ := slices.BinarySearchFunc(s.w, it, cmpItems); k < x.efc && int(x.levels[it.id]) >= layer {
+				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)
+			}
+		}
 		limit := x.m
 		if layer == 0 {
 			limit = sel0
 		}
 		s.sel = x.selectNeighbors(s.w, limit, s.sel)
-		s.ids = s.ids[:0]
+		s.back = append(s.back, int32(len(s.sel)))
 		for _, e := range s.sel {
-			s.ids = append(s.ids, e.id)
+			s.back = append(s.back, e.id)
 		}
-		x.connect(s, i, layer, s.ids)
-		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
-		s.eps = append(s.eps[:0], s.w...) // ep ← W
+	}
+	s.back = append(s.back, ep, s.w[0].id)
+}
+
+// join links node i to the nodes that seek left in back, and these to i. In a
+// Mutable it also puts i on the ring and keeps cut up to date. A node above the top
+// level becomes the entry point.
+func (x *Index) join(s *searcher, i int32, top int, back []int32) {
+	s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+	from, k := min(int(x.levels[i]), top), 0
+	for layer := from; layer >= 0; layer-- {
+		sel := back[k+1 : k+1+int(back[k])]
+		k += 1 + len(sel)
+		x.connect(s, i, layer, sel)
+	}
+	if x.next != nil {
+		if ep, nearest := back[k], back[k+1]; x.cut.Load() {
+			x.place(s, i, x.unit(s, x.vec(i)), ep)
+		} else {
+			x.enter(i, nearest, false)
+		}
 	}
 	// The selected nodes link to i only once i's lists on every layer are
 	// linked, so that a search that reaches i, beside an insert into a
 	// Mutable, goes on from it on the layers below. A layer's search reads
 	// only that layer's lists, so the graph is the one that linking them
 	// layer by layer gives.
-	for layer, k := min(level, top), 0; layer >= 0; layer-- {
-		sel := s.back[k+1 : k+1+int(s.back[k])]
+	linked := false
+	k = 0
+	for layer := from; layer >= 0; layer-- {
+		sel := back[k+1 : k+1+int(back[k])]
 		k += 1 + len(sel)
 		for _, e := range sel {
 			x.connect(s, e, layer, []int32{i})
 			if x.linked != nil {
 				x.linked(e, layer)
 			}
+			linked = linked || s.whole && layer == 0 && slices.Contains(x.links(s, e), i)
 		}
 	}
-	if level > top && !x.mut.frozenEntry {
+	x.settle(s, linked)
+	if level := int(x.levels[i]); level > top && !x.mut.frozenEntry {
 		x.entry, x.top = i, level
-	}
-	if held {
-		x.global.Unlock()
 	}
 }
 
@@ -696,14 +793,15 @@ func (x *Index) connect(s *searcher, e int32, layer int, add []int32) {
 		}
 	}
 	if len(s.ids2) > 0 {
-		x.relink(s, e, l, s.ids2, limit-copies)
+		x.relink(s, e, layer, s.ids2, limit-copies)
 	}
 }
 
-// relink makes l, a list of e, hold up to limit nodes that Algorithm 4
+// relink makes e's list on layer hold up to limit nodes that Algorithm 4
 // selects from its links and those in more. A link to a copy stays before
 // them and does not count.
-func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
+func (x *Index) relink(s *searcher, e int32, layer int, more []int32, limit int) {
+	l := x.list(e, layer)
 	nb, first := apart(l[1:1+l[0]], l[len(l)-1])
 	s.ov = s.ov[:0]
 	for _, j := range append(more, nb...) {
@@ -711,6 +809,9 @@ func (x *Index) relink(s *searcher, e int32, l, more []int32, limit int) {
 	}
 	slices.SortFunc(s.ov, cmpItems)
 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
+	if s.whole && layer == 0 {
+		x.drops(s, e, nb)
+	}
 	k := 1
 	if first >= 0 {
 		k = 2
@@ -761,8 +862,17 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) []vec.Hit 
 // Check verifies the graph's invariants: list sizes and offsets, links to
 // existing nodes on layers they live on, no self or repeated links, the
 // entry point on the top layer, and that a node marked as a copy of an equal
-// row is in that row's chain and linked to from nowhere else (D036).
+// row is in that row's chain and linked to from nowhere else (D036). It also
+// verifies that searches can come from each node to every other (D056).
 func (x *Index) Check() error {
+	if err := x.check(); err != nil || x.n == 0 {
+		return err
+	}
+	return x.checkRing(func(int32) bool { return true })
+}
+
+// check is Check without the ring, which a graph just read does not have yet.
+func (x *Index) check() error {
 	if len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the node count")
 	}
@@ -811,27 +921,27 @@ func (x *Index) Check() error {
 	return x.checkCopies()
 }
 
-// Reachable marks the nodes that some search can return: those reached by
-// links from the entry point down through the layers, as a descent goes. No
-// query and no ef finds a node that is not marked, so the unmarked nodes are
-// the rows the index has lost. A few in 10,000 are common, since pruning can
-// remove every link to a node, as in hnswlib and faiss. It does not say how
-// well a search finds the others: that is the recall on your own queries.
-func (x *Index) Reachable() []bool { return x.reach(x.top) }
-
-// reach marks the nodes reached by links from the entry point, going down
-// layer by layer from top to layer 0.
-func (x *Index) reach(top int) []bool {
+// Reachable marks the nodes that some search can return: those that searches
+// come to from the entry point down through the layers, as a descent goes. No
+// query and no ef finds a node that is not marked, so the unmarked nodes are the
+// rows the index has lost. There are none (D056). In v0.12.0 and earlier, as in
+// hnswlib and faiss, pruning can remove every link to a node. Reachable does not
+// say how well a search finds them: that is the recall on your own queries.
+func (x *Index) Reachable() []bool {
 	seen := make([]bool, x.n)
 	if x.n == 0 {
 		return seen
 	}
 	queue := []int32{x.entry}
 	seen[x.entry] = true
-	for layer := top; layer >= 0; layer-- {
+	for layer := x.top; layer >= 0; layer-- {
 		for h := 0; h < len(queue); h++ {
 			l := x.list(queue[h], layer)
-			for _, j := range l[1 : 1+l[0]] {
+			nb := l[1 : 1+l[0]]
+			if layer == 0 && x.cut.Load() {
+				nb = append(slices.Clone(nb), x.follower(queue[h]))
+			}
+			for _, j := range nb {
 				if !seen[j] {
 					seen[j] = true
 					queue = append(queue, j)

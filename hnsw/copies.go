@@ -144,7 +144,9 @@ func (x *Index) chain(s *searcher, r, i int32) {
 		x.set(c, 2, l[1])
 	} else {
 		if int(l[0]) > x.m0-2 {
-			x.relink(s, r, l, nil, x.m0-2)
+			s.whole, s.gone = x.vers != nil && !x.cut.Load(), s.gone[:0]
+			x.relink(s, r, 0, nil, x.m0-2)
+			x.settle(s, true)
 		}
 		for k := int(l[0]); k > 0; k-- {
 			x.set(l, 1+k, l[k])

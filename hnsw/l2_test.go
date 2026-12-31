@@ -314,6 +314,11 @@ func l2HashRows() []float32 {
 // file, vecindex-mutable-2, is pinned too. The values were taken with the
 // code that added L2 (D029) and hold with vec.L2Sq32 in AVX2 assembly and in
 // Go and on arm64; they are never updated to let a change pass.
+//
+// The lists of this graph do not lead to 44 of its 5,000 rows, so that searches
+// also go along a ring (D056). The hashes of hits taken with the code of D029 are
+// of searches by the lists alone, and those of Build's graph with the ring are
+// pinned beside them.
 func TestL2Hashes(t *testing.T) {
 	all := l2HashRows()
 	var raw []byte
@@ -343,11 +348,20 @@ func TestL2Hashes(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		writeAligned func(io.Writer) (int64, error)
+		x            *Index
 		search       func(q []float32, ef int, skip func(int32) bool) []vec.Hit
 	}{
-		"Build":   {built.WriteAligned, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return built.Search(q, ef, ef, skip) }},
-		"Mutable": {m.x.WriteAligned, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return m.Search(q, ef, ef, skip) }},
+		"Build":   {built.WriteAligned, built, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return built.Search(q, ef, ef, skip) }},
+		"Mutable": {m.x.WriteAligned, m.x, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return m.Search(q, ef, ef, skip) }},
 	} {
+		if n := reachable(c.x); n != hashRows {
+			t.Errorf("%s: searches come to %d rows", name, n)
+		}
+		byLists(c.x, func() {
+			if n := reachable(c.x); n != hashRows-44 {
+				t.Errorf("%s: the lists lead to %d rows", name, n)
+			}
+		})
 		var file bytes.Buffer
 		if _, err := c.writeAligned(&file); err != nil {
 			t.Fatal(err)
@@ -359,24 +373,33 @@ func TestL2Hashes(t *testing.T) {
 			name string
 			ef   int
 			skip func(int32) bool
-			want string
+			want string // by the lists alone
+			ring string
 		}{
-			{"ef 10", 10, nil, "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d"},
-			{"ef 50", 50, nil, "7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d"},
-			{"ef 100", 100, nil, "009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b"},
-			{"ef 400", 400, nil, "fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2"},
-			{"ef 100, odd IDs skipped", 100, oddIDs, "f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14"},
-			{"ef 10, IDs divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88"},
+			{"ef 10", 10, nil, "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d", "a5a1c0b3bc42acac6563c4f7c0e9cf89db7e2559878eed083a0af2352d5e937d"},
+			{"ef 50", 50, nil, "7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d", "c0297b8466304b73b80db136c645a249471dc371ea5e2c761a2b9c2ff053fad4"},
+			{"ef 100", 100, nil, "009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b", "877aebfd44507df29a7c842054ae3959a43ec1bfcddd5b37a3ff1e82fefeb0c0"},
+			{"ef 400", 400, nil, "fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2", "2babae69e6f6e4483a0aaa65fa578ca1ffccc0ebc5fc3a99514cdb4876c980b1"},
+			{"ef 100, odd IDs skipped", 100, oddIDs, "f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14", "6f866b3cad662b3b581b18670e912dd39aab6fe860c1495a55656af6016572c5"},
+			{"ef 10, IDs divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88", "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88"},
 		} {
-			var b []byte
-			for i := range hashQueries {
-				for _, h := range c.search(queries[i*hashDim:(i+1)*hashDim], s.ef, s.skip) {
-					b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
-					b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
+			hash := func() string {
+				var b []byte
+				for i := range hashQueries {
+					for _, h := range c.search(queries[i*hashDim:(i+1)*hashDim], s.ef, s.skip) {
+						b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
+						b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
+					}
 				}
+				return sha256Hex(b)
 			}
-			if got := sha256Hex(b); got != s.want {
-				t.Errorf("%s, %s: sha256 %s, want %s", name, s.name, got, s.want)
+			byLists(c.x, func() {
+				if got := hash(); got != s.want {
+					t.Errorf("%s, %s: by the lists sha256 %s, want %s", name, s.name, got, s.want)
+				}
+			})
+			if got := hash(); name == "Build" && got != s.ring {
+				t.Errorf("%s, %s: sha256 %s, want %s", name, s.name, got, s.ring)
 			}
 		}
 	}

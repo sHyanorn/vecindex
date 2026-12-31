@@ -1,0 +1,509 @@
+diff -u -r -N a/hnsw/filter.go b/hnsw/filter.go
+--- a/hnsw/filter.go	2026-12-24 12:35:59.000000000 +0000
++++ b/hnsw/filter.go	2026-12-25 01:29:26.229908965 +0000
+@@ -89,6 +89,7 @@
+ func (x *Index) search(s *searcher, q []float32, k, ef int, skip func(int32) bool) []vec.Hit {
+ 	cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
+ 	ef = max(ef, k)
++	s.ring = x.cut.Load()
+ 	x.searchLayer(s, q, append(s.eps[:0], cur), ef, 0, skip)
+ 	if x.chained.Load() {
+ 		x.addCopies(s, func(i int32) float32 { return x.dist(q, i) }, k, ef, skip)
+diff -u -r -N a/hnsw/func.go b/hnsw/func.go
+--- a/hnsw/func.go	2026-12-24 12:35:59.000000000 +0000
++++ b/hnsw/func.go	2026-12-25 01:29:26.229936304 +0000
+@@ -36,6 +36,7 @@
+ 	s := x.pool.Get().(*searcher)
+ 	defer x.pool.Put(s)
+ 	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
++	s.ring = x.cut.Load()
+ 	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
+ 	if x.chained.Load() {
+ 		x.addCopies(s, dist, ef, ef, skip)
+@@ -115,6 +116,25 @@
+ 				}
+ 			}
+ 		}
++		if s.ring && layer == 0 {
++			for j, n := x.along(c.id), 0; n < tWalk && s.visited[j] != s.epoch; j, n = x.along(j), n+1 {
++				s.visited[j] = s.epoch
++				d := dist(j)
++				if full := len(s.res) == ef; !full || d < bound {
++					it := item{d, j}
++					s.cand = pushNear(s.cand, it)
++					keep(it)
++					if len(s.res) > 0 {
++						bound = s.res[0].d
++					}
++					if !full {
++						break
++					}
++				} else if d > bound {
++					break
++				}
++			}
++		}
+ 	}
+ }
+ 
+diff -u -r -N a/hnsw/hnsw.go b/hnsw/hnsw.go
+--- a/hnsw/hnsw.go	2026-12-24 12:35:59.000000000 +0000
++++ b/hnsw/hnsw.go	2026-12-25 01:29:26.229984241 +0000
+@@ -80,6 +80,8 @@
+ 
+ 	metric Metric
+ 	inv    []float32 // for Cosine, per row the inverse of its length
++	next   []int32
++	cut    atomic.Bool
+ 
+ 	locks   []sync.Mutex // per node, during a parallel build only
+ 	global  sync.Mutex   // during a parallel build: guards entry and top
+@@ -199,6 +201,10 @@
+ 	}
+ 	wg.Wait()
+ 	x.locks, x.rows = nil, nil
++	x.thread(x.newSearcher(), func(int32) bool { return true })
++	if !x.cut.Load() {
++		x.next = nil
++	}
+ 	return x, nil
+ }
+ 
+@@ -466,6 +472,10 @@
+ 	back    []int32   // per layer of an insert, top first: the count of the nodes selected, then the nodes
+ 	q       []float32 // for Cosine, the query scaled by unit
+ 	writer  bool      // a Mutable's insert, which reads the lists in place
++	ring    bool
++	from    []int32
++	gone    [][2]int32
++	whole   bool
+ }
+ 
+ func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n)} }
+@@ -552,6 +562,25 @@
+ 				}
+ 			}
+ 		}
++		if s.ring && layer == 0 {
++			for j, n := x.along(c.id), 0; j >= 0 && n < tWalk && s.visited[j] != s.epoch; j, n = x.along(j), n+1 {
++				s.visited[j] = s.epoch
++				d := x.dist(q, j)
++				if full := len(s.res) == ef; !full || d < bound {
++					it := item{d, j}
++					s.cand = pushNear(s.cand, it)
++					keep(it)
++					if len(s.res) > 0 {
++						bound = s.res[0].d
++					}
++					if !full {
++						break
++					}
++				} else if d > bound {
++					break
++				}
++			}
++		}
+ 	}
+ }
+ 
+@@ -638,14 +667,18 @@
+ 		x.connect(s, i, layer, s.ids)
+ 		s.back = append(append(s.back, int32(len(s.ids))), s.ids...)
+ 		s.eps = append(s.eps[:0], s.w...) // ep ← W
++		if layer == 0 && x.next != nil {
++			x.enter(s, i, func(j int32) bool { return s.visited[j] == s.epoch })
++		}
+ 	}
++	var sel []int32
+ 	// The selected nodes link to i only once i's lists on every layer are
+ 	// linked, so that a search that reaches i, beside an insert into a
+ 	// Mutable, goes on from it on the layers below. A layer's search reads
+ 	// only that layer's lists, so the graph is the one that linking them
+ 	// layer by layer gives.
+ 	for layer, k := min(level, top), 0; layer >= 0; layer-- {
+-		sel := s.back[k+1 : k+1+int(s.back[k])]
++		sel = s.back[k+1 : k+1+int(s.back[k])]
+ 		k += 1 + len(sel)
+ 		for _, e := range sel {
+ 			x.connect(s, e, layer, []int32{i})
+@@ -654,6 +687,10 @@
+ 			}
+ 		}
+ 	}
++	if s.whole && !slices.ContainsFunc(sel, func(e int32) bool { return slices.Contains(x.links(e), i) }) {
++		s.whole = false
++		x.cut.Store(true)
++	}
+ 	if level > top && !x.mut.frozenEntry {
+ 		x.entry, x.top = i, level
+ 	}
+@@ -711,6 +748,9 @@
+ 	}
+ 	slices.SortFunc(s.ov, cmpItems)
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
++	if s.whole && &l[0] == &x.list(e, 0)[0] {
++		x.drops(s, e, nb)
++	}
+ 	k := 1
+ 	if first >= 0 {
+ 		k = 2
+@@ -817,6 +857,8 @@
+ // the rows the index has lost. A few in 10,000 are common, since pruning can
+ // remove every link to a node, as in hnswlib and faiss. It does not say how
+ // well a search finds the others: that is the recall on your own queries.
++func (x *Index) along(i int32) int32 { return atomic.LoadInt32(&x.next[i]) }
++
+ func (x *Index) Reachable() []bool { return x.reach(x.top) }
+ 
+ // reach marks the nodes reached by links from the entry point, going down
+@@ -836,6 +878,12 @@
+ 					seen[j] = true
+ 					queue = append(queue, j)
+ 				}
++			}
++			if layer == 0 && x.cut.Load() {
++				if j := x.next[queue[h]]; j >= 0 && x.mark(queue[h]) != isCopy && !seen[j] {
++					seen[j] = true
++					queue = append(queue, j)
++				}
+ 			}
+ 		}
+ 	}
+diff -u -r -N a/hnsw/io.go b/hnsw/io.go
+--- a/hnsw/io.go	2026-12-24 12:35:59.000000000 +0000
++++ b/hnsw/io.go	2026-12-25 01:29:26.230019310 +0000
+@@ -173,6 +173,10 @@
+ 	}
+ 	x.seeCopies()
+ 	x.pool.New = func() any { return x.newSearcher() }
++	x.thread(x.newSearcher(), func(int32) bool { return true })
++	if !x.cut.Load() {
++		x.next = nil
++	}
+ 	return x, nil
+ }
+ 
+@@ -547,6 +551,11 @@
+ 		return nil, err
+ 	}
+ 	x.seeCopies()
++	if len(m.slot)+m.ndel > 0 {
++		x.thread(m.s, func(i int32) bool { return int(i) < m.used() && !m.freed[i] })
++	} else {
++		x.next = make([]int32, x.n)
++	}
+ 	return m, nil
+ }
+ 
+diff -u -r -N a/hnsw/mutable.go b/hnsw/mutable.go
+--- a/hnsw/mutable.go	2026-12-24 12:35:59.000000000 +0000
++++ b/hnsw/mutable.go	2026-12-25 01:29:26.230350728 +0000
+@@ -99,6 +99,7 @@
+ 	}
+ 	x.pool.New = func() any { return x.newSearcher() }
+ 	x.vers = make([]atomic.Uint32, capacity)
++	x.next = make([]int32, capacity)
+ 	s := x.newSearcher()
+ 	s.writer = true
+ 	return &Mutable{
+@@ -154,6 +155,9 @@
+ 	y.entry, y.top = x.entry, x.top
+ 	y.chained.Store(x.chained.Load())
+ 	y.used.Store(int64(x.n))
++	if x.n > 0 {
++		y.thread(m.s, func(i int32) bool { return int(i) < x.n })
++	}
+ 	m.slot = make(map[int32]int32, x.n)
+ 	for i := range int32(x.n) {
+ 		m.label[i] = i
+@@ -208,6 +212,8 @@
+ 	y.entry, y.top, y.mut = x.entry, x.top, x.mut
+ 	y.chained.Store(x.chained.Load())
+ 	y.used.Store(x.used.Load())
++	copy(y.next, x.next)
++	y.cut.Store(x.cut.Load())
+ 	copy(g.label, m.label)
+ 	copy(g.deleted, m.deleted)
+ 	copy(g.freed, m.freed)
+@@ -321,8 +327,12 @@
+ 		defer m.mu.Unlock()
+ 		if first {
+ 			x.entry, x.top = i, int(x.levels[i]) // as Build starts
++			x.next[i] = i
++			x.cut.Store(false)
+ 		} else {
++			x.watch(m.s)
+ 			x.insert(m.s, i, sel0)
++			x.settle(m.s)
+ 		}
+ 		m.smu.Lock()
+ 		m.slot[label] = i
+@@ -335,11 +345,13 @@
+ 	if m.beforeLink != nil {
+ 		m.beforeLink()
+ 	}
++	x.watch(m.s)
+ 	if node >= 0 {
+ 		x.chain(m.s, node, i)
+ 	} else {
+ 		x.insert(m.s, i, sel0)
+ 	}
++	x.settle(m.s)
+ 	return nil
+ }
+ 
+@@ -480,7 +492,7 @@
+ 		return
+ 	}
+ 	x := m.x
+-	g := &Index{m: x.m, m0: x.m0, upperOff: x.upperOff, links0: slices.Clone(x.links0), upper: slices.Clone(x.upper)}
++	g := &Index{n: x.n, m: x.m, m0: x.m0, upperOff: x.upperOff, links0: slices.Clone(x.links0), upper: slices.Clone(x.upper)}
+ 	var wg sync.WaitGroup
+ 	for w := range m.workers {
+ 		wg.Go(func() {
+@@ -573,11 +585,20 @@
+ 		g.top = max(g.top, 0)
+ 	}
+ 	deleted := make([]bool, x.n)
++	g.chained.Store(x.chained.Load())
++	next, n := x.splice(func(i int32) bool { return int(i) < m.used() && !freed[i] && x.mark(i) != isCopy })
++	cut := false
++	if n > 0 {
++		order, strong := g.walk(m.s)
++		cut = !strong || len(order) < n
++	}
+ 	if m.beforeWrite != nil {
+ 		m.beforeWrite()
+ 	}
+ 	m.mu.Lock()
+ 	x.links0, x.upper, x.entry, x.top = g.links0, g.upper, g.entry, g.top
++	x.next = next
++	x.cut.Store(cut)
+ 	m.deleted, m.freed, m.free, m.ndel = deleted, freed, free, 0
+ 	m.mu.Unlock()
+ }
+@@ -830,9 +851,11 @@
+ 			break
+ 		}
+ 	}
+-	return &Index{
+-		dim: x.dim, n: m.used(), data: x.data[:m.used()*x.dim], m: x.m, m0: x.m0, efc: x.efc,
++	g := &Index{
++		next: x.next, dim: x.dim, n: m.used(), data: x.data[:m.used()*x.dim], m: x.m, m0: x.m0, efc: x.efc,
+ 		levels: x.levels[:m.used()], links0: x.links0[:m.used()*(1+x.m0)], upperOff: x.upperOff[:m.used()], upper: x.upper[:end],
+ 		entry: x.entry, top: x.top,
+ 	}
++	g.cut.Store(x.cut.Load())
++	return g
+ }
+diff -u -r -N a/hnsw/ring.go b/hnsw/ring.go
+--- a/hnsw/ring.go	1970-01-01 00:00:00.000000000 +0000
++++ b/hnsw/ring.go	2026-12-25 01:29:26.230376042 +0000
+@@ -0,0 +1,207 @@
++package hnsw
++
++import (
++	"os"
++	"slices"
++	"strconv"
++	"sync/atomic"
++)
++
++func env(name string, v int) int {
++	if s := os.Getenv(name); s != "" {
++		v, _ = strconv.Atoi(s)
++	}
++	return v
++}
++
++// Trial parameters.
++var (
++	tNear = env("NEAR", 32) // how many of the nearest nodes enter chooses from
++	tFree = env("FREE", 1)  // 0: always the nearest
++	tFar  = env("SPREAD", 1)
++	tEf   = env("EFU", 64)
++	tRing = env("RING", 1)
++	tWalk = env("WALK", 1) // 1: only the next node; else on while no farther than the bound
++)
++
++// enter puts node i on the ring.
++func (x *Index) enter(s *searcher, i int32, free func(int32) bool) {
++	near := slices.DeleteFunc(s.w, func(it item) bool { return x.next[it.id] < 0 })
++	e := x.entry
++	if len(near) > 0 {
++		near = near[:min(len(near), tNear)]
++		e = near[0].id
++		if tFar > 0 {
++			e = near[int(i)%len(near)].id
++		}
++		if tFree > 0 {
++			for _, it := range near {
++				if free(x.next[it.id]) {
++					e = it.id
++					break
++				}
++			}
++		}
++	}
++	x.next[i] = x.next[e]
++	atomic.StoreInt32(&x.next[e], i)
++}
++
++// walk goes through the lists of layer 0 in depth from the entry point.
++func (x *Index) walk(s *searcher) (order []int32, strong bool) {
++	low := slices.Repeat([]int32{-1}, x.n)
++	strong = true
++	visit := func(i int32) {
++		low[i] = int32(len(order))
++		order = append(order, i)
++	}
++	visit(x.entry)
++	for stack := []int32{x.entry}; len(stack) > 0; {
++		i := stack[len(stack)-1]
++		nb, _ := x.neighbors(s, i, 0)
++		if k := slices.IndexFunc(nb, func(j int32) bool { return low[j] < 0 }); k >= 0 {
++			visit(nb[k])
++			stack = append(stack, nb[k])
++			continue
++		}
++		first := low[i]
++		for _, j := range nb {
++			first = min(first, low[j])
++		}
++		strong = strong && (first < low[i] || i == x.entry)
++		low[i] = first
++		stack = stack[:len(stack)-1]
++	}
++	return order, strong
++}
++
++// thread makes the ring.
++func (x *Index) thread(s *searcher, in func(int32) bool) {
++	if x.n == 0 {
++		return
++	}
++	order, strong := x.walk(s)
++	x.next = slices.Repeat([]int32{-1}, x.n)
++	last := x.entry
++	for _, i := range order {
++		x.next[last], last = i, i
++	}
++	x.next[last] = x.entry
++	reached := make([]bool, x.n)
++	for _, i := range order {
++		reached[i] = true
++	}
++	for i := range int32(x.n) {
++		if x.next[i] < 0 && in(i) && x.mark(i) != isCopy {
++			strong = false
++			s.ring = tRing > 0
++			q := x.unit(s, x.vec(i))
++			cur := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
++			x.searchLayer(s, q, append(s.eps[:0], cur), tEf, 0, nil)
++			s.w = sortedNear(s.w, s.res)
++			if tRing > 0 {
++				x.enter(s, i, func(j int32) bool { return reached[j] })
++			} else {
++				x.enter(s, i, func(j int32) bool { return s.visited[j] == s.epoch })
++			}
++			s.ring = false
++		}
++	}
++	x.cut.Store(!strong)
++}
++
++// splice returns the ring without the nodes of gone, and how many are on it.
++func (x *Index) splice(on func(int32) bool) (next []int32, n int) {
++	next = slices.Clone(x.next)
++	for i := range int32(x.n) {
++		if on(i) {
++			j := next[i]
++			for !on(j) {
++				j = x.next[j]
++			}
++			next[i] = j
++			n++
++		}
++	}
++	return next, n
++}
++
++// watch begins an insert.
++func (x *Index) watch(s *searcher) { s.whole, s.gone = !x.cut.Load(), s.gone[:0] }
++
++// drops is called before e's list changes from nb to s.ovSel.
++func (x *Index) drops(s *searcher, e int32, nb []int32) {
++	s.nextEpoch()
++	s.from = s.from[:0]
++	for _, r := range s.ovSel {
++		s.visited[r.id] = s.epoch
++		s.from = append(s.from, r.id)
++	}
++	for _, r := range s.from {
++		prefetch(x.list(r, 0))
++	}
++	for _, r := range s.from {
++		for _, j := range x.links(r) {
++			s.visited[j] = s.epoch
++		}
++	}
++	for _, j := range nb {
++		if s.visited[j] != s.epoch && !x.back(s, j, e) {
++			s.gone = append(s.gone, [2]int32{e, j})
++			x.cut.Store(true)
++		}
++	}
++}
++
++// settle ends it.
++func (x *Index) settle(s *searcher) {
++	if !s.whole || len(s.gone) == 0 {
++		return
++	}
++	for _, g := range s.gone {
++		q := x.unit(s, x.vec(g[1]))
++		x.searchLayer(s, q, []item{{x.dist(q, g[0]), g[0]}}, x.efc, 0, nil)
++		if s.visited[g[1]] != s.epoch {
++			return
++		}
++	}
++	x.cut.Store(false)
++}
++
++func (x *Index) links(i int32) []int32 {
++	l := x.list(i, 0)
++	nb, _ := apart(l[1:1+l[0]], l[len(l)-1])
++	return nb
++}
++
++func (x *Index) back(s *searcher, j int32, without int32) bool {
++	after := func(i int32) bool {
++		for _, r := range x.links(i) {
++			if s.visited[r] == s.epoch && r != without && slices.Contains(x.links(r), i) {
++				return true
++			}
++		}
++		return false
++	}
++	if after(j) {
++		return true
++	}
++	s.next = append(s.next[:0], j)
++	for h := 0; h < len(s.next) && h < x.m0; h++ {
++		nb := x.links(s.next[h])
++		for _, i := range nb {
++			prefetch(x.list(i, 0))
++		}
++		for _, i := range nb {
++			if i != without && slices.Contains(x.links(i), s.next[h]) && !slices.Contains(s.next, i) {
++				if after(i) {
++					return true
++				}
++				s.next = append(s.next, i)
++			}
++		}
++	}
++	return false
++}
++
++func (m *Mutable) IsCut() bool { return m.x.cut.Load() }

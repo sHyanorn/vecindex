@@ -1,0 +1,8 @@
+sift	M 16	319b261586ae66566d1e3216ff934304df8c2a0a80a8c46b9fce5599efde0b0b	the graph sift-128-euclidean/L2-m16 of S4
+sift	M 32	a4755b3734c66b1ba27b477b4bed8a77f33d48beb2a14d1bed5168ceb3e722b2	the graph sift-128-euclidean/L2-m32 of S4
+glove	M 16	cac7c8722867a92cc6fea55b3a2d9acf7e5a6feb0d0519a97e0dba5ddbbc2fdd	no graph of S4
+glove	M 32	50c746a3fa98c451f725cdcbdc76a8035c6f9ee59cfddd2327a0d91ec2a42612	the graph glove-100-angular/BL-m32 of S4
+nytimes	M 16	4cc1c490f45e240b644499359d9bbe7fe308a4ebfcab7e5d6a027830c4766a43	no graph of S4
+nytimes	M 32	78d0ea7157503e88b4098804c34e4d3e0289dc017cc3bbe46ba129013cbf400f	the graph nytimes-256-angular/BL-m32 of S4
+yandex	M 16	3faa593b81274ffefabc02745d0a425e65268775825a3112f35c299915bb534b	the graph yandex-200-cosine/BL-m16 of S4
+yandex	M 32	ccbc024404f000a88dbd173229d94872c366b84322b8da24749ecb8e0234fba7	the graph yandex-200-cosine/BL-m32 of S4

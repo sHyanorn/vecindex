@@ -58,7 +58,9 @@ for _, h := range hits {
 - You make the vectors with an embedding model, the same one for the documents and the queries. In Python, `SentenceTransformer("all-MiniLM-L6-v2").encode(text)` returns 384 values.
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get`, `All` and `Len` too.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- On 100,000 documents of 384 values a search takes 1.2 to 1.5 ms and finds 0.9955 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 55 to 83 ms and finds all. It loads them in 2.7 to 4.7 s, `store` in 70 to 83 s ([record](bench-results/ann/store)).
+- On 100,000 documents of 384 values a search takes 0.9 to 1.0 ms and finds 0.9956 of the ten nearest. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, and `store` in 24 to 27 s, where v0.12.0 takes 44 to 47 s and v0.11.1 46 to 48 s ([record](bench-results/ann/store)).
+- **To fill a store**, `Put` a thousand documents or more at a time. That works on all cores: 200,000 rows of 128 values take 17 to 18 s on 4 cores, where one core takes 54 to 60 s ([record](bench-results/ann/fill)).
+- The times of these two points are of one machine with 4 cores of an Intel Xeon at 2.1 GHz (family 6, model 207). Others on this page are of other machines.
 - [examples/service](examples/service/main.go) puts a store behind HTTP. [The reference](docs/REFERENCE.md#store) has the files, the waits and the limits.
 
 ## Build and search an index
@@ -185,7 +187,7 @@ Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 - A query with a NaN or infinite value is not refused: its hits score NaN or infinite. Under `Cosine` the hits of a query of zeros score NaN too.
 - `Build` and `Insert` refuse a row with a NaN or infinite value.
 - Equal rows, such as templates, empty texts or rows loaded twice, are all found and hide no others, however many there are. An index that v0.9.0 or earlier built can miss rows if one occurs more than `M` times. If it does or you do not know, [repair or rebuild it, and save it](docs/REFERENCE.md#equal-rows).
-- Some rows are never found, because pruning can remove every link to a node: a few in 10,000 in most sets, many of a large group of [nearly equal rows](docs/REFERENCE.md#equal-rows), and by `InnerProduct` many rows much shorter than the others. `Reachable` and `Unreachable` [count them](docs/REFERENCE.md#rows-never-found).
+- A group of [nearly equal rows](docs/REFERENCE.md#equal-rows) larger than `ef` can keep a search from the rows beside it, and from some of its own.
 - Truncating a mapped file while `View` uses it can crash the process.
 - `View` needs a little-endian CPU.
 

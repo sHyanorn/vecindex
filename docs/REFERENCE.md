@@ -14,6 +14,8 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 - [Measured](#measured)
 - [Tests](#tests)
 
+**New after v0.12.0, in no release yet:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)).
+
 **New in v0.12.0:** searches of large sets run up to 1.5 times as fast on amd64 CPUs with AVX-512, with the same hits.
 
 **New in v0.11.1:** a write that finds the disk full no longer ends the writes of a [store](#writes-saves-and-files), and an open store can be backed up.
@@ -58,8 +60,19 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 | `lock` | nothing; the process that has the store open locks it |
 
 - **A save** starts after 1,000 writes since the last, or after a tenth as many as there are documents if that is more. It starts `log.N+1`, writes a new `save` in the background, renames it over the old one and removes `log.N`. A document put or an ID deleted is a write. A new store has `log.1` and a `save` of no documents.
+- **Filling a store.** The documents of one `Put` go into the index on all cores, up to 128 at once (D068). 200,000 rows of 128 values took these times on 4 cores, the median of three runs, and in brackets that of one core ([fill](../bench-results/ann/fill)):
+
+  | Documents in each `Put` | Into a new store | Beside 200,000 others |
+  |---|---|---|
+  | 100 | 20.2 s (60.0) | 28.4 s (78.2) |
+  | 1,000 | 17.3 s (55.5) | 24.3 s (77.0) |
+  | 200,000 | 16.0 s (56.4) | 23.8 s (78.1) |
+
+  - One document at a time takes longer, since each is synced by itself and inserted on one core: the first 40,000 took 17.5 s.
+  - Where many documents are nearly equal the gain is smaller. Each that the links of the index do not lead to gets [a place on the ring](#rows-never-found), and that runs on one core. 100,000 consumer complaints of 384 values took 24 to 27 s, where v0.12.0 took 44 to 47 s ([store](../bench-results/ann/store)).
+  - Documents that replace others gain little while searches run, since each waits for those that run at that moment. 100,000 with new vectors took 61 to 65 s beside two goroutines that searched without pause, and 68 to 71 s on one core. Without searches it was 17 s and 39 to 40 s.
 - **A missing file** is an error if it is `save`, the log after it or a log between two others. **If the newest of several logs is missing, `Open` does not notice**, and the writes in it are gone. There are two logs while a save runs and after a kill amid it, and two or more after saves that failed. A directory without `save` and logs is a new store.
-- **After a kill** at any moment `Open` reads `save` and makes the writes in the logs after it again. That is an insert for each document. At 100,000 documents of 384 values it took 10 to 12 s for 10,000 on one machine and 8.3 to 9.6 s for 20,000 on a faster one, against 1 s after a `Close`. There are up to 1,000 to insert, or a tenth as many as the store has if that is more. Those written while a save ran come on top, all of the last `Put`, however large, and after saves that failed all since the last good one. So put a few thousand at a time, and call `Close` when the process is asked to end, as [the service](../examples/service/main.go) does.
+- **After a kill** at any moment `Open` reads `save` and makes the writes in the logs after it again. That is an insert for each document. At 100,000 documents of 384 values it took 10 to 12 s for 10,000 on one machine, against 1 s after a `Close`. Documents of a large `Put` go in on all cores there too: with 20,000 rows of 128 values after a save of 200,000 `Open` took 2.6 to 2.8 s, and 7.5 to 8.1 s when one core did it ([fill](../bench-results/ann/fill)). There are up to 1,000 to insert, or a tenth as many as the store has if that is more. Those written while a save ran come on top, all of the last `Put`, however large, and after saves that failed all since the last good one. So put a few thousand at a time, and call `Close` when the process is asked to end, as [the service](../examples/service/main.go) does.
 - **Damage.** A last record of the last log that ends early, or in zeros up to the end of the file, is what a kill or a power cut leaves of a write that was not confirmed. `Open` removes it and warns through `log/slog`: `byte` is where the record began, `removed_bytes` how much there was of it, and `writes_kept` how many writes the log has before it. A file that was cut later, or whose end was overwritten with zeros, gives the same warning, and then confirmed writes are gone. `removed_bytes` does not show how many: of a file cut within an old write only the rest of that one is removed. So look for the last write that your program knows to be confirmed. The writes are kept in their order, so if that one is there, none is missing. If it is not, the store has what was written before the last save began and the first `writes_kept` writes after that: make the later ones again, or restore a backup. A cut that falls between two records goes unnoticed. Any other damage is an error that names the file, and for a log the byte where the damaged record begins. In the last log, after its head, it also says that cutting the file at this byte (`truncate -s`) keeps the writes before it and drops those after it. Otherwise restore a backup.
 - **A save that fails** loses nothing: the logs keep the writes. It is reported through `log/slog`, tried again after as many writes as between two saves, and `Close` returns the error if the last one failed.
 - **A full disk** or quota makes a `Put` or `Delete` return an error that `errors.Is` finds to be `syscall.ENOSPC`, on Windows too. Nothing of that write is left, and the store takes writes again once there is space (D050). A save can fill the disk itself: it needs room for another `save`, and gives it back when it fails.
@@ -82,13 +95,15 @@ Writes run one at a time.
 
 | Beside searches | What a search waits for | What a write waits for |
 |---|---|---|
-| a `Put` of a new document | nothing | |
+| a `Put` of new documents | nothing | the whole `Put` before it |
 | a `Put` that replaces, a `Delete` | the searches that run when the document is taken out | the same searches |
 | a [repair](#repairs), once a tenth of the graph is deleted | as above | the whole repair, 1.0 to 1.2 s for 100,000 documents of 384 values on 4 cores |
-| more slots for the index, a quarter more each time | as above | the copy of the index |
+| more slots for the index, a quarter more each time or as many as the new documents of a larger `Put` need | as above | the copy of the index |
 | a save | nothing | a new log, a list of the documents and the copy of the links |
 
 Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 ms and a longest search of 16 ms without a writer. Beside one that replaced a document after the other, with saves, they had 1.2 to 1.9 ms and 38 ms, and a `Put` took 1.5 to 2.1 ms, the longest 143 ms ([store](../bench-results/ann/store)).
+
+Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 17 to 61 ms, and a `Put` of one document waited up to 0.53 s. While all 200,000 came in one `Put`, that one waited for all of it, 28 s ([fill](../bench-results/ann/fill)).
 
 ### Memory of a store
 
@@ -141,24 +156,34 @@ One of the equal rows stands in the graph for all, and the others, its copies, a
 - **Deleting a row that has copies** frees a slot at once, and `Deleted` does not count it. The slot freed can be another than the row's own.
 - **A row deleted and inserted again** gets a new node beside its deleted one. From the second deleted node on it takes the place of one of them.
 
-**An index built by v0.9.0 or earlier keeps its graph**, in which searches can miss other rows if one row occurs more than M times. From more than 2M copies on, 32 at M 16, it also loses rows, which `Reachable` and `Unreachable` show.
+**An index built by v0.9.0 or earlier keeps its graph**, in which searches can miss other rows if one row occurs more than M times. From more than 2M copies on, 32 at M 16, its links lead to some rows no more, and only [the ring](#rows-never-found) does.
 
 - For a `Mutable` call `Repair` and then save it, or the next load has the old graph. You need not know whether rows are equal: `Repair` looks for equal ones side by side, inserts every row into a new graph if it finds any, and is an ordinary [repair](#repairs) if not. Searches go on meanwhile and writes wait. The [changelog](../CHANGELOG.md) lists the steps under 0.10.0.
 - For an `Index` call `Build` and save it.
 
 **v0.9.0 reads the files of this version**, with nearly the recall of this one. If it inserts, deletes or repairs, it links to copies as to any other row. This version then opens the file as an index without chains, with every label and row in place. `Repair` makes the chains again, and a save keeps them.
 
-**Nearly equal rows are not copies**, such as one text with two dates. A large group of them fills the places of `ef` with its rows, and hides rows of its own from every search, a quarter to a third of the rows in groups of 300. hnswlib 0.8.0 does the same. To find the other rows, let `ef` be larger than the largest group. To find each row of a group, index one row for it and keep the others beside, or score all rows with `vec`.
+**Nearly equal rows are not copies**, such as one text with two dates or one product in ten sizes ([near-copies](../bench-results/ann/near-copies)).
+
+- **With a filter that takes one row of a group, a search for that row finds it**, as where each belongs to another customer. At the worst 2 of 1,000 such searches missed it ([rounds.txt](../bench-results/ann/ring/rounds.txt)). In v0.12.0 and earlier 26% to 32% of such searches missed their row in groups of 300.
+- **Without a filter a group larger than `ef` fills its places.** A search can then miss the rows beside the group, and some of its own. Where 100 groups had 300 rows each, searches with `ef` 100 for themselves missed 2,509 of 49,900 rows after a build, and 3,738 after ten rounds that deleted a tenth and inserted it again. In v0.12.0 it was 10,833 and 21,963. In groups of 100 it was 125 of 29,900, against 1,766. Let `ef` be larger than the largest group, or index one row for the group and keep the others beside.
+- **More of a group takes more places.** Recall@10 of other queries beside the groups of 300 is up to 0.013 lower than in v0.12.0 at the same number of distances ([tables](../bench-results/ann/ring/tables.md)).
 
 ## Rows never found
 
-Pruning can remove every link to a node, and then no search through the graph returns it, whatever `ef`. `Reachable` marks the nodes that some search can return, and `Unreachable` counts the live labels that none can. Use them as a check after a build:
+Every row is in reach, whatever the rows are and whatever was inserted and deleted: a search with `ef` at the number of rows returns all of them, and one with a filter that leaves fewer rows than `ef` returns all of those (D056). With a usual `ef` a search can miss a row among many that are nearly equal to it, as in any index. In v0.12.0 and earlier pruning could remove every link to a row, and then no search through the graph returned it, whatever `ef`. hnswlib and faiss prune in the same way. This version makes the same graph, and has all nodes on a ring beside it. Where the links may not lead from each node to every other, searches go along the ring too.
 
-- **A few in 10,000** are common.
-- **Many more** mean that rows are nearly equal, that an index of v0.9.0 or earlier holds [equal ones](#equal-rows), or that by `InnerProduct` many rows are much shorter than others. Of 20,000 rows whose lengths span a factor of 10, 7,011 were lost by inner product.
-- **None** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
-
-`SearchFiltered` finds lost rows too while it [scores the allowed rows one by one](#searchfiltered).
+- **An index or a [store](#store) of an earlier version finds these rows once it is opened.** It need not be repaired, built or saved. They are at most a few in 10,000 in most sets, a sixth to a fifth of all rows where 100 groups of 300 are nearly equal, and by `InnerProduct` more than a third of 20,000 rows whose lengths span a factor of 10. Of 3,000 one-hot rows `L2` lost 2,943 ([near-copies](../bench-results/ann/near-copies)).
+- **With a usual `ef` most of them are found too**, for each has a place on the ring where a search for it passes by. Of those 3,000 one-hot rows a search with `ef` 100 for themselves missed 105 to 175, of 49,900 rows with 100 groups of 300 2,509, where v0.12.0 missed 10,833 ([tables](../bench-results/ann/ring/tables.md)).
+- **Among more nearly equal rows than `ef` a search does not find a certain one.** Of one row and 10,000 near copies of it, with 384 values by `Cosine`, a search for themselves missed 96% at `ef` 100 and 78% at `ef` 2,000. In v0.12.0 it was 98% at both. With `ef` at the number of rows it missed none, where v0.12.0 still missed 98% ([copies.txt](../bench-results/ann/ring/copies.txt)). What such a search returns are other near copies. If you need the one, give it a field to filter by, or raise `ef` above the number of near copies.
+- **By `InnerProduct` rows that are far shorter than those around them** can be missed with a usual `ef`: where only the ring leads to one, a search looks at it only while it has fewer than `ef` results. Such rows are seldom among the best, also for themselves.
+- **Inserts and deletes since the last [repair](#repairs) can cut off rows that have no such place yet.** Searches with a large `ef` or a filter come to them, and others can miss them until the repair, which runs by itself after a tenth was deleted. In an index that only grows a save and a load finds them places: of 49,900 rows in groups a search for themselves missed 2,691 before, and 2,509 after.
+- **While rows are inserted this does not hold for a search that runs meanwhile.** It can miss a row that was there before, in v0.12.0 too, since the links to it can move behind the search. Beside an insert that ran freely none of 758,000 to 938,000 searches did, for each of M 2, 3, 4, 8 and 16 ([beside.txt](../bench-results/ann/ring/beside.txt)). It was seen only where a test stopped a search and inserted several rows before it went on.
+- **Scores that are NaN end a search early**, as in v0.12.0, and rows can be missed then. A finite row gives them only by `InnerProduct`, if it is so long, above about 1e19, that products overflow. A store takes no such row.
+- **Where no row was cut off** nothing changes: searches go by the graph alone, with the hits and the speed of v0.12.0. So it is in most sets. Where fewer than 1% were, a search takes up to 1.032 times as long, and where 4.8% of 100,000 random rows were 1.07 to 1.10 times. Where all rows are at one distance it takes far longer: 2.3 ms among 4,000 one-hot rows at `ef` 100, where v0.12.0 took 0.025 ms and found nearly none of them ([costs.txt](../bench-results/ann/ring/costs.txt)).
+- **The ring takes** 4 bytes a slot in a `Mutable`, and 4 bytes a row in an `Index` that needs it. No file holds it: a load makes it. On 42 inputs that takes up to 0.52 µs a row where the links lead to all, and up to 4.26 µs where they do not. On one more, 50,000 rows of 3,072 values around one, it took 4.5 µs, and 5.1 to 5.9 on another machine (D060). For 1,000,000 rows of sift `View` takes 0.8 s, for 499,000 rows of which the links lose every sixth 0.6 s ([costs.txt](../bench-results/ann/ring/costs.txt)). `NewMutableFrom` copies the ring of its `Index`.
+- **`Reachable`** marks the nodes that some search can return, along links and ring, and **`Unreachable`** counts the live labels that none can. They are a check of the index, as `Check` is.
+- **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
 
 ## Index
 
@@ -168,8 +193,8 @@ Pruning can remove every link to a node, and then no search through the graph re
 - `Search(q, k, ef, skip)` returns the best k of the nodes it finds, ties to the lower ID. `ef` is the size of the result list of the search on layer 0, raised to k if it is smaller. A larger `ef` is slower and finds more of the true neighbors. The search goes through the nodes that `skip` leaves out, so it computes more the more they are. See [Queries](#queries).
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
-- `StronglyConnected()` tells whether every node reaches every other on layer 0. Then such a `SearchFunc` returns every node (D011).
-- `Reachable()` marks the nodes that some search can return. No query and no `ef` finds the others, so they are lost to searches. See [Rows never found](#rows-never-found).
+- `StronglyConnected()` tells whether a search on layer 0 can come from every node to every other, along [the ring](#rows-never-found) where it is needed. Then such a `SearchFunc` returns every node (D011). It is so in every index that this version builds or reads.
+- `Reachable()` marks the nodes that some search can return. There are no others in an index that this version builds or reads. See [Rows never found](#rows-never-found).
 - `WriteAligned(w)` saves the graph for `View(buf, data, dim)`: see [Files](#files).
 - `WriteTo(w)` saves an inner-product graph for `Read(r, data, dim)`: see [Files](#files).
 - `Check()` verifies the graph. `Read` and `View` run it before they return.
@@ -228,9 +253,10 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `NewMutableFrom(idx, capacity, cfg)` copies a built index's graph link for link and its rows, row i under label i. `cfg` is the `Config` it was built with. The index stays valid, also over a mapped file. On 100,000 rows of 100 values this took 0.07 to 0.13 s, where an `Insert` per row took 53 to 70 s, in one run on 4 cores under a load of 17 to 24 (D031; [mutable-from](../bench-results/ann/mutable-from)).
 - `Grow(capacity)` adds slots and keeps every slot as it was. The grown index equals the one made with that capacity from the start that ran the same inserts, deletes and repairs, including a repair that an insert into the full index ran (D032).
 - `Insert(label, row)` copies the row into the lowest freed slot, or else the next unused one, and links it as `Build` would. In a freed slot it selects up to 2M neighbors on layer 0, where `Build` selects M (D021). It refuses a label that is live and a row that `Build` would refuse, and then changes nothing. With no slot left it repairs the graph if any node is deleted, and is an error if none is.
+- `InsertAll(labels, rows)` inserts many rows, one per label, in one slice as `Build` takes them, on the goroutines that `Config.Workers` or `ReadMutable` was given (D067). The graph is about as good as the one that an `Insert` per row gives, and not the same. It does not depend on the number of goroutines, but on how the rows are divided into calls. If `Insert` would refuse one of the rows, for its values, its label, one given twice, or because no slot is left for it, the call returns the error of the first such row and none of the rows is in the index.
 - `Delete(label)` marks the label's node deleted. Searches go through it and never return it. Once deleted nodes reach the repair share, this `Delete` runs a [repair](#repairs).
 - `SetRepairShare(share)` sets that share of the nodes in the graph, 0.1 by default. With 0, only `Repair` and an insert that finds no free slot repair.
-- `Repair()` runs a repair at once. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
+- `Repair()` runs a repair at once. Where no row is deleted it does nothing. An index of v0.9.0 or earlier with [equal rows](#equal-rows) side by side it builds anew.
 - `Search(q, k, ef, skip)` returns labels, and `skip` is given labels. Hits that tie go to the lower slot, which can hold the later insert once a repair has freed slots.
 - `SearchFiltered(q, k, ef, allowed)` takes labels and leaves out those not live. Its [limit](#searchfiltered) counts the nodes in the graph, live and deleted, and labels that are not live count toward it.
 - `Vector(label)` returns a copy of a live label's row as it was inserted. A deleted or unknown label is an error, as in `Delete`.
@@ -248,11 +274,12 @@ Labels are int32. The same inserts and deletes give the same graph, on any numbe
 
 ### Who waits for whom
 
-Inserts, deletes, repairs and `Grow` run one at a time. Searches run at the same time as each other and as all of these, except where this table says (D026):
+Inserts, deletes, repairs and `Grow` run one at a time, and wait for a whole call of `InsertAll`. Searches run at the same time as each other and as all of these, except where this table says (D026):
 
 | Writer | Searches wait | Saves wait |
 |---|---|---|
 | `Insert` | only if the row becomes the entry point | for the whole insert |
+| `InsertAll` | as above, for that row alone | for a round of up to 128 rows |
 | `Delete` | while it marks its node | while it marks its node |
 | a repair | while it swaps its new lists in | while it swaps its new lists in |
 | `Grow` | while it swaps the larger arrays in | while it swaps the larger arrays in |
@@ -260,6 +287,8 @@ Inserts, deletes, repairs and `Grow` run one at a time. Searches run at the same
 `Check` and `Unreachable` wait as saves do. The other methods that read the index wait as searches do.
 
 `WriteTo` copies the links and the slots' state first, then writes them and the rows. Inserts, deletes and swaps wait for the copy, and so does a search that is queued behind a delete or a swap: 3 to 20 ms for 125,000 slots at M 16, on a 4-core 2.1 GHz Xeon ([save-wait](../bench-results/ann/save-wait)). The longest search beside 144 saves there took 8.5 ms, with two goroutines searching 100,000 rows of 384 values at `ef` 100. An insert that overwrites a row not yet written keeps the old row for the save.
+
+**The longest `Insert`**, but for one that runs a repair, is among rows that are all at one distance from each other, as one-hot rows are, since every list there is full. While searches go along [the ring](#rows-never-found) an insert searches a place on it as well, with a result list of 64. On one-hot rows in five rounds of deletes and inserts the longest `Insert` took 2.0 ms with 800 rows and 6.1 ms with 3,000 at M 16 and `EfConstruction` 200, and 11 ms and 44 ms at M 32 and 500, in the median of ten runs. With v0.12.0 it took 1.6, 6.4, 11 and 45 ms ([pauses.txt](../bench-results/ann/ring/pauses.txt)). With a small M and `EfConstruction` the ring takes a larger share: with 4 and 10 the `Insert` in the middle took up to 4.95 times as long, 0.21 ms for 0.04, among 30,000 rows of 1,536 values around one ([inserts.txt](../bench-results/ann/ring/inserts.txt)).
 
 A goroutine that inserted without pause left three searching goroutines 0.67 to 1.07 of the searches per second they had with no writer. Beside one that inserted into another index they had 0.61 to 0.78. That is from six runs on an index that started with 100,000 rows of 128 values at M 16, on a 4-core 2.3 GHz Xeon under a load of 13.5 to 24.2 ([insert-wait](../bench-results/ann/insert-wait)).
 
@@ -270,13 +299,13 @@ A repair relinks the neighbors of the deleted nodes and frees their slots, which
 - The `Delete` that starts it holds all writes until it ends: 3.4 to 3.8 s with `Workers` unset and 1.0 to 1.2 s with 4, for the same result, on 100,000 rows of 384 values on a 4-core 2.3 GHz Xeon under a load of 0.9 ([mutable-load](../bench-results/ann/mutable-load)).
 - Its swap holds searches and saves under 1 µs, in ten repairs at the share 0.1 on 100,000 synthetic rows of 100 values at M 16 (D026).
 - The swap waits for the searches that run when it starts, and new searches wait behind it. The longest search during a repair took 32 to 84 ms with two goroutines searching, against 20 to 48 ms outside repairs, on a 4-core machine under a load of 15 to 28 ([repair-wait](../bench-results/ann/repair-wait)).
-- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16.
+- It works on a copy of the graph's links, 13.7 MB for 100,000 rows at M 16, and makes the ring over the nodes that are left. With a tenth of the rows deleted that took 1.05 to 1.09 times as long in all as a repair of v0.12.0, on 50,000 rows of three sets and on 1,000,000 of sift ([time.txt](../bench-results/ann/ring/time.txt)). Where many rows are [cut off](#rows-never-found) it takes up to 3.53 times as long: 0.38 s for 100,000 rows around one, where it was 0.11 s. A repair of a single row makes the whole ring too: 0.62 s on 1,000,000 rows of sift, where it was 0.10 s ([costs.txt](../bench-results/ann/ring/costs.txt)).
 
 What deletes and inserts in freed slots do to recall is under [Measured](#measured).
 
 ### Memory
 
-- A `Mutable` takes the memory of all its slots when it is made, but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`: 41 ms for 50,000 rows of 384 values.
+- A `Mutable` takes the memory of all its slots when it is made, 4 bytes each of them for the [ring](#rows-never-found), but for 8 to 12 bytes per slot of the table that finds equal rows. The first insert makes that, also after a load or a `Grow`: 41 ms for 50,000 rows of 384 values.
 - While `Grow` copies, the process holds the old arrays and the larger ones.
 - `WriteTo` copies the links and the slots' state and not the rows: 18 MB for 125,000 slots of 384 values, whose file has 210 MB (D025).
 - `ReadMutable` allocates each array once when it is given the `*os.File` itself, whose size it can read. From another reader the arrays grow as they are read (D025).
@@ -307,11 +336,11 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 - `View` reads the levels, the offsets and every list before it returns, to check them.
 - `View` needs a little-endian CPU.
 - `View` checks that the graph is well formed, and has no checksum of it. With one bit of a file changed at random it opened 978 of 1,500 files; `ReadMutable` opened none ([copies](../bench-results/ann/copies)). A changed link costs recall without an error, so keep a checksum of the file where it can be damaged.
-- A viewed graph gives the same hits as the graph it was written from, and writes the same `WriteTo` file. A test does this from a file mapped read-only on Linux.
+- A viewed graph gives the same hits as the graph it was written from, also along the ring, and writes the same `WriteTo` file. A test does this from a file mapped read-only on Linux.
 
 **A `Mutable`'s file holds everything**, so a restarted service does not insert its rows again.
 
-- The loaded index gives the same results as the saved one for the same later inserts, deletes and searches.
+- The loaded index gets the same graph as the saved one by the same later inserts and deletes, and saves the same bytes. Its searches return the same hits where the links lead to every row. Where they do not, the [ring](#rows-never-found) is made anew at the load, and a search with a small `ef` can return other rows than before the save. An `Index` returns the same hits in every case.
 - A file that is cut, extended or changed is an error (D025).
 - The file holds every slot, used or not, so it is as large as the index in memory.
 - The file does not record the seed. A loaded index grows with the levels of `Seed` 0 (D032).
@@ -332,9 +361,11 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`.
 ## What stays the same to the bit
 
 - The float32 search and the `WriteTo` format, since v0.1.0. A hash test pins one configuration: a graph over 5,000 fixed vectors at M 16, efConstruction 200 and seed 1, built on one goroutine, its file and the hits of 100 queries in six search settings (D006).
-- The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035).
-- The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order (D019).
+- The `L2` graph, its files and its hits, by a second hash test (D029), and those of `Cosine` by a third (D035). The links of that `L2` graph do not lead to 44 of its 5,000 rows, so the test pins the hits by the links alone and those along the ring too (D056).
+- The graph of `Build` on one goroutine and that of a `Mutable` that inserted the same rows in order by `Insert` (D019).
+- The graph, the file and the hits after the same calls of `InsertAll`, `Delete` and `Repair`, on any CPU and any number of goroutines. A hash test pins them by each metric, by `InnerProduct` on 1, 2 and 7 goroutines (D067).
 - Since v0.10.0 a graph over rows of which some are [equal](#equal-rows) differs from that of earlier versions (D036). Over other rows it is the same.
+- The graph and the files of every index are those of v0.12.0, whatever the rows are, after the same calls of `Insert`, `Delete` and `Repair`. A store has another graph than in v0.12.0 where a `Put` had several documents (D068). Hits differ only in an index whose links do not lead to every row. Over the runbook of `ci-stream.tsv` recall is the same at each step.
 
 CI runs these tests on amd64, with AVX-512 where the machine has it and with the Go code, and on arm64. On a machine with AVX-512 the hash tests run with AVX2 as well. `TestMutableInsertsEqualBuild`, which covers the third point, runs with AVX2 only where a job gets a machine without AVX-512.
 
@@ -362,7 +393,7 @@ Each ran once per machine. The runs used the code before D021's amendment of 202
 ## Tests
 
 ```bash
-go test -race -timeout 30m ./...
+go test -race -timeout 45m ./...
 GODEBUG=cpu.avx512f=off go test ./...   # vec's AVX2 assembly in place of AVX-512
 GODEBUG=cpu.avx2=off go test ./...   # vec's Go kernels in place of the amd64 assembly
 go test -run '^$' -bench . -benchmem ./vec

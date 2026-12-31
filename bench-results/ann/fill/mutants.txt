@@ -1,0 +1,27 @@
+rows of a round do not see each other	TestInsertAllHashes, TestNearCopiesInOneCall, TestRowsOnTheRingAreFound	of 3000 near copies searches for themselves miss 923, and with the filter 0; after inserts one by one 716 and 0
+a row links to nodes of its round above their level	TestInsertAllHashes	
+a layer's search begins at rows of the round, which count twice	TestSeekLeavesTheRound	row 5 of the round links to [200 203] alone
+the results of a layer grow past efConstruction	TestInsertAllHashes	sha256 c654afa13b1c69a4bf422b6ba18fb6b332d3aef34f8e2f2ca83c7b370a195fec, want cb8da6ff0b244e1b39f01212844404957f91fb4e29dc518d332c49b25b932ae5
+a row takes a deleted node without the lock	TestInsertAllTakesNodesBesideSearches	
+a searcher keeps the ring of a search	panic: runtime error: slice bounds out of range [-1:] [recovered, repanicked]	
+a searcher goes back as a writer's	TestInsertAllBesideOthers	
+rounds as long as there are goroutines	TestInsertAllHashes	sha256 94f451d8a57075e862ebf3591876215e1217bdf2477b75919b738a63ff5fe9f9, want cb8da6ff0b244e1b39f01212844404957f91fb4e29dc518d332c49b25b932ae5
+a label twice in a call is taken	TestInsertAllRefuses	metric 0, a label twice: InsertAll returns <nil>, and inserts one by one hnsw: label 1007 is already in the index; want "label 1007 is already in the index"
+no count of the slots	panic: test timed out after 1m0s	
+slots of deleted rows do not count	TestInsertAllHashes, TestInsertAllRefuses	hnsw: all 2000 slots are used
+the check stops before the last row	panic: test timed out after 1m0s	
+rounds go on after a new entry point	TestInsertAllHashes	
+searches do not wait for a new entry point	TestInsertAllBesideOthers	
+only a round of one waits for a new entry point	TestInsertAllBesideOthers	
+a freed slot links as a new one	TestInsertAllHashes, TestRowsOnTheRingAreFound	after rounds searches for themselves miss 83 of 1000 rows, want at most 30; by the lists alone 961, want at least 960
+the ring is not kept	TestEveryNodeStaysInReach, TestInsertAllHashes, TestInsertAllRefuses, TestNearCopiesInOneCall, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound	hnsw: the ring does not hold each node once
+cut is not kept	TestEveryNodeStaysInReach, TestReachWhileAnInsertRuns, TestRowsOnTheRingAreFound	seed 1, rows of kind 1, {M:2 EfConstruction:14 Seed:1 Workers:1 Metric:1}: after an insert of 1 rows: hnsw: the lists do not lead from each node to every other, and searches do not go along the ring
+labels of a round are not hidden	TestRecall, TestReplaceBesideSearches	graph: 0 hits with 0 IDs, <nil>; want 2 with 1
+only the first of them is hidden	TestRecall, TestReplaceBesideSearches	graph: 2 hits with 2 IDs, <nil>; want 2 with 1
+labels stay hidden	TestRecall, TestReplaceBesideSearches	graph: 2 hits with 2 IDs, <nil>; want 2 with 0
+a label in use ends no round	TestModel	hnsw: label 1 is already in the index
+labels go past the last int32	TestModel	a document has label -2147483648
+the index does not grow for all rows	TestKill, TestModel, TestRecall, TestReplaceBesideSearches	round 1, kill "renames log": [0 0 0 0] writes confirmed, 0 more there
+documents that replace others get slots of their own	TestPutAgainTakesNoSlots	2000 documents have 4000 slots
+the log is written after the index	TestFullDisk	All of map[] yields {ID:refused Text: Fields:map[] Vector:[2.9843483 0.6220997 -0.32533237 -4.1462154 4.330147 0.38918504 -0.53656864 6.063012]}, want {ID: Text: Fields:map[] Vector:[]}
+a large Put is logged in part	TestKill	round 1, kill "renames log": [0 0 0 0] writes confirmed, 0 more there

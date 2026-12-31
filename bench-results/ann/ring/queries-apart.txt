@@ -1,0 +1,13 @@
+711660e and a copy of the same program, in turns, 15 runs each: searches of 1,000 queries timed as costs.sh of fcdaaba does, the mean of a query in µs in each run
+random-100000-128, ef 160	711660e	280.7 235.1 255.6 233.2 236.5 255.9 281.5 280.5 280.0 255.1 276.3 272.7 278.4 280.1 273.6
+random-100000-128, ef 160	its copy	310.5 277.7 278.9 280.6 283.7 241.7 277.1 250.0 272.6 272.8 243.3 286.6 248.1 272.8 287.2
+random-100000-128, ef 160	the copy over it	1.038 by the least time of each query, 0.880 to 1.203 run by run
+random-100000-128, ef 40	711660e	79.9 83.5 78.9 64.8 67.2 82.1 80.8 70.6 80.4 77.3 78.9 79.2 73.4 78.7 83.7
+random-100000-128, ef 40	its copy	82.5 80.6 79.7 78.7 78.0 81.5 76.5 67.5 75.8 79.8 70.1 82.6 80.3 80.6 78.7
+random-100000-128, ef 40	the copy over it	1.031 by the least time of each query, 0.889 to 1.213 run by run
+random-100000-64, ef 160	711660e	187.6 166.4 187.2 163.2 184.9 156.5 179.9 170.2 176.5 185.4 170.4 182.8 165.3 186.4 187.4
+random-100000-64, ef 160	its copy	156.7 186.1 184.7 160.0 181.9 187.5 180.6 165.9 181.3 183.3 186.7 182.8 175.0 182.6 179.6
+random-100000-64, ef 160	the copy over it	0.997 by the least time of each query, 0.835 to 1.198 run by run
+random-100000-64, ef 40	711660e	53.1 54.7 51.7 45.1 51.5 42.5 51.3 52.9 53.1 51.2 46.2 45.9 44.8 51.6 52.9
+random-100000-64, ef 40	its copy	52.3 51.8 52.3 46.2 51.4 50.6 48.5 53.1 50.8 51.5 51.6 51.6 53.0 52.0 51.0
+random-100000-64, ef 40	the copy over it	1.090 by the least time of each query, 0.945 to 1.191 run by run
