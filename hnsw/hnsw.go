@@ -903,12 +903,19 @@ func (x *Index) Search(q []float32, k, ef int, skip func(int32) bool) ([]vec.Hit
 	return x.search(s, x.unit(s, q), k, ef, skip), nil
 }
 
-// checkQuery returns an error for a query that Search refuses (D087). It takes Dot,
-// since Dot32 can run on AVX-512, which lowers the clock for the search that
-// follows, and since a float64 holds the sum of the squares of any finite values.
+// checkQuery returns an error for a query that Search refuses (D087). Its product
+// runs on the registers that the search takes, or the search after it is slower:
+// Dot32 can take AVX-512, as a search of float32 does, and Dot as one of bytes does
+// not. Dot has the last word, since a float64 holds the sum of the squares of any
+// finite values.
 func (x *Index) checkQuery(q []float32) error {
 	if len(q) != x.dim {
 		return fmt.Errorf("hnsw: query of %d values, the index takes %d", len(q), x.dim)
+	}
+	if !x.bytes {
+		if n := vec.Dot32(q, q); n > 1e-30 && n < 1e30 {
+			return nil
+		}
 	}
 	switch n := math.Sqrt(vec.Dot(q, q)); {
 	case n-n != 0:
