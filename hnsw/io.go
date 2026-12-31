@@ -727,8 +727,10 @@ func bytesLeft(r io.Reader) int64 {
 // one, and each is whole. write is given a new file beside the old one. Once that is
 // on the disk it is renamed to path, and the directory is synced, but on Windows.
 //
-// The file keeps the permissions of the old one, and without an old one gets those
-// that os.Create gives. A link at path is replaced, not the file that it leads to.
+// The file has the permissions of the old one, from its first byte on, and without an
+// old one those that os.Create gives. It belongs to who runs the program and not to the
+// owner of the old one: what root saves with the permissions 0600 only root can read. A
+// link at path is replaced, not the file that it leads to.
 // After an error path is as it was, or has the new file if only the sync of the
 // directory failed. A kill can leave the unfinished file, named path, ".tmp" and a
 // number.
@@ -737,14 +739,18 @@ func WriteFile(path string, write func(io.Writer) (int64, error)) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	f, err := os.OpenFile(fmt.Sprintf("%s.tmp%d", path, rand.Uint64()), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	perm := fs.FileMode(0o666)
+	if old != nil {
+		perm = old.Mode().Perm()
+	}
+	f, err := os.OpenFile(fmt.Sprintf("%s.tmp%d", path, rand.Uint64()), os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name()) // of a failure
 	_, err = write(f)
 	if err == nil && old != nil {
-		err = f.Chmod(old.Mode().Perm())
+		err = f.Chmod(perm) // the umask may have taken some away
 	}
 	if err == nil {
 		err = f.Sync()
