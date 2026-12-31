@@ -1,0 +1,22 @@
+GODEBUG: unknown cpu feature "asimd"
+goos: linux
+goarch: arm64
+pkg: github.com/sHyanorn/vecindex/vec
+BenchmarkL2Sq32/64-4    	20088236	        59.27 ns/op
+BenchmarkL2Sq32/100-4   	14031944	        85.54 ns/op
+BenchmarkL2Sq32/128-4   	11165380	       107.6 ns/op
+BenchmarkL2Sq32/200-4   	 7292121	       164.2 ns/op
+BenchmarkL2Sq32/384-4   	 4010415	       299.3 ns/op
+BenchmarkL2Sq32/768-4   	 2055566	       583.5 ns/op
+BenchmarkL2Sq32Rows/32KB/100-4         	  439766	      2732 ns/op
+BenchmarkL2Sq32Rows/32KB/128-4         	  349562	      3422 ns/op
+BenchmarkL2Sq32Rows/32KB/200-4         	  227241	      5259 ns/op
+BenchmarkL2Sq32Rows/32KB/384-4         	  124719	      9588 ns/op
+BenchmarkL2Sq32Rows/32KB/768-4         	   64222	     18679 ns/op
+BenchmarkL2Sq32Rows/512MB/100-4        	  126198	      9431 ns/op
+BenchmarkL2Sq32Rows/512MB/128-4        	  121226	      9840 ns/op
+BenchmarkL2Sq32Rows/512MB/200-4        	   96013	     12116 ns/op
+BenchmarkL2Sq32Rows/512MB/384-4        	   69205	     17034 ns/op
+BenchmarkL2Sq32Rows/512MB/768-4        	   43446	     27474 ns/op
+PASS
+ok  	github.com/sHyanorn/vecindex/vec	19.481s

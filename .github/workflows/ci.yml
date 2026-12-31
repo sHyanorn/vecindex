@@ -10,8 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         # amd64 runs vec's AVX-512 assembly where the machine has it and its
-        # AVX2 assembly elsewhere, arm64 its Go code: Linux on both, macOS on
-        # arm64 and Windows on amd64.
+        # AVX2 assembly elsewhere, arm64 its NEON assembly: Linux on both,
+        # macOS on arm64 and Windows on amd64.
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
         # go.mod's toolchain line, and the oldest Go its go line allows (D005).
         go: [go.mod, '1.26']
@@ -51,6 +51,12 @@ jobs:
         run: |
           GODEBUG=cpu.avx512f=off go test ./vec
           GODEBUG=cpu.avx512f=off go test -run Hash ./hnsw
+      # And the Go code on arm64, on Linux alone, as macOS machines are short.
+      # Go warns that it does not know this option, which golang.org/x/sys/cpu
+      # reads, and tests of other packages that start programs trip over that.
+      - name: Kernels and hashes without NEON
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: GODEBUG=cpu.asimd=off go test ./vec ./hnsw
       - name: Benchmarks run once
         run: go test -run '^$' -bench . -benchtime 1x ./...
       - name: README's install command in an empty module

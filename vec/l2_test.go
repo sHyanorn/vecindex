@@ -26,6 +26,9 @@ func implementationsL2() map[string]func(a, b []float32) float32 {
 	if useAVX512 {
 		m["AVX512"] = func(a, b []float32) float32 { return l2Sq32AVX512(a, b[:len(a)]) }
 	}
+	if useNEON {
+		m["NEON"] = func(a, b []float32) float32 { return l2Sq32NEON(a, b[:len(a)]) }
+	}
 	return m
 }
 
@@ -118,6 +121,9 @@ func l2RowImplementations() map[string]rowsFunc {
 	}
 	if useAVX512 {
 		addRows(m, "AVX512", l2Sq32RowsAVX512)
+	}
+	if useNEON {
+		addRows(m, "NEON", l2Sq32RowsNEON)
 	}
 	return m
 }

@@ -1,0 +1,17 @@
+none: no test fails
+float32: two registers of sums change places in a block of 32: TestDot32SumsInThirtyTwoLanes, TestDot32RowsEqualsDot32, TestL2Sq32SumsInThirtyTwoLanes, TestL2Sq32RowsEqualsL2Sq32, TestKernelsUnaligned
+float32: a block of 8 goes to other sums: TestDot32SumsInThirtyTwoLanes, TestDot32RowsEqualsDot32, TestL2Sq32SumsInThirtyTwoLanes, TestL2Sq32RowsEqualsL2Sq32, TestKernelsUnaligned
+float32: the four parts are added in another order: TestDot32SumsInThirtyTwoLanes, TestDot32RowsEqualsDot32, TestL2Sq32SumsInThirtyTwoLanes, TestL2Sq32RowsEqualsL2Sq32, TestKernelsUnaligned
+float32: the last value is left out: TestDot32SumsInThirtyTwoLanes, TestDot32RowsEqualsDot32, TestL2Sq32SumsInThirtyTwoLanes, TestL2Sq32RowsEqualsL2Sq32, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+Dot32: the last values are fused, L2Sq32 broken: TestDot32SumsInThirtyTwoLanes, TestDot32RowsEqualsDot32, TestL2Sq32SumsInThirtyTwoLanes, TestL2Sq32RowsEqualsL2Sq32, TestKernelsCountEveryValue, TestKernelsStayInside, TestRowKernelsStayInside, TestKernelsUnaligned
+float32: one value more is read: StayInside by a crash
+rows: the offset is cut to 32 bits: TestRowsBeyond4GB
+rows: an id past the last is read for a prefetch: StayInside by a crash
+rows: ids past the last are read for the first prefetches: SumsIn|Equals|DotInt8 by a crash, StayInside by a crash
+rows: one sum more is written: TestDot32RowsEqualsDot32, TestL2Sq32RowsEqualsL2Sq32, TestKernelsCountEveryValue, StayInside by a crash, TestKernelsUnaligned
+rows: nothing is asked for ahead, which changes the speed alone: no test fails
+Dot: a register of sums is left out: TestDotSumsInSixteenLanes, TestKernelsCountEveryValue, TestKernelsStayInside, TestKernelsUnaligned
+Dot: the four parts are added in another order: TestDotSumsInSixteenLanes, TestKernelsUnaligned
+DotInt8: the codes are widened without their sign: TestDotInt8, TestKernelsStayInside, TestKernelsUnaligned
+DotInt8: four query values are used twice: TestDotInt8, TestKernelsUnaligned
+DotInt8: a last value is read as 8 bits of 16: TestDotInt8, FuzzDotInt8, TestKernelsUnaligned

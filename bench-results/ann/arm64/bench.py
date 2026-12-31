@@ -1,7 +1,7 @@
 """Times vecindex, hnswlib, faiss and usearch on sift-128-euclidean as D061 says.
 
 usage: python -I bench.py prepare FILE.hdf5 DIR ROWS    the first ROWS rows, the queries and the truth
-       python -I bench.py run VECINDEX DIR OUT [ROUNDS] builds.tsv and passes.tsv in OUT; VECINDEX is main.go built
+       python -I bench.py run VECINDEX DIR OUT LIBRARY... builds.tsv and passes.tsv in OUT; VECINDEX is main.go built
        python -I bench.py serve LIBRARY DIR             main.go for the others; run starts it
        python -I bench.py table MACHINE...              the tables over the OUTs
 """
@@ -17,7 +17,8 @@ import time
 DIM, K, M, EFC = 128, 10, 16, 200
 RECALLS = 0.95, 0.99
 SECONDS = 5  # of a pass, at least
-LIBRARIES = "vecindex", "hnswlib", "faiss", "usearch"
+ROUNDS = 10
+LIBRARIES = "vecindex", "go", "hnswlib", "faiss", "usearch"  # go is vecindex without its kernels in NEON (D062)
 
 
 def rows(path, dtype="<f4", cols=DIM):
@@ -102,16 +103,16 @@ def serve(name, d):
         print(spent, flush=True)
 
 
-def run(vecindex, d, out, rounds=10):
+def run(vecindex, d, out, *libraries):
     train, test, tenth = rows(f"{d}/train.f32"), rows(f"{d}/test.f32"), rows(f"{d}/tenth.f32", cols=1)
     os.makedirs(out, exist_ok=True)
     pin = ["taskset", "-c", "1"] if sys.platform == "linux" else []
     programs = {}
     with open(f"{out}/builds.tsv", "w") as f:
         print("library", "rows", "seconds", "version", sep="\t", file=f)
-        for name in LIBRARIES:
-            command = [vecindex, d] if name == "vecindex" else [sys.executable, "-I", __file__, "serve", name, d]
-            env = os.environ | {"OMP_NUM_THREADS": "1"}
+        for name in libraries:
+            command = [vecindex, d] if name in ("vecindex", "go") else [sys.executable, "-I", __file__, "serve", name, d]
+            env = os.environ | {"OMP_NUM_THREADS": "1"} | ({"GODEBUG": "cpu.asimd=off"} if name == "go" else {})
             p = subprocess.Popen(pin + command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env)
             seconds, *version = p.stdout.readline().split()
             programs[name] = p
@@ -122,11 +123,12 @@ def run(vecindex, d, out, rounds=10):
         p = programs[name]
         p.stdin.write(f"{ef} {reps}\n")
         spent = int(p.stdout.readline())
-        far = train[rows(f"{d}/{name}.ids", "<i4", K)] - test[:, None]
+        ids = rows(f"{d}/{'vecindex' if name == 'go' else name}.ids", "<i4", K)
+        far = train[ids] - test[:, None]
         return ((far * far).sum(2) <= tenth).mean(), len(test) * reps / spent * 1e9
 
     points = {}  # (recall, library): the smallest ef that reaches it, and how often a pass runs the queries
-    for name in LIBRARIES:
+    for name in libraries:
         seen = {}
 
         def reaches(ef, want):
@@ -144,8 +146,9 @@ def run(vecindex, d, out, rounds=10):
             points[want, name] = ef, math.ceil(SECONDS * seen[ef][1] / len(test))
     with open(f"{out}/passes.tsv", "w") as f:
         print("round", "want", "library", "ef", "recall", "qps", sep="\t", file=f)
-        for r in range(int(rounds)):
-            order = LIBRARIES[r % 4 :] + LIBRARIES[: r % 4]
+        for r in range(ROUNDS):
+            first = r % len(libraries)
+            order = libraries[first:] + libraries[:first]
             for want in RECALLS:
                 for name in order[:: -1 if r % 2 else 1]:
                     ef, reps = points[want, name]
@@ -163,25 +166,38 @@ def table(*machines):
         return [dict(zip(head, line)) for line in lines]
 
     title = " | ".join(LIBRARIES)
-    print(f"| Machine | CPU | Rows | Recall | {title} | vecindex over hnswlib | over the best |\n|{'---|' * 10}")
-    builds = f"| Machine | {title} |\n|{'---|' * 5}\n"
+    print(f"| Machine | CPU | Rows | Recall | {title} | vecindex over go | over hnswlib | over the best |\n|{'---|' * 12}")
+    builds = f"| Machine | {title} |\n|{'---|' * 6}\n"
     for m in machines:
         name = os.path.basename(m.rstrip("/"))
         with open(f"{m}/machine.txt") as f:
             cpu = f.readline().strip()
-        built = read(f"{m}/builds.tsv")
-        builds += f"| {name} | " + " | ".join(f"{float(b['seconds']):.0f} s" for b in built) + " |\n"
+        built = {b["library"]: b for b in read(f"{m}/builds.tsv")}
+        builds += f"| {name} | " + " | ".join(f"{float(built[lib]['seconds']):.0f} s" if lib in built else "" for lib in LIBRARIES) + " |\n"
         for want in RECALLS:
-            qps = {lib: [float(p["qps"]) for p in read(f"{m}/passes.tsv") if (float(p["want"]), p["library"]) == (want, lib)] for lib in LIBRARIES}
+            qps = {lib: [float(p["qps"]) for p in read(f"{m}/passes.tsv") if (float(p["want"]), p["library"]) == (want, lib)] for lib in built}
 
             def over(lib):
+                if lib not in qps:
+                    return ""
                 r = [a / b for a, b in zip(qps["vecindex"], qps[lib])]
                 return f"{statistics.median(r):.2f} ({min(r):.2f} to {max(r):.2f})" + (", void" if max(r) > 1.25 * min(r) else "")
 
-            best = max(LIBRARIES[1:], key=lambda lib: statistics.median(qps[lib]))
-            cells = " | ".join(f"{statistics.median(qps[lib]):.0f}" for lib in LIBRARIES)
-            print(f"| {name} | {cpu} | {int(built[0]['rows']):,} | {want} | {cells} | {over('hnswlib')} | {best}, {over(best)} |")
+            best = max(built.keys() - {"vecindex", "go"}, key=lambda lib: statistics.median(qps[lib]))
+            cells = " | ".join(f"{statistics.median(qps[lib]):.0f}" if lib in qps else "" for lib in LIBRARIES)
+            print(f"| {name} | {cpu} | {int(built['vecindex']['rows']):,} | {want} | {cells} | {over('go')} | {over('hnswlib')} | {best}, {over(best)} |")
     print("\n" + builds, end="")
+
+    def kernels(path):
+        with open(path) as f:
+            return {line.split()[0].removeprefix("Benchmark").rsplit("-", 1)[0]: float(line.split()[2]) for line in f if line.startswith("Benchmark")}
+
+    timed = [m for m in machines if os.path.exists(f"{m}/kernels.txt")]
+    if timed:
+        neon, go = ([kernels(f"{m}/{name}.txt") for m in timed] for name in ("kernels", "kernels-go"))
+        print("\n| ns in NEON, the Go code over it | " + " | ".join(os.path.basename(m.rstrip("/")) for m in timed) + f" |\n|{'---|' * (len(timed) + 1)}")
+        for name in max(neon, key=len):
+            print(f"| {name} | " + " | ".join(f"{a[name]:.1f}, {b[name] / a[name]:.2f}" if name in a else "" for a, b in zip(neon, go)) + " |")
 
 
 if __name__ == "__main__":

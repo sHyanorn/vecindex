@@ -6,14 +6,17 @@ import "fmt"
 // least len(a). The additions follow one fixed order, the one AVX2 runs
 // fastest in (D053): 16 partial sums over the full blocks of 16 elements,
 // the first 4 of them also over the remaining blocks of 4, then the lanes,
-// then the last elements one at a time. On amd64 with AVX2 and FMA it runs in
-// assembly, elsewhere in Go, with the same result to the bit: a product of
-// two float32 values is exact in float64, so fusing it with the addition
-// changes nothing.
+// then the last elements one at a time. On amd64 with AVX2 and FMA and on
+// arm64 it runs in assembly, elsewhere in Go, with the same result to the bit:
+// a product of two float32 values is exact in float64, so fusing it with the
+// addition changes nothing.
 func Dot(a, b []float32) float64 {
 	b = b[:len(a)]
 	if useAVX2 {
 		return dotAVX2(a, b)
+	}
+	if useNEON {
+		return dotNEON(a, b)
 	}
 	return dotGo(a, b)
 }
@@ -51,8 +54,9 @@ func dotGo(a, b []float32) float64 {
 // is rounded to float32 and the additions follow one fixed order (D055): 32
 // partial sums over the full blocks of 32 elements, the first 8 of them also
 // over the last blocks of 8, then the lanes, then the last elements one at a
-// time. On amd64 with AVX-512 or AVX2 it runs in assembly, elsewhere in Go,
-// with the same result to the bit; none fuses a multiply with an add.
+// time. On amd64 with AVX-512 or AVX2 and on arm64 it runs in assembly,
+// elsewhere in Go, with the same result to the bit; none fuses a multiply with
+// an add.
 func Dot32(a, b []float32) float32 {
 	b = b[:len(a)]
 	if useAVX512 {
@@ -60,6 +64,9 @@ func Dot32(a, b []float32) float32 {
 	}
 	if useAVX2 {
 		return dot32AVX2(a, b)
+	}
+	if useNEON {
+		return dot32NEON(a, b)
 	}
 	return dot32Go(a, b)
 }
@@ -97,12 +104,12 @@ func dot32Go(a, b []float32) float32 {
 // Dot32Rows sets out[k] to Dot32(q, row ids[k] of data) for every k, to the
 // bit, where data holds rows of len(q) values. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
-// 0. On amd64 with AVX-512 or AVX2 one assembly loop runs Dot32's instructions
-// on each row and prefetches the rows of the next ids, one row, 4 KB or 6 KB
-// ahead by the size of data, and one row where the ids follow each other: in a
-// graph search the rows lie at random places in memory, and their loads then
-// overlap each other and the arithmetic (D016, D046). Elsewhere it calls
-// Dot32's Go code per row.
+// 0. Where Dot32 runs in assembly, one loop runs its instructions on each row
+// and prefetches the rows of the next ids, one row, 4 KB or 6 KB ahead by the
+// size of data, and one row where the ids follow each other: in a graph search
+// the rows lie at random places in memory, and their loads then overlap each
+// other and the arithmetic (D016, D046). Elsewhere it calls Dot32's Go code per
+// row.
 func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 	if len(out) < len(ids) {
 		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
@@ -126,11 +133,15 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 		dot32RowsAVX2(q, data, ids, out, rowsAhead(len(data), ids))
 		return
 	}
+	if useNEON {
+		dot32RowsNEON(q, data, ids, out, rowsAhead(len(data), ids))
+		return
+	}
 	dot32RowsGo(q, data, ids, out)
 }
 
-// How many bytes before it needs them a row kernel on amd64 asks for rows, by
-// the size of the data (D046).
+// How many bytes before it needs them a row kernel in assembly asks for rows,
+// by the size of the data (D046).
 const (
 	nearData  = 16 << 20  // below it the rows are in a cache, and one row ahead is enough
 	nearAhead = 4 << 10   // into the first cache, which has room for few loads at a time

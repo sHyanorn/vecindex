@@ -809,8 +809,30 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   5. The best is the library with the highest median over the rounds. The ratio to it is taken in each round. Its median counts, and its range is reported. If the range's upper end is more than a quarter above its lower, as in D042, the machine is void and one more takes its place
   6. Each library builds its graph once on each machine. The times are reported and not judged
 - Outcome, 2026-12-27: **the line is not reached.** On three machines, each with a Neoverse-N2, vecindex at 1671bc3 answers 0.35 times as many queries as FAISS at recall 0.95, and 0.37 to 0.39 at 0.99. FAISS is the best on all, and no machine is void. Against hnswlib it is 0.74 to 0.76, and USearch is slower than both (`table.md`). A build takes 919 to 1,152 s, FAISS 456 to 551 s
-- v0.12.0 has the same figures: 1671bc3, on branch `pm-vi-r16`, holds the next version of `hnsw`, which searches as this one does where the lists of a graph lead to every row, as they do in these
 - Limits: one CPU model, the only one that GitHub gave. Graviton and Ampere were not measured. `macos-latest` had no free machine
+- With the kernels of D063 vecindex answers more queries than each of the three (D062)
+
+## D062 How kernels in NEON are written and judged
+- Date: 2026-12-27, before the first is written or measured. D061 left the choice to the owner, whose project manager asked for them
+- First kernel: `L2Sq32` and its row form with a prefetch. One `ubuntu-24.04-arm` times vecindex with them, the same program with `GODEBUG=cpu.asimd=off`, which turns them off, and FAISS, as D061 says. **If they answer fewer than 1.5 times as many queries as the Go code at recall 0.95 and at 0.99, the work stops there.** Otherwise `Dot32`, its row form and `DotInt8` follow, and `Dot` if it gains
+- Goal: at both recalls at least 0.8 times as many queries as the best of the other three, and no fewer than hnswlib, on the machines of D061. Below it the kernels stay as well, as long as each is faster than its Go code. README gives the ratio as it is, and the time of a build is reported
+- Results stay the same to the bit: the order of D004, no fused multiply-add for float32, no SVE. The hash tests do not change, and the tests of D045 run over these kernels too
+- Go 1.26, the oldest that go.mod allows, does not assemble the vector instructions for floats, and Go 1.27 does. The oldest Go stays, so they are `WORD`s, each with its instruction in a comment. `go test -run TestWords ./vec` has Go 1.27 assemble the comments and compares the code
+- Outcome, 2026-12-27: **the goal is reached.** The first kernel alone answered 3.80 times as many queries as the Go code at recall 0.95 and 3.75 times at 0.99 (`first-1`), so the others followed. With all of them vecindex answers 1.29 to 1.34 times as many as FAISS, the best of the three, and 2.57 to 2.71 times as many as hnswlib (`neon-1`, `neon-2`, 71f2ecb). Each kernel is 2.2 to 7.3 times as fast there as its Go code. A build takes 295 to 299 s, FAISS 427 to 432 s, and where the Go code ran beside it 296 s for 988
+- **There is no figure for a Mac.** GitHub's two were a virtual Apple M1 each, over 200,000 rows, and the ratios of both spread by more than a quarter, so D061 makes them void. No third was tried. In each round vecindex was ahead of all three, of FAISS by 1.17 to 2.02 times (`neon-mac`, `neon-mac-2`)
+
+## D063 vec has kernels in NEON on arm64, equal to the others to the bit
+- Date: 2026-12-27
+- Decision:
+  1. `Dot`, `Dot32`, `L2Sq32`, the row forms of the last two and `DotInt8` have assembly in NEON, which every arm64 CPU has. `GODEBUG=cpu.asimd=off` turns it off. Go's runtime warns that it does not know the option, and `golang.org/x/sys/cpu` reads it
+  2. They add in the orders of D003 and D004: the 32 partial sums of float32 are eight registers of four. No product of float32 is fused with its addition. `Dot` fuses, since its products are exact in float64. So hits and files stay those of amd64 and of the Go code
+  3. `Dot32` and `L2Sq32` and their row forms are one macro each, with the terms as its argument
+  4. The row kernels ask for rows ahead as D046 has it, 4 KB into the first cache and 6 KB into the second, by the same sizes of the data
+  5. The 39 instructions that Go 1.26 does not assemble are `WORD`s with the instruction behind each. `TestWords` has Go 1.27 assemble these comments, on any machine, and compares the code
+- Speed: over 512 MB of rows at random places the row kernels run at 2.2 to 5.5 times the speed of the Go code on a Neoverse-N2, the most for short rows. In a cache it is 4.2 to 6.3 times, a single pair 4.0 to 7.3, `DotInt8` 4.0 to 4.3 and `Dot` 2.6 to 2.8 (`bench-results/ann/arm64/table.md`)
+- Prior art: FAISS's package for arm64 has code for NEON and SVE, USearch's ran on SVE here. hnswlib has none
+- Tests: those of D045 run over these kernels too, on every length from 0 to 300 from each offset, beside a page that nobody may read, and beyond 4 GB. The hash tests pass unchanged with and without NEON. Of 16 errors planted in the assembly the tests catch the 15 that change a sum or read or write too far (`mutants.txt`). The other asks for no rows ahead, which changes the speed alone
+- Limits: the speed was measured on a Neoverse-N2 and a virtual Apple M1. The distances ahead were chosen on an Intel CPU, and no others were tried on arm64. Why vecindex is faster than FAISS here was not looked into
 
 ## D066 The rule by which inserts of many rows at once are judged
 - Date: 2026-12-27
