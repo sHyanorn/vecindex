@@ -1,12 +1,14 @@
 """Write sets that are searched by inner product as the matrix files train.f32
 and test.f32, and say what they are like (bench-results/ann/inner).
 
-usage: python -I inner_rows.py text MODEL REVISION collectionandqueries.tar.gz DIR
+usage: python -I inner_rows.py vibe FILE.hdf5 DIR
+       python -I inner_rows.py text MODEL REVISION collectionandqueries.tar.gz DIR
        python -I inner_rows.py plays multi_event.parquet DIR
        python -I inner_rows.py unit DIR OUT
        python -I inner_rows.py about DIR...
 
-text embeds 100,000 passages of MS MARCO, drawn at random, and as queries the
+vibe takes the rows and the first 1,000 queries of a file of VIBE. text embeds
+100,000 passages of MS MARCO, drawn at random, and as queries the
 first 1,000 of its small dev set. plays factors with ALS which users of
 Yambda-50M liked a track or played half of it or more: the rows are the
 200,000 tracks with the most such users, and the queries 1,000 users, drawn at
@@ -37,6 +39,13 @@ def save(out, rows, queries):
     os.makedirs(out, exist_ok=True)
     write(out + "/train.f32", rows)
     write(out + "/test.f32", queries)
+
+
+def vibe(file, out):
+    import h5py
+
+    with h5py.File(file) as f:
+        save(out, f["train"][:], f["test"][:QUERIES])
 
 
 def text(model, revision, archive, out):
@@ -109,7 +118,9 @@ def about(path):
 
 
 command, args = sys.argv[1], sys.argv[2:]
-if command == "text":
+if command == "vibe":
+    vibe(*args)
+elif command == "text":
     text(*args)
 elif command == "plays":
     plays(*args)
