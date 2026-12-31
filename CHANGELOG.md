@@ -30,6 +30,7 @@ Changes since 0.12.0. After the same calls of `hnsw` the graphs and files are th
 
 ### Known limits
 
+- A graph by `InnerProduct` can miss most of the best rows without an error, in this version as in 0.12.0. Over the attention keys of two language models it finds 0.08 and 0.27 of the ten best at `ef` 200, and hnswlib and FAISS about as many or fewer. Over two text models trained for the dot product and a recommender it finds 0.976 to 0.996. README says how to see it, and [the reference](docs/REFERENCE.md#a-graph-by-inner-product-that-misses) what to do (D081; 3075617, f714423)
 - Documents that replace others go in hardly faster while searches run, since each waits for those that run at that moment. Beside two goroutines that searched without pause 100,000 documents with new vectors, 1,000 in each `Put`, took 61 to 65 s, and 68 to 71 s on one core. Without searches it was 17 s and 39 to 40 s (D068)
 
 ## [0.12.0] - 2026-12-31
