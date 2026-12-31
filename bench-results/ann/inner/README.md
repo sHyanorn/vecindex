@@ -12,7 +12,7 @@ Recall@10 at `ef` 200, M 16:
 | msmarco-mpnet-768 | 0.983 | 0.983 | 0.983 | 0.986 | 0.980 |
 | yambda-als-128 | 0.996 | 0.996 | 0.996 | 0.995 | 0.969 |
 
-[tables.md](tables.md) has all figures.
+[tables.md](tables.md) has all figures. The column vecindex was measured on code that comes after 0.13.0. 0.13.0 finds the same by `InnerProduct` over llama-128 and yi-128 at each `ef`, to four digits ([0.13.0.tsv](0.13.0.tsv), at 50d145a on 2026-12-31). It was not run on the other three.
 
 - **It comes from the distance that a graph links and searches by.** One more value keeps the rows and the answers and changes that distance alone, and llama-128 goes from 0.080 to 0.658 at `ef` 200 and to 0.983 at 2,560.
 - **The lengths alone do not tell which set it hits.** Those of llama-128 lie between 0.77 and 1.14 times the median, from the 1st to the 99th percentile, and those of yambda-als-128 between 0.22 and 10.9.
@@ -44,7 +44,7 @@ Each has the first 1,000 queries of its source, or 1,000 drawn at random with a 
 - **The sets**: the 1st and 99th percentile and the largest of the lengths, over the median. How far the queries are from the rows: the median of a query's cosine to its nearest row beside that of a row to its nearest other, and the median of Mahalanobis' distance to the rows, over that of rows. How many of the ten best by inner product are among the ten best by cosine, and how many rows the answers to all queries are.
 - **Recall@10** without a tolerance: a hit counts if its inner product in float64 is at least the tenth best. At `ef` 80, 200, 400 and 2,560, M 16, `EfConstruction` 200, one goroutine.
 - **Others**: hnswlib v0.9.0 and FAISS 1.16.0 in the same way. FAISS's `HNSW16` has 32 links a row on layer 0, as M 16 has in the other two. Its `HNSW32` has 64 and is told beside it.
-- **0.12.0**, which is released next (814112b): the graphs by `InnerProduct` and by `L2` with one more value. Two sets were planned, and the other three were added once the figures of llama-128 were seen.
+- **0.12.0** (814112b): the graphs by `InnerProduct` and by `L2` with one more value. Two sets were planned, and the other three were added once the figures of llama-128 were seen.
 - **What a user can do**: search by `L2` or by `Cosine` with one more value, sqrt(max² - |x|²) after a row x and 0 after a query, or scan with `vec.Dot32Rows`. To scale the rows to one length is `-unit`, and its recall is of the order by cosine.
 - **Times**: one thread, 200 queries a pass, each form at each `ef` and the scan in turns in random order, 10 rounds, with nothing else running. Told are the median and the range of the ratio to the scan of the same round.
 
@@ -56,4 +56,4 @@ Each has the first 1,000 queries of its source, or 1,000 drawn at random with a 
 - The times come from a shared machine, and single rounds lie up to 1.8 times from the median. A commit was pushed from it while the first set was timed.
 - MovieLens 25M was measured first and left out, since its licence does not let it be passed on and only a copy could be loaded.
 - The seconds of the builds in `recall.tsv` compare nothing. Four ran at once, some beside other work.
-- Not looked at: more than 257,000 rows, a `Mutable`, filters, rows in bytes, several threads, and M above 16 for vecindex.
+- Not looked at: more than 257,000 rows, a `Mutable`, filters, several threads, and M above 16 for vecindex.
