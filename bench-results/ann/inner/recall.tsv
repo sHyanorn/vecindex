@@ -1,0 +1,260 @@
+llama-128	ip	102 s
+llama-128	ip	80	0.0563
+llama-128	ip	200	0.0798
+llama-128	ip	400	0.1051
+llama-128	ip	2560	0.1830
+llama-128	l2	410 s
+llama-128	l2	80	0.4667
+llama-128	l2	200	0.6580
+llama-128	l2	400	0.8074
+llama-128	l2	2560	0.9832
+llama-128	cosine	420 s
+llama-128	cosine	80	0.4676
+llama-128	cosine	200	0.6581
+llama-128	cosine	400	0.8075
+llama-128	cosine	2560	0.9831
+llama-128-unit	ip	368 s
+llama-128-unit	ip	80	0.5439
+llama-128-unit	ip	200	0.7399
+llama-128-unit	ip	400	0.8635
+llama-128-unit	ip	2560	0.9912
+llama-128	hnswlib	build	108 s
+llama-128	hnswlib	80	0.0516
+llama-128	hnswlib	200	0.0668
+llama-128	hnswlib	400	0.0808
+llama-128	hnswlib	2560	0.1474
+llama-128-unit	hnswlib	build	262 s
+llama-128-unit	hnswlib	80	0.6080
+llama-128-unit	hnswlib	200	0.7753
+llama-128-unit	hnswlib	400	0.8758
+llama-128-unit	hnswlib	2560	0.9911
+llama-128	faiss16	build	89 s
+llama-128	faiss16	80	0.0376
+llama-128	faiss16	200	0.0495
+llama-128	faiss16	400	0.0637
+llama-128	faiss16	2560	0.0975
+llama-128-unit	faiss16	build	299 s
+llama-128-unit	faiss16	80	0.5959
+llama-128-unit	faiss16	200	0.7673
+llama-128-unit	faiss16	400	0.8742
+llama-128-unit	faiss16	2560	0.9879
+llama-128	faiss32	build	133 s
+llama-128	faiss32	80	0.0574
+llama-128	faiss32	200	0.0723
+llama-128	faiss32	400	0.0906
+llama-128	faiss32	2560	0.1535
+llama-128-unit	faiss32	build	335 s
+llama-128-unit	faiss32	80	0.6413
+llama-128-unit	faiss32	200	0.8153
+llama-128-unit	faiss32	400	0.9075
+llama-128-unit	faiss32	2560	0.9966
+yi-128	ip	79 s
+yi-128	ip	80	0.1976
+yi-128	ip	200	0.2713
+yi-128	ip	400	0.3203
+yi-128	ip	2560	0.4484
+yi-128	l2	80 s
+yi-128	l2	80	0.5767
+yi-128	l2	200	0.7475
+yi-128	l2	400	0.8535
+yi-128	l2	2560	0.9787
+yi-128	cosine	82 s
+yi-128	cosine	80	0.5763
+yi-128	cosine	200	0.7469
+yi-128	cosine	400	0.8528
+yi-128	cosine	2560	0.9791
+yi-128-unit	ip	73 s
+yi-128-unit	ip	80	0.5858
+yi-128-unit	ip	200	0.7704
+yi-128-unit	ip	400	0.8739
+yi-128-unit	ip	2560	0.9878
+yi-128	hnswlib	build	74 s
+yi-128	hnswlib	80	0.1746
+yi-128	hnswlib	200	0.2406
+yi-128	hnswlib	400	0.2776
+yi-128	hnswlib	2560	0.3598
+yi-128-unit	hnswlib	build	125 s
+yi-128-unit	hnswlib	80	0.6154
+yi-128-unit	hnswlib	200	0.7799
+yi-128-unit	hnswlib	400	0.8771
+yi-128-unit	hnswlib	2560	0.9873
+yi-128	faiss16	build	74 s
+yi-128	faiss16	80	0.1213
+yi-128	faiss16	200	0.1678
+yi-128	faiss16	400	0.2025
+yi-128	faiss16	2560	0.2723
+yi-128-unit	faiss16	build	138 s
+yi-128-unit	faiss16	80	0.4868
+yi-128-unit	faiss16	200	0.6500
+yi-128-unit	faiss16	400	0.7672
+yi-128-unit	faiss16	2560	0.9667
+yi-128	faiss32	build	121 s
+yi-128	faiss32	80	0.1648
+yi-128	faiss32	200	0.2192
+yi-128	faiss32	400	0.2630
+yi-128	faiss32	2560	0.3492
+yi-128-unit	faiss32	build	126 s
+yi-128-unit	faiss32	80	0.5169
+yi-128-unit	faiss32	200	0.6914
+yi-128-unit	faiss32	400	0.7977
+yi-128-unit	faiss32	2560	0.9728
+msmarco-tasb-768	ip	102 s
+msmarco-tasb-768	ip	80	0.9448
+msmarco-tasb-768	ip	200	0.9758
+msmarco-tasb-768	ip	400	0.9884
+msmarco-tasb-768	ip	2560	0.9980
+msmarco-tasb-768	l2	101 s
+msmarco-tasb-768	l2	80	0.8689
+msmarco-tasb-768	l2	200	0.9270
+msmarco-tasb-768	l2	400	0.9534
+msmarco-tasb-768	l2	2560	0.9885
+msmarco-tasb-768	cosine	99 s
+msmarco-tasb-768	cosine	80	0.8689
+msmarco-tasb-768	cosine	200	0.9267
+msmarco-tasb-768	cosine	400	0.9537
+msmarco-tasb-768	cosine	2560	0.9883
+msmarco-tasb-768-unit	ip	96 s
+msmarco-tasb-768-unit	ip	80	0.9396
+msmarco-tasb-768-unit	ip	200	0.9742
+msmarco-tasb-768-unit	ip	400	0.9874
+msmarco-tasb-768-unit	ip	2560	0.9979
+msmarco-tasb-768	hnswlib	build	121 s
+msmarco-tasb-768	hnswlib	80	0.9446
+msmarco-tasb-768	hnswlib	200	0.9751
+msmarco-tasb-768	hnswlib	400	0.9888
+msmarco-tasb-768	hnswlib	2560	0.9980
+msmarco-tasb-768-unit	hnswlib	build	116 s
+msmarco-tasb-768-unit	hnswlib	80	0.9397
+msmarco-tasb-768-unit	hnswlib	200	0.9743
+msmarco-tasb-768-unit	hnswlib	400	0.9875
+msmarco-tasb-768-unit	hnswlib	2560	0.9976
+msmarco-tasb-768	faiss16	build	118 s
+msmarco-tasb-768	faiss16	80	0.9519
+msmarco-tasb-768	faiss16	200	0.9788
+msmarco-tasb-768	faiss16	400	0.9904
+msmarco-tasb-768	faiss16	2560	0.9981
+msmarco-tasb-768-unit	faiss16	build	94 s
+msmarco-tasb-768-unit	faiss16	80	0.9405
+msmarco-tasb-768-unit	faiss16	200	0.9738
+msmarco-tasb-768-unit	faiss16	400	0.9861
+msmarco-tasb-768-unit	faiss16	2560	0.9964
+msmarco-tasb-768	faiss32	build	155 s
+msmarco-tasb-768	faiss32	80	0.9728
+msmarco-tasb-768	faiss32	200	0.9908
+msmarco-tasb-768	faiss32	400	0.9962
+msmarco-tasb-768	faiss32	2560	0.9995
+msmarco-tasb-768-unit	faiss32	build	122 s
+msmarco-tasb-768-unit	faiss32	80	0.9655
+msmarco-tasb-768-unit	faiss32	200	0.9849
+msmarco-tasb-768-unit	faiss32	400	0.9921
+msmarco-tasb-768-unit	faiss32	2560	0.9987
+msmarco-mpnet-768	ip	88 s
+msmarco-mpnet-768	ip	80	0.9535
+msmarco-mpnet-768	ip	200	0.9834
+msmarco-mpnet-768	ip	400	0.9931
+msmarco-mpnet-768	ip	2560	0.9997
+msmarco-mpnet-768	l2	101 s
+msmarco-mpnet-768	l2	80	0.9453
+msmarco-mpnet-768	l2	200	0.9804
+msmarco-mpnet-768	l2	400	0.9906
+msmarco-mpnet-768	l2	2560	0.9996
+msmarco-mpnet-768	cosine	95 s
+msmarco-mpnet-768	cosine	80	0.9453
+msmarco-mpnet-768	cosine	200	0.9804
+msmarco-mpnet-768	cosine	400	0.9906
+msmarco-mpnet-768	cosine	2560	0.9996
+msmarco-mpnet-768-unit	ip	90 s
+msmarco-mpnet-768-unit	ip	80	0.9570
+msmarco-mpnet-768-unit	ip	200	0.9840
+msmarco-mpnet-768-unit	ip	400	0.9931
+msmarco-mpnet-768-unit	ip	2560	0.9998
+msmarco-mpnet-768	hnswlib	build	115 s
+msmarco-mpnet-768	hnswlib	80	0.9535
+msmarco-mpnet-768	hnswlib	200	0.9834
+msmarco-mpnet-768	hnswlib	400	0.9931
+msmarco-mpnet-768	hnswlib	2560	0.9997
+msmarco-mpnet-768-unit	hnswlib	build	107 s
+msmarco-mpnet-768-unit	hnswlib	80	0.9553
+msmarco-mpnet-768-unit	hnswlib	200	0.9839
+msmarco-mpnet-768-unit	hnswlib	400	0.9934
+msmarco-mpnet-768-unit	hnswlib	2560	0.9999
+msmarco-mpnet-768	faiss16	build	123 s
+msmarco-mpnet-768	faiss16	80	0.9584
+msmarco-mpnet-768	faiss16	200	0.9859
+msmarco-mpnet-768	faiss16	400	0.9951
+msmarco-mpnet-768	faiss16	2560	0.9997
+msmarco-mpnet-768-unit	faiss16	build	115 s
+msmarco-mpnet-768-unit	faiss16	80	0.9622
+msmarco-mpnet-768-unit	faiss16	200	0.9873
+msmarco-mpnet-768-unit	faiss16	400	0.9945
+msmarco-mpnet-768-unit	faiss16	2560	0.9995
+msmarco-mpnet-768	faiss32	build	164 s
+msmarco-mpnet-768	faiss32	80	0.9812
+msmarco-mpnet-768	faiss32	200	0.9940
+msmarco-mpnet-768	faiss32	400	0.9986
+msmarco-mpnet-768	faiss32	2560	1.0000
+msmarco-mpnet-768-unit	faiss32	build	135 s
+msmarco-mpnet-768-unit	faiss32	80	0.9782
+msmarco-mpnet-768-unit	faiss32	200	0.9947
+msmarco-mpnet-768-unit	faiss32	400	0.9980
+msmarco-mpnet-768-unit	faiss32	2560	0.9998
+yambda-als-128	ip	148 s
+yambda-als-128	ip	80	0.9864
+yambda-als-128	ip	200	0.9964
+yambda-als-128	ip	400	0.9986
+yambda-als-128	ip	2560	0.9992
+yambda-als-128	l2	121 s
+yambda-als-128	l2	80	0.9072
+yambda-als-128	l2	200	0.9691
+yambda-als-128	l2	400	0.9880
+yambda-als-128	l2	2560	0.9984
+yambda-als-128	cosine	128 s
+yambda-als-128	cosine	80	0.8989
+yambda-als-128	cosine	200	0.9694
+yambda-als-128	cosine	400	0.9878
+yambda-als-128	cosine	2560	0.9985
+yambda-als-128-unit	ip	129 s
+yambda-als-128-unit	ip	80	0.9793
+yambda-als-128-unit	ip	200	0.9900
+yambda-als-128-unit	ip	400	0.9957
+yambda-als-128-unit	ip	2560	0.9997
+yambda-als-128	hnswlib	build	157 s
+yambda-als-128	hnswlib	80	0.9822
+yambda-als-128	hnswlib	200	0.9958
+yambda-als-128	hnswlib	400	0.9984
+yambda-als-128	hnswlib	2560	0.9991
+yambda-als-128-unit	hnswlib	build	165 s
+yambda-als-128-unit	hnswlib	80	0.9746
+yambda-als-128-unit	hnswlib	200	0.9900
+yambda-als-128-unit	hnswlib	400	0.9959
+yambda-als-128-unit	hnswlib	2560	0.9995
+yambda-als-128	faiss16	build	148 s
+yambda-als-128	faiss16	80	0.9839
+yambda-als-128	faiss16	200	0.9947
+yambda-als-128	faiss16	400	0.9968
+yambda-als-128	faiss16	2560	0.9973
+yambda-als-128-unit	faiss16	build	166 s
+yambda-als-128-unit	faiss16	80	0.9748
+yambda-als-128-unit	faiss16	200	0.9904
+yambda-als-128-unit	faiss16	400	0.9934
+yambda-als-128-unit	faiss16	2560	0.9992
+yambda-als-128	faiss32	build	203 s
+yambda-als-128	faiss32	80	0.9836
+yambda-als-128	faiss32	200	0.9964
+yambda-als-128	faiss32	400	0.9973
+yambda-als-128	faiss32	2560	0.9987
+yambda-als-128-unit	faiss32	build	173 s
+yambda-als-128-unit	faiss32	80	0.9782
+yambda-als-128-unit	faiss32	200	0.9885
+yambda-als-128-unit	faiss32	400	0.9950
+yambda-als-128-unit	faiss32	2560	0.9995
+llama-128	0.12.0	86 s
+llama-128	0.12.0	80	0.0527
+llama-128	0.12.0	200	0.0699
+llama-128	0.12.0	400	0.0833
+llama-128	0.12.0	2560	0.1507
+yambda-als-128	0.12.0	96 s
+yambda-als-128	0.12.0	80	0.9857
+yambda-als-128	0.12.0	200	0.9962
+yambda-als-128	0.12.0	400	0.9985
+yambda-als-128	0.12.0	2560	0.9992
