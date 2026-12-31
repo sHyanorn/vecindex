@@ -2,9 +2,9 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
-## [Unreleased]
+## [0.16.0] - 2027-01-28
 
-Changes since 0.15.0. The graphs and files are those of 0.15.0 to the byte, and both versions open each other's.
+The graphs and files are those of 0.15.0 to the byte, and both versions open each other's.
 
 **What to do.** `Search` and `SearchFiltered` of `hnsw`'s `Index` and `Mutable` return an error too, so each call needs one more variable. `store` stays as it is.
 
