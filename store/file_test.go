@@ -205,17 +205,30 @@ func TestKill(t *testing.T) {
 	}
 }
 
-// Another process on the directory gets an error and changes nothing.
+// Another process on the directory gets an error and changes nothing. So do it and
+// this one after somebody deleted the file lock, which Windows does not allow.
 func TestSecondProcess(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir, hnsw.Cosine)
 	d := randomDoc(rand.New(rand.NewPCG(9, 9)), 1)
 	must(t, s.Put(d))
 	must(t, os.WriteFile(s.path("save.tmp"), nil, 0o600)) // as a save under way has
-	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), "STORE_DIR="+dir)
-	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "open already") {
-		t.Errorf("the second process: %v, %s", err, out)
+	second := func() {
+		t.Helper()
+		cmd := exec.Command(os.Args[0])
+		cmd.Env = append(os.Environ(), "STORE_DIR="+dir)
+		if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "open already") {
+			t.Errorf("the second process: %v, %s", err, out)
+		}
+	}
+	second()
+	if err := os.Remove(s.path("lock")); (err == nil) == (runtime.GOOS == "windows") {
+		t.Errorf("lock of an open store was deleted: %v", err)
+	}
+	second()
+	if again, err := Open(dir, dim, hnsw.Cosine); err == nil {
+		again.Close()
+		t.Error("this process opened the store again")
 	}
 	if _, err := os.Stat(s.path("save.tmp")); err != nil {
 		t.Error(err)
