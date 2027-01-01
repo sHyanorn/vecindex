@@ -1,15 +1,20 @@
-// Command short times a search of a graph and a scan over rows, for D110. It prints
-// the microseconds of each, the least of 200 passes. See run.sh.
+// Command short times a search of a graph and a scan over rows in two versions of the
+// library, for D110. They take turns after each pass over the same rows and the same
+// graph. It prints the microseconds of each, the least of 200 passes. "again" is the
+// version before a second time, and shows the noise. See run.sh.
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"math/rand/v2"
 	"time"
 
-	"github.com/sHyanorn/vecindex/hnsw"
-	"github.com/sHyanorn/vecindex/vec"
+	hnswafter "x/after/hnsw"
+	vecafter "x/after/vec"
+	hnswbefore "x/before/hnsw"
+	vecbefore "x/before/vec"
 )
 
 const (
@@ -22,38 +27,74 @@ var sum float32
 
 func main() {
 	r := rand.New(rand.NewPCG(110, 110))
-	data := make([]float32, rows*dim)
-	for i := range data {
-		data[i] = float32(r.NormFloat64())
+	values := func(n int) []float32 {
+		v := make([]float32, n*dim)
+		for i := range v {
+			v[i] = float32(r.NormFloat64())
+		}
+		return v
 	}
-	x, err := hnsw.Build(data, dim, hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
+	data, queries := values(rows), values(50)
+	x, err := hnswbefore.Build(data, dim, hnswbefore.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
 	if err != nil {
 		log.Fatal(err)
 	}
-	queries := make([]float32, 50*dim)
-	for i := range queries {
-		queries[i] = float32(r.NormFloat64())
+	var file bytes.Buffer
+	if _, err := x.WriteAligned(&file); err != nil {
+		log.Fatal(err)
 	}
-	least := func(what string, calls int, f func()) {
-		best := time.Hour
-		for range 200 {
-			start := time.Now()
-			f()
-			best = min(best, time.Since(start))
-		}
-		fmt.Printf("%s\t%.3f\n", what, float64(best.Nanoseconds())/1000/float64(calls))
+	before, err := hnswbefore.View(file.Bytes(), data, dim)
+	if err != nil {
+		log.Fatal(err)
 	}
-	least("search", 50, func() {
+	after, err := hnswafter.View(file.Bytes(), data, dim)
+	if err != nil {
+		log.Fatal(err)
+	}
+	searchBefore := func() {
 		for i := 0; i < len(queries); i += dim {
-			x.Search(queries[i:i+dim], 10, 100, nil)
+			before.Search(queries[i:i+dim], 10, 100, nil)
 		}
-	})
-	least("scan", 10, func() {
+	}
+	searchAfter := func() {
+		for i := 0; i < len(queries); i += dim {
+			after.Search(queries[i:i+dim], 10, 100, nil)
+		}
+	}
+	scanBefore := func() {
 		for i := 0; i < 10*dim; i += dim {
-			q := queries[i : i+dim]
 			for j := 0; j < near*dim; j += dim {
-				sum += vec.Dot32(q, data[j:j+dim])
+				sum += vecbefore.Dot32(queries[i:i+dim], data[j:j+dim])
 			}
 		}
-	})
+	}
+	scanAfter := func() {
+		for i := 0; i < 10*dim; i += dim {
+			for j := 0; j < near*dim; j += dim {
+				sum += vecafter.Dot32(queries[i:i+dim], data[j:j+dim])
+			}
+		}
+	}
+	turns("search", 50, searchBefore, searchAfter)
+	turns("scan", 10, scanBefore, scanAfter)
+}
+
+func turns(what string, calls int, before, after func()) {
+	names := []string{"before", "after", "again"}
+	best := []time.Duration{time.Hour, time.Hour, time.Hour}
+	for pass := range 200 {
+		for i := range names {
+			i = (i + pass) % len(names)
+			f := before
+			if names[i] == "after" {
+				f = after
+			}
+			start := time.Now()
+			f()
+			best[i] = min(best[i], time.Since(start))
+		}
+	}
+	for i, name := range names {
+		fmt.Printf("%s\t%s\t%.3f\n", name, what, float64(best[i].Nanoseconds())/1000/float64(calls))
+	}
 }

@@ -1,8 +1,9 @@
-"""Prints the ratios of runs.tsv to "before" of the same round: median, lowest and highest."""
+"""Prints the ratios of runs.tsv, or the file named, to "before" of the same round: median, lowest and highest."""
 import statistics
+import sys
 
 us = {}
-for line in open("runs.tsv", encoding="utf-8"):
+for line in open(sys.argv[1] if len(sys.argv) > 1 else "runs.tsv", encoding="utf-8"):
     n, version, what, t = line.split()
     us[n, version, what] = float(t)
 rounds = sorted({n for n, _, _ in us})
