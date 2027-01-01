@@ -115,7 +115,7 @@ func TestBytesScores(t *testing.T) {
 						if math.Abs(float64(dot)-score) > 1e-6*scale {
 							t.Fatalf("metric %d, %d values: %s %d scores row %d with %v, want %v", metric, dim, name, i, k, dot, score)
 						}
-						if d := x.dist(q, int32(k)); math.Float32bits(-d) != math.Float32bits(dot) {
+						if d := x.dist(s, q, int32(k)); math.Float32bits(-d) != math.Float32bits(dot) {
 							t.Fatalf("metric %d, %d values: dist of %s %d and row %d is %v, and dots has %v", metric, dim, name, i, k, d, dot)
 						}
 						if d := x.far(i, int32(k)); metric == InnerProduct {

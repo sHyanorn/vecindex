@@ -398,7 +398,7 @@ func TestCopiesExhaustive(t *testing.T) {
 				s := x.newSearcher()
 				u := x.unit(s, q)
 				for _, ef := range []int{1, 10, 64, 500} {
-					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(u, j) }, ef, skip), must(x.Search(q, ef, ef, skip)); !slices.Equal(got, want) || len(got) != ef {
+					if got, want := x.SearchFunc(func(j int32) float32 { return x.dist(s, u, j) }, ef, skip), must(x.Search(q, ef, ef, skip)); !slices.Equal(got, want) || len(got) != ef {
 						t.Fatalf("metric %d, query %d, ef %d: SearchFunc returns %d hits, Search %d, not the same", metric, i, ef, len(got), len(want))
 					}
 				}

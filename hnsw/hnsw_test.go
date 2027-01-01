@@ -220,8 +220,9 @@ func score(m Metric, q, row []float32) float64 {
 // of a coded row with the definition.
 func scores(x *Index, q []float32) func(i int32) float64 {
 	if x.bytes {
-		u := x.unit(x.newSearcher(), q)
-		return func(i int32) float64 { return float64(-x.dist(u, i)) }
+		s := x.newSearcher()
+		u := x.unit(s, q)
+		return func(i int32) float64 { return float64(-x.dist(s, u, i)) }
 	}
 	return func(i int32) float64 { return score(x.metric, q, x.vec(i)) }
 }

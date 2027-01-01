@@ -13,11 +13,9 @@ func dot32Dist(ix *Index, q []float32) func(int32) float32 {
 	return func(i int32) float32 { return -vec.Dot32(q, ix.vec(i)) }
 }
 
-// SearchFunc keeps its own copy of the search; with Search's distance it
-// must return what Search returns in every case TestFirstVersionHashes
-// pins, and on a graph whose inner products tie often, as the integer
-// distances of codes do, where a copy that compared with <= instead of <
-// would differ.
+// With Search's distance SearchFunc returns what Search returns in every setting that
+// TestFirstVersionHashes pins, and on a graph whose inner products tie often, as the
+// integer distances of codes do.
 func TestSearchFuncEqualsSearch(t *testing.T) {
 	ix, _, queries := hashGraph(t)
 	for _, c := range hashSearches {

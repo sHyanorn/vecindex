@@ -1,10 +1,6 @@
 package hnsw
 
-import (
-	"math"
-
-	"github.com/sHyanorn/vecindex/vec"
-)
+import "github.com/sHyanorn/vecindex/vec"
 
 // SearchFunc searches the graph with dist in place of the index's Metric:
 // dist(i) is the distance from the query to node i, smaller is closer,
@@ -29,101 +25,16 @@ import (
 // vec.Normalize and inv what vec.Matrix.InvNorms returns for the rows, it
 // returns what Search(q, ef, ef, skip) returns. For an index with
 // Config.Bytes no dist over float32 does: Search scores there what the bytes of the row
-// and of the query stand for. The float32 path keeps its own copy so
-// that its code, and with it the hashes of D006, stay as they are.
+// and of the query stand for.
 func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bool) []vec.Hit {
 	if x.n == 0 || ef <= 0 {
 		return nil
 	}
 	s := x.pool.Get().(*searcher)
 	defer x.pool.Put(s)
-	cur := x.greedyFunc(s, dist, item{dist(x.entry), x.entry}, x.top, 0)
-	s.ring = x.cut.Load()
-	x.searchLayerFunc(s, dist, append(s.eps[:0], cur), ef, 0, skip)
-	if x.chained.Load() {
-		x.addCopies(s, dist, ef, ef, skip)
-	}
-	return best(s, ef)
-}
-
-// greedyFunc is greedy with dist for x.dist(q, ·).
-func (x *Index) greedyFunc(s *searcher, dist func(int32) float32, cur item, from, above int) item {
-	for layer := from; layer > above; layer-- {
-		for changed := true; changed; {
-			changed = false
-			nb, _ := x.neighbors(s, cur.id, layer)
-			for _, j := range nb {
-				if d := dist(j); d < cur.d {
-					cur, changed = item{d, j}, true
-				}
-			}
-		}
-	}
-	return cur
-}
-
-// searchLayerFunc is searchLayer with dist for x.dist(q, ·).
-func (x *Index) searchLayerFunc(s *searcher, dist func(int32) float32, eps []item, ef, layer int, skip func(int32) bool) {
-	s.nextEpoch()
-	s.cand, s.res = s.cand[:0], s.res[:0]
-	keep := func(it item) {
-		if skip != nil && skip(it.id) {
-			if !x.chained.Load() {
-				return
-			}
-			if it.id = x.after(s, it.id, skip); it.id < 0 {
-				return
-			}
-			it.d = dist(it.id)
-		}
-		s.res = pushFar(s.res, it)
-		if len(s.res) > ef {
-			s.res = popFar(s.res)
-		}
-	}
-	for _, e := range eps {
-		if s.visited[e.id] != s.epoch {
-			s.visited[e.id] = s.epoch
-			s.cand = pushNear(s.cand, e)
-			keep(e)
-		}
-	}
-	bound := float32(math.Inf(1)) // distance of the farthest result
-	if len(s.res) > 0 {
-		bound = s.res[0].d
-	}
-	for len(s.cand) > 0 {
-		c := s.cand[0]
-		if c.d > bound && (len(s.res) == ef || skip == nil) {
-			break
-		}
-		s.cand = popNear(s.cand)
-		nb, _ := x.neighbors(s, c.id, layer)
-		s.steps = 0
-		for last, d := c.id, float32(0); ; {
-			for _, j := range nb {
-				if s.visited[j] == s.epoch {
-					continue
-				}
-				s.visited[j] = s.epoch
-				if d = dist(j); len(s.res) < ef || d < bound {
-					it := item{d, j}
-					s.cand = pushNear(s.cand, it)
-					keep(it)
-					if len(s.res) > 0 {
-						bound = s.res[0].d
-					}
-				}
-			}
-			if !s.ring {
-				break
-			}
-			if last = x.step(s, last, d, ef); last < 0 {
-				break
-			}
-			nb = append(s.nb[:0], last)
-		}
-	}
+	s.dist = dist
+	defer func() { s.dist = nil }()
+	return x.search(s, nil, ef, ef, skip)
 }
 
 // StronglyConnected reports whether a layer-0 search from any node can reach
