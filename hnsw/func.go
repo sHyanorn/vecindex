@@ -29,9 +29,8 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 		return nil
 	}
 	s := x.pool.Get().(*searcher)
-	defer x.pool.Put(s)
 	s.dist = dist
-	defer func() { s.dist = nil }()
+	defer func() { s.dist = nil; x.pool.Put(s) }()
 	return x.search(s, nil, ef, ef, skip)
 }
 

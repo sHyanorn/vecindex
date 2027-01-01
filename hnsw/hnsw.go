@@ -381,11 +381,11 @@ func (x *Index) dist(s *searcher, q []float32, i int32) float32 {
 // x.dist(s, q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
-	if s.dist != nil {
+	if dist, out := s.dist, s.dots; dist != nil {
 		for k, id := range ids {
-			s.dots[k] = -s.dist(id)
+			out[k] = -dist(id)
 		}
-		return s.dots
+		return out
 	}
 	if x.bytes {
 		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]
