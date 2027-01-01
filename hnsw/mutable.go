@@ -291,7 +291,7 @@ func (m *Mutable) Insert(label int32, v []float32) error {
 }
 
 // roundRows is how many rows at most InsertAll finds neighbors for at once. It
-// decides the graph, so it does not depend on the machine.
+// decides the graph and the places on the ring, so it does not depend on the machine.
 const roundRows = 128
 
 // InsertAll inserts the rows of rows, one per label and Dim values each, as

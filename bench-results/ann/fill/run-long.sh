@@ -1,7 +1,7 @@
 #!/bin/bash
 # run-long.sh DATA WORK PART OUT: the times of D120. DATA has sift with the files of sift.py
 # and wikipedia with those of wikipedia.py, WORK is an empty directory on a disk, PART is
-# fill, insert or among, and the output is appended to OUT. d01e366 (before), the checked out
+# fill, insert, among or more, three more rounds of among, and the output is appended to OUT. d01e366 (before), the checked out
 # version (after) and d01e366 once more (again) take turns, and another one is first in
 # each round. Started again it goes on with the first run that OUT does not have.
 set -e
@@ -44,8 +44,10 @@ insert)
 		run "128 values by Insert" sift -step insert -n 20000
 	done
 	;;
-among)
-	for round in 1 2 3; do
+among | more)
+	rounds="1 2 3"
+	[ $part = among ] || rounds="4 5 6"
+	for round in $rounds; do
 		run "768 values beside others" $long -among
 	done
 	;;
