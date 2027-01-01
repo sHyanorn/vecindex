@@ -1332,7 +1332,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   5. No list and no step of the ring changes while rows look, so the goroutines do not matter. Up to 128 rows in a round decide the places now as they decide the graph (D067). That number is a constant, the same on every machine
 - Rationale: of 66 s for 100,000 rows of 768 values 34 s were searches for places, on one core, and 99.6% of their distances had just been computed (D093). Now a fill takes 32 s, and all joins together 2 s (`profile-long.txt` in [fill](../bench-results/ann/fill))
 - What changes: the graph and the files are the same to the byte. Hits can differ where the lists do not lead to every row. So two hashes of `TestInsertAllHashes`, which are over the file and the hits, had to change. `hnsw/hash_test.go` stays
-- Tests: the distances that a row computes to go on, beside those of a search anew. Rows around one, of which searches for themselves miss at most 160 of 4,000. Calls amid a repair, whose rows must not go behind a node that it takes out. Of 14 planted faults each is found, 5 of them by the hashes alone (`mutants-places.txt`)
+- Tests: the distances that a row computes to go on, beside those of a search anew. Rows around one, of which searches for themselves miss at most 160 of 4,000. Calls amid a repair, whose rows must not go behind a node that it takes out. Of 14 planted faults each is found, 4 of them by the hashes alone (`mutants-places.txt`)
 - Alternatives:
   - To run the same search on all cores: 34 s on one core are 9 on four, and the fill would take 0.62 times as long
   - To keep all distances for a second search, as tried in D093: 8 bytes a slot for each goroutine
