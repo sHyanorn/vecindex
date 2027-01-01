@@ -18,7 +18,7 @@ mkdir store
 ./cause cycle new.idx 1 3 >budget-1.txt
 for rule in 0 4; do ./cause cycle new.idx $rule 6 >cycle-6-$rule.txt; done
 for rule in 0 1 2 3; do ./cause cycle new.idx $rule 20 >cycle-20-$rule.txt; done
-for rule in 1 1:2:3 1:4:3 1:8:3; do ./cause cycle new.idx $rule 10 >cycle-10-$rule.txt; done
+for rule in 1 1:2:3 1:4:3 1:8:3; do ./cause cycle new.idx $rule 10 >cycle-10-${rule//:/-}.txt; done
 for rule in 0 1; do ./cause cycle 40000 $rule 30 >small-$rule.txt; done
 ./cause draws 0 lengths 20 3000 8 >draws.txt
 ./cause draws 0 lengths 0 3000 8 >>draws.txt
