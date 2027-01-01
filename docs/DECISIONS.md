@@ -1072,3 +1072,23 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision: every value below 1 stands for 200. `ef` of `hnsw` stays as it is, since it is given with each search and has no default
 - Test: in `TestRecall` the smallest `ef` is below the recall that the test asks for, and 0 and -1 are not
 - Alternative: an error, which `SetEf` does not return
+
+## D115 The rule by which a repair that keeps links is judged
+- Date: 2027-01-01
+- Question: a store that takes many writes finds less than a new one of the same documents ([many-writes](../bench-results/ann/many-writes)). Why, and what does a remedy have to hold? This entry is written before seeds 2 and 3 of that program are run. The outcome is added below
+- **Cause**, counted on seed 1 with 0.16.0:
+  - A repair gives up sound links. It selects a list again among the node's own links and those of its deleted neighbors (D021), and fills it with the nearest candidates. The longer links lead from one topic to the next, and nearer candidates push them out. In three rounds that each replaced a tenth of 171,840 rows, repairs gave 417,237 links longer than 0.5, in 1 - cosine, and dropped 292,322 whose two ends both stayed. 431,347 went with deleted nodes, and inserts brought 110,904
+  - After about 500,000 rows written layer 0 has 375,591 such links, and a new graph of the same rows 850,660. Searches that begin in the wrong place no longer get away from it: at `ef` 20, 344 of 6,000 find fewer than five of their ten nearest, and 92 in the new graph
+  - It is layer 0 alone. With the upper layers of the new graph above it, it is 339, and with its own above the layer 0 of the new graph 97
+  - Large batches, deletes without a replacement and topics that move are no cause. Without each of them it is the same. A `Mutable` of 40,000 such rows lost no recall, and the 20,000 rows of `TestCycle` did not show it either
+- **Remedy**: the selection stays as it is. Then the node's own links that it left out stay too, while the list has room, and only then the nearest others fill it up to the length it had
+- **A second step**, tried on seed 1 and kept only if it holds line 3: a row that a deleted node led to, and that few links lead to, gets links from its nearest neighbors. How few is added here before seeds 2 and 3 are run
+- **Seen before this was written**, seed 1 with the remedy alone: recall@10 at `ef` 20, 200 and 1,000 is 0.9863, 0.9998 and 1.0000, where 0.16.0 has 0.9547, 0.9982 and 0.9997 and a new store 0.9805, 1.0000 and 1.0000. 42 plain rows are not found at `ef` 200, for 141 and 6. So line 1 is broken on seed 1. A first count of the cost, one run each, gives 1.09
+- **Lines**:
+  1. At the end of the program, on seeds 2 and 3, once each, the store written to against the new one: recall@10 at `ef` 20 at most 0.005 lower and at 200 at most 0.0005 lower, and at most three times as many plain rows not found at `ef` 200
+  2. Nowhere else recall@10 is more than 0.001 lower than before, in the mean at each `ef`: the cycles of `TestCycle` and of [reinsert](../bench-results/ann/reinsert), `ci-stream.tsv`, the five sets of [write-wait](../bench-results/ann/write-wait) after 20 rounds of a tenth, searches with a filter, and the program with `OpenBytes`
+  3. Cost, before and after in turns on one machine with nothing else running, at least nine rounds, by the median of the ratios: a write of one row and one of 1,000 take at most 1.10 times as long in the mean, on the rows of 192 values and on a public set. Each run begins with the same graph and makes the same writes. A search at the same recall is not slower. No part of a repair takes longer than 10 ms of one core (D077)
+  4. `Build` and an index that never deletes give the same bytes, `hnsw/hash_test.go` stays, and 0.9.0 to 0.16.0 read the files
+- Line 3 begins with the same graph, since the one before gets cheaper as it gets worse: a search at `ef` 20 computes 342 distances after 20 rounds, where it was 396. What a write takes in a store that has lived long with each version is told beside it
+- The lines do not move. One that is broken is published as broken. Of the second step nothing stays if line 3 breaks with it
+- **Left out**: FreshDiskANN's prune with alpha above 1, which its paper gives as the reason why recall stays. With alpha 1.2, in lists of the length they had, recall@10 at `ef` 20 is 0.7826 after 20 rounds of a tenth, where it is 0.9346 with 0.16.0 and 0.9755 with the remedy. Nor does it help to give the place of a deleted neighbor to the nearest of its own, with 0.9443 after 6 rounds for 0.9653
