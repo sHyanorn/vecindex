@@ -127,10 +127,10 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 
 // Open opens the store in dir and makes it if there is none. It takes vectors
 // of dim values and ranks them by metric: hnsw.Cosine for the embeddings of
-// most text models. It is an error if the store has another dim or metric, if
-// it is open already, in this process or another, if a file is damaged, if
-// save, the log after it or a log between two others is missing, and if a log
-// does not follow the file before it. There is more than one log while a save
+// most text models. It is an error if dir is empty, if the store has another
+// dim or metric, if it is open already, in this process or another, if a file
+// is damaged, if save, the log after it or a log between two others is missing,
+// and if a log does not follow the file before it. There is more than one log while a save
 // runs, after a kill amid it and after a save that failed. If the newest of them
 // is missing, Open does not notice, and the writes in it are gone.
 //
@@ -144,6 +144,9 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
+	}
+	if dir == "" { // to filepath.Abs the working directory
+		return nil, errors.New("store: opened with an empty path")
 	}
 	dir, err := filepath.Abs(dir)
 	if err == nil {

@@ -378,10 +378,13 @@ func TestRefuses(t *testing.T) {
 		_, otherMetric := Open(dir, dim, (metric+1)%3)
 		_, noMetric := Open(dir, dim, 3)
 		_, noDim := Open(dir, 0, metric)
+		t.Chdir(t.TempDir())
+		_, noDir := Open("", dim, metric)
 		s = open(t, dir, metric)
 		for want, err := range map[string]error{
 			"no ID": s.Put(Doc{Vector: good}), "twice": s.Put(Doc{ID: "b", Vector: good}, Doc{ID: "b", Vector: good}),
 			"0 documents": kerr, "open already": again, "opened for 9": otherDim, "was opened for 8 by": otherMetric, "metric 3": noMetric, "0 values": noDim,
+			"empty path": noDir,
 		} {
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("metric %d: %v, want an error with %q", metric, err, want)
