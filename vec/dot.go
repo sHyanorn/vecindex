@@ -2,8 +2,8 @@ package vec
 
 import "fmt"
 
-// Dot is the inner product, accumulated in float64. len(b) must be at
-// least len(a). The additions follow one fixed order, the one AVX2 runs
+// Dot is the inner product, accumulated in float64. It panics if b is
+// shorter than a. The additions follow one fixed order, the one AVX2 runs
 // fastest in (D053): 16 partial sums over the full blocks of 16 elements,
 // the first 4 of them also over the remaining blocks of 4, then the lanes,
 // then the last elements one at a time. On amd64 with AVX2 and FMA and on
@@ -11,7 +11,7 @@ import "fmt"
 // a product of two float32 values is exact in float64, so fusing it with the
 // addition changes nothing.
 func Dot(a, b []float32) float64 {
-	b = b[:len(a)]
+	b = b[:len(a):len(b)] // panics where b[:len(a)] would read on up to b's capacity (D110)
 	if useAVX2 {
 		return dotAVX2(a, b)
 	}
@@ -50,7 +50,7 @@ func dotGo(a, b []float32) float64 {
 }
 
 // Dot32 is the inner product in float32, for the HNSW index and MMR, where
-// float32 rounding is enough. len(b) must be at least len(a). Each product
+// float32 rounding is enough. It panics if b is shorter than a. Each product
 // is rounded to float32 and the additions follow one fixed order (D055): 32
 // partial sums over the full blocks of 32 elements, the first 8 of them also
 // over the last blocks of 8, then the lanes, then the last elements one at a
@@ -58,7 +58,7 @@ func dotGo(a, b []float32) float64 {
 // elsewhere in Go, with the same result to the bit; none fuses a multiply with
 // an add.
 func Dot32(a, b []float32) float32 {
-	b = b[:len(a)]
+	b = b[:len(a):len(b)] // as in Dot
 	if useAVX512 {
 		return dot32AVX512(a, b)
 	}
@@ -102,7 +102,8 @@ func dot32Go(a, b []float32) float32 {
 }
 
 // Dot32Rows sets out[k] to Dot32(q, row ids[k] of data) for every k, to the
-// bit, where data holds rows of len(q) values. It panics if out is shorter
+// bit, where data holds rows of len(q) values. Nothing tells if the rows have
+// another length than q: the scores are wrong then. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. Where Dot32 runs in assembly, one loop runs its instructions on each row
 // and prefetches the rows of the next ids, one row, 4 KB or 6 KB ahead by the
