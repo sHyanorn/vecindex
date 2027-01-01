@@ -190,6 +190,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Alternatives: hnswlib's `replace_deleted`, where an insert takes a deleted node's slot and relinks its neighborhood; the selection without fill; FreshDiskANN's prune at alpha above 1; a second graph rebuilt in the background; hnswlib's rule for deleted nodes
 - Limits: on the synthetic rows, deleting rows and inserting them again costs about 0.02 of recall@10 at ef 40 with or without repair, where glove stayed within 0.005. A likely cause, not fixed in v0.6.0: a row inserted again finds its deleted copy at distance 0, and a neighbor whose list overflows keeps the copy, the lower slot, and drops the new node, until a repair puts the new node back. Recall at a fixed ef cannot separate repair from no repair: without repair a search walks through deleted nodes until it holds ef live results, at a higher cost (in the glove cycle, 1.34 s per search pass at round 20 against 0.69 s after the build, over 200,000 slots against 110,313). A repair stops inserts, deletes and searches while it runs. hnswlib's `replace_deleted` loses a deleted label inserted again into another slot (`hnswalg.h` line 984 at d9b3608; `bench-results/ann/cycle/hnswlib-replace-label.py`), so the cycle test inserts each round's rows into hnswlib under new labels
 - Amended 2026-12-20: on the cycle test's synthetic rows, 20 rounds that deleted 5% of the rows and inserted them again left recall@10 at ef 40 at 0.8626 against 0.8799 after the inserts, and 60 rounds at 0.8354, 0.023 and 0.029 below the rows inserted once at the same count of distances (`bench-results/ann/reinsert`). It had two causes: a list that a repair filled up to its capacity made the next insert that linked to its node select the list again without filling, which dropped links, and a row inserted into a freed slot selected M neighbors on layer 0, as every insert did, so the graph lost links round after round, a search at ef 40 computing 907 distances after 60 rounds against 952 after the inserts. A repair now fills a list up to the length it had, and an insert into a freed slot selects up to 2M neighbors on layer 0; `Build` and inserts into new slots select M as before, so `hash_test.go` and an index that never repairs are unchanged. The second change carries the cycle: without it the 5% cycle ends at 0.8746 and without the first at 0.9163, and with both at 0.9196 after 20 rounds and 0.9213 after 60, within 0.006 of the rows inserted once at the same count of distances on two seeds, with 19% and 23% more distances per search at ef 40; on glove the 5% cycle ends at 0.7918, with 11.8% more distances, and the 50% cycle at 0.7900, against 0.7716 after the build, where they ended at 0.7730 and 0.7680. The first change keeps a repair after deletes alone from adding links, so recall at the same ef is lower and at the same count of distances higher: after 2,000 of 20,000 synthetic rows are deleted, 0.8819 at ef 40 where filling up to capacity gave 0.9070 with 21% more distances, and 0.013 to 0.033 more than that at the same count of distances; `ci-stream.tsv` shows it after the runbook's first three deletes, 0.9895, 0.9910 and 0.9930 at ef 40 where it had 0.9955, 0.9940 and 0.9950, while the mean over the search steps went from 0.9860 to 0.9884 and the last step's from 0.9790 to 0.9865. On 50,000 synthetic rows the inserts of the rounds ran 4% to 17% slower and the deletes with their repairs 12% to 30% slower. `TestCycle` bounds the 5% cycle's loss at 0.005, where it allowed 0.025, and requires the cycles to end at least 0.038 and 0.03 above the build, which fails with either change undone. `TestRepairStreamFiles` pins 65282545e58677f4b299a1de6a790ee4c96cd854d751764481d9844ce29da804, the SHA-256 of the 95 files that ccdf77e saves with these two changes, where it pinned 47cbc7dfb3ed088b2a6d18408747940046151bc1efdc4f08077ecc7d4d35a07d, that of ccdf77e's own files
+- Measured 2027-01-01 on a store of 192 values that was written to 1,250,735 times and holds 134,418 documents: recall@10 is 0.9980 at the default `ef` of 200 and 1.0000 in a new store of the same documents, and 331 documents are not found by their own vector, 6 in the new one. 0.12.0 does the same. A repair takes out long links that the writes after it do not all bring back. The cause is being looked for, and until it is mended REFERENCE says what to do ([many-writes](../bench-results/ann/many-writes))
 
 ## D022 v0.6.0's wikipedia-1M result is judged against a threshold fixed before the run
 - Date: 2026-12-13
@@ -1246,3 +1247,46 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Question: `Index.Reachable`, `Index.StronglyConnected` and `Mutable.Unreachable` told how many rows a graph had lost. Since D056, in v0.13.0, no row is lost in an index that the library builds or reads, whatever version wrote it. So the first marks every node, the second is true and the third is 0, and `Check` verifies what they say
 - Decision: they stay and are marked as deprecated, with `Check` in their place. The first two have been public since v0.4.0 or earlier, and 0.16.0 has just changed what `Search` returns
 - Alternatives: to remove them now, which makes users change their code in two versions running
+
+## D110 A second vector that is shorter than the first is a panic
+- Date: 2027-01-01
+- Question: `vec.Dot`, `Dot32`, `L2Sq32`, `DotInt8` and `Hamming` cut the second vector by `b[:len(a)]`. Go allows that up to the capacity of `b`. So a query of 1,024 values over rows of 768 reads on into the next row and gets a number. `Encode`, `Query` and `SignBits` cut what they write into in the same way, and write on into the next code
+- Decision: `b[:len(a):len(b)]`, which panics if `b` is shorter, in these eight functions
+- **The line, fixed before the new form is measured** ([short](../bench-results/ann/short)): a search of a graph by `Index.Search` and a scan by `Dot32` over 2,000 rows of 128 values, which a cache holds, each take at most 1.01 times as long as at 4ffadae. What counts is the median of the ratios of 10 rounds, in which the two versions take turns on one CPU. If one is over the line, the check goes where it costs nothing or is left out, and the comment says so
+- Added 2027-01-01, after a first run and before the second: the first run (`runs-first.tsv`, `ratios-first.txt`, by the program of a2f92e0) gives 0.97 for the search and 1.003 for the scan, and decides nothing. Each version ran as a process of its own there, and 4ffadae beside itself got 1.02 in the scan, with single rounds from 0.70 to 1.44. In the second run both versions are in one process, over the same rows and the same graph, and take turns after each pass. The line stays, and the second run decides, whatever it gives
+- Outcome: **the line holds**, with 1.0071 for the search and 1.0034 for the scan. With equal code on both sides the same program gives 1.0063 and 1.0002, so the check itself costs less. All eight functions have it
+- Test: each of the eight with a second slice that is one value too short and whose array goes on. With `b[:len(a)]` none of them panics
+
+## D111 Dot32Rows and L2Sq32Rows do not check that the query has the length of a row
+- Date: 2027-01-01
+- Question: both take the length of a row from the query. A query of another length gets scores of wrong rows without an error
+- Decision: no check. What they could see is that the data is no multiple of the query's length, and that is allowed: data that ends amid a row is taken, and a test has such data. Many wrong lengths would pass the check too, such as half a row
+- Their comments say so, and README where it advises `Dot32Rows`
+
+## D112 An open store locks its directory too
+- Date: 2027-01-01
+- Question: on Unix the lock was on the file `lock` alone. `Open` of an open store says `cannot be locked`, and who then deletes `lock` gets a new file that nobody has locked. The store opens a second time, both write to the same log, and writes that returned nil are lost
+- Decision:
+  1. `Open` locks the directory by `flock`, and then `lock` as before, which processes of earlier versions look at
+  2. Only `EWOULDBLOCK`, that somebody else has the directory, is a refusal. After any other error, as of a file system that cannot lock a directory, `lock` alone counts, as before
+  3. The error says that `lock` stays when a store is closed, and that deleting it does not help
+  4. Windows stays as it is. `lock` is opened there with `FILE_SHARE_READ` and without `FILE_SHARE_DELETE`, so nobody can delete it while the store is open
+- Tests: after `lock` was deleted a second process and the same one are refused, and the store opens again once it is closed. On Windows the test expects that `lock` cannot be deleted. `TestKill` opens stores whose process was killed
+- Checked by hand with `strace -e inject=flock:error=EBADF:when=1`, and with `ENOLCK` and `EOPNOTSUPP`: the store opens, and has the lock on `lock`
+- Alternative: look whether `lock` is still the locked file before each write, a system call for each write, and the second process would be refused nothing
+- Limits:
+  - A process of 0.12.0 or earlier looks at `lock` alone, and still opens the store after `lock` was deleted
+  - A program that is run under `flock` on the directory of its store itself, as by `flock data ./service`, is refused
+
+## D113 An empty path is an error to store.Open
+- Date: 2027-01-01
+- Question: since 0.11.1 `Open` makes the path absolute, and of `""` that is the working directory. A program whose environment variable is not set made its store there, and found no documents when it was started elsewhere. In 0.11.0 it was an error
+- Decision: an error again. `"."` names the working directory, as before
+- Test: `TestRefuses`
+
+## D114 SetEf below 1 stands for the default
+- Date: 2027-01-01
+- Question: `SetEf(0)` is what people write who want the default back. It made `ef` as small as k, and searches miss more
+- Decision: every value below 1 stands for 200. `ef` of `hnsw` stays as it is, since it is given with each search and has no default
+- Test: in `TestRecall` the smallest `ef` is below the recall that the test asks for, and 0 and -1 are not
+- Alternative: an error, which `SetEf` does not return
