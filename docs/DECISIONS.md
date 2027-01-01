@@ -1028,3 +1028,46 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   3. A new store fills in 0.97 to 0.98 times the time
 - Decided: D093 stays as it is for 0.14.0, with its advice, and the documents name the version of each time
 - Limits: up to 100,000 documents of one model. Of the 15,000 documents that replaced others about 3,900 came after the repair began, which is half of what it takes to end it
+
+## D110 A second vector that is shorter than the first is a panic
+- Date: 2027-01-01
+- Question: `vec.Dot`, `Dot32`, `L2Sq32`, `DotInt8` and `Hamming` cut the second vector by `b[:len(a)]`. Go allows that up to the capacity of `b`. So a query of 1,024 values over rows of 768 reads on into the next row and gets a number. `Encode`, `Query` and `SignBits` cut what they write into in the same way, and write on into the next code
+- Decision: `b[:len(a):len(b)]`, which panics if `b` is shorter, in these eight functions
+- **The line, fixed before the new form is measured** ([short](../bench-results/ann/short)): a search of a graph by `Index.Search` and a scan by `Dot32` over 2,000 rows of 128 values, which a cache holds, each take at most 1.01 times as long as at 4ffadae. What counts is the median of the ratios of 10 rounds, in which the two versions take turns on one CPU. If one is over the line, the check goes where it costs nothing or is left out, and the comment says so
+- Added 2027-01-01, after a first run and before the second: the first run (`runs-first.tsv`, `ratios-first.txt`, by the program of a2f92e0) gives 0.97 for the search and 1.003 for the scan, and decides nothing. Each version ran as a process of its own there, and 4ffadae beside itself got 1.02 in the scan, with single rounds from 0.70 to 1.44. In the second run both versions are in one process, over the same rows and the same graph, and take turns after each pass. The line stays, and the second run decides, whatever it gives
+- Outcome: **the line holds**, with 1.0071 for the search and 1.0034 for the scan. With equal code on both sides the same program gives 1.0063 and 1.0002, so the check itself costs less. All eight functions have it
+- Test: each of the eight with a second slice that is one value too short and whose array goes on. With `b[:len(a)]` none of them panics
+
+## D111 Dot32Rows and L2Sq32Rows do not check that the query has the length of a row
+- Date: 2027-01-01
+- Question: both take the length of a row from the query. A query of another length gets scores of wrong rows without an error
+- Decision: no check. What they could see is that the data is no multiple of the query's length, and that is allowed: data that ends amid a row is taken, and a test has such data. Many wrong lengths would pass the check too, such as half a row
+- Their comments say so, and README where it advises `Dot32Rows`
+
+## D112 An open store locks its directory too
+- Date: 2027-01-01
+- Question: on Unix the lock was on the file `lock` alone. `Open` of an open store says `cannot be locked`, and who then deletes `lock` gets a new file that nobody has locked. The store opens a second time, both write to the same log, and writes that returned nil are lost
+- Decision:
+  1. `Open` locks the directory by `flock`, and then `lock` as before, which processes of earlier versions look at
+  2. Only `EWOULDBLOCK`, that somebody else has the directory, is a refusal. After any other error, as of a file system that cannot lock a directory, `lock` alone counts, as before
+  3. The error says that `lock` stays when a store is closed, and that deleting it does not help
+  4. Windows stays as it is. `lock` is opened there with `FILE_SHARE_READ` and without `FILE_SHARE_DELETE`, so nobody can delete it while the store is open
+- Tests: after `lock` was deleted a second process and the same one are refused, and the store opens again once it is closed. On Windows the test expects that `lock` cannot be deleted. `TestKill` opens stores whose process was killed
+- Checked by hand with `strace -e inject=flock:error=EBADF:when=1`, and with `ENOLCK` and `EOPNOTSUPP`: the store opens, and has the lock on `lock`
+- Alternative: look whether `lock` is still the locked file before each write, a system call for each write, and the second process would be refused nothing
+- Limits:
+  - A process of 0.12.0 or earlier looks at `lock` alone, and still opens the store after `lock` was deleted
+  - A program that is run under `flock` on the directory of its store itself, as by `flock data ./service`, is refused
+
+## D113 An empty path is an error to store.Open
+- Date: 2027-01-01
+- Question: since 0.11.1 `Open` makes the path absolute, and of `""` that is the working directory. A program whose environment variable is not set made its store there, and found no documents when it was started elsewhere. In 0.11.0 it was an error
+- Decision: an error again. `"."` names the working directory, as before
+- Test: `TestRefuses`
+
+## D114 SetEf below 1 stands for the default
+- Date: 2027-01-01
+- Question: `SetEf(0)` is what people write who want the default back. It made `ef` as small as k, and searches miss more
+- Decision: every value below 1 stands for 200. `ef` of `hnsw` stays as it is, since it is given with each search and has no default
+- Test: in `TestRecall` the smallest `ef` is below the recall that the test asks for, and 0 and -1 are not
+- Alternative: an error, which `SetEf` does not return

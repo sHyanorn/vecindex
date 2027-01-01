@@ -28,6 +28,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"maps"
 	"math"
@@ -70,7 +71,7 @@ type Store struct {
 	index  *hnsw.Mutable
 	ef     atomic.Int64
 	hidden atomic.Pointer[map[int32]bool] // the labels in the index that searches leave out: not yet in the maps, or no longer
-	lock   *os.File
+	lock   io.Closer
 
 	wmu     sync.Mutex // held by a write, and guards these
 	log     *os.File   // where writes go
@@ -126,12 +127,12 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 
 // Open opens the store in dir and makes it if there is none. It takes vectors
 // of dim values and ranks them by metric: hnsw.Cosine for the embeddings of
-// most text models. It is an error if the store has another dim or metric, if
-// it is open already, in this process or another, if a file is damaged, if
-// save, the log after it or a log between two others is missing, and if a log
-// does not follow the file before it. There is more than one log while a save
-// runs, after a kill amid it and after a save that failed. If the newest of them
-// is missing, Open does not notice, and the writes in it are gone.
+// most text models. It is an error if dir is empty, if the store has another
+// dim or metric, if it is open already, in this process or another, if a file
+// is damaged, if save, the log after it or a log between two others is missing,
+// and if a log does not follow the file before it. There is more than one log
+// while a save runs, after a kill amid it and after a save that failed. If the
+// newest of them is missing, Open does not notice, and the writes in it are gone.
 //
 // The store keeps to this directory if it is moved, or if dir is relative and
 // the process changes its own.
@@ -143,6 +144,9 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	if dim < 1 || metric > hnsw.Cosine {
 		return nil, fmt.Errorf("store: opened for %d values by metric %d", dim, metric)
+	}
+	if dir == "" { // to filepath.Abs the working directory
+		return nil, errors.New("store: opened with an empty path")
 	}
 	dir, err := filepath.Abs(dir)
 	if err == nil {
@@ -158,7 +162,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	lock, err := openLock(root)
 	if err != nil {
 		root.Close()
-		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
+		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another? Its file lock stays when it is closed, and deleting that does not help: %w", dir, err)
 	}
 	s := &Store{dir: dir, root: root, dim: dim, metric: metric, lock: lock,
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
@@ -340,10 +344,13 @@ func (s *Store) Len() int {
 	return len(s.ids)
 }
 
-// SetEf sets how many candidates a search keeps, 200 unless set. A larger ef
-// finds more of the nearest documents and takes longer. The store does not
-// save it.
+// SetEf sets how many candidates a search keeps, 200 unless set. An ef below 1
+// stands for these 200. A larger ef finds more of the nearest documents and
+// takes longer. The store does not save it.
 func (s *Store) SetEf(ef int) {
+	if ef < 1 {
+		ef = 200
+	}
 	s.ef.Store(int64(ef))
 }
 

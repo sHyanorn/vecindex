@@ -110,3 +110,32 @@ func TestNormalizeErrors(t *testing.T) {
 		}
 	}
 }
+
+// A slice that is one value too short is a panic, also where its array goes on, as that
+// of a row does.
+func TestShortSecondSlice(t *testing.T) {
+	x := make([]float32, 65) // 2 words of bits
+	codes, err := FitInt8(x, len(x))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, f := range map[string]func(){
+		"Dot":      func() { Dot(x, make([]float32, 64, 65)) },
+		"Dot32":    func() { Dot32(x, make([]float32, 64, 65)) },
+		"L2Sq32":   func() { L2Sq32(x, make([]float32, 64, 65)) },
+		"DotInt8":  func() { DotInt8(make([]int8, 65), make([]int16, 64, 65)) },
+		"Hamming":  func() { Hamming(make([]uint64, 2), make([]uint64, 1, 2)) },
+		"Encode":   func() { codes.Encode(x, make([]int8, 64, 65)) },
+		"Query":    func() { codes.Query(x, make([]int16, 64, 65)) },
+		"SignBits": func() { SignBits(x, make([]uint64, 1, 2)) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			f()
+		}()
+	}
+}

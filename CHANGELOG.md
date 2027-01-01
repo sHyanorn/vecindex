@@ -40,6 +40,9 @@ Every row is in reach of a search, a store fills on all cores, and arm64 has ass
 
 - Every row is in reach of a search. Pruning could remove the last link to a row, and then no search through the graph returned it, whatever `ef`. In most sets that was at most a few in 10,000, and of 49,900 rows with 100 groups of 300 nearly equal ones, such as one text with many dates, 7,935 to 9,798. Now a search with `ef` at the number of rows finds each of them, and so does one with a filter that leaves fewer rows than `ef` (D053 to D060; 0102912, 8427494, 8735a32, 30ad0eb, 37f4be1, 3c8be8f, 5c578f6, 1b307ba, 9077698, a3e9d28, bc8a980, b08453e)
 - With a filter that takes one row of each group of nearly equal ones, as where each belongs to another customer, 26% to 32% of the searches for such a row missed it. Now none of 1,000 does after a build, and at most 2 do after ten rounds of deletes and inserts (D056)
+- A store whose file `lock` was deleted while it was open does not open a second time. In 0.11.0 to 0.12.0 it does on Unix, both write to the same log, and writes that returned nil are lost. **There, do not delete `lock`.** If `Open` says `cannot be locked`, close the store or end the process that has it open. If you deleted it and the store was open twice, end both processes, restore a backup if `Open` refuses the directory, and put again what was written since. Bring every process that opens the store to this version, as earlier ones look at `lock` alone (D112; b721e05)
+- `store.Open("")` is an error, as in 0.11.0. In 0.11.1 and 0.12.0 it opens a store in the working directory, as where an environment variable is not set, and the program finds no documents when it is started elsewhere. If that happened to you, look for `save` in the directories that the program was started in, and name that directory, or move `save` and every `log.N` from there into an empty one (D113; 90e452e)
+- `Dot`, `Dot32`, `L2Sq32`, `DotInt8`, `Hamming`, `Encode`, `Query` and `SignBits` of `vec` panic if the second slice is too short. If its array went on, as that of a row does, they read or wrote on in the next row without an error. A search and a scan take at most 1.01 times as long (D110; 3b70161)
 
 ### Added
 
@@ -55,6 +58,7 @@ Every row is in reach of a search, a store fills on all cores, and arm64 has ass
 - A repair, for which writes wait, takes longer. With a tenth of the rows deleted it is up to 1.10 times as long where few rows are cut off, and up to 3.53 times where many are: 0.38 s for 100,000 rows around one, where it was 0.11 s. With a single row deleted it is 0.62 s for 1,000,000 rows of sift, where it was 0.10 s (D058, D060)
 - A `Mutable` whose links do not lead to every row can return other hits for a small `ef` after a save and a load than before (D056)
 - `Reachable` and `StronglyConnected` count the ring too, so they mark all nodes and return true for every index that this version builds or reads (D056)
+- `SetEf` of a store takes a value below 1 for the default of 200. It made `ef` as small as k, and searches missed more (D114; 7567e46)
 
 ### Known limits
 
