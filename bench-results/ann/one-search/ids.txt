@@ -1,0 +1,9 @@
+set	figure	ms before	after / before, in time	rounds	before / before	rounds
+# after: e04b438 with the check of the ids of the three row kernels in one function (08be232)
+sift-128	build float32	244.1	1.028	1.002 to 1.052	1.015	0.998 to 1.026
+sift-128	build bytes	278.7	1.012	1.000 to 1.023	1.004	0.995 to 1.022
+sift-128	insert	239.1	1.024	1.004 to 1.035	1.014	0.990 to 1.028
+# after: e04b438 with hnsw of c5cc15a
+sift-128	build float32	247.6	0.990	0.895 to 1.005	0.992	0.977 to 1.010
+sift-128	build bytes	277.0	0.992	0.984 to 0.998	0.991	0.985 to 0.994
+sift-128	insert	242.5	0.993	0.971 to 1.008	0.986	0.971 to 0.996

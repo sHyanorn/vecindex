@@ -1201,13 +1201,14 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D100 What is done in several places is written once
 - Date: 2027-01-01
-- Question: the library grew by eight versions in a month. Each change read its own part, so some things were written several times: the AVX2 loop of `Dot32` and `L2Sq32`, the check of the ids of a row kernel, the copy of an index into a larger one, the check of the levels, and in the tests the kernels' tests by kernel, the inserts of rows under their numbers and the searches of the hash tests. Which of these should be one?
+- Question: the library grew by eight versions in a month. Each change read its own part, so some things were written several times: the AVX2 loop of `Dot32` and `L2Sq32`, the copy of an index into a larger one, the check of the levels, and in the tests the kernels' tests by kernel, the inserts of rows under their numbers and the searches of the hash tests. Which of these should be one?
 - Decision: those of which a change would have to reach every copy, and where the joined code is no harder to read. Results and files stay the same to the bit, no exported name changes, and a loss of speed above the noise undoes the step
 - How it is checked:
   - The macros of the AVX2 kernels give the same machine code byte for byte
   - Files of v0.4.0, v0.12.0 and the code before open with the code after, answer the same and are changed and saved to the same bytes
   - Searches, builds and inserts are timed beside the code before in one process, in turns, with a second copy of the code before for the noise
   - Errors planted in the kernels and in the index fail the joined tests where they failed the separate ones
+- Tried and taken back: one function for the check of the ids in `Dot32Rows`, `L2Sq32Rows` and `DotBytesRows`. Builds and inserts over sift-128 took 1.012 to 1.028 times as long with it, where the code before beside itself gave 1.004 to 1.015 ([ids.txt](../bench-results/ann/one-search/ids.txt))
 - Left as it is, though it looks like more than is needed:
   - Four functions for two heaps. One pair would take the order as a function, on the busiest path of a search
   - The order in which `Normalize` adds beside that of `Dot`: hashes hold the results of both

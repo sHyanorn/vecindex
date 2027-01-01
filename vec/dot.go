@@ -111,9 +111,19 @@ func dot32Go(a, b []float32) float32 {
 // other and the arithmetic (D016, D046). Elsewhere it calls Dot32's Go code per
 // row.
 func Dot32Rows(q, data []float32, ids []int32, out []float32) {
-	if !checkIDs("Dot32Rows", len(q), len(data), ids, len(out)) {
+	if len(out) < len(ids) {
+		panic(fmt.Sprintf("vec: Dot32Rows: %d ids, out holds %d", len(ids), len(out)))
+	}
+	n := len(q)
+	if n == 0 {
 		clear(out[:len(ids)])
 		return
+	}
+	rows := len(data) / n
+	for _, id := range ids {
+		if uint(id) >= uint(rows) {
+			panic(fmt.Sprintf("vec: Dot32Rows: row %d, data holds %d rows", id, rows))
+		}
 	}
 	if useAVX512 {
 		dot32RowsAVX512(q, data, ids, out, rowsAhead(len(data), ids))
@@ -128,26 +138,6 @@ func Dot32Rows(q, data []float32, ids []int32, out []float32) {
 		return
 	}
 	dot32RowsGo(q, data, ids, out)
-}
-
-// checkIDs panics in the name of the kernel f unless each id is a row of n values in
-// data of so many and out holds a result for each. It returns whether the rows have
-// values: if not, every result is 0.
-func checkIDs(f string, n, values int, ids []int32, out int) bool {
-	if out < len(ids) {
-		panic(fmt.Sprintf("vec: %s: %d ids, out holds %d", f, len(ids), out))
-	}
-	if n == 0 {
-		return false
-	}
-	rows, most := values/n, uint32(0) // an id below 0 is above all rows
-	for _, id := range ids {
-		most = max(most, uint32(id))
-	}
-	if len(ids) > 0 && uint(most) >= uint(rows) {
-		panic(fmt.Sprintf("vec: %s: row %d, data holds %d rows", f, int32(most), rows))
-	}
-	return true
 }
 
 // How many bytes before it needs them a row kernel in assembly asks for rows,

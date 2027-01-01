@@ -9,7 +9,6 @@ The code is shorter and does the same: no exported name, option, default, result
 ### Changed
 
 - The AVX2 kernels of `Dot32` and `L2Sq32` are made by macros from one loop. Their machine code is the same (c4d09e3).
-- The row kernels check their ids in one place. Where several ids are no rows the panic names the largest, an id below 0 counting as large (08be232).
 
 ## [0.16.0] - 2027-01-28
 
