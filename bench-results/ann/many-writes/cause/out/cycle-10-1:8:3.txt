@@ -1,0 +1,8 @@
+rule 1:8:3 new        ef 20: 0.9713, 396 distances, 51 astray  ef 50: 0.9956, 655 distances, 10 astray  ef 200: 0.9993, 1608 distances, 2 astray  not found 27  3105715 links, 850660 longer than 0.5
+rule 1:8:3 round 10   ef 20: 0.9750, 395 distances, 46 astray  ef 50: 0.9976, 638 distances, 5 astray  ef 200: 1.0000, 1533 distances, 0 astray  not found 48  3246174 links, 793453 longer than 0.5
+    inserts give, and take back at once        3905126, longer than 0.5   404859
+    full lists drop at an insert               1030520, longer than 0.5   242171
+    go with a deleted node at one end          6094223, longer than 0.5  1559923
+    repairs give                               3383356, longer than 0.5  1356218
+    repairs drop between nodes that stay         23280, longer than 0.5    16190
+    69473 rows got 101934 links

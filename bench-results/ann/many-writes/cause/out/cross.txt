@@ -1,0 +1,7 @@
+171840 rows
+lived: 2843399 links, 375591 longer than 0.5
+new: 3105715 links, 850660 longer than 0.5
+lived, whole                                ef 20: 0.9331, 344 astray  ef 50: 0.9803, 110 astray  ef 200: 0.9980, 9 astray
+lived layer 0 under the new layers above    ef 20: 0.9340, 339 astray  ef 50: 0.9783, 122 astray  ef 200: 0.9974, 13 astray
+new layer 0 under the lived layers above    ef 20: 0.9715, 97 astray  ef 50: 0.9958, 19 astray  ef 200: 0.9998, 1 astray
+new, whole                                  ef 20: 0.9723, 92 astray  ef 50: 0.9960, 18 astray  ef 200: 0.9995, 3 astray
