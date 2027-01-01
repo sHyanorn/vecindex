@@ -1,0 +1,11 @@
+searches go along the ring: true
+ef10	0.90855	306 distances
+ef15	0.95110	367 distances
+ef20	0.97205	422 distances
+ef30	0.98725	523 distances
+ef40	0.99405	615 distances
+ef60	0.99765	779 distances
+ef80	0.99860	932 distances
+ef120	0.99935	1229 distances
+ef200	0.99965	1821 distances
+after 19 of 44 writes of 1,000 the ring was needed
