@@ -164,7 +164,7 @@ func wrongMetricIsCaught(t *testing.T, metric Metric, lo, hi float64, ef int) {
 		}, data, queries, dim, k, skip)
 	}
 	build := func(cfg Config, mut mutation) float64 {
-		return recall(mustBuild(t, dataset{data: data, dim: dim}, cfg, mut).Search, nil)
+		return recall(must(build(data, dim, cfg, mut)).Search, nil)
 	}
 	// mutable inserts every row, deletes every fourth and repairs.
 	mutable := func(mut mutation) float64 {

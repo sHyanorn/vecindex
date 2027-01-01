@@ -195,7 +195,7 @@ func TestStronglyConnected(t *testing.T) {
 	if got := x.SearchFunc(nearOne, x.n, nil); len(got) != x.n {
 		t.Fatalf("hand graph with 1 -> 0 at ef = n: %v, want all 4 nodes", got)
 	}
-	tight := mustBuild(t, tight, tightCfg, mutation{})
+	tight := must(build(tight.data, tight.dim, tightCfg, mutation{}))
 	if reachable(tight) != tight.n || !tight.StronglyConnected() {
 		t.Fatal("tight: some nodes are unreachable")
 	}

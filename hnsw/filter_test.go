@@ -25,7 +25,7 @@ var filterBuild = sync.OnceValues(func() (*Index, error) {
 
 func filterGraph(t testing.TB) (ix *Index, queries []float32) {
 	t.Helper()
-	ix = shared(t, filterBuild)
+	ix = must(filterBuild())
 	return ix, hashVectors(filterRows+filterQueries, filterDim)[filterRows*filterDim:]
 }
 

@@ -126,12 +126,6 @@ func maxDegree0(ix *Index) int {
 	return most
 }
 
-func mustBuild(t testing.TB, d dataset, cfg Config, mut mutation) *Index {
-	t.Helper()
-	ix := must(build(d.data, d.dim, cfg, mut))
-	return ix
-}
-
 // The test datasets: tight clusters, where neighbor selection decides
 // whether clusters stay connected, and a looser set for recall.
 var (
@@ -150,14 +144,8 @@ var (
 	looseBuild = sync.OnceValues(func() (*Index, error) { return build(loose.data, loose.dim, looseCfg, mutation{}) })
 )
 
-func tightIx(t testing.TB) *Index { t.Helper(); return shared(t, tightBuild) }
-func looseIx(t testing.TB) *Index { t.Helper(); return shared(t, looseBuild) }
-
-func shared(t testing.TB, build func() (*Index, error)) *Index {
-	t.Helper()
-	ix := must(build())
-	return ix
-}
+func tightIx(t testing.TB) *Index { return must(tightBuild()) }
+func looseIx(t testing.TB) *Index { return must(looseBuild()) }
 
 const (
 	looseK, looseEf = 10, 40
@@ -203,7 +191,7 @@ func TestMutantsAreCaught(t *testing.T) {
 		"layer 0 capped at M":            {layer0M: true},
 		"entry point never moves":        {frozenEntry: true},
 	} {
-		errs := checks(mustBuild(t, tight, tightCfg, mut), mustBuild(t, loose, looseCfg, mut))
+		errs := checks(must(build(tight.data, tight.dim, tightCfg, mut)), must(build(loose.data, loose.dim, looseCfg, mut)))
 		if len(errs) == 0 {
 			t.Errorf("%s: passed every check", name)
 		}
@@ -263,7 +251,7 @@ func exactAmong(ix *Index, q []float32, ids []int32, k int) []vec.Hit {
 // On random unit vectors every node is reachable and recall is 1.
 func TestExhaustiveSearchIsExact(t *testing.T) {
 	uniform := newDataset(9, 2000, 50, 8, 2050, 0) // one center per row: uniform on the sphere
-	u := mustBuild(t, uniform, Config{M: 8, EfConstruction: 64, Seed: 1}, mutation{})
+	u := must(build(uniform.data, uniform.dim, Config{M: 8, EfConstruction: 64, Seed: 1}, mutation{}))
 	if n := reachable(u); n != u.n {
 		t.Fatalf("precondition: %d of %d nodes reachable", n, u.n)
 	}
@@ -274,7 +262,7 @@ func TestExhaustiveSearchIsExact(t *testing.T) {
 		d   dataset
 		cfg Config
 	}{"uniform": {uniform, Config{M: 8, EfConstruction: 64, Seed: 1}}, "tight": {tight, tightCfg}} {
-		ix := mustBuild(t, c.d, c.cfg, mutation{})
+		ix := must(build(c.d.data, c.d.dim, c.cfg, mutation{}))
 		var ids []int32
 		for i, ok := range ix.Reachable() {
 			if ok {
@@ -314,7 +302,7 @@ func TestParallelBuild(t *testing.T) {
 	serial := looseIx(t)
 	cfg := looseCfg
 	cfg.Workers = 4
-	par := mustBuild(t, loose, cfg, mutation{})
+	par := must(build(loose.data, loose.dim, cfg, mutation{}))
 	if err := par.Check(); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +312,7 @@ func TestParallelBuild(t *testing.T) {
 	// Small builds with many workers make concurrent inserts meet often.
 	for seed := range uint64(20) {
 		d := newDataset(seed, 1500, 1, 8, 30, 0.1)
-		ix := mustBuild(t, d, Config{M: 4, EfConstruction: 24, Seed: seed, Workers: 8}, mutation{})
+		ix := must(build(d.data, d.dim, Config{M: 4, EfConstruction: 24, Seed: seed, Workers: 8}, mutation{}))
 		if err := ix.Check(); err != nil {
 			t.Fatalf("seed %d: %v", seed, err)
 		}
@@ -339,7 +327,7 @@ func TestParallelBuild(t *testing.T) {
 }
 
 func TestSerialBuildIsReproducible(t *testing.T) {
-	a, b := tightIx(t), mustBuild(t, tight, tightCfg, mutation{})
+	a, b := tightIx(t), must(build(tight.data, tight.dim, tightCfg, mutation{}))
 	if !slices.Equal(a.links0, b.links0) || !slices.Equal(a.upper, b.upper) || a.entry != b.entry {
 		t.Fatal("two builds with the same seed differ")
 	}
