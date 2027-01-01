@@ -1,0 +1,129 @@
+1	768 values	after	71.42 s, the longest Put 0.638 s, peak memory 4871 MB, files of 727 MB after Close
+1	768 values	again	144.22 s, the longest Put 1.101 s, peak memory 4970 MB, files of 727 MB after Close
+1	768 values	before	144.70 s, the longest Put 1.083 s, peak memory 4969 MB, files of 727 MB after Close
+1	128 values	after	17.13 s, the longest Put 0.157 s, peak memory 964 MB, files of 149 MB after Close
+1	128 values	again	16.28 s, the longest Put 0.168 s, peak memory 1016 MB, files of 149 MB after Close
+1	128 values	before	15.89 s, the longest Put 0.148 s, peak memory 1066 MB, files of 149 MB after Close
+1	768 values in bytes	after	35.15 s, the longest Put 0.282 s, peak memory 2777 MB, files of 210 MB after Close
+1	768 values in bytes	again	57.45 s, the longest Put 0.437 s, peak memory 2763 MB, files of 219 MB after Close
+1	768 values in bytes	before	56.59 s, the longest Put 0.386 s, peak memory 2702 MB, files of 210 MB after Close
+1	128 values in bytes	after	13.25 s, the longest Put 0.129 s, peak memory 779 MB, files of 68 MB after Close
+1	128 values in bytes	again	13.27 s, the longest Put 0.131 s, peak memory 730 MB, files of 68 MB after Close
+1	128 values in bytes	before	13.02 s, the longest Put 0.111 s, peak memory 778 MB, files of 68 MB after Close
+2	768 values	again	132.60 s, the longest Put 0.991 s, peak memory 4969 MB, files of 727 MB after Close
+2	768 values	before	141.18 s, the longest Put 1.051 s, peak memory 4970 MB, files of 727 MB after Close
+2	768 values	after	66.76 s, the longest Put 0.591 s, peak memory 4868 MB, files of 727 MB after Close
+2	128 values	again	15.71 s, the longest Put 0.136 s, peak memory 1073 MB, files of 149 MB after Close
+2	128 values	before	15.15 s, the longest Put 0.131 s, peak memory 1066 MB, files of 149 MB after Close
+2	128 values	after	15.49 s, the longest Put 0.146 s, peak memory 1021 MB, files of 149 MB after Close
+2	768 values in bytes	again	56.67 s, the longest Put 0.419 s, peak memory 2749 MB, files of 219 MB after Close
+2	768 values in bytes	before	57.28 s, the longest Put 0.407 s, peak memory 2753 MB, files of 219 MB after Close
+2	768 values in bytes	after	31.91 s, the longest Put 0.260 s, peak memory 2751 MB, files of 219 MB after Close
+2	128 values in bytes	again	13.05 s, the longest Put 0.141 s, peak memory 802 MB, files of 68 MB after Close
+2	128 values in bytes	before	12.97 s, the longest Put 0.129 s, peak memory 748 MB, files of 68 MB after Close
+2	128 values in bytes	after	13.25 s, the longest Put 0.135 s, peak memory 761 MB, files of 68 MB after Close
+3	768 values	before	137.79 s, the longest Put 1.080 s, peak memory 4653 MB, files of 718 MB after Close
+3	768 values	after	66.39 s, the longest Put 0.623 s, peak memory 4868 MB, files of 727 MB after Close
+3	768 values	again	143.08 s, the longest Put 1.072 s, peak memory 4968 MB, files of 727 MB after Close
+3	128 values	before	15.53 s, the longest Put 0.143 s, peak memory 1038 MB, files of 149 MB after Close
+3	128 values	after	15.28 s, the longest Put 0.148 s, peak memory 1021 MB, files of 149 MB after Close
+3	128 values	again	15.66 s, the longest Put 0.139 s, peak memory 1042 MB, files of 149 MB after Close
+3	768 values in bytes	before	64.46 s, the longest Put 0.553 s, peak memory 2629 MB, files of 210 MB after Close
+3	768 values in bytes	after	37.63 s, the longest Put 0.297 s, peak memory 2730 MB, files of 219 MB after Close
+3	768 values in bytes	again	68.50 s, the longest Put 0.508 s, peak memory 2748 MB, files of 219 MB after Close
+3	128 values in bytes	before	15.59 s, the longest Put 0.154 s, peak memory 779 MB, files of 68 MB after Close
+3	128 values in bytes	after	14.89 s, the longest Put 0.132 s, peak memory 802 MB, files of 68 MB after Close
+3	128 values in bytes	again	14.64 s, the longest Put 0.111 s, peak memory 777 MB, files of 68 MB after Close
+4	768 values	after	69.48 s, the longest Put 0.686 s, peak memory 4868 MB, files of 727 MB after Close
+4	768 values	again	153.14 s, the longest Put 1.211 s, peak memory 4962 MB, files of 727 MB after Close
+4	768 values	before	149.32 s, the longest Put 1.136 s, peak memory 4964 MB, files of 727 MB after Close
+4	128 values	after	16.24 s, the longest Put 0.158 s, peak memory 1023 MB, files of 149 MB after Close
+4	128 values	again	16.80 s, the longest Put 0.158 s, peak memory 1064 MB, files of 149 MB after Close
+4	128 values	before	16.97 s, the longest Put 0.184 s, peak memory 1040 MB, files of 150 MB after Close
+4	768 values in bytes	after	37.52 s, the longest Put 0.315 s, peak memory 2729 MB, files of 210 MB after Close
+4	768 values in bytes	again	68.45 s, the longest Put 0.467 s, peak memory 2630 MB, files of 219 MB after Close
+4	768 values in bytes	before	56.62 s, the longest Put 0.444 s, peak memory 2733 MB, files of 219 MB after Close
+4	128 values in bytes	after	14.50 s, the longest Put 0.125 s, peak memory 786 MB, files of 68 MB after Close
+4	128 values in bytes	again	13.36 s, the longest Put 0.109 s, peak memory 779 MB, files of 68 MB after Close
+4	128 values in bytes	before	13.88 s, the longest Put 0.116 s, peak memory 765 MB, files of 68 MB after Close
+5	768 values	again	147.69 s, the longest Put 1.070 s, peak memory 4966 MB, files of 727 MB after Close
+5	768 values	before	150.11 s, the longest Put 1.177 s, peak memory 4970 MB, files of 727 MB after Close
+5	768 values	after	74.66 s, the longest Put 0.651 s, peak memory 4868 MB, files of 727 MB after Close
+5	128 values	again	18.67 s, the longest Put 0.174 s, peak memory 1041 MB, files of 149 MB after Close
+5	128 values	before	19.12 s, the longest Put 0.173 s, peak memory 1045 MB, files of 149 MB after Close
+5	128 values	after	18.52 s, the longest Put 0.162 s, peak memory 1020 MB, files of 149 MB after Close
+5	768 values in bytes	again	72.20 s, the longest Put 0.543 s, peak memory 2638 MB, files of 219 MB after Close
+5	768 values in bytes	before	69.77 s, the longest Put 0.497 s, peak memory 2654 MB, files of 210 MB after Close
+5	768 values in bytes	after	37.12 s, the longest Put 0.262 s, peak memory 2628 MB, files of 210 MB after Close
+5	128 values in bytes	again	15.09 s, the longest Put 0.132 s, peak memory 760 MB, files of 68 MB after Close
+5	128 values in bytes	before	15.66 s, the longest Put 0.142 s, peak memory 793 MB, files of 68 MB after Close
+5	128 values in bytes	after	15.02 s, the longest Put 0.159 s, peak memory 801 MB, files of 68 MB after Close
+1	768 values by Insert	after	15.30 s
+1	768 values by Insert	again	17.62 s
+1	768 values by Insert	before	17.93 s
+1	128 values by Insert	after	3.50 s
+1	128 values by Insert	again	3.28 s
+1	128 values by Insert	before	3.60 s
+2	768 values by Insert	again	17.43 s
+2	768 values by Insert	before	17.88 s
+2	768 values by Insert	after	17.88 s
+2	128 values by Insert	again	2.75 s
+2	128 values by Insert	before	2.83 s
+2	128 values by Insert	after	3.07 s
+3	768 values by Insert	before	16.53 s
+3	768 values by Insert	after	16.80 s
+3	768 values by Insert	again	20.25 s
+3	128 values by Insert	before	2.55 s
+3	128 values by Insert	after	3.16 s
+3	128 values by Insert	again	3.35 s
+4	768 values by Insert	after	17.62 s
+4	768 values by Insert	again	16.58 s
+4	768 values by Insert	before	17.74 s
+4	128 values by Insert	after	3.38 s
+4	128 values by Insert	again	3.42 s
+4	128 values by Insert	before	3.22 s
+5	768 values by Insert	again	16.25 s
+5	768 values by Insert	before	16.56 s
+5	768 values by Insert	after	15.82 s
+5	128 values by Insert	again	3.23 s
+5	128 values by Insert	before	2.67 s
+5	128 values by Insert	after	2.61 s
+6	768 values by Insert	before	15.19 s
+6	768 values by Insert	after	15.97 s
+6	768 values by Insert	again	17.28 s
+6	128 values by Insert	before	2.92 s
+6	128 values by Insert	after	2.66 s
+6	128 values by Insert	again	2.26 s
+7	768 values by Insert	after	15.71 s
+7	768 values by Insert	again	15.35 s
+7	768 values by Insert	before	15.44 s
+7	128 values by Insert	after	2.62 s
+7	128 values by Insert	again	2.57 s
+7	128 values by Insert	before	2.00 s
+8	768 values by Insert	again	15.23 s
+8	768 values by Insert	before	17.21 s
+8	768 values by Insert	after	17.20 s
+8	128 values by Insert	again	2.61 s
+8	128 values by Insert	before	2.32 s
+8	128 values by Insert	after	2.75 s
+9	768 values by Insert	before	16.81 s
+9	768 values by Insert	after	16.18 s
+9	768 values by Insert	again	17.00 s
+9	128 values by Insert	before	2.44 s
+9	128 values by Insert	after	2.17 s
+9	128 values by Insert	again	2.27 s
+10	768 values by Insert	after	16.23 s
+10	768 values by Insert	again	18.09 s
+10	768 values by Insert	before	16.89 s
+10	128 values by Insert	after	2.50 s
+10	128 values by Insert	again	2.52 s
+10	128 values by Insert	before	2.71 s
+1	768 values beside others	after	105.91 s, the longest Put 0.878 s, peak memory 4874 MB, 173168 searches: median 1.01 ms, 99th percentile 11.49, longest 42.94, 99.9th percentile 21.86, 186 other Puts: median 518.1 ms, longest 1379.5, files of 718 MB after Close
+1	768 values beside others	again	183.66 s, the longest Put 1.373 s, peak memory 4814 MB, 321267 searches: median 1.04 ms, 99th percentile 9.13, longest 42.13, 99.9th percentile 21.59, 196 other Puts: median 926.8 ms, longest 2440.6, files of 673 MB after Close
+1	768 values beside others	before	181.73 s, the longest Put 1.336 s, peak memory 4818 MB, 321781 searches: median 1.04 ms, 99th percentile 9.05, longest 41.67, 99.9th percentile 21.58, 192 other Puts: median 914.0 ms, longest 2062.3, files of 673 MB after Close
+2	768 values beside others	again	188.54 s, the longest Put 1.382 s, peak memory 4820 MB, 318454 searches: median 1.08 ms, 99th percentile 10.91, longest 49.08, 99.9th percentile 21.67, 193 other Puts: median 957.0 ms, longest 2582.3, files of 673 MB after Close
+2	768 values beside others	before	192.53 s, the longest Put 1.419 s, peak memory 4877 MB, 331961 searches: median 1.08 ms, 99th percentile 10.45, longest 42.76, 99.9th percentile 21.71, 195 other Puts: median 994.6 ms, longest 2389.8, files of 719 MB after Close
+2	768 values beside others	after	110.18 s, the longest Put 0.856 s, peak memory 4874 MB, 171823 searches: median 1.05 ms, 99th percentile 11.54, longest 46.97, 99.9th percentile 21.88, 197 other Puts: median 528.3 ms, longest 1365.4, files of 718 MB after Close
+3	768 values beside others	before	180.01 s, the longest Put 1.218 s, peak memory 4875 MB, 317375 searches: median 1.03 ms, 99th percentile 8.84, longest 43.19, 99.9th percentile 21.54, 195 other Puts: median 903.2 ms, longest 2141.0, files of 719 MB after Close
+3	768 values beside others	after	99.61 s, the longest Put 0.883 s, peak memory 4822 MB, 175525 searches: median 0.94 ms, 99th percentile 11.35, longest 45.58, 99.9th percentile 21.70, 182 other Puts: median 483.5 ms, longest 1433.5, files of 673 MB after Close
+3	768 values beside others	again	177.04 s, the longest Put 1.411 s, peak memory 4876 MB, 327723 searches: median 0.99 ms, 99th percentile 7.32, longest 42.92, 99.9th percentile 21.52, 198 other Puts: median 883.6 ms, longest 2133.2, files of 719 MB after Close

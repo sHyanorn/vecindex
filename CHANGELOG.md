@@ -4,7 +4,7 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 ## [Unreleased]
 
-The code is shorter and does the same: no exported name, option, default, result or file changes (D100).
+A store fills faster with long vectors. The code is shorter, and no exported name, option, default or file changes (D100). Hits change in one case, named below.
 
 ### Deprecated
 
@@ -12,6 +12,7 @@ The code is shorter and does the same: no exported name, option, default, result
 
 ### Changed
 
+- `InsertAll`, and so a `Put` of many documents, finds the places of rows on the ring on all cores. 200,000 rows of 768 values go into a store in 0.48 times the time. The graph and the files are the same to the byte. Searches of an index filled so can return other hits where its links do not lead to every row (D121, 239e20c).
 - The AVX2 kernels of `Dot32` and `L2Sq32` are made by macros from one loop. Their machine code is the same (c4d09e3).
 
 ## [0.16.0] - 2027-01-28

@@ -53,12 +53,80 @@ def tables(file, before, after):
             row(runs, name, "another `Put`, longest, ms", r"other Puts: median [\d.]+ ms, longest ([\d.]+)", 0)
 
 
+def long_rows():
+    """The lines of D120: each version over d01e366 within the rounds, and the control."""
+    runs = {}
+    for line in (here / "runs-long.txt").read_text().splitlines():
+        round_, name, version, text = line.split("\t")
+        runs.setdefault(name, {}).setdefault(version, {})[int(round_)] = text
+    print("""
+## The form of D121 beside d01e366 (`runs-long.txt`)
+
+200,000 rows, 1,000 in each `Put`, in five rounds, and 20,000 by `Insert` in ten. Beside
+others it is three rounds. The last column is d01e366 over itself in the same rounds.
+
+| | the line | d01e366 | with D121 | after / before | control |
+|---|---|---|---|---|---|""")
+    beside = "768 values beside others"
+    seconds, ms = r"^([\d.]+) s", r"percentile ([\d.]+)"
+    for name, title, pattern, line in (
+        ("768 values", "768 values, s", seconds, 0.55),
+        ("128 values", "128 values, s", seconds, 1.02),
+        ("768 values in bytes", "768 values in bytes, s", seconds, 1.02),
+        ("128 values in bytes", "128 values in bytes, s", seconds, 1.02),
+        ("768 values by Insert", "768 values by `Insert`, s", seconds, 1.02),
+        ("128 values by Insert", "128 values by `Insert`, s", seconds, 1.02),
+        (beside, "a search beside 768 values, 99.9th percentile, ms", "99.9th " + ms, 1.1),
+        (beside, "the same, 99th percentile, ms", "99th " + ms, None),
+        (beside, "the same, median, ms", r"searches: median ([\d.]+)", None),
+        (beside, "the same, longest, ms", r"longest ([\d.]+), 99.9th", None),
+        (beside, "768 values beside searches, s", seconds, None),
+        (beside, "another `Put` beside them, longest, ms", r"other Puts: median [\d.]+ ms, longest ([\d.]+)", None),
+    ):
+        before, after, again = ([float(re.search(pattern, t).group(1)) for _, t in sorted(runs[name][v].items())] for v in ("before", "after", "again"))
+        cells = [f"{median(x):.2f} ({min(x):.2f} to {max(x):.2f})" for x in (before, after)]
+        for x in after, again:
+            ratios = [a / b for a, b in zip(x, before)]
+            cells.append(f"{median(ratios):.3f} ({min(ratios):.3f} to {max(ratios):.3f})")
+        print(f"| {title} | {line or 'noted'} | " + " | ".join(cells) + " |")
+    print("""
+What searches find after the fill (`found.txt`): recall@10, the mean over `Seed` 1, 2 and 3,
+and the rows that a search for themselves misses at `ef` 1,000, the sum. The lines are
+0.001 lower, and as many rows as before and twice the square root of that. The files of
+the two indexes have the same SHA-256 for each set and seed.
+
+| Set | `ef` 20 | 50 | 100 | 200 | 1,000 | rows missed | allowed |
+|---|---|---|---|---|---|---|---|""")
+    found = {}
+    for line in (here / "found.txt").read_text().splitlines():
+        version, name, seed, file, hits, *figures = line.split("\t")
+        found.setdefault(name, {}).setdefault(version, []).append((file, hits, [float(x) for x in figures]))
+    for name, f in found.items():
+        b, a = f["before"], f["after"]
+        assert [x[0] for x in b] == [x[0] for x in a]
+        if "one by one" in name:
+            assert [x[1] for x in b] == [x[1] for x in a]
+            continue
+        cells = []
+        for k in range(5):
+            old, new = (sum(x[2][k] for x in v) / len(v) for v in (b, a))
+            cells.append(f"{old:.4f}, {new - old:+.4f}")
+        old, new = (round(sum(x[2][5] for x in v)) for v in (b, a))
+        most = "noted" if name == "llama-128" else f"{old + 2 * old**0.5:.0f}"
+        same = ", with the same hits" if [x[1] for x in b] == [x[1] for x in a] else ""
+        print(f"| {name}{same} | " + " | ".join(cells) + f" | {old}, then {new} | {most} |")
+    print("""
+20,000 rows of each of these sets that go in one by one give the same file and the same
+hits to the bit.""")
+
+
 print("\n## The form of D069 beside 26489b8 (`runs.txt`)")
 tables("runs.txt", "26489b8", "19b7b70")
 print("\n## The form of D069 beside 1f494cb, on the same machine (`runs-1f494cb.txt`)")
 tables("runs-1f494cb.txt", "1f494cb", "19b7b70")
 print("\n## 1f494cb beside 26489b8, on another machine (`runs-first.txt`)")
 tables("runs-first.txt", "26489b8", "1f494cb")
+long_rows()
 print("\n## Where the time goes, and the recall")
 print("""
 Of 26489b8, one run each, the share of the time in percent (`parts.txt`):

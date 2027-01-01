@@ -58,7 +58,7 @@ for _, h := range hits {
 - You make the vectors with an embedding model, the same one for documents and queries. [An example](docs/REFERENCE.md#in-a-service) asks Ollama for them.
 - `Put` replaces the document that has the same ID. There are `Delete`, `Get` and `Len` too, and `All` yields the documents that have given fields.
 - A write that returned nil is there after a kill. The store saves itself in the background.
-- **To fill a store**, `Put` a thousand documents or more at a time, which works on all cores. 200,000 rows of 128 values take 17 to 18 s on 4 cores of an Intel Xeon at 2.1 GHz, and 54 to 60 s on one ([record](bench-results/ann/fill)).
+- **To fill a store**, `Put` a thousand documents or more at a time, which works on all cores. 200,000 rows of 128 values take 17 to 18 s on 4 cores of an Intel Xeon at 2.1 GHz, and 54 to 60 s on one. Of 768 values they take 66 to 75 s on the 4 ([record](bench-results/ann/fill)).
 - A search can miss a document. If that matters to you, [call `SetEf(1000)`](docs/REFERENCE.md#what-a-search-finds), which takes longer.
 - **To save memory**, `store.OpenBytes` keeps the vectors in one byte a value. 200,000 documents of 768 values take 504 MB, and 1,518 with float32 ([record](bench-results/ann/bytes/release/fill.txt)). **[Measure on your own vectors first](docs/REFERENCE.md#one-byte-a-value)**: some lose more, such as 0.876 of the ten nearest for 0.915, and that cannot be seen from them. `Get` returns rounded values, so keep your vectors elsewhere.
 

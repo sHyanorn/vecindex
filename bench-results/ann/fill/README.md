@@ -29,6 +29,16 @@ In 26489b8 the graph takes 93% to 97% of the time of batches of 100 and more, on
 
 With `InsertAll` the search for neighbors takes 44.9 s of the cores and the linking, on one core, 2.2 s (`profile.txt`, for 1,000 at a time).
 
+## Long rows, before and after D121
+
+200,000 rows of 768 values, 1,000 in each `Put`, take 0.48 times as long as with d01e366, whose inserts are those of 0.16.0: 69.5 s for 144.7 in the median. Places on the ring were found on one core there, and are found on all now. Rows of 128 values of sift need none, and take as long as before.
+
+The rows are Cohere's embeddings of Wikipedia by `Cosine`, the first 200,000 of the file that VectorDBBench has. The machine is of the same description as above, on 2027-01-01. The two versions and d01e366 once more as a control took turns. [times.md](times.md) has each line of D120 with its outcome, from `runs-long.txt` and `found.txt`.
+
+- The line for 128 values in one byte each holds by little, 1.018 where 1.02 is allowed. The control is at 0.964 there, so the machine moves that figure by more than what is left
+- Beside the fill a search takes longer at the 99th percentile, 11.5 ms for 9.1, which D120 does not judge. The fill keeps all cores busy for more of its time, and is over in 0.57 times the time
+- `profile-long.txt` has where the time goes, `mutants-places.txt` the faults planted in this change and the tests that find them, and `recall-long.txt` the comparison of D066 made again
+
 ## Recall
 
 `recall.txt` has the comparison of D066: over the same rows and levels an index by `Insert` and one by `InsertAll`, in the mean over three draws. It is nowhere more than 0.0010 lower, where 0.003 is allowed. `recall-small.txt` has that of D069 with small M and `EfConstruction`, where it is nowhere lower, and `recall-small-1f494cb.txt` the same of 1f494cb.
@@ -44,6 +54,20 @@ With `InsertAll` the search for neighbors takes 44.9 s of the cores and the link
 ## Faults planted
 
 `mutants.txt`: each line is a fault that `mutants.py` puts into a copy of the code, the tests that fail then and what one of them says. Each is found. A sync that is left out would not be, since a kill does not lose what the kernel holds.
+
+## Commands for long rows
+
+`wikipedia.py` takes the rows from two downloads that it names. Their SHA-256 are de6b84eb08fc5203a56eef619970a14f5cae08d0a0ae0bcd23b8058d7045f381 for `train.parquet` and a2ec76c907da22e5533ce31c1105e4fd4d3c4597915a7771d5e41897a95ecbed for `test.parquet`. DATA has the directories `sift`, `wikipedia` and `llama`, each with a `base.f32` and a `query.f32`, the last from `train` and `test` of llama-128-ip in [sets.txt](../bytes/sets.txt).
+
+```bash
+python -I wikipedia.py DOWNLOADS DATA/wikipedia   # pyarrow 27.0.0, numpy 2.5.3
+./run-long.sh DATA WORK fill runs-long.txt        # about an hour
+./run-long.sh DATA WORK insert runs-long.txt      # about 12 minutes
+./run-long.sh DATA WORK among runs-long.txt       # about 25 minutes
+./found.sh DATA WORK > found.txt
+go run ./recall DATA/sift > recall-long.txt
+python3 mutants.py "places: " > mutants-places.txt   # 6 minutes
+```
 
 ## Commands
 
