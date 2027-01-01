@@ -2,6 +2,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -41,6 +42,9 @@ var (
 	cur, att [slots]uint32 // the version in the store, and the last one tried
 	live     int
 )
+
+// openBytes is store.OpenBytes from 0.15.0 on (bytes.go).
+var openBytes func(dir string, dim int, metric hnsw.Metric) (*store.Store, error)
 
 func die(err error) {
 	if err != nil {
@@ -273,7 +277,9 @@ func main() {
 	}
 	open := store.Open
 	if *bytes {
-		open = store.OpenBytes
+		if open = openBytes; open == nil {
+			die(errors.New("this version has no store of one byte a value"))
+		}
 	}
 	var s *store.Store // none while the writes of the run before are made again without it
 	n, next, t := 0, *every, time.Now()
