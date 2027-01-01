@@ -562,22 +562,15 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 		return nil, errors.New("hnsw: header values out of range")
 	}
 	x := &Index{dim: int(dim), n: int(n), m: int(mm), m0: int(m0), efc: int(efc), entry: int32(entry), top: int(top), metric: metric, bytes: bytes}
-	var label []int32
-	var marks []uint8
 	a := &arrayReader{r: tr, left: left, buf: make([]byte, 1<<16)}
-	err := readN(a, n*(1+m0), &x.links0)
-	for _, f := range []func() error{
-		func() error { return readN(a, n, &x.upperOff) },
-		func() error { return readN(a, nUpper, &x.upper) },
-		func() error { return readN(a, n, &x.levels) },
-		func() error { return readN(a, n*int64(x.width()), &x.data) },
-		func() error { return readN(a, n, &label) },
-		func() error { return readN(a, n, &marks) },
-	} {
-		if err == nil {
-			err = f()
-		}
-	}
+	x.links0 = readN[int32](a, n*(1+m0))
+	x.upperOff = readN[int32](a, n)
+	x.upper = readN[int32](a, nUpper)
+	x.levels = readN[uint8](a, n)
+	x.data = readN[float32](a, n*int64(x.width()))
+	label := readN[int32](a, n)
+	marks := readN[uint8](a, n)
+	err := a.err
 	if err == io.EOF { // where the file ends between two reads
 		err = io.ErrUnexpectedEOF
 	}
@@ -635,8 +628,7 @@ func ReadMutable(r io.Reader, workers int) (*Mutable, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = m.check()
-	if err != nil {
+	if err = m.check(); err != nil {
 		// v0.9.0 may have changed a graph with chains of copies, or made a copy
 		// its entry point: without the marks the graph is one of its own (D036).
 		// What is wrong with it then is an error. A full list has a link in the
@@ -664,15 +656,19 @@ type arrayReader struct {
 	r    io.Reader
 	left int64  // bytes known to be in the file from here on, 0 where not known
 	buf  []byte // readN decodes through it
+	err  error  // the first, after which readN reads nothing
 }
 
-// readN reads n little-endian values into *s. An array that fits in a.left is
+// readN reads n little-endian values. An array that fits in a.left is
 // allocated once; any other grows as the values arrive. So a count larger
 // than the file holds costs memory in proportion to the file, not to the
 // count.
-func readN[T int32 | float32 | uint8](a *arrayReader, n int64, s *[]T) error {
-	if n > math.MaxInt {
-		return fmt.Errorf("%d values exceed int", n)
+func readN[T int32 | float32 | uint8](a *arrayReader, n int64) []T {
+	if n > math.MaxInt && a.err == nil {
+		a.err = fmt.Errorf("%d values exceed int", n)
+	}
+	if a.err != nil {
+		return nil
 	}
 	size := int(unsafe.Sizeof(T(0)))
 	chunk := len(a.buf) / size
@@ -688,15 +684,14 @@ func readN[T int32 | float32 | uint8](a *arrayReader, n int64, s *[]T) error {
 		k := len(v)
 		v = v[:min(int(n), k+chunk, cap(v))]
 		b := a.buf[:size*(len(v)-k)]
-		if _, err := io.ReadFull(a.r, b); err != nil {
-			return err
+		if _, a.err = io.ReadFull(a.r, b); a.err == nil {
+			_, a.err = binary.Decode(b, binary.LittleEndian, v[k:])
 		}
-		if _, err := binary.Decode(b, binary.LittleEndian, v[k:]); err != nil {
-			return err
+		if a.err != nil {
+			return nil
 		}
 	}
-	*s = v
-	return nil
+	return v
 }
 
 // bytesLeft returns the bytes r holds from its offset on, where r is a

@@ -43,12 +43,7 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 	if x.chained.Load() {
 		x.addCopies(s, dist, ef, ef, skip)
 	}
-	s.w = sortedNear(s.w, s.res)
-	out := make([]vec.Hit, len(s.w))
-	for j, it := range s.w {
-		out[j] = vec.Hit{ID: it.id, Score: float64(-it.d)}
-	}
-	return out
+	return best(s, ef)
 }
 
 // greedyFunc is greedy with dist for x.dist(q, ·).

@@ -160,22 +160,15 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 	if err != nil {
 		return nil, err
 	}
-	// allocate lays out the upper lists in slot order, so x's are a prefix.
 	y := m.x
-	copy(y.data, x.data)
-	copy(y.inv, x.inv)
-	copy(y.links0, x.links0)
-	copy(y.upper, x.upper)
-	y.entry, y.top = x.entry, x.top
-	y.chained.Store(x.chained.Load())
+	y.take(x)
 	y.used.Store(int64(x.n))
 	m.slot = make(map[int32]int32, x.n)
 	for i := range int32(x.n) {
 		m.label[i] = i
 		m.slot[i] = i
 	}
-	if y.cut.Store(x.cut.Load()); x.next != nil {
-		copy(y.next, x.next)
+	if x.next != nil {
 		return m, nil
 	}
 	for i, last := int32(0), x.entry; int(i) < x.n; i++ { // in any order, since the lists suffice
@@ -185,6 +178,20 @@ func NewMutableFrom(x *Index, capacity int, cfg Config) (*Mutable, error) {
 		}
 	}
 	return m, nil
+}
+
+// take copies the rows, the lists and the ring of x into the first nodes of y, which
+// has x's levels for them. allocate lays out the upper lists in the order of the
+// nodes, so x's are a prefix.
+func (y *Index) take(x *Index) {
+	copy(y.data, x.data)
+	copy(y.inv, x.inv)
+	copy(y.links0, x.links0)
+	copy(y.upper, x.upper)
+	copy(y.next, x.next)
+	y.entry, y.top = x.entry, x.top
+	y.chained.Store(x.chained.Load())
+	y.cut.Store(x.cut.Load())
 }
 
 // checkSlots checks a Mutable's dimension and capacity.
@@ -224,21 +231,13 @@ func (m *Mutable) Grow(capacity int) error {
 	if err != nil {
 		return err
 	}
-	// allocate lays out the upper lists in slot order, so x's are a prefix.
 	y := g.x
-	copy(y.data, x.data)
-	copy(y.inv, x.inv)
-	copy(y.links0, x.links0)
-	copy(y.upper, x.upper)
-	y.entry, y.top, y.mut = x.entry, x.top, x.mut
-	y.chained.Store(x.chained.Load())
+	y.take(x)
 	y.used.Store(x.used.Load())
-	copy(y.next, x.next)
-	y.cut.Store(x.cut.Load())
+	y.mut, y.out, y.spare, y.proving = x.mut, x.out, x.spare, x.proving
 	copy(g.label, m.label)
 	copy(g.deleted, m.deleted)
 	copy(g.freed, m.freed)
-	y.out, y.spare, y.proving = x.out, x.spare, x.proving
 	if x.rows != nil {
 		y.newTable()
 		copy(y.rows.hash, x.rows.hash)
@@ -778,19 +777,8 @@ func (m *Mutable) check() error {
 			return fmt.Errorf("hnsw: node %d has odd version %d with no insert running", i, v)
 		}
 	}
-	off := 0
-	for i, l := range x.levels {
-		want := int32(-1)
-		if l > 0 {
-			want = int32(off)
-			off += int(l) * (1 + x.m)
-		}
-		if l > maxLevel || x.upperOff[i] != want {
-			return fmt.Errorf("hnsw: slot %d: level %d or upper offset %d is wrong", i, l, x.upperOff[i])
-		}
-	}
-	if len(x.upper) != off {
-		return errors.New("hnsw: upper layer array size does not match the levels")
+	if err := x.checkLevels(); err != nil {
+		return err
 	}
 	// Index.Check wants the entry point on the highest level of the used
 	// slots, which a freed slot can hold alone: it checks a view whose entry

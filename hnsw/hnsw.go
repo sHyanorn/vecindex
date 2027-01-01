@@ -951,22 +951,8 @@ func (x *Index) check() error {
 	if len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the node count")
 	}
-	off := 0
-	for i, l := range x.levels {
-		want := int32(-1)
-		if l > 0 {
-			want = int32(off)
-			off += int(l) * (1 + x.m)
-		}
-		if l > maxLevel || x.upperOff[i] != want {
-			return fmt.Errorf("hnsw: node %d: level %d or upper offset %d is wrong", i, l, x.upperOff[i])
-		}
-	}
-	if len(x.upper) != off {
-		return errors.New("hnsw: upper layer array size does not match the levels")
-	}
-	if x.n == 0 {
-		return nil
+	if err := x.checkLevels(); err != nil || x.n == 0 {
+		return err
 	}
 	if x.entry < 0 || int(x.entry) >= x.n || int(x.levels[x.entry]) != x.top || x.top != int(slices.Max(x.levels)) {
 		return fmt.Errorf("hnsw: entry point %d at level %d is not on the top layer", x.entry, x.top)
@@ -994,6 +980,25 @@ func (x *Index) check() error {
 		}
 	}
 	return x.checkCopies()
+}
+
+// checkLevels verifies that the lists above layer 0 lie as allocate puts them.
+func (x *Index) checkLevels() error {
+	off := 0
+	for i, l := range x.levels {
+		want := int32(-1)
+		if l > 0 {
+			want = int32(off)
+			off += int(l) * (1 + x.m)
+		}
+		if l > maxLevel || x.upperOff[i] != want {
+			return fmt.Errorf("hnsw: node %d: level %d or upper offset %d is wrong", i, l, x.upperOff[i])
+		}
+	}
+	if len(x.upper) != off {
+		return errors.New("hnsw: upper layer array size does not match the levels")
+	}
+	return nil
 }
 
 // Reachable marks the nodes that some search can return: those that searches
