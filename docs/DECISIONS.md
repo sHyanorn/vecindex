@@ -1327,7 +1327,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 
 ## D121 A row of a round goes on from its search for neighbors to its place on the ring
 - Date: 2027-01-01
-- Open: whether this is adopted, since it breaks a line of D120
+- Adopted, though line 3 of D120 is broken, and that line and its outcome stay as they are. 200,000 rows of 768 values go into a store in 69.5 s, for 144.7 before. On rows that D120 does not use recall@10 is 0.0001 to 0.0005 lower at `ef` 20 to 100, and the same recall takes at most 0.42% more distances. On the rows of D120 the loss is worth 0.5% to 2.9% more. At `ef` 200, the default of a store, recall is the same. The cause was not found
 - Decision:
   1. Where searches go along the ring, each row of a round looks for its place right after its search for neighbors, on the same goroutine. It goes on from the 64 nearest nodes that this found on layer 0, and keeps the marks of what it came past. So it computes distances only to nodes that the ring alone leads to. It notes the nodes behind which it can go, and how far each place is
   2. Then the rows join one after the other, as before, and each goes behind the nearest. Where a row of the round went behind such a node since, that place is measured again. That row is one to go behind too if its step is marked and a search for the later row would keep it among its 64, and so is one behind it

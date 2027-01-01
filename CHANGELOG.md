@@ -12,7 +12,7 @@ A store fills faster with long vectors. The code is shorter, and no exported nam
 
 ### Changed
 
-- `InsertAll`, and so a `Put` of many documents, finds the places of rows on the ring on all cores. 200,000 rows of 768 values go into a store in 0.48 times the time. The graph and the files are the same to the byte. Searches of an index filled so can return other hits where its links do not lead to every row. On those rows recall@10 is up to 0.0015 lower at `ef` 20 to 100, and at 200 the same (D121, 239e20c).
+- `InsertAll`, and so a `Put` of many documents, finds the places of rows on the ring on all cores. 200,000 rows of 768 values go into a store in 0.48 times the time, and of 128 values in the same time as before. The graph and the files are the same to the byte. Searches of an index filled so can return other hits where its links do not lead to every row. On those rows of 768 values recall@10 is up to 0.0015 lower at `ef` 20 to 100, and at 200, the default of a store, the same. Beside such a fill the 99th percentile of a search is 11.5 ms, for 9.1, since the fill keeps all cores busy (D121, 239e20c).
 - The AVX2 kernels of `Dot32` and `L2Sq32` are made by macros from one loop. Their machine code is the same (c4d09e3).
 
 ## [0.16.0] - 2027-01-28
