@@ -780,7 +780,7 @@ func (m *Mutable) check() error {
 			return fmt.Errorf("hnsw: node %d has odd version %d with no insert running", i, v)
 		}
 	}
-	if err := x.checkLevels(); err != nil {
+	if err := x.checkLevels("slot"); err != nil {
 		return err
 	}
 	// Index.Check wants the entry point on the highest level of the used

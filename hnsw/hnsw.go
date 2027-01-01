@@ -951,7 +951,7 @@ func (x *Index) check() error {
 	if len(x.levels) != x.n || len(x.links0) != x.n*(1+x.m0) || len(x.upperOff) != x.n {
 		return errors.New("hnsw: array sizes do not match the node count")
 	}
-	if err := x.checkLevels(); err != nil || x.n == 0 {
+	if err := x.checkLevels("node"); err != nil || x.n == 0 {
 		return err
 	}
 	if x.entry < 0 || int(x.entry) >= x.n || int(x.levels[x.entry]) != x.top || x.top != int(slices.Max(x.levels)) {
@@ -982,8 +982,9 @@ func (x *Index) check() error {
 	return x.checkCopies()
 }
 
-// checkLevels verifies that the lists above layer 0 lie as allocate puts them.
-func (x *Index) checkLevels() error {
+// checkLevels verifies that the lists above layer 0 lie as allocate puts them. what is
+// the caller's word for a node.
+func (x *Index) checkLevels(what string) error {
 	off := 0
 	for i, l := range x.levels {
 		want := int32(-1)
@@ -992,7 +993,7 @@ func (x *Index) checkLevels() error {
 			off += int(l) * (1 + x.m)
 		}
 		if l > maxLevel || x.upperOff[i] != want {
-			return fmt.Errorf("hnsw: node %d: level %d or upper offset %d is wrong", i, l, x.upperOff[i])
+			return fmt.Errorf("hnsw: %s %d: level %d or upper offset %d is wrong", what, i, l, x.upperOff[i])
 		}
 	}
 	if len(x.upper) != off {
