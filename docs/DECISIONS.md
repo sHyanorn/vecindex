@@ -1198,3 +1198,18 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. An exact search by the bytes finds 0.735 of the ten best of llama-128 with the added value and 0.866 of yi-128, for 0.850 and 0.934 without it. The value is 1.5 and 1.6 times as large as the largest other of its row in the median
 - Decided: the advice `SetEf(1000)` is given for both kinds of store. The advice to add a value is for float32 alone, and the reference says so
 - Limits: one model for 2 and 3. For 4 the exact search alone, which no graph can pass
+
+## D100 What is done in several places is written once
+- Date: 2027-01-01
+- Question: the library grew by eight versions in a month. Each change read its own part, so some things were written several times: the AVX2 loop of `Dot32` and `L2Sq32`, the check of the ids of a row kernel, the copy of an index into a larger one, the check of the levels, and in the tests the kernels' tests by kernel, the inserts of rows under their numbers and the searches of the hash tests. Which of these should be one?
+- Decision: those of which a change would have to reach every copy, and where the joined code is no harder to read. Results and files stay the same to the bit, no exported name changes, and a loss of speed above the noise undoes the step
+- How it is checked:
+  - The macros of the AVX2 kernels give the same machine code byte for byte
+  - Files of v0.4.0, v0.12.0 and the code before open with the code after, answer the same and are changed and saved to the same bytes
+  - Searches, builds and inserts are timed beside the code before in one process, in turns, with a second copy of the code before for the noise
+  - Errors planted in the kernels and in the index fail the joined tests where they failed the separate ones
+- Left as it is, though it looks like more than is needed:
+  - Four functions for two heaps. One pair would take the order as a function, on the busiest path of a search
+  - The order in which `Normalize` adds beside that of `Dot`: hashes hold the results of both
+  - `store` replaces a file by a function of its own beside `hnsw.WriteFile`, since it reaches its files through the directory it opened (D052)
+  - `mutation` and the functions for tests in `Index` and `Mutable`. With them the tests show that they catch an error, and stop an insert at a given place beside a search

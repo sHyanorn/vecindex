@@ -2,6 +2,15 @@
 
 All notable changes to this project are listed here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/). Each line names its commits.
 
+## [Unreleased]
+
+The code is shorter and does the same: no exported name, option, default, result or file changes (D100).
+
+### Changed
+
+- The AVX2 kernels of `Dot32` and `L2Sq32` are made by macros from one loop. Their machine code is the same (c4d09e3).
+- The row kernels check their ids in one place. Where several ids are no rows the panic names the largest, an id below 0 counting as large (08be232).
+
 ## [0.16.0] - 2027-01-28
 
 The graphs and files are those of 0.15.0 to the byte, and both versions open each other's.
