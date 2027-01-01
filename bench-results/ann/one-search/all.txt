@@ -1,0 +1,33 @@
+set	figure	ms before	after / before, in time	rounds	before / before	rounds
+# after: 74b9048; before: e04b438
+2 values	own distance, ef 10	24.3	0.994	0.989 to 1.002	0.996	0.993 to 1.001
+2 values	own distance, ef 80	177.8	0.996	0.991 to 1.001	0.995	0.989 to 1.002
+sift-128	search float32, ef 10	21.2	1.004	0.946 to 1.026	1.000	0.971 to 1.010
+sift-128	search float32, ef 80	113.9	0.995	0.980 to 1.012	0.993	0.982 to 1.011
+sift-128	own distance, ef 80	185.2	1.000	0.985 to 1.009	1.001	0.988 to 1.011
+sift-128	search bytes, ef 10	13.0	0.999	0.978 to 1.016	0.999	0.985 to 1.034
+sift-128	search bytes, ef 80	93.1	0.995	0.982 to 0.998	0.993	0.987 to 1.005
+sift-128	build float32	245.5	0.990	0.980 to 1.008	0.988	0.977 to 1.001
+sift-128	build bytes	276.5	0.991	0.985 to 1.002	0.989	0.984 to 1.002
+sift-128	insert	247.2	0.996	0.979 to 1.053	0.988	0.980 to 0.998
+glove-100	search float32, ef 10	35.7	0.996	0.959 to 1.007	0.994	0.950 to 1.018
+glove-100	search float32, ef 80	161.7	0.996	0.970 to 1.014	1.001	0.998 to 1.015
+glove-100	search bytes, ef 10	18.9	0.996	0.969 to 1.024	0.999	0.977 to 1.045
+glove-100	search bytes, ef 80	125.5	0.991	0.974 to 1.026	0.996	0.980 to 1.014
+glove-100	build float32	288.5	0.994	0.983 to 0.999	0.994	0.981 to 1.002
+glove-100	build bytes	318.7	0.991	0.988 to 0.995	0.989	0.985 to 0.991
+glove-100	insert	294.6	0.993	0.988 to 0.998	0.994	0.984 to 0.999
+nytimes-256	search float32, ef 10	70.3	1.000	0.989 to 1.017	1.006	0.987 to 1.031
+nytimes-256	search float32, ef 80	316.8	1.006	0.997 to 1.029	1.008	0.995 to 1.014
+nytimes-256	search bytes, ef 10	26.2	1.004	0.972 to 1.021	0.998	0.977 to 1.010
+nytimes-256	search bytes, ef 80	127.0	0.997	0.981 to 1.015	0.995	0.985 to 1.002
+nytimes-256	build float32	341.9	0.992	0.969 to 1.001	0.991	0.964 to 1.005
+nytimes-256	build bytes	340.4	0.992	0.980 to 1.009	0.988	0.982 to 1.010
+nytimes-256	insert	368.6	0.982	0.972 to 0.996	0.987	0.977 to 1.004
+ccnews-nomic-768	search float32, ef 10	127.5	1.001	0.991 to 1.015	1.004	0.998 to 1.015
+ccnews-nomic-768	search float32, ef 80	574.3	1.004	0.993 to 1.014	1.002	0.985 to 1.016
+ccnews-nomic-768	search bytes, ef 10	50.5	0.995	0.984 to 1.007	0.995	0.982 to 1.011
+ccnews-nomic-768	search bytes, ef 80	196.4	0.998	0.990 to 1.015	0.993	0.980 to 1.007
+ccnews-nomic-768	build float32	635.3	0.998	0.986 to 1.008	0.996	0.987 to 1.003
+ccnews-nomic-768	build bytes	386.1	0.989	0.984 to 0.998	0.991	0.985 to 0.994
+ccnews-nomic-768	insert	612.6	0.996	0.990 to 1.002	0.996	0.990 to 1.005

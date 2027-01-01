@@ -1206,7 +1206,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - How it is checked:
   - The macros of the AVX2 kernels give the same machine code byte for byte
   - Files of v0.4.0, v0.12.0 and the code before open with the code after, answer the same and are changed and saved to the same bytes
-  - Searches, builds and inserts are timed beside the code before in one process, in turns, with a second copy of the code before for the noise
+  - Searches, builds and inserts are timed beside the code before in one process, in turns, with a second copy of the code before for the noise. All of it together takes 0.982 to 1.006 times as long over 31 figures, and the code before beside itself 0.987 to 1.008 ([all.txt](../bench-results/ann/one-search/all.txt))
   - Errors planted in the kernels and in the index fail the joined tests where they failed the separate ones
 - Tried and taken back: one function for the check of the ids in `Dot32Rows`, `L2Sq32Rows` and `DotBytesRows`. Builds and inserts over sift-128 took 1.012 to 1.028 times as long with it, where the code before beside itself gave 1.004 to 1.015 ([ids.txt](../bench-results/ann/one-search/ids.txt))
 - Left as it is, though it looks like more than is needed:
@@ -1237,7 +1237,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision:
   1. BENCHMARKS.md keeps what came of S1 and S3 and links to their tables. CI builds these from the records as before and compares them where they are
   2. `bench/s3-slot.sh` goes. v0.12.0 has it
-  3. The prototype goes from `bench/`. `run.sh` takes `bench/` from e252f1b, the commit by which D073 names the prototype. On a clean clone its stage `prepare` builds both programs so, and they ran over sift-128
+  3. The prototype goes from `bench/`. `run.sh` takes `bench/` from e252f1b, the commit by which D073 names the prototype. On a clean clone its steps build both programs so, and these ran over 20,000 rows of sift-128
   4. No record goes
 - Limits: to run S1's or S3's slots again one checks out v0.12.0
 
