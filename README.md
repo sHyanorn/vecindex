@@ -16,7 +16,7 @@ Package `store` keeps documents on disk: string IDs, texts, fields to filter by,
 - **Files.** Documents survive a kill at any moment. An index is loaded without building it again, or searched in a mapped file.
 - **Repeatable results.** A build on one goroutine gives the same graph, file and hits every time, to the bit, on amd64 and arm64.
 
-If comparing the query with every row is fast enough, do that with `vec.Dot32Rows`, which is exact. If you need a server, replicas or filters by range, take a vector database.
+If comparing the query with every row is fast enough, do that with `vec.Dot32Rows`, which is exact and scores by the inner product: for the cosine scale rows and query with `vec.Normalize` first. The query has to have the length of a row, and nothing tells if it has not. If you need a server, replicas or filters by range, take a vector database.
 
 ## Install
 
@@ -103,7 +103,7 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 
 - Node i is row i. The index uses your slice without copying it, so leave it unchanged.
 - `ef` is the number of candidates a search keeps. A larger one finds more of the true neighbors and takes longer.
-- `skip` leaves nodes out of the results. It may be nil.
+- `skip` returns true for a node to leave out, the other way round than the filters of hnswlib and FAISS. It may be nil.
 - `SearchFiltered` scores each allowed row while there are few, and searches the graph above [a limit](docs/REFERENCE.md#searchfiltered).
 - `Workers: runtime.GOMAXPROCS(0)` builds on every core. The graph can then differ from build to build.
 - Any number of goroutines may search a built index at once.
@@ -119,7 +119,7 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 | `InnerProduct`, the zero value | vectors trained for the dot product, whose length is part of the score, and unit rows | the inner product |
 | `L2` | vectors compared by Euclidean distance, such as SIFT descriptors | minus the squared distance |
 
-A higher score is better.
+A higher score is better. That of `L2` has the distance squared, where pgvector's `<->` takes the root.
 
 `InnerProduct` does not check lengths. On rows meant for the cosine it ranks long ones too high: above, node 2 would come first.
 

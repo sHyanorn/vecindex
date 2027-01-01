@@ -1,0 +1,4 @@
+search	after	0.9717	0.8253	1.1114	of 10 rounds
+search	again	1.0023	0.8246	1.3727	of 10 rounds
+scan	after	1.0026	0.6930	1.4406	of 10 rounds
+scan	again	1.0219	0.6959	1.4367	of 10 rounds
