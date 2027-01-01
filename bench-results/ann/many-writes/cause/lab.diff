@@ -36,7 +36,7 @@ diff a/hnsw/hnsw.go b/hnsw/hnsw.go
 diff a/hnsw/lab.go b/hnsw/lab.go
 --- a/hnsw/lab.go
 +++ b/hnsw/lab.go
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,182 @@
 +package hnsw
 +
 +import (
@@ -216,6 +216,9 @@ diff a/hnsw/lab.go b/hnsw/lab.go
 +	}
 +	return hits
 +}
++
++// Cut reports whether searches go along the ring.
++func (m *Mutable) Cut() bool { return m.x.cut.Load() }
 diff a/hnsw/repair.go b/hnsw/repair.go
 --- a/hnsw/repair.go
 +++ b/hnsw/repair.go
