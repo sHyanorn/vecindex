@@ -418,7 +418,8 @@ func TestClosed(t *testing.T) {
 
 // On 4,000 documents a search without a filter and one with a filter that
 // takes most of them find at least 0.99 of the ten nearest, also after a third
-// was replaced and a tenth deleted.
+// was replaced and a tenth deleted. With the smallest ef they do not, and SetEf(0)
+// and SetEf(-1) bring the default back.
 func TestRecall(t *testing.T) {
 	s := open(t, t.TempDir(), hnsw.Cosine)
 	r := rand.New(rand.NewPCG(6, 6))
@@ -449,7 +450,7 @@ func TestRecall(t *testing.T) {
 		return float64(found) / 1000
 	}
 	fill(docs)
-	for range 2 {
+	for _, ef := range []int{0, -1, 0} {
 		for _, where := range []map[string]string{nil, {"most": "true"}} {
 			if got := recall(where); got < 0.99 {
 				t.Errorf("where %v: recall %v", where, got)
@@ -461,6 +462,11 @@ func TestRecall(t *testing.T) {
 		}
 		must(t, s.Delete(old...))
 		fill(docs[:1100])
+		s.SetEf(1)
+		if got := recall(nil); got >= 0.99 {
+			t.Errorf("precondition: recall %v at the smallest ef", got)
+		}
+		s.SetEf(ef)
 	}
 }
 

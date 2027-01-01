@@ -344,10 +344,13 @@ func (s *Store) Len() int {
 	return len(s.ids)
 }
 
-// SetEf sets how many candidates a search keeps, 200 unless set. A larger ef
-// finds more of the nearest documents and takes longer. The store does not
-// save it.
+// SetEf sets how many candidates a search keeps, 200 unless set. An ef below 1
+// stands for these 200. A larger ef finds more of the nearest documents and
+// takes longer. The store does not save it.
 func (s *Store) SetEf(ef int) {
+	if ef < 1 {
+		ef = 200
+	}
 	s.ef.Store(int64(ef))
 }
 
