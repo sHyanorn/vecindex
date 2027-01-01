@@ -201,8 +201,9 @@ func (m *Mutable) addFree(i int32) {
 // relinkAll is FreshDiskANN's delete consolidation (Singh et al. 2021,
 // arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of HNSW, for
 // nodes: each with a doomed neighbor on a layer selects its
-// new list there from its other neighbors and those of its doomed neighbors, then fills
-// the list up to the length it had with the nearest candidates the selection left out.
+// new list there from its other neighbors and those of its doomed neighbors, keeps those
+// of its own that the selection left out while there is room, and fills the list up to
+// the length it had with the nearest others.
 // It reads no list but the node's own and those of the doomed, which do not change
 // meanwhile, so the result does not depend on the order or on the goroutines. It returns
 // how many nodes got a new list.
@@ -286,16 +287,24 @@ func (m *Mutable) relinkPast(s *scratch, i int32, layer int) bool {
 	}
 	slices.SortFunc(s.cand, cmpItems)
 	sel := x.selectNeighbors(s.cand, limit, s.sel)
-	// Fill the list up to the length it had with the nearest candidates the selection
-	// left out (HNSW's keepPrunedConnections). A list filled to its capacity would make
-	// the next insert that links to i select again without filling, which drops links
-	// (D021).
-	for _, c := range s.cand {
-		if len(sel) >= len(nb) {
-			break
+	// The links that it had stay while there is room: a selection among more candidates
+	// gives up the longer ones, and then no list leads from one group of rows to the
+	// next (D115). With fewer than it had, the nearest candidates left fill the list up
+	// to that (HNSW's keepPrunedConnections). One filled to its capacity would make the
+	// next insert that links to i select again without filling, which drops links (D021).
+	for _, had := range []bool{true, false} {
+		most := limit
+		if !had {
+			most = len(nb)
 		}
-		// By node: a NaN distance is unequal to itself.
-		if !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
+		for _, c := range s.cand {
+			if len(sel) >= most {
+				break
+			}
+			// By node: a NaN distance is unequal to itself.
+			if had && !slices.Contains(nb, c.id) || slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
+				continue
+			}
 			sel = append(sel, c)
 		}
 	}
