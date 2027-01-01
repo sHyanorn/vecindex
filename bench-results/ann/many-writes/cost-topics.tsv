@@ -1,0 +1,480 @@
+topics-192	1	before	thousand_ms	212.5525
+topics-192	1	before	single_ms	0.55254
+topics-192	1	before	search_us_ef10	33.553	0.90515
+topics-192	1	before	search_us_ef15	43.348	0.94505
+topics-192	1	before	search_us_ef20	51.200	0.96705
+topics-192	1	before	search_us_ef30	68.452	0.98400
+topics-192	1	before	search_us_ef40	88.102	0.99190
+topics-192	1	before	search_us_ef60	119.326	0.99670
+topics-192	1	before	search_us_ef80	136.450	0.99810
+topics-192	1	before	search_us_ef120	197.240	0.99910
+topics-192	1	before	search_us_ef200	323.356	0.99950
+topics-192	1	before	longest_part_ms	4.166
+topics-192	1	before	parts_1x_sum_ms	1627.4
+topics-192	1	before	parts_1x_longest_ms	5.495
+topics-192	1	before	parts_4x_sum_ms	1634.9
+topics-192	1	before	parts_4x_longest_ms	14.102
+topics-192	1	after	thousand_ms	162.3618
+topics-192	1	after	single_ms	0.65806
+topics-192	1	after	search_us_ef10	42.386	0.90805
+topics-192	1	after	search_us_ef15	52.660	0.94810
+topics-192	1	after	search_us_ef20	64.542	0.97130
+topics-192	1	after	search_us_ef30	86.696	0.98605
+topics-192	1	after	search_us_ef40	106.429	0.99290
+topics-192	1	after	search_us_ef60	142.399	0.99705
+topics-192	1	after	search_us_ef80	177.472	0.99815
+topics-192	1	after	search_us_ef120	220.481	0.99885
+topics-192	1	after	search_us_ef200	341.282	0.99965
+topics-192	1	after	longest_part_ms	6.022
+topics-192	1	after	parts_1x_sum_ms	1779.8
+topics-192	1	after	parts_1x_longest_ms	3.966
+topics-192	1	after	parts_4x_sum_ms	1785.4
+topics-192	1	after	parts_4x_longest_ms	14.819
+topics-192	2	after	thousand_ms	161.7917
+topics-192	2	after	single_ms	0.60531
+topics-192	2	after	search_us_ef10	42.938	0.90805
+topics-192	2	after	search_us_ef15	54.539	0.94810
+topics-192	2	after	search_us_ef20	65.432	0.97130
+topics-192	2	after	search_us_ef30	85.326	0.98605
+topics-192	2	after	search_us_ef40	105.551	0.99290
+topics-192	2	after	search_us_ef60	139.553	0.99705
+topics-192	2	after	search_us_ef80	175.734	0.99815
+topics-192	2	after	search_us_ef120	240.797	0.99885
+topics-192	2	after	search_us_ef200	345.427	0.99965
+topics-192	2	after	longest_part_ms	5.229
+topics-192	2	after	parts_1x_sum_ms	1838.7
+topics-192	2	after	parts_1x_longest_ms	4.845
+topics-192	2	after	parts_4x_sum_ms	1832.8
+topics-192	2	after	parts_4x_longest_ms	21.893
+topics-192	2	before	thousand_ms	215.9429
+topics-192	2	before	single_ms	0.59213
+topics-192	2	before	search_us_ef10	39.674	0.90515
+topics-192	2	before	search_us_ef15	49.505	0.94505
+topics-192	2	before	search_us_ef20	55.130	0.96705
+topics-192	2	before	search_us_ef30	70.289	0.98400
+topics-192	2	before	search_us_ef40	89.208	0.99190
+topics-192	2	before	search_us_ef60	119.208	0.99670
+topics-192	2	before	search_us_ef80	144.657	0.99810
+topics-192	2	before	search_us_ef120	209.107	0.99910
+topics-192	2	before	search_us_ef200	316.316	0.99950
+topics-192	2	before	longest_part_ms	6.876
+topics-192	2	before	parts_1x_sum_ms	1619.4
+topics-192	2	before	parts_1x_longest_ms	3.823
+topics-192	2	before	parts_4x_sum_ms	1596.4
+topics-192	2	before	parts_4x_longest_ms	13.956
+topics-192	3	before	thousand_ms	204.6264
+topics-192	3	before	single_ms	0.57608
+topics-192	3	before	search_us_ef10	37.220	0.90515
+topics-192	3	before	search_us_ef15	44.451	0.94505
+topics-192	3	before	search_us_ef20	51.161	0.96705
+topics-192	3	before	search_us_ef30	66.297	0.98400
+topics-192	3	before	search_us_ef40	82.796	0.99190
+topics-192	3	before	search_us_ef60	116.544	0.99670
+topics-192	3	before	search_us_ef80	137.966	0.99810
+topics-192	3	before	search_us_ef120	192.911	0.99910
+topics-192	3	before	search_us_ef200	292.266	0.99950
+topics-192	3	before	longest_part_ms	5.628
+topics-192	3	before	parts_1x_sum_ms	1791.9
+topics-192	3	before	parts_1x_longest_ms	4.745
+topics-192	3	before	parts_4x_sum_ms	1802.4
+topics-192	3	before	parts_4x_longest_ms	17.846
+topics-192	3	after	thousand_ms	163.2931
+topics-192	3	after	single_ms	0.59987
+topics-192	3	after	search_us_ef10	40.449	0.90805
+topics-192	3	after	search_us_ef15	48.952	0.94810
+topics-192	3	after	search_us_ef20	58.578	0.97130
+topics-192	3	after	search_us_ef30	75.870	0.98605
+topics-192	3	after	search_us_ef40	92.185	0.99290
+topics-192	3	after	search_us_ef60	130.546	0.99705
+topics-192	3	after	search_us_ef80	169.089	0.99815
+topics-192	3	after	search_us_ef120	226.103	0.99885
+topics-192	3	after	search_us_ef200	368.937	0.99965
+topics-192	3	after	longest_part_ms	4.153
+topics-192	3	after	parts_1x_sum_ms	1767.3
+topics-192	3	after	parts_1x_longest_ms	4.148
+topics-192	3	after	parts_4x_sum_ms	1747.2
+topics-192	3	after	parts_4x_longest_ms	14.838
+topics-192	4	after	thousand_ms	170.1930
+topics-192	4	after	single_ms	0.62465
+topics-192	4	after	search_us_ef10	42.567	0.90805
+topics-192	4	after	search_us_ef15	53.734	0.94810
+topics-192	4	after	search_us_ef20	64.860	0.97130
+topics-192	4	after	search_us_ef30	81.982	0.98605
+topics-192	4	after	search_us_ef40	97.284	0.99290
+topics-192	4	after	search_us_ef60	139.464	0.99705
+topics-192	4	after	search_us_ef80	160.090	0.99815
+topics-192	4	after	search_us_ef120	214.965	0.99885
+topics-192	4	after	search_us_ef200	341.548	0.99965
+topics-192	4	after	longest_part_ms	5.018
+topics-192	4	after	parts_1x_sum_ms	1759.4
+topics-192	4	after	parts_1x_longest_ms	4.122
+topics-192	4	after	parts_4x_sum_ms	1769.1
+topics-192	4	after	parts_4x_longest_ms	14.971
+topics-192	4	before	thousand_ms	205.8447
+topics-192	4	before	single_ms	0.59456
+topics-192	4	before	search_us_ef10	36.179	0.90515
+topics-192	4	before	search_us_ef15	46.677	0.94505
+topics-192	4	before	search_us_ef20	58.742	0.96705
+topics-192	4	before	search_us_ef30	78.936	0.98400
+topics-192	4	before	search_us_ef40	95.911	0.99190
+topics-192	4	before	search_us_ef60	126.632	0.99670
+topics-192	4	before	search_us_ef80	160.254	0.99810
+topics-192	4	before	search_us_ef120	222.881	0.99910
+topics-192	4	before	search_us_ef200	339.496	0.99950
+topics-192	4	before	longest_part_ms	3.940
+topics-192	4	before	parts_1x_sum_ms	1651.1
+topics-192	4	before	parts_1x_longest_ms	3.979
+topics-192	4	before	parts_4x_sum_ms	1676.4
+topics-192	4	before	parts_4x_longest_ms	14.019
+topics-192	5	before	thousand_ms	199.7708
+topics-192	5	before	single_ms	0.61413
+topics-192	5	before	search_us_ef10	35.968	0.90515
+topics-192	5	before	search_us_ef15	46.208	0.94505
+topics-192	5	before	search_us_ef20	58.807	0.96705
+topics-192	5	before	search_us_ef30	77.280	0.98400
+topics-192	5	before	search_us_ef40	86.656	0.99190
+topics-192	5	before	search_us_ef60	117.525	0.99670
+topics-192	5	before	search_us_ef80	152.915	0.99810
+topics-192	5	before	search_us_ef120	205.027	0.99910
+topics-192	5	before	search_us_ef200	314.369	0.99950
+topics-192	5	before	longest_part_ms	4.940
+topics-192	5	before	parts_1x_sum_ms	1721.7
+topics-192	5	before	parts_1x_longest_ms	3.867
+topics-192	5	before	parts_4x_sum_ms	1747.5
+topics-192	5	before	parts_4x_longest_ms	15.810
+topics-192	5	after	thousand_ms	163.9216
+topics-192	5	after	single_ms	0.59943
+topics-192	5	after	search_us_ef10	39.387	0.90805
+topics-192	5	after	search_us_ef15	50.156	0.94810
+topics-192	5	after	search_us_ef20	65.218	0.97130
+topics-192	5	after	search_us_ef30	81.509	0.98605
+topics-192	5	after	search_us_ef40	101.598	0.99290
+topics-192	5	after	search_us_ef60	130.998	0.99705
+topics-192	5	after	search_us_ef80	153.490	0.99815
+topics-192	5	after	search_us_ef120	207.966	0.99885
+topics-192	5	after	search_us_ef200	346.295	0.99965
+topics-192	5	after	longest_part_ms	5.334
+topics-192	5	after	parts_1x_sum_ms	1825.7
+topics-192	5	after	parts_1x_longest_ms	4.535
+topics-192	5	after	parts_4x_sum_ms	1787.3
+topics-192	5	after	parts_4x_longest_ms	15.005
+topics-192	6	after	thousand_ms	161.2095
+topics-192	6	after	single_ms	0.59792
+topics-192	6	after	search_us_ef10	42.373	0.90805
+topics-192	6	after	search_us_ef15	54.454	0.94810
+topics-192	6	after	search_us_ef20	55.938	0.97130
+topics-192	6	after	search_us_ef30	72.074	0.98605
+topics-192	6	after	search_us_ef40	96.456	0.99290
+topics-192	6	after	search_us_ef60	129.300	0.99705
+topics-192	6	after	search_us_ef80	159.929	0.99815
+topics-192	6	after	search_us_ef120	223.363	0.99885
+topics-192	6	after	search_us_ef200	342.595	0.99965
+topics-192	6	after	longest_part_ms	6.209
+topics-192	6	after	parts_1x_sum_ms	1839.3
+topics-192	6	after	parts_1x_longest_ms	4.419
+topics-192	6	after	parts_4x_sum_ms	2460.6
+topics-192	6	after	parts_4x_longest_ms	27.835
+topics-192	6	before	thousand_ms	278.8552
+topics-192	6	before	single_ms	0.67580
+topics-192	6	before	search_us_ef10	37.830	0.90515
+topics-192	6	before	search_us_ef15	49.313	0.94505
+topics-192	6	before	search_us_ef20	58.305	0.96705
+topics-192	6	before	search_us_ef30	76.796	0.98400
+topics-192	6	before	search_us_ef40	125.292	0.99190
+topics-192	6	before	search_us_ef60	151.619	0.99670
+topics-192	6	before	search_us_ef80	146.864	0.99810
+topics-192	6	before	search_us_ef120	201.740	0.99910
+topics-192	6	before	search_us_ef200	310.353	0.99950
+topics-192	6	before	longest_part_ms	5.074
+topics-192	6	before	parts_1x_sum_ms	1800.5
+topics-192	6	before	parts_1x_longest_ms	6.327
+topics-192	6	before	parts_4x_sum_ms	1612.9
+topics-192	6	before	parts_4x_longest_ms	14.319
+topics-192	7	before	thousand_ms	200.3517
+topics-192	7	before	single_ms	0.58577
+topics-192	7	before	search_us_ef10	37.534	0.90515
+topics-192	7	before	search_us_ef15	46.840	0.94505
+topics-192	7	before	search_us_ef20	57.259	0.96705
+topics-192	7	before	search_us_ef30	75.615	0.98400
+topics-192	7	before	search_us_ef40	92.902	0.99190
+topics-192	7	before	search_us_ef60	124.687	0.99670
+topics-192	7	before	search_us_ef80	145.205	0.99810
+topics-192	7	before	search_us_ef120	213.256	0.99910
+topics-192	7	before	search_us_ef200	345.362	0.99950
+topics-192	7	before	longest_part_ms	5.016
+topics-192	7	before	parts_1x_sum_ms	1677.1
+topics-192	7	before	parts_1x_longest_ms	4.496
+topics-192	7	before	parts_4x_sum_ms	1633.4
+topics-192	7	before	parts_4x_longest_ms	14.135
+topics-192	7	after	thousand_ms	170.3183
+topics-192	7	after	single_ms	0.67282
+topics-192	7	after	search_us_ef10	42.306	0.90805
+topics-192	7	after	search_us_ef15	45.901	0.94810
+topics-192	7	after	search_us_ef20	55.530	0.97130
+topics-192	7	after	search_us_ef30	71.152	0.98605
+topics-192	7	after	search_us_ef40	97.648	0.99290
+topics-192	7	after	search_us_ef60	127.301	0.99705
+topics-192	7	after	search_us_ef80	156.144	0.99815
+topics-192	7	after	search_us_ef120	207.191	0.99885
+topics-192	7	after	search_us_ef200	318.389	0.99965
+topics-192	7	after	longest_part_ms	4.891
+topics-192	7	after	parts_1x_sum_ms	1730.1
+topics-192	7	after	parts_1x_longest_ms	4.158
+topics-192	7	after	parts_4x_sum_ms	1703.4
+topics-192	7	after	parts_4x_longest_ms	14.767
+topics-192	8	after	thousand_ms	164.6543
+topics-192	8	after	single_ms	0.67255
+topics-192	8	after	search_us_ef10	42.435	0.90805
+topics-192	8	after	search_us_ef15	52.388	0.94810
+topics-192	8	after	search_us_ef20	63.872	0.97130
+topics-192	8	after	search_us_ef30	85.110	0.98605
+topics-192	8	after	search_us_ef40	102.188	0.99290
+topics-192	8	after	search_us_ef60	127.492	0.99705
+topics-192	8	after	search_us_ef80	163.234	0.99815
+topics-192	8	after	search_us_ef120	237.135	0.99885
+topics-192	8	after	search_us_ef200	348.069	0.99965
+topics-192	8	after	longest_part_ms	4.168
+topics-192	8	after	parts_1x_sum_ms	1785.9
+topics-192	8	after	parts_1x_longest_ms	4.601
+topics-192	8	after	parts_4x_sum_ms	1799.3
+topics-192	8	after	parts_4x_longest_ms	15.192
+topics-192	8	before	thousand_ms	210.4555
+topics-192	8	before	single_ms	0.64097
+topics-192	8	before	search_us_ef10	40.416	0.90515
+topics-192	8	before	search_us_ef15	47.806	0.94505
+topics-192	8	before	search_us_ef20	57.828	0.96705
+topics-192	8	before	search_us_ef30	74.300	0.98400
+topics-192	8	before	search_us_ef40	89.850	0.99190
+topics-192	8	before	search_us_ef60	124.498	0.99670
+topics-192	8	before	search_us_ef80	151.030	0.99810
+topics-192	8	before	search_us_ef120	197.557	0.99910
+topics-192	8	before	search_us_ef200	319.353	0.99950
+topics-192	8	before	longest_part_ms	5.437
+topics-192	8	before	parts_1x_sum_ms	1658.7
+topics-192	8	before	parts_1x_longest_ms	3.875
+topics-192	8	before	parts_4x_sum_ms	1669.1
+topics-192	8	before	parts_4x_longest_ms	19.508
+topics-192	9	before	thousand_ms	221.9991
+topics-192	9	before	single_ms	0.59611
+topics-192	9	before	search_us_ef10	35.715	0.90515
+topics-192	9	before	search_us_ef15	45.744	0.94505
+topics-192	9	before	search_us_ef20	57.010	0.96705
+topics-192	9	before	search_us_ef30	70.498	0.98400
+topics-192	9	before	search_us_ef40	87.903	0.99190
+topics-192	9	before	search_us_ef60	126.219	0.99670
+topics-192	9	before	search_us_ef80	154.892	0.99810
+topics-192	9	before	search_us_ef120	208.813	0.99910
+topics-192	9	before	search_us_ef200	301.548	0.99950
+topics-192	9	before	longest_part_ms	6.370
+topics-192	9	before	parts_1x_sum_ms	1715.6
+topics-192	9	before	parts_1x_longest_ms	4.794
+topics-192	9	before	parts_4x_sum_ms	1672.9
+topics-192	9	before	parts_4x_longest_ms	15.757
+topics-192	9	after	thousand_ms	163.9984
+topics-192	9	after	single_ms	0.60563
+topics-192	9	after	search_us_ef10	38.871	0.90805
+topics-192	9	after	search_us_ef15	49.612	0.94810
+topics-192	9	after	search_us_ef20	63.019	0.97130
+topics-192	9	after	search_us_ef30	77.378	0.98605
+topics-192	9	after	search_us_ef40	82.035	0.99290
+topics-192	9	after	search_us_ef60	128.508	0.99705
+topics-192	9	after	search_us_ef80	142.274	0.99815
+topics-192	9	after	search_us_ef120	205.994	0.99885
+topics-192	9	after	search_us_ef200	339.859	0.99965
+topics-192	9	after	longest_part_ms	4.166
+topics-192	9	after	parts_1x_sum_ms	1717.4
+topics-192	9	after	parts_1x_longest_ms	3.832
+topics-192	9	after	parts_4x_sum_ms	1704.6
+topics-192	9	after	parts_4x_longest_ms	15.883
+topics-192	10	after	thousand_ms	162.4265
+topics-192	10	after	single_ms	0.62725
+topics-192	10	after	search_us_ef10	37.036	0.90805
+topics-192	10	after	search_us_ef15	45.299	0.94810
+topics-192	10	after	search_us_ef20	55.147	0.97130
+topics-192	10	after	search_us_ef30	72.562	0.98605
+topics-192	10	after	search_us_ef40	94.994	0.99290
+topics-192	10	after	search_us_ef60	125.158	0.99705
+topics-192	10	after	search_us_ef80	161.733	0.99815
+topics-192	10	after	search_us_ef120	209.600	0.99885
+topics-192	10	after	search_us_ef200	372.862	0.99965
+topics-192	10	after	longest_part_ms	8.622
+topics-192	10	after	parts_1x_sum_ms	1785.1
+topics-192	10	after	parts_1x_longest_ms	6.274
+topics-192	10	after	parts_4x_sum_ms	1759.7
+topics-192	10	after	parts_4x_longest_ms	18.144
+topics-192	10	before	thousand_ms	211.8330
+topics-192	10	before	single_ms	0.58124
+topics-192	10	before	search_us_ef10	38.331	0.90515
+topics-192	10	before	search_us_ef15	48.689	0.94505
+topics-192	10	before	search_us_ef20	52.081	0.96705
+topics-192	10	before	search_us_ef30	71.075	0.98400
+topics-192	10	before	search_us_ef40	81.715	0.99190
+topics-192	10	before	search_us_ef60	111.589	0.99670
+topics-192	10	before	search_us_ef80	131.645	0.99810
+topics-192	10	before	search_us_ef120	181.552	0.99910
+topics-192	10	before	search_us_ef200	290.930	0.99950
+topics-192	10	before	longest_part_ms	6.019
+topics-192	10	before	parts_1x_sum_ms	1646.3
+topics-192	10	before	parts_1x_longest_ms	3.858
+topics-192	10	before	parts_4x_sum_ms	1722.0
+topics-192	10	before	parts_4x_longest_ms	23.936
+topics-192	11	before	thousand_ms	203.0126
+topics-192	11	before	single_ms	0.57093
+topics-192	11	before	search_us_ef10	47.464	0.90515
+topics-192	11	before	search_us_ef15	56.679	0.94505
+topics-192	11	before	search_us_ef20	57.400	0.96705
+topics-192	11	before	search_us_ef30	68.953	0.98400
+topics-192	11	before	search_us_ef40	82.759	0.99190
+topics-192	11	before	search_us_ef60	109.996	0.99670
+topics-192	11	before	search_us_ef80	137.122	0.99810
+topics-192	11	before	search_us_ef120	208.875	0.99910
+topics-192	11	before	search_us_ef200	322.662	0.99950
+topics-192	11	before	longest_part_ms	5.884
+topics-192	11	before	parts_1x_sum_ms	1656.3
+topics-192	11	before	parts_1x_longest_ms	4.294
+topics-192	11	before	parts_4x_sum_ms	2233.8
+topics-192	11	before	parts_4x_longest_ms	22.153
+topics-192	11	after	thousand_ms	180.8493
+topics-192	11	after	single_ms	0.71382
+topics-192	11	after	search_us_ef10	38.653	0.90805
+topics-192	11	after	search_us_ef15	49.167	0.94810
+topics-192	11	after	search_us_ef20	60.127	0.97130
+topics-192	11	after	search_us_ef30	77.770	0.98605
+topics-192	11	after	search_us_ef40	102.017	0.99290
+topics-192	11	after	search_us_ef60	169.528	0.99705
+topics-192	11	after	search_us_ef80	196.766	0.99815
+topics-192	11	after	search_us_ef120	270.804	0.99885
+topics-192	11	after	search_us_ef200	354.960	0.99965
+topics-192	11	after	longest_part_ms	4.877
+topics-192	11	after	parts_1x_sum_ms	1771.7
+topics-192	11	after	parts_1x_longest_ms	5.018
+topics-192	11	after	parts_4x_sum_ms	1750.7
+topics-192	11	after	parts_4x_longest_ms	16.801
+topics-192	12	after	thousand_ms	182.6307
+topics-192	12	after	single_ms	0.72555
+topics-192	12	after	search_us_ef10	41.180	0.90805
+topics-192	12	after	search_us_ef15	51.809	0.94810
+topics-192	12	after	search_us_ef20	73.381	0.97130
+topics-192	12	after	search_us_ef30	82.521	0.98605
+topics-192	12	after	search_us_ef40	94.824	0.99290
+topics-192	12	after	search_us_ef60	128.567	0.99705
+topics-192	12	after	search_us_ef80	206.629	0.99815
+topics-192	12	after	search_us_ef120	238.713	0.99885
+topics-192	12	after	search_us_ef200	414.169	0.99965
+topics-192	12	after	longest_part_ms	8.460
+topics-192	12	after	parts_1x_sum_ms	1859.6
+topics-192	12	after	parts_1x_longest_ms	5.307
+topics-192	12	after	parts_4x_sum_ms	1810.2
+topics-192	12	after	parts_4x_longest_ms	21.496
+topics-192	12	before	thousand_ms	222.6831
+topics-192	12	before	single_ms	0.65961
+topics-192	12	before	search_us_ef10	46.866	0.90515
+topics-192	12	before	search_us_ef15	46.737	0.94505
+topics-192	12	before	search_us_ef20	56.041	0.96705
+topics-192	12	before	search_us_ef30	73.763	0.98400
+topics-192	12	before	search_us_ef40	100.370	0.99190
+topics-192	12	before	search_us_ef60	130.046	0.99670
+topics-192	12	before	search_us_ef80	155.429	0.99810
+topics-192	12	before	search_us_ef120	268.568	0.99910
+topics-192	12	before	search_us_ef200	372.997	0.99950
+topics-192	12	before	longest_part_ms	6.254
+topics-192	12	before	parts_1x_sum_ms	2683.5
+topics-192	12	before	parts_1x_longest_ms	9.019
+topics-192	12	before	parts_4x_sum_ms	1728.5
+topics-192	12	before	parts_4x_longest_ms	24.334
+topics-192	13	before	thousand_ms	239.8932
+topics-192	13	before	single_ms	0.65324
+topics-192	13	before	search_us_ef10	52.744	0.90515
+topics-192	13	before	search_us_ef15	43.855	0.94505
+topics-192	13	before	search_us_ef20	52.925	0.96705
+topics-192	13	before	search_us_ef30	70.401	0.98400
+topics-192	13	before	search_us_ef40	94.105	0.99190
+topics-192	13	before	search_us_ef60	114.963	0.99670
+topics-192	13	before	search_us_ef80	145.905	0.99810
+topics-192	13	before	search_us_ef120	208.706	0.99910
+topics-192	13	before	search_us_ef200	308.206	0.99950
+topics-192	13	before	longest_part_ms	9.585
+topics-192	13	before	parts_1x_sum_ms	1821.1
+topics-192	13	before	parts_1x_longest_ms	9.633
+topics-192	13	before	parts_4x_sum_ms	1768.7
+topics-192	13	before	parts_4x_longest_ms	22.606
+topics-192	13	after	thousand_ms	169.7105
+topics-192	13	after	single_ms	0.69900
+topics-192	13	after	search_us_ef10	40.713	0.90805
+topics-192	13	after	search_us_ef15	50.626	0.94810
+topics-192	13	after	search_us_ef20	56.807	0.97130
+topics-192	13	after	search_us_ef30	72.279	0.98605
+topics-192	13	after	search_us_ef40	101.946	0.99290
+topics-192	13	after	search_us_ef60	128.740	0.99705
+topics-192	13	after	search_us_ef80	156.076	0.99815
+topics-192	13	after	search_us_ef120	219.651	0.99885
+topics-192	13	after	search_us_ef200	361.123	0.99965
+topics-192	13	after	longest_part_ms	6.311
+topics-192	13	after	parts_1x_sum_ms	1918.5
+topics-192	13	after	parts_1x_longest_ms	6.136
+topics-192	13	after	parts_4x_sum_ms	1792.6
+topics-192	13	after	parts_4x_longest_ms	17.514
+topics-192	14	after	thousand_ms	193.5020
+topics-192	14	after	single_ms	0.69817
+topics-192	14	after	search_us_ef10	53.307	0.90805
+topics-192	14	after	search_us_ef15	67.541	0.94810
+topics-192	14	after	search_us_ef20	81.122	0.97130
+topics-192	14	after	search_us_ef30	104.482	0.98605
+topics-192	14	after	search_us_ef40	126.803	0.99290
+topics-192	14	after	search_us_ef60	170.278	0.99705
+topics-192	14	after	search_us_ef80	173.947	0.99815
+topics-192	14	after	search_us_ef120	232.311	0.99885
+topics-192	14	after	search_us_ef200	370.791	0.99965
+topics-192	14	after	longest_part_ms	4.230
+topics-192	14	after	parts_1x_sum_ms	2140.2
+topics-192	14	after	parts_1x_longest_ms	7.034
+topics-192	14	after	parts_4x_sum_ms	2360.2
+topics-192	14	after	parts_4x_longest_ms	21.127
+topics-192	14	before	thousand_ms	233.3538
+topics-192	14	before	single_ms	0.65131
+topics-192	14	before	search_us_ef10	32.874	0.90515
+topics-192	14	before	search_us_ef15	43.562	0.94505
+topics-192	14	before	search_us_ef20	60.469	0.96705
+topics-192	14	before	search_us_ef30	67.329	0.98400
+topics-192	14	before	search_us_ef40	81.741	0.99190
+topics-192	14	before	search_us_ef60	126.240	0.99670
+topics-192	14	before	search_us_ef80	147.941	0.99810
+topics-192	14	before	search_us_ef120	215.592	0.99910
+topics-192	14	before	search_us_ef200	392.283	0.99950
+topics-192	14	before	longest_part_ms	7.150
+topics-192	14	before	parts_1x_sum_ms	2286.4
+topics-192	14	before	parts_1x_longest_ms	7.127
+topics-192	14	before	parts_4x_sum_ms	1670.7
+topics-192	14	before	parts_4x_longest_ms	20.426
+topics-192	15	before	thousand_ms	223.5055
+topics-192	15	before	single_ms	0.65611
+topics-192	15	before	search_us_ef10	52.922	0.90515
+topics-192	15	before	search_us_ef15	67.658	0.94505
+topics-192	15	before	search_us_ef20	80.428	0.96705
+topics-192	15	before	search_us_ef30	100.866	0.98400
+topics-192	15	before	search_us_ef40	92.508	0.99190
+topics-192	15	before	search_us_ef60	126.068	0.99670
+topics-192	15	before	search_us_ef80	165.455	0.99810
+topics-192	15	before	search_us_ef120	223.346	0.99910
+topics-192	15	before	search_us_ef200	343.507	0.99950
+topics-192	15	before	longest_part_ms	8.257
+topics-192	15	before	parts_1x_sum_ms	2185.6
+topics-192	15	before	parts_1x_longest_ms	15.791
+topics-192	15	before	parts_4x_sum_ms	1740.6
+topics-192	15	before	parts_4x_longest_ms	19.842
+topics-192	15	after	thousand_ms	191.3433
+topics-192	15	after	single_ms	0.75015
+topics-192	15	after	search_us_ef10	50.117	0.90805
+topics-192	15	after	search_us_ef15	64.835	0.94810
+topics-192	15	after	search_us_ef20	79.125	0.97130
+topics-192	15	after	search_us_ef30	90.693	0.98605
+topics-192	15	after	search_us_ef40	89.197	0.99290
+topics-192	15	after	search_us_ef60	114.366	0.99705
+topics-192	15	after	search_us_ef80	146.586	0.99815
+topics-192	15	after	search_us_ef120	204.817	0.99885
+topics-192	15	after	search_us_ef200	322.100	0.99965
+topics-192	15	after	longest_part_ms	7.427
+topics-192	15	after	parts_1x_sum_ms	2453.7
+topics-192	15	after	parts_1x_longest_ms	13.002
+topics-192	15	after	parts_4x_sum_ms	2406.2
+topics-192	15	after	parts_4x_longest_ms	33.270

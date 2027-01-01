@@ -20,7 +20,7 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 **New in v0.15.0:** `Config.Bytes` and `store.OpenBytes` keep vectors in [one byte a value](#one-byte-a-value).
 
-**New in v0.14.0:** no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
+**New in v0.14.0:** a store by `Cosine` or `L2` [keeps finding its documents](#what-a-search-finds) after many changes, no write of a store waits for a whole [repair](#repairs), and documents that replace others wait for running searches once for up to 128 of them ([Who waits in a store](#who-waits-in-a-store)).
 
 **New in v0.13.0:** every row is in reach of a search, also in an old index or [store](#store) once it is opened ([Rows never found](#rows-never-found)). `InsertAll` of a [`Mutable`](#mutable) and a `Put` of many documents insert on all cores ([Filling a store](#writes-saves-and-files)). [vec](#vec) has assembly for arm64, with the same hits.
 
@@ -68,7 +68,20 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 - **Above that** it searches the graph, and leaves out the documents that do not match. On 100,000 consumer complaints recall@10 is 0.9955 without a filter and 0.9967 with one that takes half of them. A search takes 0.9 to 1.0 ms. chromem-go v0.7.0, which compares the query with every document, takes 59 to 62 ms and finds all. It loads them in 1.8 to 1.9 s, `store` in 24 to 27 s and v0.12.0 in 44 to 47 s ([store](../bench-results/ann/store)).
 - **A search can miss a document. If that matters to you, call `SetEf(1000)`.** It happens to documents without near copies too. Of 100,000 complaints a search for each by its own vector missed 23 that have no other above cosine 0.95 at `ef` 200, 1 at 1,000 and none at 4,000. A search takes 0.5, 2.0 and 6.3 ms there. Among 560,000 it missed 289, 33 and 5, in 0.9, 3.1 and 10.8 ms, so 1,000 leaves out more in a larger store. With `ef` at a sixteenth of the documents or more a search compares the query with all and misses none, in 12.6 ms among 100,000 ([put](../bench-results/ann/put), D093). In a store of [`OpenBytes`](#one-byte-a-value) the advice is the same: among 100,000 it missed 21, 1 and none, and recall@10 of other queries was 0.9886 at 200, where it is 0.9956 with float32 ([record](../bench-results/ann/put/0.15.0/tables.md), D096).
 - **The slowest searches** have a filter that takes more than the limit, all far from the query: 48 to 49 ms, and 55 to 78 ms the longest, where the filter took the 30,000 documents of 100,000 that were the farthest ([store](../bench-results/ann/store)). A `Put` that replaces a document waits for them, and searches behind it.
-- **After many changes** a store finds a little less than a new one of the same documents. In 0.13.0 1,250,735 adds, replacements and deletes in a store left 134,418 documents. Recall@10 at `ef` 200 was 0.9980 then, and 1.0000 in a new store. It was 0.9945 at the lowest of the checks on the way. A search for a document by its own vector missed 331 of them, and 6 in the new store ([many-writes](../bench-results/ann/many-writes), made-up documents, one run). `SetEf(1000)` takes it to 0.9998 and 47 missed. To build a store anew, `Put` every document of `All(nil)` into a store in another directory. A `Mutable` of 100,000 GloVe rows lost nothing in 20 rounds that deleted 5% of them and inserted them again: recall@10 at `ef` 100 went from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)). With repairs in parts, as from 0.14.0 on, recall@10 after 20 rounds of a tenth is at most 0.0012 lower at `ef` 50 and 200, on five other sets ([write-wait](../bench-results/ann/write-wait), D076).
+- **After many changes** a store finds nearly what a new one of the same documents finds. By `Cosine` and `L2` a [repair](#repairs) keeps the links between rows that stay since 0.14.0 (D115). Two stores by `Cosine` took 1,265,260 and 1,250,260 made-up rows of 192 values, added, replaced and deleted, and held 136,938 and 131,986 documents at the end ([many-writes](../bench-results/ann/many-writes), counted with the code of 0.16.0):
+
+  | | recall@10 at `ef` 20 | at 200, the default | at 1,000 | not found by their own vector at 200 |
+  |---|---|---|---|---|
+  | written to for long | 0.9807, 0.9722 | 0.9997, 0.9993 | 0.9998, 0.9998 | 31, 47 |
+  | the same without this change | 0.9470, 0.9403 | 0.9997, 0.9972 | 0.9997, 0.9997 | 210, 206 |
+  | a new store | 0.9880, 0.9843 | 1.0000, 0.9997 | 1.0000, 1.0000 | 15, 9 |
+
+  - **Just go on writing.** There is nothing to repair or to call. A store that an earlier version wrote to for long gets better with the next writes, and not wholly: recall@10 at `ef` 20 went from 0.9470 to 0.9748 after 234,956 more rows, and was 0.9715 after 1,236,112, for 0.9735 in a new store.
+  - **If a document must not be missed, or searches have a small `ef`,** call `SetEf(1000)`, which left 0 and 4 of them not found, or build the store anew. For that `Put` every document of `All(nil)` into a store in another directory. It pays once for a store that an earlier version wrote to for long.
+  - 17 of the 47 are of one group of 278 near copies, more than `ef` 200, and their searches return others of that group.
+  - **A search at the same `ef` takes a little longer** in such an index, since its lists keep more links. After 66,500 of 100,000 rows were replaced it was 346 µs for 319 at `ef` 200 on rows of 192 values, and 399 for 388 on GloVe ([cost.md](../bench-results/ann/many-writes/cost.md)).
+  - **A store by `InnerProduct` does not get this.** On rows of different lengths it would find less. If your rows are of unit length, take `Cosine`: the hits come in the same order. By `InnerProduct` such a store goes on losing with the writes. [How to change](#metrics).
+  - A `Mutable` of 100,000 GloVe rows lost nothing in 20 rounds that deleted 5% of them and inserted them again, by `InnerProduct`: recall@10 at `ef` 100 went from 0.8760 to 0.8923 ([reinsert](../bench-results/ann/reinsert)).
 - Each value of each field has a list of its documents, in memory. A `Put` appends to one list per field. A search with several fields intersects their lists, which takes 0.9 to 1.0 ms for lists of 60,000 and 70,000.
 
 ### Writes, saves and files
@@ -145,7 +158,7 @@ With [one byte a value](#one-byte-a-value) 200,000 documents of 768 values witho
 
 A graph links and searches by its `Config.Metric`. That holds for `Index` and `Mutable`, for `SearchFiltered`, and for an index loaded from a file. The README says [when to take which](../README.md#which-metric).
 
-- `InnerProduct`, the zero value, scores a row by `vec.Dot32`. For rows and queries of unit length that is their cosine. `vec.Normalize` scales them, and returns an error for a row of zeros (D028).
+- `InnerProduct`, the zero value, scores a row by `vec.Dot32`. For rows and queries of unit length that is their cosine. `vec.Normalize` scales them, and returns an error for a row of zeros (D028). If rows of unit length are replaced or deleted for long, take `Cosine`, by which [a repair keeps more links](#what-a-search-finds). A store or an index stays with its metric. To change it make a new one: `Put` every document of `All(nil)` into a store opened with `Cosine` in another directory, or insert what `Vector` returns for each of `Labels` into a new `Mutable`.
 - `L2` links and searches by the squared distance, `vec.L2Sq32`. A hit scores minus its squared distance, so the nearest row comes first and an identical one scores 0 (D029).
 - `Cosine` scores a row by its cosine with the query, whatever their lengths. The rows stay as given, with 4 bytes for each beside them. A row whose length is outside 1e-18 to 1e18, such as a row of zeros, is an error (D035).
 
@@ -220,7 +233,7 @@ The speeds are of one Intel Xeon at 2.3 GHz, on one thread. On arm64 long vector
 - One value far larger than the others is one cause. That of ada-002 with index 194 is 3.3 times as large as the next, in the median, and one of CLIP 2.5 times ([record](../bench-results/ann/bytes/release/largest.tsv)). The bytes of a vector are 255 steps from its smallest to its largest value, so that one leaves few steps to the rest. Where the first value of each ccnews vector is 5 times as large as the largest of its others, an exact search by the bytes finds 0.966 of the ten nearest by cosine and no longer 0.992. With 10 times it is 0.941, with 30 times 0.841 ([record](../bench-results/ann/bytes/release/outliers.txt)). It is not the only one: in llama-128 the largest is 1.5 times the next, and in agnews-mxbai-1024, which loses little, 2.1 times.
 - **Keep your own vectors if you need them again.** The index and the store do not have them. `Vector`, `Get` and `All` return what the bytes stand for, each value within half a step of yours. It stays the same after a save and a load.
 - A row takes its values rounded up to a multiple of 4, and 16 bytes more. The links, texts and fields take what they did.
-- A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.
+- A score is that of the values that the bytes stand for, the same on every CPU, and a query is rounded in the same way. By `Cosine` a query is scaled to length one first and then rounded, and a row is rounded as you give it. So the cosine of a vector with itself can differ from 1 by a rounding, and by `L2` a hit with score 0 need not have the query's very values.
 - A store of one kind is not turned into the other. Put the documents into a new one with their vectors.
 - Rows have up to 133,144 values.
 
@@ -435,7 +448,7 @@ A goroutine that inserted without pause left three searching goroutines 0.67 to 
 
 ### Repairs
 
-A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). It goes on in parts, so that no write waits for all of it but an insert that finds no free slot (D077).
+A repair relinks the neighbors of the deleted nodes and frees their slots, which later inserts take (D021). By `Cosine` and `L2` these neighbors keep the links that they have to other nodes that stay, as far as a list has room (D115). It goes on in parts, so that no write waits for all of it but an insert that finds no free slot (D077).
 
 - The `Delete` that reaches the share begins it, over the nodes deleted by then. Every eighth `Delete` after that does a part: new lists for 128 nodes, about 3 ms of one core, on `Workers` goroutines. With the default share it ends after a fifteenth as many deletes as there are slots, and after up to a third as many where the links lead to hardly any row, as among one-hot rows. The nodes deleted meanwhile are left for the next one.
 - An insert amid a repair links to none of the nodes that the repair takes out. It first gives the nodes that it links to their new lists, up to 32 of them.
