@@ -1,19 +1,22 @@
 #!/bin/bash
-# run.sh WORK: the runs for D110, in WORK, a directory outside of the repository. 4ffadae
-# and the checked out version take turns on one CPU over 10 rounds, and the one that is
-# first changes each round. "again" is 4ffadae a second time, and shows the noise.
+# run.sh AFTER: times AFTER, a commit, against 4ffadae on CPU 2, over 10 rounds of a
+# process each, and prints the ratios. Both are laid out side by side as modules x/before
+# and x/after.
 set -e
 cd "$(dirname "$0")"
-go build -o "$1/after" .
-git worktree add -f --detach "$1/tree" 4ffadae >&2
-cp -r . "$1/program"
-(cd "$1/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$1/tree" && go build -o "$1/before" .)
-cp "$1/before" "$1/again"
+root=$(git rev-parse --show-toplevel)
+for v in before after; do
+	commit=4ffadae
+	[ $v = after ] && commit=$1
+	mkdir $v
+	git -C "$root" archive "$commit" go.mod go.sum hnsw vec | tar x -C $v
+	rm $v/*/*_test.go
+	grep -rl github.com/sHyanorn/vecindex $v | xargs sed -i "s#github.com/sHyanorn/vecindex#x/$v#g"
+done
+go build -o short.test .
+rm -r before after
 for round in $(seq 10); do
-	versions="before after again"
-	[ $((round % 2)) = 0 ] && versions="again after before"
-	for v in $versions; do
-		taskset -c 2 "$1/$v" | sed "s/^/$round	$v	/"
-	done
+	taskset -c 2 ./short.test | sed "s/^/$round	/"
 done >runs.tsv
-git worktree remove --force "$1/tree"
+rm short.test
+python3 -I ratios.py | tee ratios.txt
