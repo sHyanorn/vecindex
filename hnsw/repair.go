@@ -201,8 +201,9 @@ func (m *Mutable) addFree(i int32) {
 // relinkAll is FreshDiskANN's delete consolidation (Singh et al. 2021,
 // arXiv:2105.09613, Algorithm 4) on every layer, pruned by Algorithm 4 of HNSW, for
 // nodes: each with a doomed neighbor on a layer selects its
-// new list there from its other neighbors and those of its doomed neighbors, then fills
-// the list up to the length it had with the nearest candidates the selection left out.
+// new list there from its other neighbors and those of its doomed neighbors, by L2 and
+// Cosine keeps those of its own that the selection left out while there is room, and
+// fills the list up to the length it had with the nearest others.
 // It reads no list but the node's own and those of the doomed, which do not change
 // meanwhile, so the result does not depend on the order or on the goroutines. It returns
 // how many nodes got a new list.
@@ -286,18 +287,32 @@ func (m *Mutable) relinkPast(s *scratch, i int32, layer int) bool {
 	}
 	slices.SortFunc(s.cand, cmpItems)
 	sel := x.selectNeighbors(s.cand, limit, s.sel)
-	// Fill the list up to the length it had with the nearest candidates the selection
-	// left out (HNSW's keepPrunedConnections). A list filled to its capacity would make
+	add := func(c item) {
+		// By node: a NaN distance is unequal to itself.
+		if !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
+			sel = append(sel, c)
+		}
+	}
+	// The links that it had stay while there is room: a selection among more candidates
+	// gives up the longer ones, and then few lists lead from one group of rows to the
+	// next. By InnerProduct most of them lead to short rows, which few queries want, and
+	// they do not stay (D115).
+	if x.metric != InnerProduct {
+		for _, c := range s.cand {
+			if len(sel) < limit && slices.Contains(nb, c.id) {
+				add(c)
+			}
+		}
+	}
+	// Fill the list up to the length it had with the nearest candidates left out
+	// (HNSW's keepPrunedConnections). A list filled to its capacity would make
 	// the next insert that links to i select again without filling, which drops links
 	// (D021).
 	for _, c := range s.cand {
 		if len(sel) >= len(nb) {
 			break
 		}
-		// By node: a NaN distance is unequal to itself.
-		if !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
-			sel = append(sel, c)
-		}
+		add(c)
 	}
 	s.sel = sel
 	x.vers[i].Add(1)

@@ -1,0 +1,480 @@
+glove-100	1	before	thousand_ms	311.3603
+glove-100	1	before	single_ms	0.87351
+glove-100	1	before	search_us_ef10	33.567	0.56650
+glove-100	1	before	search_us_ef15	41.317	0.64305
+glove-100	1	before	search_us_ef20	50.866	0.68780
+glove-100	1	before	search_us_ef30	70.943	0.75045
+glove-100	1	before	search_us_ef40	87.716	0.78935
+glove-100	1	before	search_us_ef60	119.639	0.83875
+glove-100	1	before	search_us_ef80	152.149	0.86860
+glove-100	1	before	search_us_ef120	218.454	0.90355
+glove-100	1	before	search_us_ef200	348.502	0.93930
+glove-100	1	before	longest_part_ms	7.176
+glove-100	1	before	parts_1x_sum_ms	2820.8
+glove-100	1	before	parts_1x_longest_ms	6.967
+glove-100	1	before	parts_4x_sum_ms	2298.1
+glove-100	1	before	parts_4x_longest_ms	18.508
+glove-100	1	after	thousand_ms	290.0315
+glove-100	1	after	single_ms	0.85345
+glove-100	1	after	search_us_ef10	39.859	0.56670
+glove-100	1	after	search_us_ef15	51.227	0.64570
+glove-100	1	after	search_us_ef20	64.677	0.69250
+glove-100	1	after	search_us_ef30	80.586	0.75275
+glove-100	1	after	search_us_ef40	92.496	0.79050
+glove-100	1	after	search_us_ef60	125.258	0.83845
+glove-100	1	after	search_us_ef80	232.135	0.86785
+glove-100	1	after	search_us_ef120	326.492	0.90295
+glove-100	1	after	search_us_ef200	420.814	0.93940
+glove-100	1	after	longest_part_ms	9.275
+glove-100	1	after	parts_1x_sum_ms	3987.0
+glove-100	1	after	parts_1x_longest_ms	9.154
+glove-100	1	after	parts_4x_sum_ms	3631.9
+glove-100	1	after	parts_4x_longest_ms	30.493
+glove-100	2	after	thousand_ms	307.0598
+glove-100	2	after	single_ms	0.90126
+glove-100	2	after	search_us_ef10	34.883	0.56670
+glove-100	2	after	search_us_ef15	47.028	0.64570
+glove-100	2	after	search_us_ef20	59.458	0.69250
+glove-100	2	after	search_us_ef30	77.886	0.75275
+glove-100	2	after	search_us_ef40	131.512	0.79050
+glove-100	2	after	search_us_ef60	179.456	0.83845
+glove-100	2	after	search_us_ef80	196.118	0.86785
+glove-100	2	after	search_us_ef120	286.027	0.90295
+glove-100	2	after	search_us_ef200	473.836	0.93940
+glove-100	2	after	longest_part_ms	7.149
+glove-100	2	after	parts_1x_sum_ms	2367.1
+glove-100	2	after	parts_1x_longest_ms	5.300
+glove-100	2	after	parts_4x_sum_ms	2435.4
+glove-100	2	after	parts_4x_longest_ms	28.837
+glove-100	2	before	thousand_ms	285.9217
+glove-100	2	before	single_ms	0.88072
+glove-100	2	before	search_us_ef10	43.585	0.56650
+glove-100	2	before	search_us_ef15	42.312	0.64305
+glove-100	2	before	search_us_ef20	51.704	0.68780
+glove-100	2	before	search_us_ef30	69.661	0.75045
+glove-100	2	before	search_us_ef40	91.517	0.78935
+glove-100	2	before	search_us_ef60	127.105	0.83875
+glove-100	2	before	search_us_ef80	213.988	0.86860
+glove-100	2	before	search_us_ef120	294.078	0.90355
+glove-100	2	before	search_us_ef200	367.054	0.93930
+glove-100	2	before	longest_part_ms	8.857
+glove-100	2	before	parts_1x_sum_ms	2737.8
+glove-100	2	before	parts_1x_longest_ms	6.562
+glove-100	2	before	parts_4x_sum_ms	2626.5
+glove-100	2	before	parts_4x_longest_ms	24.762
+glove-100	3	before	thousand_ms	311.1642
+glove-100	3	before	single_ms	0.85875
+glove-100	3	before	search_us_ef10	31.504	0.56650
+glove-100	3	before	search_us_ef15	41.573	0.64305
+glove-100	3	before	search_us_ef20	50.507	0.68780
+glove-100	3	before	search_us_ef30	70.606	0.75045
+glove-100	3	before	search_us_ef40	86.001	0.78935
+glove-100	3	before	search_us_ef60	132.217	0.83875
+glove-100	3	before	search_us_ef80	164.279	0.86860
+glove-100	3	before	search_us_ef120	268.220	0.90355
+glove-100	3	before	search_us_ef200	365.862	0.93930
+glove-100	3	before	longest_part_ms	7.638
+glove-100	3	before	parts_1x_sum_ms	2634.4
+glove-100	3	before	parts_1x_longest_ms	7.355
+glove-100	3	before	parts_4x_sum_ms	2586.2
+glove-100	3	before	parts_4x_longest_ms	25.037
+glove-100	3	after	thousand_ms	299.9014
+glove-100	3	after	single_ms	0.89029
+glove-100	3	after	search_us_ef10	35.313	0.56670
+glove-100	3	after	search_us_ef15	41.017	0.64570
+glove-100	3	after	search_us_ef20	49.239	0.69250
+glove-100	3	after	search_us_ef30	67.964	0.75275
+glove-100	3	after	search_us_ef40	86.696	0.79050
+glove-100	3	after	search_us_ef60	122.165	0.83845
+glove-100	3	after	search_us_ef80	160.466	0.86785
+glove-100	3	after	search_us_ef120	226.161	0.90295
+glove-100	3	after	search_us_ef200	358.117	0.93940
+glove-100	3	after	longest_part_ms	8.737
+glove-100	3	after	parts_1x_sum_ms	3981.4
+glove-100	3	after	parts_1x_longest_ms	11.969
+glove-100	3	after	parts_4x_sum_ms	2323.9
+glove-100	3	after	parts_4x_longest_ms	19.266
+glove-100	4	after	thousand_ms	261.6949
+glove-100	4	after	single_ms	0.79940
+glove-100	4	after	search_us_ef10	33.411	0.56670
+glove-100	4	after	search_us_ef15	42.270	0.64570
+glove-100	4	after	search_us_ef20	52.285	0.69250
+glove-100	4	after	search_us_ef30	70.895	0.75275
+glove-100	4	after	search_us_ef40	90.542	0.79050
+glove-100	4	after	search_us_ef60	128.986	0.83845
+glove-100	4	after	search_us_ef80	158.516	0.86785
+glove-100	4	after	search_us_ef120	221.807	0.90295
+glove-100	4	after	search_us_ef200	345.688	0.93940
+glove-100	4	after	longest_part_ms	8.148
+glove-100	4	after	parts_1x_sum_ms	2429.0
+glove-100	4	after	parts_1x_longest_ms	9.407
+glove-100	4	after	parts_4x_sum_ms	2670.5
+glove-100	4	after	parts_4x_longest_ms	25.259
+glove-100	4	before	thousand_ms	249.3938
+glove-100	4	before	single_ms	0.77252
+glove-100	4	before	search_us_ef10	34.300	0.56650
+glove-100	4	before	search_us_ef15	42.763	0.64305
+glove-100	4	before	search_us_ef20	52.259	0.68780
+glove-100	4	before	search_us_ef30	75.480	0.75045
+glove-100	4	before	search_us_ef40	95.514	0.78935
+glove-100	4	before	search_us_ef60	124.653	0.83875
+glove-100	4	before	search_us_ef80	156.602	0.86860
+glove-100	4	before	search_us_ef120	222.314	0.90355
+glove-100	4	before	search_us_ef200	341.292	0.93930
+glove-100	4	before	longest_part_ms	9.216
+glove-100	4	before	parts_1x_sum_ms	2494.3
+glove-100	4	before	parts_1x_longest_ms	7.002
+glove-100	4	before	parts_4x_sum_ms	2738.7
+glove-100	4	before	parts_4x_longest_ms	29.831
+glove-100	5	before	thousand_ms	277.0310
+glove-100	5	before	single_ms	0.76139
+glove-100	5	before	search_us_ef10	30.590	0.56650
+glove-100	5	before	search_us_ef15	40.324	0.64305
+glove-100	5	before	search_us_ef20	55.860	0.68780
+glove-100	5	before	search_us_ef30	74.171	0.75045
+glove-100	5	before	search_us_ef40	94.602	0.78935
+glove-100	5	before	search_us_ef60	132.372	0.83875
+glove-100	5	before	search_us_ef80	172.755	0.86860
+glove-100	5	before	search_us_ef120	251.608	0.90355
+glove-100	5	before	search_us_ef200	379.160	0.93930
+glove-100	5	before	longest_part_ms	16.816
+glove-100	5	before	parts_1x_sum_ms	3041.9
+glove-100	5	before	parts_1x_longest_ms	13.570
+glove-100	5	before	parts_4x_sum_ms	2580.4
+glove-100	5	before	parts_4x_longest_ms	29.440
+glove-100	5	after	thousand_ms	272.4072
+glove-100	5	after	single_ms	0.79101
+glove-100	5	after	search_us_ef10	34.268	0.56670
+glove-100	5	after	search_us_ef15	45.116	0.64570
+glove-100	5	after	search_us_ef20	60.161	0.69250
+glove-100	5	after	search_us_ef30	82.970	0.75275
+glove-100	5	after	search_us_ef40	100.572	0.79050
+glove-100	5	after	search_us_ef60	147.238	0.83845
+glove-100	5	after	search_us_ef80	162.499	0.86785
+glove-100	5	after	search_us_ef120	235.060	0.90295
+glove-100	5	after	search_us_ef200	410.476	0.93940
+glove-100	5	after	longest_part_ms	7.743
+glove-100	5	after	parts_1x_sum_ms	2480.8
+glove-100	5	after	parts_1x_longest_ms	8.032
+glove-100	5	after	parts_4x_sum_ms	2485.2
+glove-100	5	after	parts_4x_longest_ms	23.443
+glove-100	6	after	thousand_ms	274.5998
+glove-100	6	after	single_ms	0.80818
+glove-100	6	after	search_us_ef10	36.622	0.56670
+glove-100	6	after	search_us_ef15	47.847	0.64570
+glove-100	6	after	search_us_ef20	59.731	0.69250
+glove-100	6	after	search_us_ef30	88.800	0.75275
+glove-100	6	after	search_us_ef40	94.624	0.79050
+glove-100	6	after	search_us_ef60	131.662	0.83845
+glove-100	6	after	search_us_ef80	165.132	0.86785
+glove-100	6	after	search_us_ef120	240.798	0.90295
+glove-100	6	after	search_us_ef200	399.212	0.93940
+glove-100	6	after	longest_part_ms	5.748
+glove-100	6	after	parts_1x_sum_ms	2481.9
+glove-100	6	after	parts_1x_longest_ms	7.543
+glove-100	6	after	parts_4x_sum_ms	2527.9
+glove-100	6	after	parts_4x_longest_ms	20.662
+glove-100	6	before	thousand_ms	281.5161
+glove-100	6	before	single_ms	0.82637
+glove-100	6	before	search_us_ef10	41.065	0.56650
+glove-100	6	before	search_us_ef15	52.299	0.64305
+glove-100	6	before	search_us_ef20	55.961	0.68780
+glove-100	6	before	search_us_ef30	83.060	0.75045
+glove-100	6	before	search_us_ef40	102.676	0.78935
+glove-100	6	before	search_us_ef60	129.757	0.83875
+glove-100	6	before	search_us_ef80	169.736	0.86860
+glove-100	6	before	search_us_ef120	241.310	0.90355
+glove-100	6	before	search_us_ef200	387.980	0.93930
+glove-100	6	before	longest_part_ms	7.372
+glove-100	6	before	parts_1x_sum_ms	2372.2
+glove-100	6	before	parts_1x_longest_ms	7.120
+glove-100	6	before	parts_4x_sum_ms	2388.8
+glove-100	6	before	parts_4x_longest_ms	24.522
+glove-100	7	before	thousand_ms	277.0578
+glove-100	7	before	single_ms	0.86985
+glove-100	7	before	search_us_ef10	37.061	0.56650
+glove-100	7	before	search_us_ef15	48.696	0.64305
+glove-100	7	before	search_us_ef20	61.592	0.68780
+glove-100	7	before	search_us_ef30	83.085	0.75045
+glove-100	7	before	search_us_ef40	91.289	0.78935
+glove-100	7	before	search_us_ef60	130.412	0.83875
+glove-100	7	before	search_us_ef80	165.391	0.86860
+glove-100	7	before	search_us_ef120	247.202	0.90355
+glove-100	7	before	search_us_ef200	389.828	0.93930
+glove-100	7	before	longest_part_ms	5.451
+glove-100	7	before	parts_1x_sum_ms	2405.5
+glove-100	7	before	parts_1x_longest_ms	6.841
+glove-100	7	before	parts_4x_sum_ms	2358.6
+glove-100	7	before	parts_4x_longest_ms	18.337
+glove-100	7	after	thousand_ms	272.4435
+glove-100	7	after	single_ms	0.78270
+glove-100	7	after	search_us_ef10	38.154	0.56670
+glove-100	7	after	search_us_ef15	51.087	0.64570
+glove-100	7	after	search_us_ef20	56.060	0.69250
+glove-100	7	after	search_us_ef30	74.072	0.75275
+glove-100	7	after	search_us_ef40	102.257	0.79050
+glove-100	7	after	search_us_ef60	134.010	0.83845
+glove-100	7	after	search_us_ef80	167.927	0.86785
+glove-100	7	after	search_us_ef120	243.036	0.90295
+glove-100	7	after	search_us_ef200	373.652	0.93940
+glove-100	7	after	longest_part_ms	4.970
+glove-100	7	after	parts_1x_sum_ms	2518.7
+glove-100	7	after	parts_1x_longest_ms	6.792
+glove-100	7	after	parts_4x_sum_ms	2464.0
+glove-100	7	after	parts_4x_longest_ms	18.718
+glove-100	8	after	thousand_ms	257.5325
+glove-100	8	after	single_ms	0.73361
+glove-100	8	after	search_us_ef10	36.491	0.56670
+glove-100	8	after	search_us_ef15	48.604	0.64570
+glove-100	8	after	search_us_ef20	58.247	0.69250
+glove-100	8	after	search_us_ef30	80.288	0.75275
+glove-100	8	after	search_us_ef40	96.586	0.79050
+glove-100	8	after	search_us_ef60	132.590	0.83845
+glove-100	8	after	search_us_ef80	168.474	0.86785
+glove-100	8	after	search_us_ef120	246.190	0.90295
+glove-100	8	after	search_us_ef200	396.015	0.93940
+glove-100	8	after	longest_part_ms	5.696
+glove-100	8	after	parts_1x_sum_ms	2497.9
+glove-100	8	after	parts_1x_longest_ms	6.637
+glove-100	8	after	parts_4x_sum_ms	2475.9
+glove-100	8	after	parts_4x_longest_ms	19.003
+glove-100	8	before	thousand_ms	250.0515
+glove-100	8	before	single_ms	0.70704
+glove-100	8	before	search_us_ef10	32.641	0.56650
+glove-100	8	before	search_us_ef15	43.249	0.64305
+glove-100	8	before	search_us_ef20	52.243	0.68780
+glove-100	8	before	search_us_ef30	72.190	0.75045
+glove-100	8	before	search_us_ef40	97.711	0.78935
+glove-100	8	before	search_us_ef60	144.626	0.83875
+glove-100	8	before	search_us_ef80	183.682	0.86860
+glove-100	8	before	search_us_ef120	233.129	0.90355
+glove-100	8	before	search_us_ef200	413.544	0.93930
+glove-100	8	before	longest_part_ms	5.064
+glove-100	8	before	parts_1x_sum_ms	2331.5
+glove-100	8	before	parts_1x_longest_ms	6.864
+glove-100	8	before	parts_4x_sum_ms	2331.2
+glove-100	8	before	parts_4x_longest_ms	17.674
+glove-100	9	before	thousand_ms	251.5546
+glove-100	9	before	single_ms	0.70953
+glove-100	9	before	search_us_ef10	39.200	0.56650
+glove-100	9	before	search_us_ef15	51.756	0.64305
+glove-100	9	before	search_us_ef20	65.038	0.68780
+glove-100	9	before	search_us_ef30	88.818	0.75045
+glove-100	9	before	search_us_ef40	110.206	0.78935
+glove-100	9	before	search_us_ef60	153.184	0.83875
+glove-100	9	before	search_us_ef80	193.413	0.86860
+glove-100	9	before	search_us_ef120	251.521	0.90355
+glove-100	9	before	search_us_ef200	403.145	0.93930
+glove-100	9	before	longest_part_ms	5.288
+glove-100	9	before	parts_1x_sum_ms	2330.3
+glove-100	9	before	parts_1x_longest_ms	6.552
+glove-100	9	before	parts_4x_sum_ms	2261.8
+glove-100	9	before	parts_4x_longest_ms	17.338
+glove-100	9	after	thousand_ms	257.8554
+glove-100	9	after	single_ms	0.77935
+glove-100	9	after	search_us_ef10	32.629	0.56670
+glove-100	9	after	search_us_ef15	45.414	0.64570
+glove-100	9	after	search_us_ef20	58.814	0.69250
+glove-100	9	after	search_us_ef30	80.433	0.75275
+glove-100	9	after	search_us_ef40	100.436	0.79050
+glove-100	9	after	search_us_ef60	140.409	0.83845
+glove-100	9	after	search_us_ef80	179.432	0.86785
+glove-100	9	after	search_us_ef120	236.372	0.90295
+glove-100	9	after	search_us_ef200	367.858	0.93940
+glove-100	9	after	longest_part_ms	6.594
+glove-100	9	after	parts_1x_sum_ms	2525.6
+glove-100	9	after	parts_1x_longest_ms	6.720
+glove-100	9	after	parts_4x_sum_ms	2445.9
+glove-100	9	after	parts_4x_longest_ms	18.701
+glove-100	10	after	thousand_ms	273.1791
+glove-100	10	after	single_ms	0.76120
+glove-100	10	after	search_us_ef10	35.844	0.56670
+glove-100	10	after	search_us_ef15	46.610	0.64570
+glove-100	10	after	search_us_ef20	58.510	0.69250
+glove-100	10	after	search_us_ef30	74.825	0.75275
+glove-100	10	after	search_us_ef40	101.184	0.79050
+glove-100	10	after	search_us_ef60	142.587	0.83845
+glove-100	10	after	search_us_ef80	169.522	0.86785
+glove-100	10	after	search_us_ef120	257.141	0.90295
+glove-100	10	after	search_us_ef200	387.320	0.93940
+glove-100	10	after	longest_part_ms	7.501
+glove-100	10	after	parts_1x_sum_ms	2558.2
+glove-100	10	after	parts_1x_longest_ms	7.383
+glove-100	10	after	parts_4x_sum_ms	2505.2
+glove-100	10	after	parts_4x_longest_ms	21.631
+glove-100	10	before	thousand_ms	275.3621
+glove-100	10	before	single_ms	0.84890
+glove-100	10	before	search_us_ef10	35.441	0.56650
+glove-100	10	before	search_us_ef15	48.214	0.64305
+glove-100	10	before	search_us_ef20	59.161	0.68780
+glove-100	10	before	search_us_ef30	102.718	0.75045
+glove-100	10	before	search_us_ef40	132.493	0.78935
+glove-100	10	before	search_us_ef60	196.756	0.83875
+glove-100	10	before	search_us_ef80	164.536	0.86860
+glove-100	10	before	search_us_ef120	239.956	0.90355
+glove-100	10	before	search_us_ef200	376.555	0.93930
+glove-100	10	before	longest_part_ms	8.299
+glove-100	10	before	parts_1x_sum_ms	2820.0
+glove-100	10	before	parts_1x_longest_ms	9.268
+glove-100	10	before	parts_4x_sum_ms	2319.6
+glove-100	10	before	parts_4x_longest_ms	18.660
+glove-100	11	before	thousand_ms	268.6532
+glove-100	11	before	single_ms	0.80857
+glove-100	11	before	search_us_ef10	53.646	0.56650
+glove-100	11	before	search_us_ef15	71.195	0.64305
+glove-100	11	before	search_us_ef20	86.206	0.68780
+glove-100	11	before	search_us_ef30	103.701	0.75045
+glove-100	11	before	search_us_ef40	95.638	0.78935
+glove-100	11	before	search_us_ef60	147.273	0.83875
+glove-100	11	before	search_us_ef80	189.086	0.86860
+glove-100	11	before	search_us_ef120	245.768	0.90355
+glove-100	11	before	search_us_ef200	426.257	0.93930
+glove-100	11	before	longest_part_ms	8.312
+glove-100	11	before	parts_1x_sum_ms	2412.6
+glove-100	11	before	parts_1x_longest_ms	6.819
+glove-100	11	before	parts_4x_sum_ms	2399.3
+glove-100	11	before	parts_4x_longest_ms	24.109
+glove-100	11	after	thousand_ms	286.1864
+glove-100	11	after	single_ms	0.85547
+glove-100	11	after	search_us_ef10	36.334	0.56670
+glove-100	11	after	search_us_ef15	49.307	0.64570
+glove-100	11	after	search_us_ef20	59.339	0.69250
+glove-100	11	after	search_us_ef30	86.955	0.75275
+glove-100	11	after	search_us_ef40	92.359	0.79050
+glove-100	11	after	search_us_ef60	130.761	0.83845
+glove-100	11	after	search_us_ef80	165.445	0.86785
+glove-100	11	after	search_us_ef120	251.780	0.90295
+glove-100	11	after	search_us_ef200	399.903	0.93940
+glove-100	11	after	longest_part_ms	7.290
+glove-100	11	after	parts_1x_sum_ms	2543.0
+glove-100	11	after	parts_1x_longest_ms	7.530
+glove-100	11	after	parts_4x_sum_ms	2449.3
+glove-100	11	after	parts_4x_longest_ms	21.457
+glove-100	12	after	thousand_ms	304.6412
+glove-100	12	after	single_ms	0.87276
+glove-100	12	after	search_us_ef10	37.152	0.56670
+glove-100	12	after	search_us_ef15	44.879	0.64570
+glove-100	12	after	search_us_ef20	60.356	0.69250
+glove-100	12	after	search_us_ef30	82.525	0.75275
+glove-100	12	after	search_us_ef40	94.066	0.79050
+glove-100	12	after	search_us_ef60	149.725	0.83845
+glove-100	12	after	search_us_ef80	174.858	0.86785
+glove-100	12	after	search_us_ef120	249.467	0.90295
+glove-100	12	after	search_us_ef200	388.333	0.93940
+glove-100	12	after	longest_part_ms	5.669
+glove-100	12	after	parts_1x_sum_ms	2447.0
+glove-100	12	after	parts_1x_longest_ms	7.336
+glove-100	12	after	parts_4x_sum_ms	2478.9
+glove-100	12	after	parts_4x_longest_ms	18.786
+glove-100	12	before	thousand_ms	251.1152
+glove-100	12	before	single_ms	0.77136
+glove-100	12	before	search_us_ef10	50.044	0.56650
+glove-100	12	before	search_us_ef15	46.739	0.64305
+glove-100	12	before	search_us_ef20	59.373	0.68780
+glove-100	12	before	search_us_ef30	77.456	0.75045
+glove-100	12	before	search_us_ef40	99.184	0.78935
+glove-100	12	before	search_us_ef60	141.846	0.83875
+glove-100	12	before	search_us_ef80	177.801	0.86860
+glove-100	12	before	search_us_ef120	262.350	0.90355
+glove-100	12	before	search_us_ef200	393.458	0.93930
+glove-100	12	before	longest_part_ms	11.085
+glove-100	12	before	parts_1x_sum_ms	2307.8
+glove-100	12	before	parts_1x_longest_ms	9.992
+glove-100	12	before	parts_4x_sum_ms	2306.4
+glove-100	12	before	parts_4x_longest_ms	18.155
+glove-100	13	before	thousand_ms	265.9266
+glove-100	13	before	single_ms	0.87026
+glove-100	13	before	search_us_ef10	54.487	0.56650
+glove-100	13	before	search_us_ef15	55.602	0.64305
+glove-100	13	before	search_us_ef20	55.157	0.68780
+glove-100	13	before	search_us_ef30	76.472	0.75045
+glove-100	13	before	search_us_ef40	97.838	0.78935
+glove-100	13	before	search_us_ef60	135.236	0.83875
+glove-100	13	before	search_us_ef80	171.367	0.86860
+glove-100	13	before	search_us_ef120	255.750	0.90355
+glove-100	13	before	search_us_ef200	367.412	0.93930
+glove-100	13	before	longest_part_ms	13.235
+glove-100	13	before	parts_1x_sum_ms	3242.6
+glove-100	13	before	parts_1x_longest_ms	14.962
+glove-100	13	before	parts_4x_sum_ms	3352.9
+glove-100	13	before	parts_4x_longest_ms	32.786
+glove-100	13	after	thousand_ms	304.5124
+glove-100	13	after	single_ms	0.90485
+glove-100	13	after	search_us_ef10	54.480	0.56670
+glove-100	13	after	search_us_ef15	67.853	0.64570
+glove-100	13	after	search_us_ef20	78.112	0.69250
+glove-100	13	after	search_us_ef30	109.180	0.75275
+glove-100	13	after	search_us_ef40	137.916	0.79050
+glove-100	13	after	search_us_ef60	145.806	0.83845
+glove-100	13	after	search_us_ef80	184.763	0.86785
+glove-100	13	after	search_us_ef120	271.530	0.90295
+glove-100	13	after	search_us_ef200	449.752	0.93940
+glove-100	13	after	longest_part_ms	7.458
+glove-100	13	after	parts_1x_sum_ms	2586.8
+glove-100	13	after	parts_1x_longest_ms	9.708
+glove-100	13	after	parts_4x_sum_ms	2576.5
+glove-100	13	after	parts_4x_longest_ms	23.762
+glove-100	14	after	thousand_ms	287.6332
+glove-100	14	after	single_ms	0.84965
+glove-100	14	after	search_us_ef10	35.155	0.56670
+glove-100	14	after	search_us_ef15	72.933	0.64570
+glove-100	14	after	search_us_ef20	91.497	0.69250
+glove-100	14	after	search_us_ef30	84.569	0.75275
+glove-100	14	after	search_us_ef40	106.124	0.79050
+glove-100	14	after	search_us_ef60	131.012	0.83845
+glove-100	14	after	search_us_ef80	182.415	0.86785
+glove-100	14	after	search_us_ef120	262.798	0.90295
+glove-100	14	after	search_us_ef200	404.528	0.93940
+glove-100	14	after	longest_part_ms	8.421
+glove-100	14	after	parts_1x_sum_ms	2604.9
+glove-100	14	after	parts_1x_longest_ms	7.165
+glove-100	14	after	parts_4x_sum_ms	2625.1
+glove-100	14	after	parts_4x_longest_ms	20.631
+glove-100	14	before	thousand_ms	310.5017
+glove-100	14	before	single_ms	0.94721
+glove-100	14	before	search_us_ef10	38.892	0.56650
+glove-100	14	before	search_us_ef15	45.329	0.64305
+glove-100	14	before	search_us_ef20	55.712	0.68780
+glove-100	14	before	search_us_ef30	82.968	0.75045
+glove-100	14	before	search_us_ef40	145.067	0.78935
+glove-100	14	before	search_us_ef60	185.088	0.83875
+glove-100	14	before	search_us_ef80	227.523	0.86860
+glove-100	14	before	search_us_ef120	340.236	0.90355
+glove-100	14	before	search_us_ef200	423.148	0.93930
+glove-100	14	before	longest_part_ms	7.487
+glove-100	14	before	parts_1x_sum_ms	2924.8
+glove-100	14	before	parts_1x_longest_ms	9.199
+glove-100	14	before	parts_4x_sum_ms	3874.3
+glove-100	14	before	parts_4x_longest_ms	30.337
+glove-100	15	before	thousand_ms	312.8987
+glove-100	15	before	single_ms	0.98299
+glove-100	15	before	search_us_ef10	36.511	0.56650
+glove-100	15	before	search_us_ef15	48.789	0.64305
+glove-100	15	before	search_us_ef20	66.773	0.68780
+glove-100	15	before	search_us_ef30	87.229	0.75045
+glove-100	15	before	search_us_ef40	95.605	0.78935
+glove-100	15	before	search_us_ef60	133.847	0.83875
+glove-100	15	before	search_us_ef80	202.336	0.86860
+glove-100	15	before	search_us_ef120	298.952	0.90355
+glove-100	15	before	search_us_ef200	434.112	0.93930
+glove-100	15	before	longest_part_ms	7.844
+glove-100	15	before	parts_1x_sum_ms	3001.0
+glove-100	15	before	parts_1x_longest_ms	10.054
+glove-100	15	before	parts_4x_sum_ms	3568.7
+glove-100	15	before	parts_4x_longest_ms	27.156
+glove-100	15	after	thousand_ms	348.9627
+glove-100	15	after	single_ms	1.00310
+glove-100	15	after	search_us_ef10	46.574	0.56670
+glove-100	15	after	search_us_ef15	64.012	0.64570
+glove-100	15	after	search_us_ef20	81.253	0.69250
+glove-100	15	after	search_us_ef30	121.249	0.75275
+glove-100	15	after	search_us_ef40	151.730	0.79050
+glove-100	15	after	search_us_ef60	201.824	0.83845
+glove-100	15	after	search_us_ef80	208.931	0.86785
+glove-100	15	after	search_us_ef120	374.728	0.90295
+glove-100	15	after	search_us_ef200	547.052	0.93940
+glove-100	15	after	longest_part_ms	6.985
+glove-100	15	after	parts_1x_sum_ms	2594.8
+glove-100	15	after	parts_1x_longest_ms	8.827
+glove-100	15	after	parts_4x_sum_ms	2563.4
+glove-100	15	after	parts_4x_longest_ms	22.858

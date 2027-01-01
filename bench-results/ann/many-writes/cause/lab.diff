@@ -1,0 +1,299 @@
+diff a/hnsw/hnsw.go b/hnsw/hnsw.go
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -377,6 +377,9 @@
+ // x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
++	if !s.writer {
++		Distances.Add(int64(len(ids)))
++	}
+ 	if x.bytes {
+ 		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]
+ 		x.byteDots(q, ids, s.sums, s.dots)
+@@ -829,6 +832,9 @@
+ 	s.ids2 = s.ids2[:0]
+ 	for _, j := range add {
+ 		if j != e && !slices.Contains(l[1:1+l[0]], j) {
++			if layer == 0 {
++				x.book(Inserted, e, j)
++			}
+ 			if int(l[0]) < limit {
+ 				x.set(l, 1+int(l[0]), j)
+ 				x.set(l, 0, l[0]+1)
+@@ -857,6 +863,11 @@
+ 	if s.whole && layer == 0 {
+ 		x.drops(s, e, nb)
+ 	}
++	for _, c := range s.ov {
++		if layer == 0 && !slices.ContainsFunc(s.ovSel, func(o item) bool { return o.id == c.id }) {
++			x.book(Overflowed, e, c.id)
++		}
++	}
+ 	k := 1
+ 	if first >= 0 {
+ 		k = 2
+diff a/hnsw/lab.go b/hnsw/lab.go
+--- a/hnsw/lab.go
++++ b/hnsw/lab.go
+@@ -0,0 +1,182 @@
++package hnsw
++
++import (
++	"slices"
++	"sync/atomic"
++
++	"github.com/sHyanorn/vecindex/vec"
++)
++
++// The rules by which a repair makes a list.
++const (
++	Now    = iota // that of 0.16.0
++	Keep          // the node's own links stay while there is room
++	First         // the list is filled up to the length it had, first with the node's own links
++	Alpha         // FreshDiskANN's prune with alpha 1.2, filled as by First
++	PassOn        // own links stay, and a deleted neighbor gives its place to the nearest of its own
++)
++
++var (
++	Rule       = Now
++	Few, Give  int // a row that a deleted one led to and to which at most Few lead gets up to Give
++	Distances  atomic.Int64
++	Gave, Took atomic.Int64 // rows that got links by this, and how many
++)
++
++// What gives and takes links of layer 0, all and those longer than 0.5 in 1 - cosine.
++const (
++	Inserted = iota
++	Overflowed
++	Died
++	Given
++	Dropped
++	Books
++)
++
++var All, Long [Books]atomic.Int64
++
++func (x *Index) book(k int, i, j int32) {
++	All[k].Add(1)
++	if 1+x.between(i, j) > 0.5 {
++		Long[k].Add(1)
++	}
++}
++
++func (m *Mutable) vary(sel, cand []item, nb []int32, i int32, layer, limit int) []item {
++	x := m.x
++	add := func(c item, most int) {
++		if len(sel) < most && !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
++			sel = append(sel, c)
++		}
++	}
++	own := func(most int) {
++		for _, c := range cand {
++			if slices.Contains(nb, c.id) {
++				add(c, most)
++			}
++		}
++	}
++	switch Rule {
++	case Keep:
++		own(limit)
++	case First:
++		own(len(nb))
++	case Alpha:
++		sel = sel[:0]
++		for _, c := range cand {
++			if !slices.ContainsFunc(sel, func(r item) bool { return 1.2*(1+x.between(c.id, r.id)) < 1+c.d }) {
++				add(c, len(nb))
++			}
++		}
++		own(len(nb))
++	case PassOn:
++		sel = sel[:0]
++		own(limit)
++		for _, j := range nb {
++			if !m.doomed(j) {
++				continue
++			}
++			l := x.list(j, layer)
++			theirs, _ := apart(l[1:1+l[0]], l[len(l)-1])
++			for _, c := range cand { // nearest to i first
++				if slices.Contains(theirs, c.id) && !slices.ContainsFunc(sel, func(e item) bool { return e.id == c.id }) {
++					add(c, limit)
++					break
++				}
++			}
++		}
++	}
++	return sel
++}
++
++// countIn counts the links from nodes whose lists are made.
++func (m *Mutable) countIn(nodes []int32) {
++	if Few == 0 {
++		return
++	}
++	r := &m.round
++	r.in = append(r.in, make([]int32, m.x.n-len(r.in))...)
++	for _, i := range nodes {
++		for _, j := range m.x.links(m.s, i) {
++			r.in[j]++
++		}
++	}
++}
++
++// leadTo gives links to the nodes that doomed node i led to and that few lead to, from their
++// nearest neighbors whose lists have room.
++func (m *Mutable) leadTo(i int32) {
++	if Few == 0 {
++		return
++	}
++	x, r := m.x, &m.round
++	for _, j := range slices.Clone(x.links(m.s, i)) {
++		if m.doomed(j) || int(r.in[j]) > Few {
++			continue
++		}
++		Gave.Add(1)
++		var near []item
++		for _, e := range x.links(m.s, j) {
++			near = append(near, item{x.between(j, e), e})
++		}
++		slices.SortFunc(near, cmpItems)
++		left := Give
++		for _, e := range near {
++			nb := x.links(m.s, e.id)
++			if left == 0 || slices.Contains(nb, j) || len(nb) >= x.m0-2 {
++				continue
++			}
++			x.connect(m.s, e.id, 0, []int32{j})
++			r.in[j]++
++			left--
++			Took.Add(1)
++		}
++	}
++}
++
++// Links returns the lengths of the links of layer 0 between live nodes.
++func (m *Mutable) Links() (all []float32) {
++	x := m.x
++	for i := range int32(m.used()) {
++		if m.freed[i] || m.deleted[i] != 0 || x.mark(i) == isCopy {
++			continue
++		}
++		l := x.list(i, 0)
++		nb, _ := apart(l[1:1+l[0]], l[len(l)-1])
++		for _, j := range nb {
++			if m.deleted[j] == 0 {
++				all = append(all, 1+float32(x.between(i, j)))
++			}
++		}
++	}
++	return all
++}
++
++// Land returns the label of the node where a descent for q comes to layer 0.
++func (m *Mutable) Land(q []float32) int32 {
++	x := m.x
++	s := x.pool.Get().(*searcher)
++	defer x.pool.Put(s)
++	return m.label[x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0).id]
++}
++
++// SearchFrom searches layer 0 from the node of label, or from the entry point if it is gone.
++func (m *Mutable) SearchFrom(q []float32, label int32, k, ef int) []vec.Hit {
++	x := m.x
++	s := x.pool.Get().(*searcher)
++	defer x.pool.Put(s)
++	at, ok := m.slot[label]
++	if !ok {
++		at = x.entry
++	}
++	s.ring = x.cut.Load()
++	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, at), at}), max(ef, k), 0, m.gone)
++	hits := best(s, k)
++	for j := range hits {
++		hits[j].ID = m.label[hits[j].ID]
++	}
++	return hits
++}
++
++// Cut reports whether searches go along the ring.
++func (m *Mutable) Cut() bool { return m.x.cut.Load() }
+diff a/hnsw/repair.go b/hnsw/repair.go
+--- a/hnsw/repair.go
++++ b/hnsw/repair.go
+@@ -55,6 +55,7 @@
+ 	phase phase
+ 	at    int32 // the next slot to look at
+ 	walk  *walker
++	in    []int32        // the links to each node, for leadTo
+ 	owed  int            // deletes since it began
+ 	lost  bool           // whether the walk left out a node
+ 	stray map[int32]bool // the nodes whose marked place was behind a doomed one
+@@ -134,6 +135,7 @@
+ 				}
+ 			}
+ 			work -= m.relinkAll(nodes) * relinkWork
++			m.countIn(nodes)
+ 			if r.at == used {
+ 				m.mu.Lock() // a search under way may have a doomed node at hand
+ 				m.mu.Unlock()
+@@ -142,6 +144,7 @@
+ 		case clearing:
+ 			for ; r.at < used && work > 0; r.at, work = r.at+1, work-1 {
+ 				if m.doomed(r.at) {
++					m.leadTo(r.at)
+ 					m.clear(r.at)
+ 				}
+ 			}
+@@ -176,6 +179,9 @@
+ 
+ // clear empties the lists of node i.
+ func (m *Mutable) clear(i int32) {
++	for _, j := range m.x.links(m.s, i) {
++		m.x.book(Died, i, j)
++	}
+ 	for layer := 0; layer <= int(m.x.levels[i]); layer++ {
+ 		clear(m.x.list(i, layer))
+ 	}
+@@ -290,8 +296,9 @@
+ 	// left out (HNSW's keepPrunedConnections). A list filled to its capacity would make
+ 	// the next insert that links to i select again without filling, which drops links
+ 	// (D021).
++	sel = m.vary(sel, s.cand, nb, i, layer, limit)
+ 	for _, c := range s.cand {
+-		if len(sel) >= len(nb) {
++		if len(sel) >= len(nb) || Rule == PassOn {
+ 			break
+ 		}
+ 		// By node: a NaN distance is unequal to itself.
+@@ -300,6 +307,20 @@
+ 		}
+ 	}
+ 	s.sel = sel
++	for _, c := range sel {
++		if layer == 0 && !slices.Contains(nb, c.id) {
++			x.book(Given, i, c.id)
++		}
++	}
++	for _, j := range nb {
++		switch {
++		case layer > 0:
++		case m.doomed(j):
++			x.book(Died, i, j)
++		case !slices.ContainsFunc(sel, func(c item) bool { return c.id == j }):
++			x.book(Dropped, i, j)
++		}
++	}
+ 	x.vers[i].Add(1)
+ 	defer x.vers[i].Add(1)
+ 	if x.midWrite != nil {
+diff a/store/store.go b/store/store.go
+--- a/store/store.go
++++ b/store/store.go
+@@ -605,3 +605,5 @@
+ 		}
+ 	}
+ }
++
++func (s *Store) Index() *hnsw.Mutable { return s.index }
