@@ -22,6 +22,14 @@ const (
 	singles   = 22500 // writes of one, through two
 )
 
+// hits takes what Search returns, which is hits alone before 0.16.0.
+func hits(r ...any) []vec.Hit {
+	if len(r) > 1 && r[1] != nil {
+		die(r[1].(error))
+	}
+	return r[0].([]vec.Hit)
+}
+
 // cost times the writes to a Mutable of 100,000 rows that begins with the graph in file, and
 // then searches it. If there is no such file it makes one and ends. The rows are those of
 // gen, each replaced by its next version, or with public the first of a file of float32 values,
@@ -158,9 +166,7 @@ func cost(file, public string, d int) {
 			t := time.Now()
 			var found [][]vec.Hit
 			for i := range queries {
-				hits, err := m.Search(rows[(n+i)*d:][:d], 10, ef, nil)
-				die(err)
-				found = append(found, hits)
+				found = append(found, hits(m.Search(rows[(n+i)*d:][:d], 10, ef, nil)))
 			}
 			if least = min(least, time.Since(t)); pass > 0 {
 				continue
