@@ -21,6 +21,10 @@ var (
 	rows  = flag.Int("rows", 1250000, "make writes up to this many rows")
 	seed  = flag.Uint64("seed", 1, "of the writes")
 	every = flag.Int("every", 250000, "rows between checks")
+
+	costs  = flag.String("cost", "", "time writes to the index in this file instead, and make it if it is not there")
+	public = flag.String("public", "", "with -cost, a file of float32 values")
+	width  = flag.Int("dim", dim, "and how many of them a row has")
 )
 
 const (
@@ -261,6 +265,10 @@ func check(s *store.Store, name string) {
 
 func main() {
 	flag.Parse()
+	if *costs != "" {
+		cost(*costs, *public, *width)
+		return
+	}
 	s, err := store.Open(*dir+"/lived", dim, hnsw.Cosine)
 	die(err)
 	n, next, t := 0, *every, time.Now()
