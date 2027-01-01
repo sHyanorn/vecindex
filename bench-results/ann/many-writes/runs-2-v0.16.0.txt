@@ -1,0 +1,7 @@
+250000 rows written, 171 s: live 136544 recall@10 ef20 0.9660 ef200 0.9998 ef1000 1.0000 not found at ef200 [22 0 0] not found at ef1000 [2 0 0]
+500000 rows written, 444 s: live 170471 recall@10 ef20 0.9530 ef200 0.9983 ef1000 1.0000 not found at ef200 [118 0 1] not found at ef1000 [5 0 0]
+750000 rows written, 804 s: live 162944 recall@10 ef20 0.9292 ef200 0.9972 ef1000 0.9995 not found at ef200 [192 0 70] not found at ef1000 [17 0 0]
+1000883 rows written, 1073 s: live 136652 recall@10 ef20 0.9530 ef200 0.9950 ef1000 0.9988 not found at ef200 [167 0 1] not found at ef1000 [20 0 0]
+1265260 rows written, 1349 s: live 136938 recall@10 ef20 0.9470 ef200 0.9997 ef1000 0.9997 not found at ef200 [209 1 0] not found at ef1000 [25 1 0]
+end, 1265260 rows written: live 136938 recall@10 ef20 0.9470 ef200 0.9997 ef1000 0.9997 not found at ef200 [209 1 0] not found at ef1000 [25 1 0]
+new store of the same rows: live 136938 recall@10 ef20 0.9880 ef200 1.0000 ef1000 1.0000 not found at ef200 [15 0 0] not found at ef1000 [4 0 0]
