@@ -115,7 +115,7 @@ for _, h := range ix.SearchFiltered(q, 2, 100, allowed) {
 | Metric | Take it for | Score of a hit |
 |---|---|---|
 | `Cosine` | embeddings compared by cosine, as most are, of any length | the cosine |
-| `InnerProduct`, the zero value | vectors trained for the dot product, whose length is part of the score, and unit rows | the inner product |
+| `InnerProduct`, the zero value | vectors trained for the dot product, whose length is part of the score. For unit rows `Cosine` gives the same order, and [keeps finding them after many changes](docs/REFERENCE.md#what-a-search-finds) | the inner product |
 | `L2` | vectors compared by Euclidean distance, such as SIFT descriptors | minus the squared distance |
 
 A higher score is better. That of `L2` has the distance squared, where pgvector's `<->` takes the root.
