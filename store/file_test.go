@@ -668,6 +668,39 @@ func TestFailedSave(t *testing.T) {
 	}
 }
 
+// A save of which one record cannot be written is no save, also if all after it can
+// be: the one before stays, with the logs, and no document is lost.
+func TestSaveWithoutARecord(t *testing.T) {
+	old := writeSave
+	defer func() { writeSave = old }()
+	for missing, name := range []string{"head", "documents", "end"} {
+		s, r, want := open(t, t.TempDir(), hnsw.Cosine), rand.New(rand.NewPCG(13, 13)), map[string]Doc{}
+		for range 20 {
+			d := randomDoc(r, 1000)
+			must(t, s.Put(d))
+			want[d.ID] = d
+		}
+		n := 0
+		writeSave = func(f *os.File, b []byte) error {
+			if n++; n == missing+1 {
+				return errFull(f)
+			}
+			return old(f, b)
+		}
+		s.wmu.Lock()
+		s.save()
+		s.wait()
+		err := s.saveErr
+		s.wmu.Unlock()
+		writeSave = old
+		if !full(err) {
+			t.Errorf("a save without its %s: %v, want the error of a full disk", name, err)
+		}
+		must(t, abandon(s))
+		compare(t, open(t, s.dir, hnsw.Cosine), want, randomVector(r), 5, nil)
+	}
+}
+
 // A new log that can be neither used nor removed ends the writes: Open would
 // refuse it if they went on in the log before it.
 func TestLogThatStays(t *testing.T) {

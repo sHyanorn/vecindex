@@ -442,7 +442,7 @@ func (s *Store) save() {
 				for ; len(records) > 0; records = records[1:] {
 					r, err := encode(records[0])
 					if err == nil {
-						_, err = f.Write(r)
+						err = writeSave(f, r)
 					}
 					if err != nil {
 						return 0, err
@@ -463,6 +463,12 @@ func (s *Store) save() {
 		s.wmu.Unlock()
 	}()
 	<-copied
+}
+
+// writeSave writes a record to save. Tests make it fail.
+var writeSave = func(f *os.File, b []byte) error {
+	_, err := f.Write(b)
+	return err
 }
 
 // wait returns once no save is under way. The caller holds wmu.
