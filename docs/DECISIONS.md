@@ -943,3 +943,9 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   1. The advice is `SetEf(1000)`, the smallest `ef` measured that misses at most 1 such document in 50,000 in the store of 100,000. **In that of 560,000, which was to check it, it does not hold the line**: 33 are 1 in 17,000. The advice stays, as the rule says, since it leaves a ninth of the misses at the default, and the reference gives the figures of both stores. The default stays too, since a search takes three to four times as long at 1,000
   2. `place` stays as it is. Keeping the distances for it (`trial.diff`) brings the `Put` to 0.91 times (0.87 to 0.98 over six rounds) for 32 lines and 8 bytes a slot. The rule allowed 20 lines and asked for 0.95 in each round
 - Limits: one model of 384 values by `Cosine`, on one machine. Of 200,000 rows of sift by `L2` none is missed at 200. The graphs and files of the trial were not compared as a whole
+
+## D110 A second vector that is shorter than the first is a panic
+- Date: 2027-01-01
+- Question: `vec.Dot`, `Dot32`, `L2Sq32`, `DotInt8` and `Hamming` cut the second vector by `b[:len(a)]`. Go allows that up to the capacity of `b`. So a query of 1,024 values over rows of 768 reads on into the next row and gets a number. `Encode`, `Query` and `SignBits` cut what they write into in the same way, and write on into the next code
+- Proposed: `b[:len(a):len(b)]`, which panics if `b` is shorter, in these eight functions
+- **The line, fixed before the new form is measured** ([short](../bench-results/ann/short)): a search of a graph by `Index.Search` and a scan by `Dot32` over 2,000 rows of 128 values, which a cache holds, each take at most 1.01 times as long as at 4ffadae. What counts is the median of the ratios of 10 rounds, in which the two versions take turns on one CPU. If one is over the line, the check goes where it costs nothing or is left out, and the comment says so
