@@ -1320,6 +1320,10 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   4. All tests of the ring pass as they are
   5. The hash test of `InsertAll` gives the same on 1, 2 and 7 goroutines
   6. The 99.9th percentile is 1.008 times as high, 21.9 ms for 21.6. Noted: the longest search is 1.055 times as long, and the 99th percentile 1.27 times, 11.5 ms for 9.1. The fill keeps all cores busy for more of its time, and is over in 0.57 times the time
+- Looked into afterwards, on 200,000 other rows of that set and 5,000 other queries, over five seeds ([why](../bench-results/ann/fill/why/why.txt)). It decides nothing, and the outcome above stays
+  1. Recall is 0.0001, 0.0005 and 0.0002 lower at `ef` 20, 50 and 100, with standard errors over the queries of 0.0004, 0.0003 and 0.0002. From seed to seed that of d01e366 itself has a standard deviation of 0.0010, 0.0008 and 0.0002. On the rows and the 1,000 queries of the runs it is 0.0022, 0.0009 and 0.0008
+  2. For the recall of d01e366 a search computes 0.02%, 0.42% and 0.42% more distances. The loss in the runs above is worth 0.5%, 1.5% and 2.9%
+  3. No cause is shown. Two were taken away one at a time: that places come from the results at `ef` 200, and that the rows of a round do not see each other's places. Neither changes recall by more than chance does
 
 ## D121 A row of a round goes on from its search for neighbors to its place on the ring
 - Date: 2027-01-01

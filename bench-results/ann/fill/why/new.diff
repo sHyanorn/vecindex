@@ -1,0 +1,77 @@
+diff -ru a/hnsw/hnsw.go b/hnsw/hnsw.go
+--- a/hnsw/hnsw.go	2027-01-01 22:19:48.000000000 +0000
++++ b/hnsw/hnsw.go	2027-01-01 23:37:03.736533056 +0000
+@@ -67,6 +67,9 @@
+ 	return nil
+ }
+ 
++// Counted counts the distances to queries.
++var Counted atomic.Int64
++
+ // maxLevel caps a node's level; with M >= 2 a level above 30 has
+ // probability below 2^-30 per node.
+ const maxLevel = 30
+@@ -359,6 +362,7 @@
+ 
+ // dist is the distance from q, which unit returned, to node i.
+ func (x *Index) dist(q []float32, i int32) float32 {
++	Counted.Add(1)
+ 	if x.bytes {
+ 		return x.byteDist(q, i)
+ 	}
+@@ -376,6 +380,7 @@
+ // vec.L2Sq32Rows, which prefetch the rows of the next ids (D046): -dots[k] is
+ // x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
++	Counted.Add(int64(len(ids)))
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+ 	if x.bytes {
+ 		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]
+@@ -778,6 +783,16 @@
+ 		switch ep, nearest := back[k], back[k+1]; {
+ 		case !x.cut.Load() || x.spare:
+ 			x.enter(i, nearest, false)
++		case spots != nil && serial: // from the results at ef 200, but one row after the other
++			q := x.unitRow(s, i)
++			x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), x.efc, 0, x.out)
++			s.eps = append(s.eps[:0], sortedNear(s.w, s.res)...)
++			if now := x.ahead(s, i); now != nil {
++				ok, _ := x.wanted(s, i, math.MaxInt)
++				x.enter(i, x.behind(i, now), ok)
++			} else {
++				x.place(s, i, x.unitRow(s, i), ep)
++			}
+ 		case spots != nil:
+ 			ok, _ := x.wanted(s, i, math.MaxInt)
+ 			x.enter(i, x.amid(i, spots, near), ok)
+diff -ru a/hnsw/ring.go b/hnsw/ring.go
+--- a/hnsw/ring.go	2027-01-01 22:19:48.000000000 +0000
++++ b/hnsw/ring.go	2027-01-01 23:37:03.737008443 +0000
+@@ -1,6 +1,7 @@
+ package hnsw
+ 
+ import (
++	"os"
+ 	"cmp"
+ 	"errors"
+ 	"math"
+@@ -158,6 +159,13 @@
+ // and so computes few distances (D121). It returns none if all are at one distance: which
+ // of these a search comes past depends on the rows before i.
+ func (x *Index) ahead(s *searcher, i int32) []spot {
++	if plain { // the search of a row alone, over the graph as it is before the round
++		ep, q := s.back[len(s.back)-2], x.unitRow(s, i)
++		s.ring, s.ties = true, placeEf
++		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, x.out)
++		s.ring, s.ties = false, -1
++		return x.behindEach(i, s.res)
++	}
+ 	from := s.eps[:min(len(s.eps), placeEf)]
+ 	for _, e := range from {
+ 		s.visited[e.id] = 0 // which is no epoch
+@@ -591,3 +599,5 @@
+ 
+ // link is a link on layer 0.
+ type link struct{ from, to int32 }
++
++var plain, serial = os.Getenv("PLAIN") != "", os.Getenv("SERIAL") != ""

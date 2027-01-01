@@ -1,0 +1,29 @@
+diff -ru a/hnsw/hnsw.go b/hnsw/hnsw.go
+--- a/hnsw/hnsw.go	2027-01-01 16:57:52.000000000 +0000
++++ b/hnsw/hnsw.go	2027-01-01 23:37:03.709138067 +0000
+@@ -67,6 +67,9 @@
+ 	return nil
+ }
+ 
++// Counted counts the distances to queries.
++var Counted atomic.Int64
++
+ // maxLevel caps a node's level; with M >= 2 a level above 30 has
+ // probability below 2^-30 per node.
+ const maxLevel = 30
+@@ -359,6 +362,7 @@
+ 
+ // dist is the distance from q, which unit returned, to node i.
+ func (x *Index) dist(q []float32, i int32) float32 {
++	Counted.Add(1)
+ 	if x.bytes {
+ 		return x.byteDist(q, i)
+ 	}
+@@ -376,6 +380,7 @@
+ // vec.L2Sq32Rows, which prefetch the rows of the next ids (D046): -dots[k] is
+ // x.dist(q, ids[k]) to the bit.
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
++	Counted.Add(int64(len(ids)))
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+ 	if x.bytes {
+ 		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]

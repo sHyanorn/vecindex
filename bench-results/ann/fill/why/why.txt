@@ -1,0 +1,35 @@
+seeds [1, 2, 3, 4, 5] queries 5000
+ef [20, 50, 100, 200, 1000]
+old mean [0.84028 0.93134 0.96817 0.98598 0.99694] sd over seeds [0.00104 0.00076 0.00015 0.00015 0.00012]
+new minus old [-1.3e-04 -5.0e-04 -1.9e-04 -8.0e-05 -2.0e-05] se over queries [3.7e-04 2.9e-04 1.8e-04 1.1e-04 8.0e-05] se over seeds [2.9e-04 1.9e-04 1.1e-04 7.0e-05 4.0e-05]
+   seed 1 [-3.0e-04 -6.0e-04 -6.0e-05 -1.2e-04  0.0e+00]
+   seed 2 [ 0.00032 -0.00096 -0.00036 -0.0002   0.00012]
+   seed 3 [-8.0e-05 -8.2e-04 -5.4e-04 -2.2e-04 -6.0e-05]
+   seed 4 [ 5.6e-04  8.0e-05 -8.0e-05  1.8e-04 -1.2e-04]
+   seed 5 [-1.14e-03 -2.00e-04  8.00e-05 -2.00e-05 -6.00e-05]
+   ef 20: old 568 distances, new 568 at the same ef, 569 for the same recall, +0.02%
+   ef 50: old 1071 distances, new 1070 at the same ef, 1075 for the same recall, +0.42%
+   ef 100: old 1870 distances, new 1868 at the same ef, 1878 for the same recall, +0.42%
+plain minus old [-3.0e-05 -4.1e-04  5.0e-05  5.0e-05 -0.0e+00] se over queries [3.3e-04 2.4e-04 1.6e-04 1.0e-04 7.0e-05] se over seeds [4.3e-04 1.7e-04 8.0e-05 8.0e-05 6.0e-05]
+   seed 1 [-9.4e-04 -9.0e-04  1.8e-04 -4.0e-05  8.0e-05]
+   seed 2 [-0.00096 -0.00016  0.00024  0.0001   0.00012]
+   seed 3 [ 5.6e-04 -6.0e-04 -2.0e-04 -6.0e-05  8.0e-05]
+   seed 4 [ 1.28e-03 -5.00e-04  2.00e-05  3.40e-04 -1.20e-04]
+   seed 5 [-1.0e-04  1.0e-04  0.0e+00 -8.0e-05 -1.8e-04]
+   ef 20: old 568 distances, plain 568 at the same ef, 568 for the same recall, -0.00%
+   ef 50: old 1071 distances, plain 1071 at the same ef, 1075 for the same recall, +0.41%
+   ef 100: old 1870 distances, plain 1870 at the same ef, 1867 for the same recall, -0.13%
+serial minus old [-2.1e-04 -6.4e-04 -2.8e-04 -1.6e-04 -6.0e-05] se over queries [3.5e-04 2.9e-04 1.8e-04 1.3e-04 9.0e-05] se over seeds [2.0e-04 4.4e-04 2.0e-04 1.0e-04 6.0e-05]
+   seed 1 [ 0.00016 -0.00126 -0.00062 -0.00044 -0.00016]
+   seed 2 [-0.00092 -0.00138 -0.00044 -0.00018 -0.0001 ]
+   seed 3 [-0.00028 -0.00118 -0.00026 -0.00026  0.00016]
+   seed 4 [-0.00012 -0.00036 -0.00056 -0.00012 -0.0001 ]
+   seed 5 [ 1.2e-04  9.6e-04  4.8e-04  2.0e-04 -8.0e-05]
+   ef 20: old 568 distances, serial 568 at the same ef, 569 for the same recall, +0.01%
+   ef 50: old 1071 distances, serial 1070 at the same ef, 1077 for the same recall, +0.56%
+   ef 100: old 1870 distances, serial 1869 at the same ef, 1882 for the same recall, +0.64%
+new minus plain [-1.0e-04 -9.0e-05 -2.4e-04 -1.3e-04 -2.0e-05] se over queries [3.5e-04 3.0e-04 1.9e-04 1.2e-04 8.0e-05]
+new minus serial [8.0e-05 1.4e-04 9.0e-05 8.0e-05 3.0e-05] se over queries [3.5e-04 2.6e-04 1.6e-04 1.1e-04 8.0e-05]
+ef 20: to gain 0.0012 the old version computes 0.54% more distances
+ef 50: to gain 0.0015 the old version computes 1.48% more distances
+ef 100: to gain 0.0011 the old version computes 2.87% more distances

@@ -1,0 +1,92 @@
+// diag OUT DIR DIM METRIC N SEED...: recall per query after a fill, and the counts per query to OUT
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"os"
+	"runtime"
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
+
+	"github.com/sHyanorn/vecindex/hnsw"
+)
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func matrix(path string) []float32 {
+	b, err := os.ReadFile(path)
+	check(err)
+	v := make([]float32, len(b)/4)
+	_, err = binary.Decode(b, binary.LittleEndian, v)
+	check(err)
+	return v
+}
+func each(n int, f func(i int)) {
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for i := next.Add(1) - 1; int(i) < n; i = next.Add(1) - 1 {
+				f(int(i))
+			}
+		})
+	}
+	wg.Wait()
+}
+func number(s string) int { n, err := strconv.Atoi(s); check(err); return n }
+
+func main() {
+	a := os.Args[1:]
+	dim, metric, n := number(a[2]), hnsw.Metric(number(a[3])), number(a[4])
+	rows, queries := matrix(a[1] + "/base.f32")[:n*dim], matrix(a[1]+"/query.f32")
+	nq := len(queries) / dim
+	query := func(i int) []float32 { return queries[i*dim:][:dim:dim] }
+	labels := make([]int32, n)
+	for i := range labels {
+		labels[i] = int32(i)
+	}
+	out, err := os.Create(a[0])
+	check(err)
+	efs := []int{20, 21, 22, 24, 50, 52, 55, 60, 100, 105, 110, 120, 200, 1000}
+	tenth := make([]float64, nq)
+	for _, seed := range a[5:] {
+		m, err := hnsw.NewMutable(dim, n, hnsw.Config{M: 16, EfConstruction: 200, Seed: uint64(number(seed)), Workers: runtime.GOMAXPROCS(0), Metric: metric})
+		check(err)
+		for c := range slices.Chunk(labels, 1000) {
+			check(m.InsertAll(c, rows[int(c[0])*dim:][:len(c)*dim]))
+		}
+		if tenth[0] == 0 {
+			each(nq, func(i int) {
+				hits, err := m.SearchFiltered(query(i), 10, n, labels)
+				check(err)
+				tenth[i] = hits[9].Score
+			})
+		}
+		right := make([][14]int, nq)
+		var dists [14]int64
+		for k, ef := range efs {
+			hnsw.Counted.Store(0)
+			each(nq, func(i int) {
+				hits, err := m.Search(query(i), 10, ef, nil)
+				check(err)
+				for _, h := range hits {
+					if h.Score >= tenth[i] {
+						right[i][k]++
+					}
+				}
+			})
+			dists[k] = hnsw.Counted.Load()
+		}
+		fmt.Fprintln(out, "distances", seed, dists)
+		for _, r := range right {
+			fmt.Fprintln(out, "right", seed, r)
+		}
+	}
+	check(out.Close())
+}

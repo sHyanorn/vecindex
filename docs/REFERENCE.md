@@ -134,7 +134,7 @@ Two goroutines that searched those 100,000 documents had a median of 0.9 to 1.0 
 
 All other writes of one document took at most 30 ms there in five runs of six, and 83 ms in the sixth, without the sync of the log and also while the index repairs itself. A write of 1,000 documents took 0.25 s in the median, and up to 0.7 s amid a repair.
 
-Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 17 to 61 ms with v0.13.0, and a `Put` of one document waited up to 0.53 s. While all 200,000 came in one `Put`, that one waited for all of it, 28 s ([fill](../bench-results/ann/fill)). With rows of 768 values one search in 100 takes more than 11.5 ms there, where it was 9.1 before D121, since the fill keeps all cores busy for more of its time. One in 1,000 takes more than 21.9 ms, for 21.6.
+Beside a `Put` of 1,000 documents after the other into a new store, up to 200,000 rows of 128 values, two goroutines that searched without pause had a longest search of 17 to 61 ms with v0.13.0, and a `Put` of one document waited up to 0.53 s. While all 200,000 came in one `Put`, that one waited for all of it, 28 s ([fill](../bench-results/ann/fill)). With rows of 768 values one search in 100 takes more than 11.5 ms there, where it was 9.1 before D121, since the fill keeps all cores busy for more of its time, and is over in 0.57 times the time. One in 1,000 takes more than 21.9 ms, for 21.6.
 
 ### Memory of a store
 
