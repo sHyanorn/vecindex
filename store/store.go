@@ -28,6 +28,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"maps"
 	"math"
@@ -70,7 +71,7 @@ type Store struct {
 	index  *hnsw.Mutable
 	ef     atomic.Int64
 	hidden atomic.Uint64 // the labels in the index and not yet in the maps, which follow each other: the first times 1<<32, and how many
-	lock   *os.File
+	lock   io.Closer
 
 	wmu     sync.Mutex // held by a write, and guards these
 	log     *os.File   // where writes go
@@ -158,7 +159,7 @@ func Open(dir string, dim int, metric hnsw.Metric) (*Store, error) {
 	lock, err := openLock(root)
 	if err != nil {
 		root.Close()
-		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another?: %w", dir, err)
+		return nil, fmt.Errorf("store: %s cannot be locked; is it open already, in this process or another? Its file lock stays when it is closed, and deleting that does not help: %w", dir, err)
 	}
 	s := &Store{dir: dir, root: root, dim: dim, metric: metric, lock: lock,
 		ids: map[string]*entry{}, labels: map[int32]*entry{}, lists: map[field][]int32{}}
