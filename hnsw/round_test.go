@@ -498,7 +498,7 @@ func TestListsAloneAfterARound(t *testing.T) {
 			rounds++
 			if !m.x.cut.Load() {
 				alone++
-			} else if inGraphStronglyConnected(m) {
+			} else if listsLead(m) {
 				t.Logf("round %d: the lists suffice, and searches go along the ring", rounds)
 			}
 		}
@@ -525,9 +525,7 @@ func TestLinksDroppedDuringTheWalk(t *testing.T) {
 			err = errors.Join(err, m.Delete(l))
 		}
 		m.part(n)
-		for l := int32(n); l < 3*n/2; l++ {
-			err = errors.Join(err, m.Insert(l, data[l*dim:][:dim]))
-		}
+		err = errors.Join(err, insertRows(m, data, n, 3*n/2))
 		for m.round.phase != resting {
 			m.part(partWork)
 		}
@@ -562,9 +560,7 @@ func TestInsertAmidDoomedGroup(t *testing.T) {
 		m, err := NewMutable(dim, 2*n, Config{M: 3, EfConstruction: 10, Seed: seed, Metric: L2})
 		err = errors.Join(err, m.InsertAll(upTo(n), rows[:n*dim]))
 		m.SetRepairShare(0)
-		for l := int32(0); l < n; l += 10 {
-			err = errors.Join(err, m.Delete(l))
-		}
+		err = errors.Join(err, deleteEach(m, 0, n, 10))
 		m.SetRepairShare(0.1)
 		if err = errors.Join(err, m.Delete(1)); m.round.phase != relinking {
 			t.Fatalf("a repair is in phase %d", m.round.phase)

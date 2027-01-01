@@ -3,7 +3,6 @@ package hnsw
 import (
 	"bytes"
 	"encoding/binary"
-	"io"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -35,14 +34,6 @@ func spread(seed uint64, n, dim int, lo, hi float64) []float32 {
 	return out
 }
 
-func allIDs(n int) []int32 {
-	ids := make([]int32, n)
-	for i := range ids {
-		ids[i] = int32(i)
-	}
-	return ids
-}
-
 // On an L2 or Cosine graph strongly connected on layer 0, a search with k
 // and ef at the node count returns every node in the exact order of the
 // metric, IDs and scores to the bit, and SearchFiltered's scan scores the
@@ -70,7 +61,7 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inByte
 	r := rand.New(rand.NewPCG(5, 6))
 	for i := range nq {
 		q := queries[i*dim : (i+1)*dim]
-		if got, want := must(ix.Search(q, n, n, nil)), exactAmong(ix, q, allIDs(n), n); !sameBits(got, want) {
+		if got, want := must(ix.Search(q, n, n, nil)), exactAmong(ix, q, upTo(n), n); !sameBits(got, want) {
 			t.Fatalf("query %d: Search %v, want %v", i, got[:10], want[:10])
 		}
 		allowed := randomIDs(r, n, 50) // below the limit of 800 at ef 40: scanned
@@ -79,26 +70,17 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inByte
 		}
 	}
 
-	m := must(NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes}))
+	m := mustInsert(data[:(n-200)*dim], dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes})
 	m.SetRepairShare(0)
-	for i := range n - 200 {
-		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for l := int32(0); l < int32(n-200); l += 5 {
-		if err := m.Delete(l); err != nil {
-			t.Fatal(err)
-		}
+	if err := deleteEach(m, 0, n-200, 5); err != nil {
+		t.Fatal(err)
 	}
 	m.Repair()
 	if err := m.Grow(n); err != nil {
 		t.Fatal(err)
 	}
-	for i := n - 200; i < n; i++ {
-		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
+	if err := insertRows(m, data, n-200, n); err != nil {
+		t.Fatal(err)
 	}
 	if err := m.Check(); err != nil {
 		t.Fatal(err)
@@ -189,15 +171,11 @@ func wrongMetricIsCaught(t *testing.T, metric Metric, lo, hi float64, ef int) {
 		m := must(NewMutable(dim, n, cfg))
 		m.SetRepairShare(0)
 		m.x.mut = mut
-		for i := range n {
-			if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
-				t.Fatal(err)
-			}
+		if err := insertRows(m, data, 0, n); err != nil {
+			t.Fatal(err)
 		}
-		for l := int32(0); l < n; l += 4 {
-			if err := m.Delete(l); err != nil {
-				t.Fatal(err)
-			}
+		if err := deleteEach(m, 0, n, 4); err != nil {
+			t.Fatal(err)
 		}
 		m.Repair()
 		return recall(m.Search, deleted)
@@ -239,17 +217,10 @@ func repairOrdersByMetric(t *testing.T, metric Metric, dist func(a, b []float32)
 	const n, dim = 2000, 8
 	data := spread(10, n, dim, 0.1, 10)
 	for _, mut := range []bool{false, true} {
-		m := must(NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric}))
+		m := mustInsert(data, dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
 		m.SetRepairShare(0)
-		for i := range n {
-			if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
-				t.Fatal(err)
-			}
-		}
-		for l := int32(0); l < n; l += 4 {
-			if err := m.Delete(l); err != nil {
-				t.Fatal(err)
-			}
+		if err := deleteEach(m, 0, n, 4); err != nil {
+			t.Fatal(err)
 		}
 		var changed []int32 // live nodes with a deleted neighbor on layer 0
 		for i := range int32(n) {
@@ -322,23 +293,14 @@ func TestL2Hashes(t *testing.T) {
 	data, queries := all[:hashRows*hashDim], all[hashRows*hashDim:]
 	cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1, Metric: L2}
 	built := must(Build(data, hashDim, cfg))
-	m := must(NewMutable(hashDim, hashRows, cfg))
-	for i := range hashRows {
-		if err := m.Insert(int32(i), data[i*hashDim:(i+1)*hashDim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(data, hashDim, hashRows, cfg)
 	if got, want := sha256Hex(saveMutable(t, m)), "3640f804304f4e0f56c4f8e49965659612e8ca3610e0c9b4144979aecaf4fd28"; got != want {
 		t.Errorf("Mutable.WriteTo: sha256 %s, want %s", got, want)
 	}
 	for name, c := range map[string]struct {
-		writeAligned func(io.Writer) (int64, error)
-		x            *Index
-		search       func(q []float32, ef int, skip func(int32) bool) []vec.Hit
-	}{
-		"Build":   {built.WriteAligned, built, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return must(built.Search(q, ef, ef, skip)) }},
-		"Mutable": {m.x.WriteAligned, m.x, func(q []float32, ef int, skip func(int32) bool) []vec.Hit { return must(m.Search(q, ef, ef, skip)) }},
-	} {
+		x  *Index
+		by searchable
+	}{"Build": {built, built}, "Mutable": {m.x, m}} {
 		if n := reachable(c.x); n != hashRows {
 			t.Errorf("%s: searches come to %d rows", name, n)
 		}
@@ -348,43 +310,28 @@ func TestL2Hashes(t *testing.T) {
 			}
 		})
 		var file bytes.Buffer
-		if _, err := c.writeAligned(&file); err != nil {
+		if _, err := c.x.WriteAligned(&file); err != nil {
 			t.Fatal(err)
 		}
 		if got, want := sha256Hex(file.Bytes()), "74ed6708d91b50cf5eaa50610048bfa7092babc0ee060e1f755e2539707a0d35"; got != want {
 			t.Errorf("%s: WriteAligned: sha256 %s, want %s", name, got, want)
 		}
-		for _, s := range []struct {
-			name string
-			ef   int
-			skip func(int32) bool
-			want string // by the lists alone
-			ring string
-		}{
-			{"ef 10", 10, nil, "32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d", "a5a1c0b3bc42acac6563c4f7c0e9cf89db7e2559878eed083a0af2352d5e937d"},
-			{"ef 50", 50, nil, "7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d", "c0297b8466304b73b80db136c645a249471dc371ea5e2c761a2b9c2ff053fad4"},
-			{"ef 100", 100, nil, "009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b", "877aebfd44507df29a7c842054ae3959a43ec1bfcddd5b37a3ff1e82fefeb0c0"},
-			{"ef 400", 400, nil, "fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2", "2babae69e6f6e4483a0aaa65fa578ca1ffccc0ebc5fc3a99514cdb4876c980b1"},
-			{"ef 100, odd IDs skipped", 100, oddIDs, "f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14", "6f866b3cad662b3b581b18670e912dd39aab6fe860c1495a55656af6016572c5"},
-			{"ef 10, IDs divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88", "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88"},
+		for k, want := range []struct{ byLists, byRing string }{
+			{"32b05359e4768865f76d4cbfa0e1096317440eaa3c975e77d0bda67a88cd7e5d", "a5a1c0b3bc42acac6563c4f7c0e9cf89db7e2559878eed083a0af2352d5e937d"},
+			{"7f0d884281feb08988dc8840b969efba3ecf947c0d741141f639804f5899f00d", "c0297b8466304b73b80db136c645a249471dc371ea5e2c761a2b9c2ff053fad4"},
+			{"009a9ac6b3bdf50fc290e80e882b5f6c896319fba737746e5e0e727170e40e2b", "877aebfd44507df29a7c842054ae3959a43ec1bfcddd5b37a3ff1e82fefeb0c0"},
+			{"fb0e4219a42fd8bfd44df4f2a13267e7ec3efc6e59fb44ed4a0e148c6ca326d2", "2babae69e6f6e4483a0aaa65fa578ca1ffccc0ebc5fc3a99514cdb4876c980b1"},
+			{"f642b949bb9b3744a75d96396652a9217b1a4475b1e2393d786c7c79f171ba14", "6f866b3cad662b3b581b18670e912dd39aab6fe860c1495a55656af6016572c5"},
+			{"9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88", "9bcecf78506b7e6ba9fe7771275d0767fcd362e37e6d2e0f9ee3dccd20f2fa88"},
 		} {
-			hash := func() string {
-				var b []byte
-				for i := range hashQueries {
-					for _, h := range c.search(queries[i*hashDim:(i+1)*hashDim], s.ef, s.skip) {
-						b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
-						b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
-					}
-				}
-				return sha256Hex(b)
-			}
+			s := hashSearches[k]
 			byLists(c.x, func() {
-				if got := hash(); got != s.want {
-					t.Errorf("%s, %s: by the lists sha256 %s, want %s", name, s.name, got, s.want)
+				if got := sha256Hex(hitBytes(c.by, queries, s.ef, s.skip)); got != want.byLists {
+					t.Errorf("%s, setting %d: by the lists sha256 %s, want %s", name, k, got, want.byLists)
 				}
 			})
-			if got := hash(); name == "Build" && got != s.ring {
-				t.Errorf("%s, %s: sha256 %s, want %s", name, s.name, got, s.ring)
+			if got := sha256Hex(hitBytes(c.by, queries, s.ef, s.skip)); name == "Build" && got != want.byRing {
+				t.Errorf("%s, setting %d: sha256 %s, want %s", name, k, got, want.byRing)
 			}
 		}
 	}

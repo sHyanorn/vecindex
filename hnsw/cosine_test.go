@@ -21,18 +21,25 @@ var hashSearches = []struct {
 	skip func(int32) bool
 }{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}}
 
+// hitBytes returns the IDs and the scores of x's hits for the queries, as
+// TestFirstVersionHashes hashes them.
+func hitBytes(x searchable, queries []float32, ef int, skip func(int32) bool) (b []byte) {
+	for q := range slices.Chunk(queries, hashDim) {
+		for _, h := range must(x.Search(q, ef, ef, skip)) {
+			b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
+			b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
+		}
+	}
+	return b
+}
+
 // cosineIndexes returns the index that Build makes of data by cosine and
 // the one that a Mutable's inserts of its rows in order make.
 func cosineIndexes(t *testing.T, data []float32, dim int, cfg Config) (*Index, *Mutable) {
 	t.Helper()
 	cfg.Metric = Cosine
 	ix := must(Build(data, dim, cfg))
-	m := must(NewMutable(dim, len(data)/dim, cfg))
-	for i := range len(data) / dim {
-		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(data, dim, len(data)/dim, cfg)
 	return ix, m
 }
 
@@ -87,17 +94,10 @@ func TestCosineHashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.Write(saveMutable(t, m))
+	queries := all[hashRows*hashDim:]
+	sameHits(t, ix, m, queries)
 	for _, s := range hashSearches {
-		for i := range hashQueries {
-			q := all[(hashRows+i)*hashDim:][:hashDim]
-			hits := must(ix.Search(q, s.ef, s.ef, s.skip))
-			if got := must(m.Search(q, s.ef, s.ef, s.skip)); !sameBits(got, hits) {
-				t.Fatalf("query %d, ef %d: Mutable %v, Build %v", i, s.ef, got, hits)
-			}
-			for _, hit := range hits {
-				binary.Write(h, binary.LittleEndian, hit)
-			}
-		}
+		h.Write(hitBytes(ix, queries, s.ef, s.skip))
 	}
 	if got, want := hex.EncodeToString(h.Sum(nil)), "7ef1607f406a78ba4c2aa65e7fb4fd3373109f94839c4f0d256aa92fb8636d5d"; got != want {
 		t.Errorf("sha256 %s, want %s", got, want)
@@ -119,7 +119,7 @@ func TestCosineScores(t *testing.T) {
 	ix := must(Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: Cosine}))
 	for i := range nq {
 		q := all[(n+i)*dim:][:dim]
-		for _, h := range must(ix.SearchFiltered(q, n, 1, allIDs(n))) {
+		for _, h := range must(ix.SearchFiltered(q, n, 1, upTo(n))) {
 			row := ix.vec(h.ID)
 			want := vec.Dot(q, row) / math.Sqrt(vec.Dot(q, q)*vec.Dot(row, row))
 			if math.Abs(h.Score-want) > 5e-7 {
@@ -178,10 +178,8 @@ func TestCosineRefusedInsertChangesNothing(t *testing.T) {
 		m.SetRepairShare(0)
 		for i := range n + 20 {
 			if i == n { // full: the next insert repairs, and those after it take freed slots
-				for l := range int32(20) {
-					if err := m.Delete(l); err != nil {
-						t.Fatal(err)
-					}
+				if err := deleteEach(m, 0, 20, 1); err != nil {
+					t.Fatal(err)
 				}
 			}
 			if refuse {

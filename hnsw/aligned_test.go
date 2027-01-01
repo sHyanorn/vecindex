@@ -51,18 +51,15 @@ func sameGraph(t *testing.T, ix, v *Index) {
 	}
 }
 
-// sameHits fails unless ix and v return the same hits for every query of
-// TestFirstVersionHashes in each case it pins.
-func sameHits(t *testing.T, ix, v *Index, queries []float32) {
+// sameHits fails unless ix and v return the same hits, to the bit, for every query of
+// TestFirstVersionHashes in each setting that it pins. A Mutable's labels are ix's IDs.
+func sameHits(t *testing.T, ix, v searchable, queries []float32) {
 	t.Helper()
-	for _, c := range []struct {
-		ef   int
-		skip func(int32) bool
-	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
+	for _, s := range hashSearches {
 		for i := range hashQueries {
-			q := queries[i*hashDim : (i+1)*hashDim]
-			if a, b := must(ix.Search(q, c.ef, c.ef, c.skip)), must(v.Search(q, c.ef, c.ef, c.skip)); !slices.Equal(a, b) {
-				t.Fatalf("ef %d, query %d: viewed %v, built %v", c.ef, i, b, a)
+			q := queries[i*hashDim:][:hashDim]
+			if want, got := must(ix.Search(q, s.ef, s.ef, s.skip)), must(v.Search(q, s.ef, s.ef, s.skip)); !sameBits(got, want) {
+				t.Fatalf("ef %d, query %d: %v, want %v", s.ef, i, got, want)
 			}
 		}
 	}

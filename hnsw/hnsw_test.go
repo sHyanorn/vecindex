@@ -413,6 +413,33 @@ func must[T any](v T, err error) T {
 	return v
 }
 
+// mustInsert returns a Mutable of slots slots with the rows of data inserted one at a
+// time, each under its number.
+func mustInsert(data []float32, dim, slots int, cfg Config) *Mutable {
+	m := must(NewMutable(dim, slots, cfg))
+	if err := insertRows(m, data, 0, len(data)/dim); err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// insertRows inserts the rows from to to-1 of data one at a time, each under its number.
+func insertRows(m *Mutable, data []float32, from, to int) (err error) {
+	dim := m.Dim()
+	for l := from; l < to; l++ {
+		err = errors.Join(err, m.Insert(int32(l), data[l*dim:][:dim]))
+	}
+	return err
+}
+
+// deleteEach deletes the labels from, from+step and so on below to.
+func deleteEach(m *Mutable, from, to, step int) (err error) {
+	for l := from; l < to; l += step {
+		err = errors.Join(err, m.Delete(int32(l)))
+	}
+	return err
+}
+
 // A search refuses what it cannot answer, also over no rows and for no hits, and says
 // what it was given and what it takes. What only just passes is searched.
 func TestSearchRefuses(t *testing.T) {

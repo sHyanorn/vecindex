@@ -423,12 +423,7 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 	const n, dim = 300, 8
 	all := hashVectors(n+1, dim)
 	q := all[n*dim:]
-	m := must(NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1}))
-	for i := range int32(n) {
-		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(all[:n*dim], dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1})
 	if lv, top := int(m.x.levels[n]), m.x.top; lv > top {
 		t.Fatalf("slot %d has level %d, above the top level %d", n, lv, top)
 	}
@@ -550,10 +545,8 @@ func TestSearchReadsOnlySlotsInUse(t *testing.T) {
 	m := must(NewMutable(dim, 10*n, cfg))
 	var err error
 	inUse("empty", m, 0)
-	for i := range int32(n) {
-		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
+	if err := insertRows(m, all, 0, n); err != nil {
+		t.Fatal(err)
 	}
 	inUse("after the inserts", m, n)
 	if lv, top := int(m.x.levels[n]), m.x.top; lv > top {

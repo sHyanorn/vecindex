@@ -124,9 +124,7 @@ func TestNoRowIsLost(t *testing.T) {
 			if err != nil {
 				return nil, nil, nil, err
 			}
-			for l := n / 2; l < n; l++ {
-				err = errors.Join(err, m.Insert(int32(l), data[l*nearDim:][:nearDim]))
-			}
+			err = errors.Join(err, insertRows(m, data, n/2, n))
 			return m, m.x, upTo(n), errors.Join(err, m.Check())
 		},
 		"inserts, deletes, repairs, a save and a Grow": func(data []float32, cfg Config) (searchable, *Index, []int32, error) {
@@ -140,9 +138,7 @@ func TestNoRowIsLost(t *testing.T) {
 				err = errors.Join(err, m.Insert(l, row(l)))
 			}
 			for round := range int32(4) {
-				for l := round; l < int32(n-200); l += 8 {
-					err = errors.Join(err, m.Delete(l))
-				}
+				err = errors.Join(err, deleteEach(m, int(round), n-200, 8))
 				for l := round; l < int32(n-200); l += 8 {
 					err = errors.Join(err, m.Insert(l, row(l)))
 				}
@@ -158,9 +154,7 @@ func TestNoRowIsLost(t *testing.T) {
 				for l := int32(n - 200); l < int32(n); l++ {
 					err = errors.Join(err, m.Insert(l, row(l)))
 				}
-				for l := int32(0); l < int32(n); l += 9 {
-					err = errors.Join(err, m.Delete(l))
-				}
+				err = errors.Join(err, deleteEach(m, 0, n, 9))
 				m.Repair()
 				return m, m.x, m.Labels(), errors.Join(err, m.Check())
 			}
@@ -755,13 +749,7 @@ func TestRingHasAnEnd(t *testing.T) {
 	for i := range rows {
 		rows[i] *= 1e-25
 	}
-	m, err := NewMutable(4, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: L2})
-	for i := range n {
-		err = errors.Join(err, m.Insert(int32(i), rows[i*4:][:4]))
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := mustInsert(rows, 4, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: L2})
 	s, scored, calls := m.x.newSearcher(), 0, 0
 	m.x.search(s, rows[:4], 10, 10, nil)
 	for _, e := range s.visited {
@@ -784,9 +772,7 @@ func TestRingCostsLittle(t *testing.T) {
 	data, queries := all[:n*dim], all[n*dim:]
 	cfg := Config{M: 8, EfConstruction: 64, Seed: 1}
 	m, err := NewMutable(dim, n, cfg)
-	for l := range n {
-		err = errors.Join(err, m.Insert(int32(l), data[l*dim:][:dim]))
-	}
+	err = errors.Join(err, insertRows(m, data, 0, n))
 	for _, when := range []string{"inserts", "rounds"} {
 		if when == "rounds" {
 			err = errors.Join(err, rounds(m, data, 3))
@@ -883,9 +869,7 @@ func before(x *Index) []int32 {
 func TestRepairKeepsPlaces(t *testing.T) {
 	data := largeGroups()
 	m, err := NewMutable(32, len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	for l := range len(data) / 32 {
-		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
-	}
+	err = errors.Join(err, insertRows(m, data, 0, len(data)/32))
 	low, _ := m.x.walk(m.s, false)
 	old, next := before(m.x), m.x.next
 	for l := range int32(3) {
@@ -919,9 +903,7 @@ func TestRepairFindsPlaces(t *testing.T) {
 	data := largeGroups()
 	n := len(data) / 32
 	m, err := NewMutable(32, n, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	for l := range n {
-		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
-	}
+	err = errors.Join(err, insertRows(m, data, 0, n))
 	without := func() (k int) {
 		low, _ := m.x.walk(m.s, false)
 		for i, e := range before(m.x) {
@@ -947,13 +929,9 @@ func TestRepairFindsPlaces(t *testing.T) {
 func TestCheckFindsRing(t *testing.T) {
 	data := largeGroups()
 	m, err := NewMutable(32, len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	for l := range 2000 {
-		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
-	}
+	err = errors.Join(err, insertRows(m, data, 0, 2000))
 	m.SetRepairShare(0)
-	for l := range int32(5) {
-		err = errors.Join(err, m.Delete(l))
-	}
+	err = errors.Join(err, deleteEach(m, 0, 5, 1))
 	m.Repair()
 	if err = errors.Join(err, m.Insert(0, data[:32]), m.Check()); err != nil {
 		t.Fatal(err)
@@ -1239,13 +1217,7 @@ func TestLostRowsStayInTheirGroup(t *testing.T) {
 		}
 	}
 	x := must(Build(rows, dim, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2}))
-	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	for i := range int32(n) {
-		err = errors.Join(err, m.Insert(i, rows[int(i)*dim:][:dim]))
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := mustInsert(rows[:n*dim], dim, n, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
 	for name, ix := range map[string]searchable{"a build": x, "inserts": m} {
 		var lost []int32
 		low, _ := x.walk(x.newSearcher(), false) // the lists are the same
@@ -1345,16 +1317,8 @@ func TestFewLostRowsCostLittle(t *testing.T) {
 func TestFilesFindTheRowsThatListsLose(t *testing.T) {
 	data := largeGroups()
 	n := len(data) / 32
-	m, err := NewMutable(32, n+1, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	for l := range n {
-		err = errors.Join(err, m.Insert(int32(l), data[l*32:][:32]))
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 1); err != nil {
-		t.Fatal(err)
-	}
+	m := mustInsert(data, 32, n+1, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
+	m = must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	if hits := must(m.Search(data[:32], n, n, nil)); len(hits) != n {
 		t.Errorf("a search with ef %d returns %d rows", n, len(hits))
 	}

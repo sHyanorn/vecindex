@@ -40,16 +40,12 @@ func TestMutableGrowEqualsLarger(t *testing.T) {
 		// Fill every slot, free a tenth and fill them again: m is full with
 		// no deleted node, so an insert is an error.
 		for _, x := range []*Mutable{m, big} {
-			for i := range small {
-				err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
-			}
+			err = errors.Join(err, insertRows(x, rows, 0, small))
 			for l := range int32(refill) {
 				err = errors.Join(err, x.Delete(10*l))
 			}
 			x.Repair()
-			for i := small; i < small+refill; i++ {
-				err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
-			}
+			err = errors.Join(err, insertRows(x, rows, small, small+refill))
 		}
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
@@ -120,19 +116,11 @@ func TestMutableGrowWithMarks(t *testing.T) {
 		// Free 20 slots, delete 20 more labels and fill half the freed slots.
 		for _, x := range []*Mutable{m, big} {
 			x.SetRepairShare(0)
-			for i := range small {
-				err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
-			}
-			for l := range int32(20) {
-				err = errors.Join(err, x.Delete(l))
-			}
+			err = errors.Join(err, insertRows(x, rows, 0, small))
+			err = errors.Join(err, deleteEach(x, 0, 20, 1))
 			x.Repair()
-			for l := int32(20); l < 40; l++ {
-				err = errors.Join(err, x.Delete(l))
-			}
-			for i := small; i < small+refill; i++ {
-				err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
-			}
+			err = errors.Join(err, deleteEach(x, 20, 40, 1))
+			err = errors.Join(err, insertRows(x, rows, small, small+refill))
 			x.SetRepairShare(0.1)
 		}
 		if err != nil {
@@ -181,9 +169,7 @@ func TestMutableGrowAfterFullInsertRepair(t *testing.T) {
 	big := must(NewMutable(dim, large, cfg))
 	var err error
 	for _, x := range []*Mutable{m, big} {
-		for i := range small {
-			err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
-		}
+		err = errors.Join(err, insertRows(x, rows, 0, small))
 		err = errors.Join(err, x.Delete(7)) // below the repair share
 		if x == big {
 			x.Repair() // the repair the insert runs in m, which is full
@@ -209,12 +195,7 @@ func TestMutableGrowAfterFullInsertRepair(t *testing.T) {
 func TestMutableGrowRefuses(t *testing.T) {
 	const capacity, dim = 50, 4
 	rows := hashVectors(capacity, dim)
-	m := must(NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 3}))
-	for i := range 40 {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(rows[:40*dim], dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 3})
 	before := saveMutable(t, m)
 	type refusal struct {
 		capacity int

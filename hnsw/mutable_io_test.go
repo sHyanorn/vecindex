@@ -154,12 +154,7 @@ func manySlots(t *testing.T) *Mutable {
 	t.Helper()
 	const capacity, dim = 100000, 16
 	rows := hashVectors(1000, dim)
-	m := must(NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1}))
-	for i := range 1000 {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(rows, dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1})
 	return m
 }
 
@@ -387,10 +382,8 @@ func TestMutableSaveLoadEmpty(t *testing.T) {
 	loaded := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	ms = append(ms, m, loaded)
 	for _, m := range ms {
-		for i := range 10 {
-			if err := m.Insert(int32(i), rows[i*4:(i+1)*4]); err != nil {
-				t.Fatal(err)
-			}
+		if err := insertRows(m, rows, 0, 10); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if err := sameState(ms[0], ms[1]); err != nil {

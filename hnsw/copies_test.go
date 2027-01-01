@@ -825,12 +825,7 @@ func TestCheckCatchesChains(t *testing.T) {
 // label twice.
 func TestSearchWaitsForAChain(t *testing.T) {
 	data := hashVectors(20, copyDim)
-	m := must(NewMutable(copyDim, 21, copiesCfg))
-	for l := range int32(20) {
-		if err := m.Insert(l, data[l*copyDim:][:copyDim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(data[:20*copyDim], copyDim, 21, copiesCfg)
 	parked, release, inserted := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	m.x.midWrite = func(int32, int) {
 		close(parked)

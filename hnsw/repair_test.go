@@ -15,43 +15,12 @@ import (
 	"github.com/sHyanorn/vecindex/vec"
 )
 
-// inGraphStronglyConnected reports whether every used slot not freed reaches
-// every other on layer 0, deleted slots included.
-func inGraphStronglyConnected(m *Mutable) bool {
-	x := m.x
-	var nodes []int32
-	for i := range int32(m.used()) {
-		if !m.freed[i] {
-			nodes = append(nodes, i)
-		}
-	}
-	if len(nodes) == 0 {
-		return true
-	}
-	back := make(map[int32][]int32)
-	for _, i := range nodes {
-		l := x.list(i, 0)
-		for _, j := range l[1 : 1+l[0]] {
-			back[j] = append(back[j], i)
-		}
-	}
-	reach := func(next func(int32) []int32) int {
-		seen := map[int32]bool{nodes[0]: true}
-		stack := []int32{nodes[0]}
-		for len(stack) > 0 {
-			i := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			for _, j := range next(i) {
-				if !seen[j] {
-					seen[j] = true
-					stack = append(stack, j)
-				}
-			}
-		}
-		return len(seen)
-	}
-	fwd := func(i int32) []int32 { l := x.list(i, 0); return l[1 : 1+l[0]] }
-	return reach(fwd) == len(nodes) && reach(func(i int32) []int32 { return back[i] }) == len(nodes)
+// listsLead reports whether the lists alone lead from each node of m, live or
+// deleted, to every other on layer 0.
+func listsLead(m *Mutable) (ok bool) {
+	nodes := slices.DeleteFunc(upTo(m.used()), func(i int32) bool { return m.freed[i] })
+	byLists(m.x, func() { ok = allLead(m.x, nodes) == nil })
+	return ok
 }
 
 // partsOf makes each delete do a part of a repair, of work units, until the test ends.
@@ -116,13 +85,8 @@ func sameState(a, b *Mutable) error {
 func TestRepairRemovesDeleted(t *testing.T) {
 	const capacity, n, dim = 1000, 800, 8
 	rows := hashVectors(capacity, dim)
-	m := must(NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 3}))
+	m := mustInsert(rows[:n*dim], dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 3})
 	m.SetRepairShare(0)
-	for i := range n {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
 	levels := slices.Clone(m.x.levels)
 	entry := m.x.entry
 	dead := map[int32]bool{entry: true}
@@ -184,12 +148,7 @@ func TestRepairRemovesDeleted(t *testing.T) {
 func TestInsertIntoFreedEntrySlot(t *testing.T) {
 	const n, dim, M = 300, 16, 4
 	rows := hashVectors(n+1, dim)
-	m := must(NewMutable(dim, n, Config{M: M, EfConstruction: 64, Seed: 1}))
-	for i := range n {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(rows[:n*dim], dim, n, Config{M: M, EfConstruction: 64, Seed: 1})
 	// With every node of the top level deleted, each freed slot is above the
 	// new top level.
 	for top := m.x.top; m.x.top == top; m.Repair() {
@@ -249,16 +208,9 @@ func TestRepairWithNaNDistances(t *testing.T) {
 func TestRepairAllDeleted(t *testing.T) {
 	const n, dim = 40, 8
 	rows := hashVectors(n+1, dim)
-	m := must(NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1}))
-	for i := range n {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for i := range n {
-		if err := m.Delete(int32(i)); err != nil {
-			t.Fatal(err)
-		}
+	m := mustInsert(rows[:n*dim], dim, n, Config{M: 4, EfConstruction: 16, Seed: 1})
+	if err := deleteEach(m, 0, n, 1); err != nil {
+		t.Fatal(err)
 	}
 	m.Repair()
 	if err := m.Check(); err != nil {
@@ -442,10 +394,8 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 				allowed = append(allowed, i)
 			}
 		}
-		for i := int32(0); i < n; i += 3 {
-			if err := m.Delete(i); err != nil {
-				t.Fatal(err)
-			}
+		if err := deleteEach(m, 0, n, 3); err != nil {
+			t.Fatal(err)
 		}
 		return m
 	}

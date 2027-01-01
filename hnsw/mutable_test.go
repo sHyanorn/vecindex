@@ -2,10 +2,8 @@ package hnsw
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -16,53 +14,13 @@ import (
 )
 
 // Rows inserted one at a time in order, labelled by their row numbers, into
-// a mutable index of their count must give Build's graph: the input,
-// configuration and hashes of TestFirstVersionHashes, whose hashes are
-// copied here, hold for WriteTo's file and the hits of the six searches,
-// the skip functions applied to labels.
+// a mutable index of their count give Build's graph, whose file and hits
+// TestFirstVersionHashes pins, and its hits in the six settings.
 func TestMutableInsertsEqualBuild(t *testing.T) {
-	all := hashVectors(hashRows+hashQueries, hashDim)
-	data, queries := all[:hashRows*hashDim], all[hashRows*hashDim:]
-	m := must(NewMutable(hashDim, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1}))
-	for i := range hashRows {
-		if err := m.Insert(int32(i), data[i*hashDim:(i+1)*hashDim]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := m.Check(); err != nil {
-		t.Fatal(err)
-	}
-	var buf bytes.Buffer
-	if _, err := m.x.WriteTo(&buf); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := sha256Hex(buf.Bytes()), "7def2b6bc20d4aadc9155efb95edbaac93d04ec2f5f91be035cbec335d40a04d"; got != want {
-		t.Errorf("WriteTo: sha256 %s, want %s", got, want)
-	}
-	for _, c := range []struct {
-		name string
-		ef   int
-		skip func(int32) bool
-		want string
-	}{
-		{"ef 10", 10, nil, "7935e8a4dcb8200b269bcdfe10ab97908d00451a3b130b4e1fb27be6240e0d91"},
-		{"ef 50", 50, nil, "1bef313ba12c57585d6bc5388ef0ea6a90c91dd2af59a2518fd3c5944b037e3a"},
-		{"ef 100", 100, nil, "70133f94925d8462bc0fa77f10c31a6ebc92c801694741cc400f8c651fbb14a6"},
-		{"ef 400", 400, nil, "927e126939028b9212f445a9020209193d2fa9c2f5d15b02bceb21a764f2dba7"},
-		{"ef 100, odd labels skipped", 100, oddIDs, "e1d19f1e00e9a948ff9f74638ee411c71cf437788f2494598173b9d3ec079119"},
-		{"ef 10, labels divisible by 100 kept", 10, func(id int32) bool { return id%100 != 0 }, "36be4fa0c952f25b74b9563edf321559ea54f6154b08a3f1650140511ed57ce0"},
-	} {
-		var b []byte
-		for i := range hashQueries {
-			for _, h := range must(m.Search(queries[i*hashDim:(i+1)*hashDim], c.ef, c.ef, c.skip)) {
-				b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
-				b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
-			}
-		}
-		if got := sha256Hex(b); got != c.want {
-			t.Errorf("%s: sha256 %s, want %s", c.name, got, c.want)
-		}
-	}
+	ix, data, queries := hashGraph(t)
+	m := mustInsert(data, hashDim, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1})
+	sameGraphFrom(t, ix, m)
+	sameHits(t, ix, m, queries)
 }
 
 // exactLive returns the top k of m's live labels that skip keeps, by the
@@ -96,12 +54,11 @@ func exactLive(m *Mutable, q []float32, k int, skip func(int32) bool) []vec.Hit 
 // no links and the entry point is not one. Searches that go along the ring,
 // as while a repair is under way, need no more.
 func liveSearchIsExact(t *testing.T, m *Mutable, queries []float32) error {
-	ok := inGraphStronglyConnected(m)
-	byLists := !m.x.cut.Load()
-	if byLists && len(m.free) == 0 && ok != m.usedGraph().StronglyConnected() {
-		t.Fatalf("inGraphStronglyConnected %v, StronglyConnected %v, with no freed slot", ok, !ok)
+	lead, alone := listsLead(m), !m.x.cut.Load()
+	if alone && len(m.free) == 0 && lead != m.usedGraph().StronglyConnected() {
+		t.Fatalf("listsLead %v, StronglyConnected %v, with no freed slot", lead, !lead)
 	}
-	if byLists && !ok {
+	if alone && !lead {
 		t.Fatalf("precondition: the graph over %d used slots, %d freed, is not strongly connected on layer 0", m.used(), len(m.free))
 	}
 	dim := m.x.dim
@@ -306,12 +263,7 @@ func TestMutableCheckCatches(t *testing.T) {
 func TestMutableConcurrent(t *testing.T) {
 	const capacity, dim = 600, 8
 	rows := hashVectors(capacity, dim)
-	m := must(NewMutable(dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1, Workers: 2}))
-	for i := range 100 {
-		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	m := mustInsert(rows[:100*dim], dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1, Workers: 2})
 	evens := make([]int32, 200) // above the filtered search's limit at first, below it at the end
 	for i := range evens {
 		evens[i] = int32(2 * i)

@@ -316,14 +316,7 @@ func TestBytesHashes(t *testing.T) {
 		if _, err := x.WriteAligned(&file); err != nil {
 			t.Fatal(err)
 		}
-		var hits []byte
-		for i := range hashQueries {
-			for _, h := range must(x.Search(queries[i*hashDim:][:hashDim], 50, 50, nil)) {
-				hits = binary.LittleEndian.AppendUint32(hits, uint32(h.ID))
-				hits = binary.LittleEndian.AppendUint64(hits, math.Float64bits(h.Score))
-			}
-		}
-		if got := [2]string{sha256Hex(file.Bytes()), sha256Hex(hits)}; got != want {
+		if got := [2]string{sha256Hex(file.Bytes()), sha256Hex(hitBytes(x, queries, 50, nil))}; got != want {
 			t.Errorf("metric %d: the file and the hits have the hashes %q, want %q", metric, got, want)
 		}
 	}

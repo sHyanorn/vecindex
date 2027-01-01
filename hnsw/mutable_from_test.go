@@ -9,24 +9,6 @@ import (
 	"testing"
 )
 
-// sameHitsFrom fails unless m, made from ix, returns ix's hits to the bit
-// for every query of TestFirstVersionHashes in each case it pins, the skip
-// functions applied to labels, which are the row numbers.
-func sameHitsFrom(t *testing.T, ix *Index, m *Mutable, queries []float32) {
-	t.Helper()
-	for _, c := range []struct {
-		ef   int
-		skip func(int32) bool
-	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
-		for i := range hashQueries {
-			q := queries[i*hashDim : (i+1)*hashDim]
-			if a, b := must(ix.Search(q, c.ef, c.ef, c.skip)), must(m.Search(q, c.ef, c.ef, c.skip)); !sameBits(a, b) {
-				t.Fatalf("ef %d, query %d: Mutable %v, Index %v", c.ef, i, b, a)
-			}
-		}
-	}
-}
-
 // sameGraphFrom fails unless m holds ix's graph link for link and its rows
 // in its first slots, row i under label i, with the index's parameters.
 func sameGraphFrom(t *testing.T, ix *Index, m *Mutable) {
@@ -82,7 +64,7 @@ func TestMutableFromIndex(t *testing.T) {
 				t.Fatalf("%s, %d workers: capacity %d", c.name, workers, m.Cap())
 			}
 			sameGraphFrom(t, ix, m)
-			sameHitsFrom(t, ix, m, queries)
+			sameHits(t, ix, m, queries)
 		}
 	}
 }
@@ -116,12 +98,7 @@ func TestMutableFromEqualsInserts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		ins := must(NewMutable(dim, capacity, cfg))
-		for i := range n {
-			if err := ins.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-				t.Fatal(err)
-			}
-		}
+		ins := mustInsert(rows[:n*dim], dim, capacity, cfg)
 		if err := sameState(m, ins); err != nil {
 			t.Fatalf("%s: made from the index and inserted: %v", c.name, err)
 		}
@@ -213,10 +190,8 @@ func TestMutableFromRefuses(t *testing.T) {
 	m := must(NewMutableFrom(empty, 10, cfg))
 	ins := must(NewMutable(dim, 10, cfg))
 	for _, m := range []*Mutable{m, ins} {
-		for i := range 10 {
-			if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
-				t.Fatal(err)
-			}
+		if err := insertRows(m, rows, 0, 10); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if err := sameState(m, ins); err != nil {

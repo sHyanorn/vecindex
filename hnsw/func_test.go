@@ -20,10 +20,7 @@ func dot32Dist(ix *Index, q []float32) func(int32) float32 {
 // would differ.
 func TestSearchFuncEqualsSearch(t *testing.T) {
 	ix, _, queries := hashGraph(t)
-	for _, c := range []struct {
-		ef   int
-		skip func(int32) bool
-	}{{10, nil}, {50, nil}, {100, nil}, {400, nil}, {100, oddIDs}, {10, func(id int32) bool { return id%100 != 0 }}} {
+	for _, c := range hashSearches {
 		for i := range hashQueries {
 			q := queries[i*hashDim : (i+1)*hashDim]
 			if got, want := ix.SearchFunc(dot32Dist(ix, q), c.ef, c.skip), must(ix.Search(q, c.ef, c.ef, c.skip)); !slices.Equal(got, want) {

@@ -55,11 +55,9 @@ func TestMutableFromMappedFile(t *testing.T) {
 	if err := syscall.Munmap(buf); err != nil {
 		t.Fatal(err)
 	}
-	sameHitsFrom(t, ix, m, queries)
-	for i := range int32(100) {
-		if err := m.Delete(i); err != nil {
-			t.Fatal(err)
-		}
+	sameHits(t, ix, m, queries)
+	if err := deleteEach(m, 0, 100, 1); err != nil {
+		t.Fatal(err)
 	}
 	m.Repair()
 	for i := range 10 {

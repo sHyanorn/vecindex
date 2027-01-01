@@ -1,7 +1,6 @@
 package hnsw
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -47,12 +46,7 @@ func TestInsertAllHashes(t *testing.T) {
 				}
 				b := saveMutable(t, m)
 				for _, s := range hashSearches {
-					for i := range hashQueries {
-						for _, h := range must(m.Search(queries[i*hashDim:][:hashDim], s.ef, s.ef, s.skip)) {
-							b = binary.LittleEndian.AppendUint32(b, uint32(h.ID))
-							b = binary.LittleEndian.AppendUint64(b, math.Float64bits(h.Score))
-						}
-					}
+					b = append(b, hitBytes(m, queries, s.ef, s.skip)...)
 				}
 				if got := sha256Hex(b); got != want {
 					t.Errorf("sha256 %s, want %s", got, want)
