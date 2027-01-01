@@ -849,12 +849,12 @@ func TestListsAloneWhereTheySuffice(t *testing.T) {
 	}
 }
 
-// before returns for each node on x's ring the one before it.
 func wanted(x *Index, s *searcher, i int32) bool {
 	ok, _ := x.wanted(s, i, math.MaxInt)
 	return ok
 }
 
+// before returns for each node on x's ring the one before it.
 func before(x *Index) []int32 {
 	at := make([]int32, x.n)
 	for i := range int32(x.n) {
