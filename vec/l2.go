@@ -3,7 +3,7 @@ package vec
 import "fmt"
 
 // L2Sq32 is the squared Euclidean distance in float32, for the HNSW index
-// of hnsw.L2. len(b) must be at least len(a). Each difference a[k] - b[k] is
+// of hnsw.L2. It panics if b is shorter than a. Each difference a[k] - b[k] is
 // rounded to float32 and its square to float32, and the squares are added
 // in Dot32's order (D055): 32 partial sums over the full blocks of 32
 // elements, the first 8 of them also over the last blocks of 8, then the
@@ -11,7 +11,7 @@ import "fmt"
 // and on arm64 it runs in assembly, elsewhere in Go, with the same result to
 // the bit; none fuses a multiply with an add.
 func L2Sq32(a, b []float32) float32 {
-	b = b[:len(a)]
+	b = b[:len(a):len(b)] // as in Dot
 	if useAVX512 {
 		return l2Sq32AVX512(a, b)
 	}
