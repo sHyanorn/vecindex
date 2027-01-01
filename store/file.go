@@ -201,9 +201,7 @@ func (s *Store) begin(last int) (err error) {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
 	s.save()
-	for s.saving {
-		s.saved.Wait()
-	}
+	s.wait()
 	return s.saveErr
 }
 
@@ -393,14 +391,6 @@ func full(err error) bool {
 	return slices.ContainsFunc(codes, func(code syscall.Errno) bool { return errors.Is(err, code) })
 }
 
-func (s *Store) append(f *os.File, v any) error {
-	b, err := encode(v)
-	if err == nil {
-		_, err = f.Write(b)
-	}
-	return err
-}
-
 // create writes a file under another name and renames it once it is on the
 // disk, so that a kill leaves all of it or what was there before.
 func (s *Store) create(name string, write func(*os.File) error) error {
@@ -449,7 +439,11 @@ func (s *Store) save() {
 			_, err := s.index.WriteTo(writerFunc(func(b []byte) (int, error) {
 				begin() // later writes do not change what WriteTo goes on to write
 				for ; len(records) > 0; records = records[1:] {
-					if err := s.append(f, records[0]); err != nil {
+					r, err := encode(records[0])
+					if err == nil {
+						_, err = f.Write(r)
+					}
+					if err != nil {
 						return 0, err
 					}
 					step("writes save")
@@ -468,6 +462,13 @@ func (s *Store) save() {
 		s.wmu.Unlock()
 	}()
 	<-copied
+}
+
+// wait returns once no save is under way. The caller holds wmu.
+func (s *Store) wait() {
+	for s.saving {
+		s.saved.Wait()
+	}
 }
 
 func (s *Store) endSave(err error) {

@@ -203,14 +203,10 @@ func (s *Store) Close() error {
 	}
 	ok := s.err == nil
 	s.err = errClosed
-	for s.saving {
-		s.saved.Wait()
-	}
+	s.wait()
 	if ok && s.logged > len(s.ids)/100 {
 		s.save()
-	}
-	for s.saving {
-		s.saved.Wait()
+		s.wait()
 	}
 	s.gate.Lock()
 	defer s.gate.Unlock()

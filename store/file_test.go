@@ -249,9 +249,7 @@ func files(t *testing.T) (dir string, want map[string]Doc, last Doc) {
 		want[last.ID] = last
 	}
 	s.wmu.Lock()
-	for s.saving {
-		s.saved.Wait()
-	}
+	s.wait()
 	s.wmu.Unlock()
 	copied := t.TempDir()
 	must(t, os.CopyFS(copied, os.DirFS(dir)))
@@ -467,9 +465,7 @@ func TestMixedFiles(t *testing.T) {
 		for i := from; i <= 9; i++ {
 			must(t, s.Put(Doc{ID: fmt.Sprint(i), Text: name, Vector: randomVector(rand.New(rand.NewPCG(15, uint64(i))))}))
 			s.wmu.Lock()
-			for s.saving {
-				s.saved.Wait()
-			}
+			s.wait()
 			s.wmu.Unlock()
 			moments = append(moments, read(dir))
 			if i == 4 {
@@ -571,9 +567,7 @@ func TestCopyWhileWriting(t *testing.T) {
 			}
 			if r.IntN(2) == 0 {
 				s.wmu.Lock()
-				for s.saving {
-					s.saved.Wait()
-				}
+				s.wait()
 				s.wmu.Unlock()
 			}
 			b, err := os.ReadFile(s.path(f.Name()))
@@ -641,9 +635,7 @@ func TestFailedSave(t *testing.T) {
 					want[d.ID] = d
 				}
 				s.wmu.Lock()
-				for s.saving {
-					s.saved.Wait()
-				}
+				s.wait()
 				s.wmu.Unlock()
 			}
 			out.Reset()

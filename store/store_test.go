@@ -220,9 +220,7 @@ func model(t *testing.T, metric hnsw.Metric, inBytes bool) {
 		default:
 			if n == 97 { // as a kill leaves them
 				s.wmu.Lock()
-				for s.saving {
-					s.saved.Wait()
-				}
+				s.wait()
 				copied := t.TempDir()
 				must(t, os.CopyFS(copied, os.DirFS(dir)))
 				s.wmu.Unlock()
