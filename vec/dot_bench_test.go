@@ -4,35 +4,19 @@ import (
 	"math/rand/v2"
 	"strconv"
 	"testing"
+	"unsafe"
 )
 
-// BenchmarkDot uses nothing but Dot, so that scripts/bench-compare.sh can
-// run it on a commit from before Dot changed.
-func BenchmarkDot(b *testing.B) {
-	r := rand.New(rand.NewPCG(1, 1))
-	for _, n := range []int{64, 100} {
-		x, y := benchVector(r, n), benchVector(r, n)
-		b.Run(strconv.Itoa(n), func(b *testing.B) {
-			var s float64
-			for b.Loop() {
-				s += Dot(x, y)
-			}
-			_ = s
-		})
-	}
-}
-
-// BenchmarkDot32 uses nothing but Dot32, for the same reason.
-func BenchmarkDot32(b *testing.B) { benchPair(b, Dot32) }
-
+func BenchmarkDot(b *testing.B)    { benchPair(b, Dot) }
+func BenchmarkDot32(b *testing.B)  { benchPair(b, Dot32) }
 func BenchmarkL2Sq32(b *testing.B) { benchPair(b, L2Sq32) }
 
-func benchPair(b *testing.B, f func(a, b []float32) float32) {
+func benchPair[R number](b *testing.B, f func(a, b []float32) R) {
 	r := rand.New(rand.NewPCG(1, 1))
 	for _, n := range []int{64, 100, 128, 200, 384, 768} {
 		x, y := benchVector(r, n), benchVector(r, n)
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
-			var s float32
+			var s R
 			for b.Loop() {
 				s += f(x, y)
 			}
@@ -41,25 +25,26 @@ func benchPair(b *testing.B, f func(a, b []float32) float32) {
 	}
 }
 
-// BenchmarkDot32Rows and BenchmarkL2Sq32Rows take 32 rows per operation at
-// random places in 32 KB, where all are in the cache, and in 512 MB, where
-// few are, as in a search of a large graph.
-func BenchmarkDot32Rows(b *testing.B) { benchRows(b, Dot32Rows) }
+// The benchmarks of rows take 32 of them per operation at random places in 32 KB,
+// where all are in the cache, and in 512 MB, where few are, as in a search of a
+// large graph.
+func BenchmarkDot32Rows(b *testing.B)    { benchRows(b, Dot32Rows) }
+func BenchmarkL2Sq32Rows(b *testing.B)   { benchRows(b, L2Sq32Rows) }
+func BenchmarkDotBytesRows(b *testing.B) { benchRows(b, DotBytesRows) }
 
-func BenchmarkL2Sq32Rows(b *testing.B) { benchRows(b, L2Sq32Rows) }
-
-func benchRows(b *testing.B, f rowsFunc) {
+func benchRows[T float32 | int8, S float32 | int32](b *testing.B, f rowsFunc[T, S]) {
 	r := rand.New(rand.NewPCG(1, 1))
-	data := make([]float32, 128<<20)
+	size := int(unsafe.Sizeof(T(0)))
+	data := make([]T, 512<<20/size)
 	for i := range data {
-		data[i] = float32(i%1021) / 1021
+		data[i] = T(i%255 - 127)
 	}
 	for _, size := range []struct {
 		name   string
 		values int
-	}{{"32KB", 8 << 10}, {"512MB", len(data)}} {
-		for _, n := range []int{100, 128, 200, 384, 768} {
-			ids, out := make([]int32, 32<<14), make([]float32, 32)
+	}{{"32KB", 32 << 10 / size}, {"512MB", len(data)}} {
+		for _, n := range []int{100, 128, 200, 384, 768, 1536} {
+			ids, out := make([]int32, 32<<14), make([]S, 32)
 			for k := range ids {
 				ids[k] = r.Int32N(int32(size.values / n))
 			}

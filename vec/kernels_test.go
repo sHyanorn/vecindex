@@ -3,6 +3,7 @@ package vec
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -17,9 +18,9 @@ func TestAVX512(t *testing.T) {
 	t.Log("the AVX-512 kernels run on this CPU, and the tests of this package cover them")
 }
 
-// aKernel is one implementation of a kernel. run returns the bits of its
-// result over n values and of the Go code's: a[off:] and b[off/2:], or for
-// DotInt8 the codes and the query from there, or for DotBytes the bytes.
+// aKernel is one form of a kernel. run returns the bits of its result over n
+// values and of the Go code's: a[off:] and b[off/2:], or the rows of whole
+// numbers from there.
 type aKernel struct {
 	name string
 	run  func(n, off int) (got, want uint64)
@@ -41,78 +42,42 @@ func newPairs(n int) pairs {
 	return pairs{make([]float32, n), make([]float32, n), make([]int8, n), make([]int16, n), make([]int8, n), make([]int8, n)}
 }
 
-// resultBits is x's bits, the same for every NaN: its sign and payload are
-// not part of a kernel's definition.
-func resultBits(x float64) uint64 {
-	if math.IsNaN(x) {
-		return math.MaxUint64
-	}
-	return math.Float64bits(x)
+// kernels returns every form that runs on this CPU over p.
+func kernels(p pairs) []aKernel {
+	return slices.Concat(
+		formsOver("Dot", dotKernel.forms, dotGo, p.a, p.b, 6),
+		formsOver("Dot32", dot32Kernel.forms, dot32Go, p.a, p.b, 6),
+		formsOver("Dot32Rows", onePair(dot32RowKernel), dot32Go, p.a, p.b, 6),
+		formsOver("L2Sq32", l2Sq32Kernel.forms, l2Sq32Go, p.a, p.b, 9),
+		formsOver("L2Sq32Rows", onePair(l2Sq32RowKernel), l2Sq32Go, p.a, p.b, 9),
+		formsOver("DotInt8", dotInt8Kernel.forms, dotInt8Go, p.c, p.v, 6),
+		formsOver("DotBytes", dotBytesKernel.forms, dotBytesGo, p.d, p.e, 6),
+		formsOver("DotBytesRows", onePair(dotBytesRowKernel), dotBytesGo, p.d, p.e, 6),
+	)
 }
 
-// kernels returns every implementation that runs on this CPU over p.
-func kernels(p pairs) []aKernel {
-	var out []aKernel
-	for name, f := range implementations() {
-		out = append(out, aKernel{"Dot " + name, func(n, off int) (uint64, uint64) {
-			a, b := p.a[off:][:n:n], p.b[off/2:][:n:n]
-			return resultBits(f(a, b)), resultBits(dotGo(a, b))
-		}, resultBits(6)})
+func formsOver[A, B any, R number](name string, forms map[string]func(a []A, b []B) R, code func(a []A, b []B) R, a []A, b []B, three R) (out []aKernel) {
+	for form, f := range forms {
+		out = append(out, aKernel{name + " " + form, func(n, off int) (uint64, uint64) {
+			a, b := a[off:][:n:n], b[off/2:][:n:n]
+			return bitsOf(f(a, b)), bitsOf(code(a, b))
+		}, bitsOf(three)})
 	}
-	for _, k := range []struct {
-		name  string
-		code  func(a, b []float32) float32
-		impls map[string]func(a, b []float32) float32
-		rows  map[string]rowsFunc
-		three float64
-	}{
-		{"Dot32", dot32Go, implementations32(), rowImplementations(), 6},
-		{"L2Sq32", l2Sq32Go, implementationsL2(), l2RowImplementations(), 9},
-	} {
-		add := func(name string, f func(a, b []float32) float32) {
-			out = append(out, aKernel{k.name + name, func(n, off int) (uint64, uint64) {
-				a, b := p.a[off:][:n:n], p.b[off/2:][:n:n]
-				return resultBits(float64(f(a, b))), resultBits(float64(k.code(a, b)))
-			}, resultBits(k.three)})
-		}
-		for name, f := range k.impls {
-			add(" "+name, f)
-		}
-		for name, rows := range k.rows {
-			ids, sum := []int32{0}, make([]float32, 1)
-			add("Rows "+name, func(a, b []float32) float32 {
-				if len(a) == 0 {
-					return 0 // which the exported function returns without the kernel
-				}
-				rows(a, b, ids, sum)
-				return sum[0]
-			})
-		}
-	}
-	for name, f := range implementationsInt8() {
-		out = append(out, aKernel{"DotInt8 " + name, func(n, off int) (uint64, uint64) {
-			c, v := p.c[off:][:n:n], p.v[off/2:][:n:n]
-			return uint64(uint32(f(c, v))), uint64(uint32(dotInt8Go(c, v)))
-		}, 6})
-	}
-	addBytes := func(name string, f func(a, b []int8) int32) {
-		out = append(out, aKernel{"DotBytes" + name, func(n, off int) (uint64, uint64) {
-			d, e := p.d[off:][:n:n], p.e[off/2:][:n:n]
-			return uint64(uint32(f(d, e))), uint64(uint32(dotBytesGo(d, e)))
-		}, 6})
-	}
-	for name, f := range implementationsBytes() {
-		addBytes(" "+name, f)
-	}
-	for name, rows := range byteRowImplementations() {
-		ids, sum := []int32{0}, make([]int32, 1)
-		addBytes("Rows "+name, func(a, b []int8) int32 {
+	return out
+}
+
+// onePair makes each form of a row kernel one over two rows.
+func onePair[T float32 | int8, S float32 | int32](k rowKernel[T, S]) map[string]func(a, b []T) S {
+	out := map[string]func(a, b []T) S{}
+	for name, rows := range k.forms {
+		ids, sum := []int32{0}, make([]S, 1)
+		out[name] = func(a, b []T) S {
 			if len(a) == 0 {
-				return 0 // as above
+				return 0 // which the exported function returns without the kernel
 			}
 			rows(a, b, ids, sum)
 			return sum[0]
-		})
+		}
 	}
 	return out
 }
@@ -136,9 +101,10 @@ func TestKernelsUnaligned(t *testing.T) {
 		p := newPairs(n + offsets)
 		copy(p.a, randomVector(r, len(p.a)))
 		copy(p.b, randomVector(r, len(p.b)))
+		copy(p.d, randomBytes(r, len(p.d)))
+		copy(p.e, randomBytes(r, len(p.e)))
 		for i := range p.c {
 			p.c[i], p.v[i] = int8(r.Uint32()), int16(r.Uint32())
-			p.d[i], p.e[i] = randomByte(r), randomByte(r)
 			if ends != nil {
 				p.c[i], p.v[i] = []int8{-128, 127, 0}[r.IntN(3)], []int16{-32768, 32767, 0}[r.IntN(3)]
 				p.d[i], p.e[i] = []int8{-127, 127, 0}[r.IntN(3)], []int8{-127, 127, 0}[r.IntN(3)]
@@ -167,7 +133,7 @@ func TestKernelsCountEveryValue(t *testing.T) {
 	p := newPairs(n)
 	for _, k := range kernels(p) {
 		second := float32(2)
-		if k.three == resultBits(9) {
+		if k.three == bitsOf(9.) {
 			second = 0
 		}
 		for i := range n {

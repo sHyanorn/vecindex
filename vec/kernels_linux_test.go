@@ -48,13 +48,13 @@ func TestKernelsStayInside(t *testing.T) {
 // ids for it. They must not read past the last id, whatever a row's size,
 // nor write past the last sum.
 func TestRowKernelsStayInside(t *testing.T) {
-	rowsStayInside(t, rowImplementations(), func(x float32) float32 { return x })
-	rowsStayInside(t, l2RowImplementations(), func(x float32) float32 { return (x - 1) * (x - 1) })
-	rowsStayInside(t, byteRowImplementations(), func(x int32) int32 { return x })
+	rowsStayInside(t, dot32RowKernel.forms, func(x float32) float32 { return x })
+	rowsStayInside(t, l2Sq32RowKernel.forms, func(x float32) float32 { return (x - 1) * (x - 1) })
+	rowsStayInside(t, dotBytesRowKernel.forms, func(x int32) int32 { return x })
 }
 
 // rowsStayInside takes a query of ones, and term is what a value of a row adds.
-func rowsStayInside[T float32 | int8, S float32 | int32](t *testing.T, impls map[string]func(q, data []T, ids []int32, out []S), term func(x S) S) {
+func rowsStayInside[T float32 | int8, S float32 | int32](t *testing.T, forms map[string]rowsFunc[T, S], term func(x S) S) {
 	const most = 40
 	ids, out := beforeGuard[int32](t, most), beforeGuard[S](t, most)
 	for _, n := range []int{1, 7, 8, 100, 768, 1536, 3000, 7000} { // up to all 40 rows ahead, and down to one
@@ -67,7 +67,7 @@ func rowsStayInside[T float32 | int8, S float32 | int32](t *testing.T, impls map
 			for k := range ids {
 				ids[k] = int32(k % 3)
 			}
-			for name, rows := range impls {
+			for name, rows := range forms {
 				clear(out)
 				rows(q, data, ids, out)
 				for k, s := range out {
@@ -88,12 +88,12 @@ func TestRowsBeyond4GB(t *testing.T) {
 	if strconv.IntSize == 32 {
 		t.Skip("NOT TESTED HERE: rows beyond 4 GB, which a program of 32 bits cannot hold")
 	}
-	rowsBeyond4GB(t, rowImplementations(), func(x float32) float32 { return x })
-	rowsBeyond4GB(t, l2RowImplementations(), func(x float32) float32 { return (x - 1) * (x - 1) })
-	rowsBeyond4GB(t, byteRowImplementations(), func(x int32) int32 { return x })
+	rowsBeyond4GB(t, dot32RowKernel.forms, func(x float32) float32 { return x })
+	rowsBeyond4GB(t, l2Sq32RowKernel.forms, func(x float32) float32 { return (x - 1) * (x - 1) })
+	rowsBeyond4GB(t, dotBytesRowKernel.forms, func(x int32) int32 { return x })
 }
 
-func rowsBeyond4GB[T float32 | int8, S float32 | int32](t *testing.T, impls map[string]func(q, data []T, ids []int32, out []S), term func(x S) S) {
+func rowsBeyond4GB[T float32 | int8, S float32 | int32](t *testing.T, forms map[string]rowsFunc[T, S], term func(x S) S) {
 	const n = 200
 	size := int64(5 << 30)
 	m, err := syscall.Mmap(-1, 0, int(size), syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_ANON|syscall.MAP_PRIVATE|syscall.MAP_NORESERVE)
@@ -114,7 +114,7 @@ func rowsBeyond4GB[T float32 | int8, S float32 | int32](t *testing.T, impls map[
 			data[int(id)*n+i] = T(k + 2)
 		}
 	}
-	for name, rows := range impls {
+	for name, rows := range forms {
 		out := make([]S, len(ids))
 		rows(q, data, ids, out)
 		for k, got := range out {

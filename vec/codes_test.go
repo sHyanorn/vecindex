@@ -216,29 +216,6 @@ func TestQuery(t *testing.T) {
 	}
 }
 
-func implementationsInt8() map[string]func(c []int8, v []int16) int32 {
-	m := map[string]func(c []int8, v []int16) int32{"DotInt8": DotInt8, "Go": dotInt8Go}
-	if useAVX2 {
-		m["AVX2"] = func(c []int8, v []int16) int32 { return dotInt8AVX2(c, v[:len(c)]) }
-	}
-	if useAVX512 {
-		m["AVX512"] = func(c []int8, v []int16) int32 { return dotInt8AVX512(c, v[:len(c)]) }
-	}
-	if useNEON {
-		m["NEON"] = func(c []int8, v []int16) int32 { return dotInt8NEON(c, v[:len(c)]) }
-	}
-	return m
-}
-
-// dotInt8Def is the definition: the exact sum, wrapped into int32.
-func dotInt8Def(c []int8, v []int16) int32 {
-	var s int64
-	for j := range c {
-		s += int64(c[j]) * int64(v[j])
-	}
-	return int32(s)
-}
-
 // DotInt8, the Go code and the assembly equal the definition, with values
 // over their whole ranges, at lengths 0 to 300, and with every product at
 // its largest at lengths up to 1,031, where the sums overflow and wrap. A
@@ -261,37 +238,26 @@ func TestDotInt8(t *testing.T) {
 					v[j] = 32767
 				}
 			}
-			want := dotInt8Def(c, v)
-			for name, dot := range implementationsInt8() {
-				if got := dot(c, v); got != want {
-					t.Fatalf("n %d at the extremes: %s %d, want %d", n, name, got, want)
-				}
-			}
-			caught = caught || saturating(c, v) != want
+			dotInt8Kernel.check(t, c, v)
+			caught = caught || saturating(c, v) != DotInt8(c, v)
 		}
 	}
 	if !caught {
 		t.Error("a saturating kernel passes the extremes")
 	}
-	r := rand.New(rand.NewPCG(6, 6))
-	for n := range 301 {
-		for range 20 {
-			c := make([]int8, n)
-			v := make([]int16, n+r.IntN(3))
-			for j := range c {
-				c[j] = int8(r.Uint32())
-			}
-			for j := range v {
-				v[j] = int16(r.Uint32())
-			}
-			want := dotInt8Def(c, v)
-			for name, dot := range implementationsInt8() {
-				if got := dot(c, v); got != want {
-					t.Fatalf("n %d: %s %d, want %d", n, name, got, want)
-				}
-			}
+	dotInt8Kernel.checkLengths(t, func(r *rand.Rand, n int) []int8 {
+		c := make([]int8, n)
+		for j := range c {
+			c[j] = int8(r.Uint32())
 		}
-	}
+		return c
+	}, func(r *rand.Rand, n int) []int16 {
+		v := make([]int16, n)
+		for j := range v {
+			v[j] = int16(r.Uint32())
+		}
+		return v
+	})
 }
 
 func FuzzDotInt8(f *testing.F) {
@@ -303,12 +269,7 @@ func FuzzDotInt8(f *testing.F) {
 			c[j] = int8(x[j])
 			v[j] = int16(binary.LittleEndian.Uint16(y[2*j:]))
 		}
-		want := dotInt8Def(c, v)
-		for name, dot := range implementationsInt8() {
-			if got := dot(c, v); got != want {
-				t.Fatalf("%s %d, want %d", name, got, want)
-			}
-		}
+		dotInt8Kernel.check(t, c, v)
 	})
 }
 
