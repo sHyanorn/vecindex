@@ -26,14 +26,8 @@ var hashSearches = []struct {
 func cosineIndexes(t *testing.T, data []float32, dim int, cfg Config) (*Index, *Mutable) {
 	t.Helper()
 	cfg.Metric = Cosine
-	ix, err := Build(data, dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutable(dim, len(data)/dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(data, dim, cfg))
+	m := must(NewMutable(dim, len(data)/dim, cfg))
 	for i := range len(data) / dim {
 		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -122,10 +116,7 @@ func TestCosineScores(t *testing.T) {
 		}
 	}
 	data := all[:n*dim]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: Cosine})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: Cosine}))
 	for i := range nq {
 		q := all[(n+i)*dim:][:dim]
 		for _, h := range must(ix.SearchFiltered(q, n, 1, allIDs(n))) {
@@ -169,10 +160,7 @@ func TestCosineRefusesLengths(t *testing.T) {
 		clear(b[rowsAt+4*7*dim+4 : rowsAt+4*8*dim])
 		_, err = ReadMutable(bytes.NewReader(withCRC(b)), 1)
 		check("ReadMutable", "row 7", err)
-		empty, err := NewMutable(dim, 1, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		empty := must(NewMutable(dim, 1, cfg))
 		check("Insert", "label 7", empty.Insert(7, bad[7*dim:8*dim]))
 	}
 }
@@ -186,10 +174,7 @@ func TestCosineRefusedInsertChangesNothing(t *testing.T) {
 	rows := spread(18, n+20, dim, 0.01, 100)
 	nan := float32(math.NaN())
 	run := func(refuse bool) []byte {
-		m, err := NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: Cosine})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: Cosine}))
 		m.SetRepairShare(0)
 		for i := range n + 20 {
 			if i == n { // full: the next insert repairs, and those after it take freed slots

@@ -128,10 +128,7 @@ func maxDegree0(ix *Index) int {
 
 func mustBuild(t testing.TB, d dataset, cfg Config, mut mutation) *Index {
 	t.Helper()
-	ix, err := build(d.data, d.dim, cfg, mut)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(build(d.data, d.dim, cfg, mut))
 	return ix
 }
 
@@ -158,10 +155,7 @@ func looseIx(t testing.TB) *Index { t.Helper(); return shared(t, looseBuild) }
 
 func shared(t testing.TB, build func() (*Index, error)) *Index {
 	t.Helper()
-	ix, err := build()
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(build())
 	return ix
 }
 
@@ -375,10 +369,7 @@ func TestSmallAndDegenerate(t *testing.T) {
 	if err != nil || must(empty.Search([]float32{1, 0, 0, 0}, 5, 10, nil)) != nil || empty.Check() != nil {
 		t.Fatalf("empty index: %v", err)
 	}
-	one, err := Build([]float32{0, 1}, 2, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	one := must(Build([]float32{0, 1}, 2, cfg))
 	if got := must(one.Search([]float32{1, 0}, 5, 10, nil)); len(got) != 1 || got[0].ID != 0 {
 		t.Fatalf("one node: %v", got)
 	}
@@ -388,10 +379,7 @@ func TestSmallAndDegenerate(t *testing.T) {
 	for i := range 300 {
 		data = append(data, float32(i%3), 1)
 	}
-	dup, err := Build(data, 2, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dup := must(Build(data, 2, cfg))
 	if err := dup.Check(); err != nil {
 		t.Fatal(err)
 	}
@@ -509,10 +497,7 @@ func TestRowsMustBeFinite(t *testing.T) {
 	const n, dim, row, j = 10, 4, 6, 2
 	cfg := Config{M: 4, EfConstruction: 16, Seed: 1}
 	good := hashVectors(n, dim)
-	m, err := NewMutable(dim, n+1, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n+1, cfg))
 	for i := range n {
 		if err := m.Insert(int32(100+i), good[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -582,10 +567,7 @@ func TestSaveAndRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := buf.Bytes()
-	got, err := Read(bytes.NewReader(saved), loose.data, loose.dim)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := must(Read(bytes.NewReader(saved), loose.data, loose.dim))
 	for i := range loose.nq() {
 		q := loose.query(i)
 		if a, b := must(ix.Search(q, 10, 40, nil)), must(got.Search(q, 10, 40, nil)); !slices.Equal(a, b) {

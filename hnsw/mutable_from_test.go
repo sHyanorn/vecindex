@@ -73,10 +73,7 @@ func TestMutableFromIndex(t *testing.T) {
 		data, queries := c.all[:hashRows*hashDim], c.all[hashRows*hashDim:]
 		for _, workers := range []int{1, 4} {
 			cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: c.metric, Bytes: c.bytes}
-			ix, err := Build(data, hashDim, cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
+			ix := must(Build(data, hashDim, cfg))
 			m, err := NewMutableFrom(ix, hashRows+hashRows/10, cfg)
 			if err != nil {
 				t.Fatalf("%s, %d workers: %v", c.name, workers, err)
@@ -109,10 +106,7 @@ func TestMutableFromEqualsInserts(t *testing.T) {
 		rows, queries := c.all[:(n+ops)*dim], c.all[(n+ops)*dim:]
 		data := slices.Clone(rows[:n*dim])
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 1, Metric: c.metric, Bytes: c.bytes}
-		ix, err := Build(data, dim, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ix := must(Build(data, dim, cfg))
 		var before bytes.Buffer
 		if _, err := ix.WriteAligned(&before); err != nil {
 			t.Fatal(err)
@@ -122,10 +116,7 @@ func TestMutableFromEqualsInserts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		ins, err := NewMutable(dim, capacity, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ins := must(NewMutable(dim, capacity, cfg))
 		for i := range n {
 			if err := ins.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 				t.Fatal(err)
@@ -174,20 +165,14 @@ func TestMutableFromRefuses(t *testing.T) {
 	const n, dim = 100, 4
 	rows := hashVectors(n+10, dim)
 	cfg := Config{M: 4, EfConstruction: 16, Seed: 2}
-	ix, err := Build(rows[:n*dim], dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(rows[:n*dim], dim, cfg))
 	var file bytes.Buffer
 	if _, err := ix.WriteTo(&file); err != nil {
 		t.Fatal(err)
 	}
 	bad := slices.Clone(rows[:n*dim])
 	bad[37*dim+2] = float32(math.NaN())
-	nan, err := Read(bytes.NewReader(file.Bytes()), bad, dim)
-	if err != nil {
-		t.Fatal(err)
-	}
+	nan := must(Read(bytes.NewReader(file.Bytes()), bad, dim))
 	for _, c := range []struct {
 		name     string
 		ix       *Index
@@ -207,10 +192,7 @@ func TestMutableFromRefuses(t *testing.T) {
 		}
 	}
 
-	full, err := NewMutableFrom(ix, n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	full := must(NewMutableFrom(ix, n, cfg))
 	if full.Cap() != n || full.Len() != n {
 		t.Fatalf("Cap %d, Len %d; want %d, %d", full.Cap(), full.Len(), n, n)
 	}
@@ -227,18 +209,9 @@ func TestMutableFromRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	empty, err := Build(nil, dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutableFrom(empty, 10, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ins, err := NewMutable(dim, 10, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	empty := must(Build(nil, dim, cfg))
+	m := must(NewMutableFrom(empty, 10, cfg))
+	ins := must(NewMutable(dim, 10, cfg))
 	for _, m := range []*Mutable{m, ins} {
 		for i := range 10 {
 			if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {

@@ -23,10 +23,7 @@ import (
 func TestMutableInsertsEqualBuild(t *testing.T) {
 	all := hashVectors(hashRows+hashQueries, hashDim)
 	data, queries := all[:hashRows*hashDim], all[hashRows*hashDim:]
-	m, err := NewMutable(hashDim, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(hashDim, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1}))
 	for i := range hashRows {
 		if err := m.Insert(int32(i), data[i*hashDim:(i+1)*hashDim]); err != nil {
 			t.Fatal(err)
@@ -141,10 +138,7 @@ func TestMutableSearchIsExactOverLive(t *testing.T) {
 	all := hashVectors(capacity+nq, dim)
 	rows, queries := all[:capacity*dim], all[capacity*dim:]
 	run := func(keepDel bool) error {
-		m, err := NewMutable(dim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1}))
 		m.keepDel = keepDel
 		m.SetRepairShare(0)
 		r := rand.New(rand.NewPCG(5, 5))
@@ -207,10 +201,7 @@ func TestMutableRefuses(t *testing.T) {
 			t.Errorf("NewMutable(%d, %d, %+v): no error", c.dim, c.capacity, c.cfg)
 		}
 	}
-	m, err := NewMutable(2, 3, good)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(2, 3, good))
 	q := []float32{1, 0}
 	if got := must(m.Search(q, 1, 10, nil)); got != nil {
 		t.Fatalf("empty index: %v", got)
@@ -262,10 +253,7 @@ func TestMutableRefuses(t *testing.T) {
 func TestMutableCheckCatches(t *testing.T) {
 	rows := hashVectors(60, 8)
 	fresh := func() *Mutable {
-		m, err := NewMutable(8, 60, Config{M: 4, EfConstruction: 16, Seed: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(8, 60, Config{M: 4, EfConstruction: 16, Seed: 1}))
 		for i := range 50 {
 			if err := m.Insert(int32(100+i), rows[i*8:(i+1)*8]); err != nil {
 				t.Fatal(err)
@@ -318,10 +306,7 @@ func TestMutableCheckCatches(t *testing.T) {
 func TestMutableConcurrent(t *testing.T) {
 	const capacity, dim = 600, 8
 	rows := hashVectors(capacity, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1, Workers: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 8, EfConstruction: 32, Seed: 1, Workers: 2}))
 	for i := range 100 {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -426,10 +411,7 @@ func TestMutableConcurrent(t *testing.T) {
 func TestMutableVectorAndLabels(t *testing.T) {
 	const capacity, dim, ops = 400, 8, 3000
 	rows := hashVectors(ops, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 4}))
 	if got := m.Labels(); len(got) != 0 {
 		t.Fatalf("empty index: Labels %v", got)
 	}
@@ -438,10 +420,7 @@ func TestMutableVectorAndLabels(t *testing.T) {
 	if s.fresh <= capacity {
 		t.Fatalf("%d labels inserted: no slot held two labels", s.fresh)
 	}
-	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	loaded := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	live := slices.Sorted(slices.Values(s.live))
 	for _, x := range []*Mutable{m, loaded} {
 		if got := x.Labels(); !slices.Equal(got, live) {

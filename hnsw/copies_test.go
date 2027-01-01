@@ -357,10 +357,7 @@ func TestCopiesExhaustive(t *testing.T) {
 	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
 		data, group := rowsWithCopies(metric)
 		cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Metric: metric}
-		x, err := Build(data, copyDim, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, copyDim, cfg))
 		if err := x.Check(); err != nil {
 			t.Fatal(err)
 		}
@@ -418,10 +415,7 @@ func TestCopiesInATie(t *testing.T) {
 	for i := range data {
 		data[i] = float32(1 - i%2*2)
 	}
-	x, err := Build(data, 1, copiesCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(data, 1, copiesCfg))
 	for taken := range 1 << n {
 		skip := func(i int32) bool { return taken>>i&1 == 0 }
 		ids := slices.DeleteFunc(upTo(n), skip)
@@ -445,10 +439,7 @@ func TestCopiesOfAShortRow(t *testing.T) {
 	for i := 0; i < n; i += 10 {
 		copy(data[i*copyDim:], data[:copyDim])
 	}
-	x, err := Build(data, copyDim, copiesCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(data, copyDim, copiesCfg))
 	longer, nodes := 0, 0
 	for i := range int32(n) {
 		if x.between(i, 0) < x.between(0, 0) {
@@ -475,10 +466,7 @@ func TestCopiesFiltered(t *testing.T) {
 	rows := hashVectors(n+queries, dim)
 	data := append(slices.Clone(rows[:n*dim]), rows[:n*dim]...) // row i also as row n+i
 	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
-		x, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric}))
 		for name, skip := range map[string]func(int32) bool{
 			"first":  func(i int32) bool { return i >= n },
 			"second": func(i int32) bool { return i < n },
@@ -508,10 +496,7 @@ func TestCopiesReplaced(t *testing.T) {
 	for name, mut := range map[string]mutation{"": {}, "as up to v0.9.0": {unchained: true}} {
 		cfg := copiesCfg
 		cfg.Metric = L2
-		m, err := inserted(data, group, cfg, mutation{}, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(inserted(data, group, cfg, mutation{}, 0))
 		if err := m.Grow(m.Cap() + 100); err != nil {
 			t.Fatal(err)
 		}
@@ -541,23 +526,14 @@ func TestRepairChainsCopies(t *testing.T) {
 		data, group := rowsWithCopies(metric)
 		cfg := copiesCfg
 		cfg.Metric = metric
-		x, err := build(data, copyDim, cfg, mutation{unchained: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		m, err := NewMutableFrom(x, x.n, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(build(data, copyDim, cfg, mutation{unchained: true}))
+		m := must(NewMutableFrom(x, x.n, cfg))
 		byLists(m.x, func() {
 			if n := m.Unreachable(); n < x.n/10 {
 				t.Fatalf("metric %d: precondition: the lists do not lead to %d of %d rows", metric, n, x.n)
 			}
 		})
-		m, err = ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m = must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 		m.Repair()
 		if err := errors.Join(m.Check(), copiesFound(m, metric, data, group, upTo(len(group)), 10)); err != nil {
 			t.Errorf("metric %d: after Repair: %v", metric, err)
@@ -580,14 +556,8 @@ func TestWriteToAmidRebuild(t *testing.T) {
 	data, _ := rowsWithCopies(L2)
 	cfg := copiesCfg
 	cfg.Metric = L2
-	x, err := build(data, copyDim, cfg, mutation{unchained: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutableFrom(x, x.n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(build(data, copyDim, cfg, mutation{unchained: true}))
+	m := must(NewMutableFrom(x, x.n, cfg))
 	if err := m.Delete(0); err != nil { // the other rows get other slots
 		t.Fatal(err)
 	}
@@ -624,10 +594,8 @@ func TestWriteToAmidRebuild(t *testing.T) {
 // one with its values: Repair would take the two for those of v0.9.0 and build
 // the graph anew.
 func TestOneNodeOnATopLayer(t *testing.T) {
-	m, err := NewMutable(2, 200, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(2, 200, Config{M: 4, EfConstruction: 16, Seed: 1}))
+	var err error
 	m.SetRepairShare(0)
 	// insert inserts the row into the next slot of this level, and others into
 	// the slots before that.
@@ -656,12 +624,9 @@ func TestOneNodeOnATopLayer(t *testing.T) {
 // the table still holds their node, so Repair takes it out and a row inserted
 // afterwards starts anew.
 func TestDeleteAllCopies(t *testing.T) {
-	m, err := NewMutable(2, 4, copiesCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(2, 4, copiesCfg))
 	row := []float32{1, 2}
-	err = errors.Join(m.Insert(0, []float32{3, 4}), m.Insert(1, row), m.Insert(2, row), m.Delete(1), m.Delete(2))
+	err := errors.Join(m.Insert(0, []float32{3, 4}), m.Insert(1, row), m.Insert(2, row), m.Delete(1), m.Delete(2))
 	m.Repair()
 	if err := errors.Join(err, m.Check(), m.Insert(3, row), m.Check()); err != nil {
 		t.Fatal(err)
@@ -676,10 +641,8 @@ func TestDeleteAllCopies(t *testing.T) {
 func TestRepairEntryPointIsNoCopy(t *testing.T) {
 	const n = 60
 	data := hashVectors(n, copyDim)
-	m, err := NewMutable(copyDim, n, Config{M: 4, EfConstruction: 32, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(copyDim, n, Config{M: 4, EfConstruction: 32, Seed: 1}))
+	var err error
 	level := func(l int32) uint8 { return m.x.levels[l] }
 	low := int32(slices.Index(m.x.levels, 1))
 	high := low + 1 + int32(slices.Index(m.x.levels[low+1:], 1))
@@ -712,14 +675,8 @@ func TestRepairEntryPointIsNoCopy(t *testing.T) {
 // labels below 30, inserted 300 to 349, repaired, and deleted 30 to 39. It
 // opens as an index without chains, and Repair makes them again.
 func TestChainsChangedByV090(t *testing.T) {
-	file, err := os.ReadFile("testdata/changed-by-v0.9.0.mutable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := ReadMutable(bytes.NewReader(file), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	file := must(os.ReadFile("testdata/changed-by-v0.9.0.mutable"))
+	m := must(ReadMutable(bytes.NewReader(file), 1))
 	var want, same []int32
 	for l := int32(40); l < 350; l++ {
 		if want = append(want, l); l%3 == 0 {
@@ -756,10 +713,8 @@ func TestChainsChangedByV090(t *testing.T) {
 // is deleted. The file opens without chains. One whose entry point is a freed
 // slot is an error, with chains or without.
 func TestEntryPointChangedByV090(t *testing.T) {
-	m, err := NewMutable(1, 8, Config{M: 16, EfConstruction: 200, Seed: 1, Metric: L2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(1, 8, Config{M: 16, EfConstruction: 200, Seed: 1, Metric: L2}))
+	var err error
 	for l, v := range []float32{0, -1, 1, 2} {
 		err = errors.Join(err, m.Insert(int32(l), []float32{v}))
 	}
@@ -772,10 +727,7 @@ func TestEntryPointChangedByV090(t *testing.T) {
 		t.Fatalf("precondition: marks %d and %d, slot 0 freed %v, entry point %d", m.x.mark(1), m.x.mark(3), m.freed[0], m.x.entry)
 	}
 	m.x.entry = 1 // the lowest live slot, as v0.9.0 takes it
-	got, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	for _, step := range []func(){func() {}, got.Repair} {
 		step()
 		if err := got.Check(); err != nil {
@@ -823,10 +775,7 @@ func TestCheckCatchesChains(t *testing.T) {
 	data, group := rowsWithCopies(L2)
 	cfg := copiesCfg
 	cfg.Metric = L2
-	m, err := inserted(data, group, cfg, mutation{}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(inserted(data, group, cfg, mutation{}, 0))
 	if err := m.Delete(int32(slices.Index(group, -1))); err != nil {
 		t.Fatal(err)
 	}
@@ -848,10 +797,7 @@ func TestCheckCatchesChains(t *testing.T) {
 			l[0], l[3] = 3, other
 		},
 	} {
-		m, err := ReadMutable(bytes.NewReader(file), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(ReadMutable(bytes.NewReader(file), 1))
 		x := m.x
 		var node int32
 		for x.mark(node) != hasCopies {
@@ -879,10 +825,7 @@ func TestCheckCatchesChains(t *testing.T) {
 // label twice.
 func TestSearchWaitsForAChain(t *testing.T) {
 	data := hashVectors(20, copyDim)
-	m, err := NewMutable(copyDim, 21, copiesCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(copyDim, 21, copiesCfg))
 	for l := range int32(20) {
 		if err := m.Insert(l, data[l*copyDim:][:copyDim]); err != nil {
 			t.Fatal(err)
@@ -937,10 +880,7 @@ func TestCopiesConcurrent(t *testing.T) {
 	n := int32(len(group))
 	cfg := copiesCfg
 	cfg.Metric = L2
-	m, err := inserted(data, group, cfg, mutation{}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(inserted(data, group, cfg, mutation{}, 0))
 	if err := m.Grow(int(n) + 50); err != nil {
 		t.Fatal(err)
 	}

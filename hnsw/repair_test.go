@@ -116,10 +116,7 @@ func sameState(a, b *Mutable) error {
 func TestRepairRemovesDeleted(t *testing.T) {
 	const capacity, n, dim = 1000, 800, 8
 	rows := hashVectors(capacity, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 3})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 3}))
 	m.SetRepairShare(0)
 	for i := range n {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
@@ -187,10 +184,7 @@ func TestRepairRemovesDeleted(t *testing.T) {
 func TestInsertIntoFreedEntrySlot(t *testing.T) {
 	const n, dim, M = 300, 16, 4
 	rows := hashVectors(n+1, dim)
-	m, err := NewMutable(dim, n, Config{M: M, EfConstruction: 64, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n, Config{M: M, EfConstruction: 64, Seed: 1}))
 	for i := range n {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -222,10 +216,7 @@ func TestInsertIntoFreedEntrySlot(t *testing.T) {
 func TestRepairWithNaNDistances(t *testing.T) {
 	const n, dim = 40, 4
 	r := rand.New(rand.NewPCG(1, 1))
-	m, err := NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	m.SetRepairShare(0)
 	for i := range n {
 		row := make([]float32, dim)
@@ -258,10 +249,7 @@ func TestRepairWithNaNDistances(t *testing.T) {
 func TestRepairAllDeleted(t *testing.T) {
 	const n, dim = 40, 8
 	rows := hashVectors(n+1, dim)
-	m, err := NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	for i := range n {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -308,10 +296,7 @@ func TestRepairStreamWorkers(t *testing.T) {
 	var ms [3]*Mutable
 	var phases [placing + 1]int
 	for k, w := range []int{1, 2, 7} {
-		m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: w})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: w}))
 		ms[k] = m
 	}
 	r := rand.New(rand.NewPCG(3, 3))
@@ -389,10 +374,7 @@ func TestMutableSearchIsExactWithRepair(t *testing.T) {
 	const capacity, inserts, dim, nq = 2000, 3000, 8, 30
 	all := hashVectors(inserts+nq, dim)
 	rows, queries := all[:inserts*dim], all[inserts*dim:]
-	m, err := NewMutable(dim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 2}))
 	r := rand.New(rand.NewPCG(5, 5))
 	var live, dead []int32
 	fresh, reused := int32(3), 0
@@ -449,10 +431,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 	q := all[n*dim:]
 	var allowed []int32
 	deleted := func() *Mutable {
-		m, err := NewMutable(dim, n, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, n, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2}))
 		m.SetRepairShare(0)
 		allowed = allowed[:0]
 		for i := range int32(n) {
@@ -543,10 +522,7 @@ func TestRepairComputesWhileSearchesRun(t *testing.T) {
 func TestRepairHoldsLockBriefly(t *testing.T) {
 	const n, dim, rounds = 200000, 8, 3
 	rows := hashVectors(n, dim)
-	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 8, Seed: 1, Workers: 4})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n, Config{M: 8, EfConstruction: 8, Seed: 1, Workers: 4}))
 	m.SetRepairShare(0)
 	live := make([]int32, n)
 	for i := range int32(n) {
@@ -592,10 +568,7 @@ func TestRepairStreamFiles(t *testing.T) {
 	const maxLive, dim, ops = 400, 8, 6000
 	files := func(share float64, each func(m *Mutable, before int) bool) (int, string) {
 		s := &stream{r: rand.New(rand.NewPCG(11, 11)), rows: hashVectors(ops, dim), dim: dim, maxLive: maxLive}
-		m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 4})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 4}))
 		m.SetRepairShare(share)
 		h, n := sha256.New(), 0
 		for range ops {

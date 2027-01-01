@@ -429,10 +429,7 @@ func sameHitsViewed(t *testing.T, x *Index) {
 	if x.bytes {
 		rows, row = nil, func(i int32) []float32 { return asked(x.decode(x.vec(i))) }
 	}
-	y, err := View(buf, rows, x.dim)
-	if err != nil {
-		t.Fatal(err)
-	}
+	y := must(View(buf, rows, x.dim))
 	s := x.newSearcher()
 	for i := range int32(min(x.n, 20)) {
 		for _, ef := range []int{1, 10, x.n} {
@@ -450,10 +447,7 @@ func sameHitsViewed(t *testing.T, x *Index) {
 func TestRingOverNaN(t *testing.T) {
 	for _, metric := range []Metric{InnerProduct, L2} {
 		data := largeGroups()
-		x, err := Build(data, 32, Config{M: 8, EfConstruction: 40, Seed: 1, Metric: metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, 32, Config{M: 8, EfConstruction: 40, Seed: 1, Metric: metric}))
 		for i := range x.n / 3 {
 			x.vec(int32(i * 3))[i%32] = []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))}[i%3]
 		}
@@ -462,10 +456,7 @@ func TestRingOverNaN(t *testing.T) {
 			t.Fatal(err)
 		}
 		buf, _ := aligned(file.Bytes())
-		y, err := View(buf, data, 32)
-		if err != nil {
-			t.Fatal(err)
-		}
+		y := must(View(buf, data, 32))
 		if err := y.Check(); err != nil || !y.cut.Load() {
 			t.Errorf("metric %d: %v, or no row was cut off", metric, err)
 		}
@@ -488,10 +479,7 @@ func TestReachWhileAnInsertRuns(t *testing.T) {
 				n := 40 + r.IntN(60)
 				kind := int(seed) % hardKinds
 				rows, dim := hardRows(r, kind, n)
-				m, err := NewMutable(dim, n, Config{M: 2 + r.IntN(4), EfConstruction: 1 + r.IntN(30), Seed: seed, Metric: hardMetric(r, kind)})
-				if err != nil {
-					t.Fatal(err)
-				}
+				m := must(NewMutable(dim, n, Config{M: 2 + r.IntN(4), EfConstruction: 1 + r.IntN(30), Seed: seed, Metric: hardMetric(r, kind)}))
 				var before []int32
 				m.x.midWrite = func(int32, int) {
 					steps.Add(1)
@@ -728,10 +716,7 @@ func TestRowsOnTheRingAreFound(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			n, cfg := len(c.data)/c.dim, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: c.metric}
-			x, err := Build(c.data, c.dim, cfg)
-			if err != nil {
-				t.Fatal(err)
-			}
+			x := must(Build(c.data, c.dim, cfg))
 			m, err := NewMutable(c.dim, n, cfg)
 			for l := range n {
 				err = errors.Join(err, m.Insert(int32(l), c.data[l*c.dim:][:c.dim]))
@@ -848,14 +833,8 @@ func TestListsAloneWhereTheySuffice(t *testing.T) {
 	for _, c := range []struct{ n, dim, m, efc int }{{3000, 100, 6, 24}, {4000, 16, 6, 20}, {4000, 30, 8, 16}} {
 		data := hashVectors(c.n, c.dim)
 		cfg := Config{M: c.m, EfConstruction: c.efc, Seed: 1}
-		x, err := Build(data, c.dim, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m, err := NewMutable(c.dim, c.n, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, c.dim, cfg))
+		m := must(NewMutable(c.dim, c.n, cfg))
 		alarms := 0
 		for l := range c.n {
 			if err := m.Insert(int32(l), data[l*c.dim:][:c.dim]); err != nil {
@@ -1048,10 +1027,7 @@ func aroundOne(n, dim int) []float32 {
 func TestInsertsFindPlacesThatSearchesPass(t *testing.T) {
 	const n, dim = 4000, 64
 	data := aroundOne(n, dim)
-	m, err := NewMutable(dim, n, Config{M: 3, EfConstruction: 64, Seed: 1, Metric: L2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n, Config{M: 3, EfConstruction: 64, Seed: 1, Metric: L2}))
 	x, looked := m.x, 0
 	x.cut.Store(true)
 	for i := range int32(n) {
@@ -1092,10 +1068,7 @@ func TestLoadsSearchLittle(t *testing.T) {
 		{"of any length", spread(3, n, dim, .2, 5), InnerProduct, n / 3, n / 20},
 	} {
 		cfg := Config{M: 6, EfConstruction: 64, Seed: 1, Metric: c.metric}
-		x, err := Build(c.data, dim, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(c.data, dim, cfg))
 		s, lost := x.newSearcher(), 0
 		x.thread(s, nil, func(int32) bool { return true })
 		low, _ := x.walk(s, false)
@@ -1128,10 +1101,8 @@ func TestLoadsSearchLittle(t *testing.T) {
 		if lost < c.lost || int(s.epoch) > c.most { // each search takes a new epoch
 			t.Errorf("%s: %d rows are lost by the lists, and a load searches %d times, want at most %d", c.name, lost, s.epoch, c.most)
 		}
-		m, err := NewMutableFrom(x, n, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutableFrom(x, n, cfg))
+		var err error
 		m.SetRepairShare(0)
 		for i := range int32(n / 10) {
 			err = errors.Join(err, m.Delete(i*10))
@@ -1152,10 +1123,7 @@ func TestLongRowsCostLittle(t *testing.T) {
 		data[i*dim+i] = 1
 	}
 	for _, metric := range []Metric{L2, InnerProduct} {
-		x, err := Build(data, dim, Config{M: 8, EfConstruction: 20, Seed: 1, Metric: metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, dim, Config{M: 8, EfConstruction: 20, Seed: 1, Metric: metric}))
 		s := x.newSearcher()
 		x.thread(s, nil, func(int32) bool { return true })
 		if s.epoch != 0 || !x.cut.Load() {
@@ -1227,10 +1195,7 @@ func TestTiesCostLittle(t *testing.T) {
 // rows that are, as elsewhere.
 func TestLoadsMarkWantedRows(t *testing.T) {
 	const n, dim = 5000, 8
-	x, err := Build(spread(3, n, dim, .2, 5), dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: InnerProduct})
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(spread(3, n, dim, .2, 5), dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: InnerProduct}))
 	s := x.newSearcher()
 	low, _ := x.walk(s, false)
 	lost, marked := 0, 0
@@ -1273,10 +1238,7 @@ func TestLostRowsStayInTheirGroup(t *testing.T) {
 			group[at] = i
 		}
 	}
-	x, err := Build(rows, dim, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(rows, dim, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2}))
 	m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2})
 	for i := range int32(n) {
 		err = errors.Join(err, m.Insert(i, rows[int(i)*dim:][:dim]))
@@ -1327,10 +1289,7 @@ func TestLongChainsCostLittle(t *testing.T) {
 func TestNewMutableFromTakesTheRing(t *testing.T) {
 	for name, data := range map[string][]float32{"groups": largeGroups(), "random": append(hashVectors(3000, 32), hashVectors(5, 32)...)} {
 		n, cfg := len(data)/32, Config{M: 8, EfConstruction: 100, Seed: 1, Metric: L2}
-		x, err := Build(data, 32, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, 32, cfg))
 		m, err := NewMutableFrom(x, n+10, cfg)
 		if err = errors.Join(err, m.Check()); err != nil {
 			t.Fatal(err)
@@ -1353,10 +1312,7 @@ func TestNewMutableFromTakesTheRing(t *testing.T) {
 func TestFewLostRowsCostLittle(t *testing.T) {
 	const n, dim = 8000, 64
 	data := hashVectors(n+200, dim)
-	x, err := Build(data[:n*dim], dim, Config{M: 4, EfConstruction: 100, Seed: 1, Metric: L2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(data[:n*dim], dim, Config{M: 4, EfConstruction: 100, Seed: 1, Metric: L2}))
 	scored := func() (k int) {
 		s := x.newSearcher()
 		for i := n; i < n+200; i++ {
@@ -1426,10 +1382,7 @@ func TestNoRowIsLostBesideSearches(t *testing.T) {
 	cfg := nearCfg
 	cfg.Metric, cfg.Workers = L2, 2
 	n := len(data) / nearDim
-	m, err := NewMutable(nearDim, n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(nearDim, n, cfg))
 	row := func(l int32) []float32 { return data[l*nearDim:][:nearDim] }
 	var done atomic.Bool
 	var searches, writes sync.WaitGroup

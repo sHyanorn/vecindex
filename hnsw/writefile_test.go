@@ -24,10 +24,7 @@ func sameFile(t *testing.T, path string, want []byte) {
 // holds fails unless dir has one file, "index", with want and the permissions of like.
 func holds(t *testing.T, dir string, want []byte, like string) {
 	t.Helper()
-	files, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := must(os.ReadDir(dir))
 	if len(files) != 1 {
 		t.Fatalf("%v, want one file", files)
 	}

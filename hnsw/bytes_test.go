@@ -91,10 +91,7 @@ func TestBytesScores(t *testing.T) {
 			data[i] = float32(r.NormFloat64()*[]float64{1, 100, 0.01}[i/dim%3] + []float64{0, 0, 0, 5}[i/dim%4])
 		}
 		for _, metric := range []Metric{InnerProduct, L2, Cosine} {
-			x, err := Build(data, dim, Config{M: 4, EfConstruction: 20, Metric: metric, Bytes: true})
-			if err != nil {
-				t.Fatal(err)
-			}
+			x := must(Build(data, dim, Config{M: 4, EfConstruction: 20, Metric: metric, Bytes: true}))
 			want := func(a, b []float32) (score, scale float64) {
 				var ab, aa, bb, d float64
 				for j := range a {
@@ -299,10 +296,7 @@ func bytesIndex(t testing.TB, metric Metric) (x *Index, queries []float32) {
 	}
 	data := all[:hashRows*hashDim]
 	given := slices.Clone(data)
-	x, err := Build(data, hashDim, Config{M: 16, EfConstruction: 200, Seed: 1, Metric: metric, Bytes: true})
-	if err != nil {
-		t.Fatal(err)
-	}
+	x = must(Build(data, hashDim, Config{M: 16, EfConstruction: 200, Seed: 1, Metric: metric, Bytes: true}))
 	if !slices.Equal(data, given) {
 		t.Fatal("Build changed the caller's rows")
 	}
@@ -346,19 +340,13 @@ func TestBytesView(t *testing.T) {
 			for i := range data {
 				data[i] = r.Float32() + 0.1
 			}
-			x, err := Build(data, dim, Config{M: 4, EfConstruction: 20, Seed: 1, Metric: metric, Bytes: true})
-			if err != nil {
-				t.Fatal(err)
-			}
+			x := must(Build(data, dim, Config{M: 4, EfConstruction: 20, Seed: 1, Metric: metric, Bytes: true}))
 			var file bytes.Buffer
 			if _, err := x.WriteAligned(&file); err != nil {
 				t.Fatal(err)
 			}
 			buf, _ := aligned(file.Bytes())
-			y, err := View(buf, nil, dim)
-			if err != nil {
-				t.Fatal(err)
-			}
+			y := must(View(buf, nil, dim))
 			if y.Metric() != metric || y.Len() != n {
 				t.Fatalf("an index of %d rows by metric %d, want %d and %d", y.Len(), y.Metric(), n, metric)
 			}
@@ -524,10 +512,7 @@ func TestBytesMutable(t *testing.T) {
 			if got := sha256Hex(file); got != want {
 				t.Errorf("metric %d, %d workers: the file has the hash %s, want %s", metric, workers, got, want)
 			}
-			g, err := ReadMutable(bytes.NewReader(file), 1)
-			if err != nil {
-				t.Fatal(err)
-			}
+			g := must(ReadMutable(bytes.NewReader(file), 1))
 			if !bytes.Equal(saveMutable(t, g), file) {
 				t.Errorf("metric %d: the index read writes another file", metric)
 			}
@@ -562,10 +547,7 @@ func TestBytesMutableRefuses(t *testing.T) {
 	cfg := Config{M: 4, EfConstruction: 20, Seed: 1, Metric: Cosine}
 	for _, inBytes := range []bool{false, true} {
 		cfg.Bytes = inBytes
-		x, err := Build(data, 4, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Build(data, 4, cfg))
 		cfg.Bytes = !inBytes
 		if _, err := NewMutableFrom(x, 20, cfg); err == nil || !strings.Contains(err.Error(), "Bytes") {
 			t.Errorf("an index with Bytes %v and a config with %v: %v", inBytes, !inBytes, err)
@@ -621,10 +603,7 @@ func TestBytesAmidARound(t *testing.T) {
 			if err != nil || m.round.phase != p {
 				t.Fatalf("phase %d: %v", m.round.phase, err)
 			}
-			g, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
-			if err != nil {
-				t.Fatal(err)
-			}
+			g := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 2))
 			same := func(when string) (copies [2]int) {
 				t.Helper()
 				if !slices.Equal(m.Labels(), g.Labels()) {

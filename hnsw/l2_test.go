@@ -63,10 +63,7 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inByte
 	all := spread(5, n+nq, dim, lo, hi)
 	given := slices.Clone(all)
 	data, queries := all[:n*dim], all[n*dim:]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(data, dim, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes}))
 	if !ix.StronglyConnected() {
 		t.Fatal("precondition: the graph is not strongly connected on layer 0")
 	}
@@ -82,10 +79,7 @@ func exhaustiveSearchIsExact(t *testing.T, metric Metric, lo, hi float64, inByte
 		}
 	}
 
-	m, err := NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n-200, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric, Bytes: inBytes}))
 	m.SetRepairShare(0)
 	for i := range n - 200 {
 		if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
@@ -192,10 +186,7 @@ func wrongMetricIsCaught(t *testing.T, metric Metric, lo, hi float64, ef int) {
 	}
 	// mutable inserts every row, deletes every fourth and repairs.
 	mutable := func(mut mutation) float64 {
-		m, err := NewMutable(dim, n, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, n, cfg))
 		m.SetRepairShare(0)
 		m.x.mut = mut
 		for i := range n {
@@ -248,10 +239,7 @@ func repairOrdersByMetric(t *testing.T, metric Metric, dist func(a, b []float32)
 	const n, dim = 2000, 8
 	data := spread(10, n, dim, 0.1, 10)
 	for _, mut := range []bool{false, true} {
-		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Metric: metric}))
 		m.SetRepairShare(0)
 		for i := range n {
 			if err := m.Insert(int32(i), data[i*dim:(i+1)*dim]); err != nil {
@@ -333,14 +321,8 @@ func TestL2Hashes(t *testing.T) {
 	}
 	data, queries := all[:hashRows*hashDim], all[hashRows*hashDim:]
 	cfg := Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1, Metric: L2}
-	built, err := Build(data, hashDim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutable(hashDim, hashRows, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	built := must(Build(data, hashDim, cfg))
+	m := must(NewMutable(hashDim, hashRows, cfg))
 	for i := range hashRows {
 		if err := m.Insert(int32(i), data[i*hashDim:(i+1)*hashDim]); err != nil {
 			t.Fatal(err)
@@ -423,10 +405,7 @@ func metricFiles(t *testing.T, by Metric) {
 	const n, nq, dim = 1001, 20, 8
 	all := spread(7, n+nq, dim, 0.1, 10)
 	data, queries := all[:n*dim], all[n*dim:]
-	ix, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: by})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1, Metric: by}))
 	var old bytes.Buffer
 	if k, err := ix.WriteTo(&old); err == nil || !strings.Contains(err.Error(), "WriteAligned") || k != 0 || old.Len() != 0 {
 		t.Errorf("WriteTo of the index: %d bytes, %v; want none and an error naming WriteAligned", k, err)
@@ -444,10 +423,7 @@ func metricFiles(t *testing.T, by Metric) {
 			t.Fatalf("query %d: viewed %v, built %v", i, b, a)
 		}
 	}
-	ipx, err := Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ipx := must(Build(data, dim, Config{M: 8, EfConstruction: 32, Seed: 1}))
 	vi, ibuf := viewOf(t, ipx, data, dim)
 	if magic := string(ibuf[:len(alignedMagic)]); magic != alignedMagic || vi.Metric() != InnerProduct {
 		t.Fatalf("inner product: magic %q, metric %d", magic, vi.Metric())
@@ -500,19 +476,13 @@ func metricMutableFiles(t *testing.T, by Metric) {
 	all := spread(9, ops+more+nq, dim, 0.1, 10)
 	s := &stream{r: rand.New(rand.NewPCG(9, 9)), rows: all[:(ops+more)*dim], dim: dim, maxLive: maxLive}
 	queries := all[(ops+more)*dim:]
-	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: by})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2, Metric: by}))
 	s.run(t, ops, []*Mutable{m}, nil)
 	saved := saveMutable(t, m)
 	if magic := string(saved[:len(mutableMagic2)]); magic != mutableMagic2 {
 		t.Fatalf("magic %q, want %q", magic, mutableMagic2)
 	}
-	loaded, err := ReadMutable(bytes.NewReader(saved), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	loaded := must(ReadMutable(bytes.NewReader(saved), 1))
 	if err := sameState(m, loaded); err != nil || loaded.Metric() != by || loaded.Dim() != dim {
 		t.Fatalf("loaded index differs: %v; metric %d, dim %d", err, loaded.Metric(), loaded.Dim())
 	}
@@ -521,10 +491,7 @@ func metricMutableFiles(t *testing.T, by Metric) {
 	}
 	s.run(t, more, []*Mutable{m, loaded}, queries)
 
-	ipm, err := NewMutable(dim, 10, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ipm := must(NewMutable(dim, 10, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	ipSaved := saveMutable(t, ipm)
 	if magic := string(ipSaved[:len(mutableMagic)]); magic != mutableMagic {
 		t.Fatalf("inner product: magic %q, want %q", magic, mutableMagic)

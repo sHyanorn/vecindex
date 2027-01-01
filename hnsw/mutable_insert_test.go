@@ -25,10 +25,7 @@ func TestInsertLinksWhileSearchesRun(t *testing.T) {
 	const n, dim = 600, 8
 	all := hashVectors(n+1, dim)
 	q := all[n*dim:] // the row inserted while the others search, and their query
-	m, err := NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1}))
 	every := make([]int32, n+1) // above the filtered search's limit: it searches the graph
 	for i := range int32(n) {
 		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
@@ -185,10 +182,7 @@ func insertConcurrent(t *testing.T, rows []float32, labels int32, dim int, metri
 		}
 		return row(l)
 	}
-	m, err := NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2, Metric: metric, Bytes: inBytes})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, start, Config{M: 3, EfConstruction: 16, Seed: 1, Workers: 2, Metric: metric, Bytes: inBytes}))
 	// ops orders the events: inserted[l] is taken before Insert(l) is
 	// called, deleted[l] after Delete(l) returns, and a search's bounds
 	// before it begins and after it returns.
@@ -372,10 +366,7 @@ func TestMutableWritesBesideSearches(t *testing.T) {
 	const steps, dim = 1200, 8
 	rows := hashVectors(steps, dim)
 	run := func(searchers int) []byte {
-		m, err := NewMutable(dim, 300, Config{M: 6, EfConstruction: 24, Seed: 1, Workers: 2})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, 300, Config{M: 6, EfConstruction: 24, Seed: 1, Workers: 2}))
 		done := make(chan struct{})
 		var wg sync.WaitGroup
 		for g := range searchers {
@@ -432,10 +423,7 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 	const n, dim = 300, 8
 	all := hashVectors(n+1, dim)
 	q := all[n*dim:]
-	m, err := NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n+1, Config{M: 6, EfConstruction: 32, Seed: 1}))
 	for i := range int32(n) {
 		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -446,10 +434,7 @@ func TestSearchCopiesAgainAListAnInsertChanges(t *testing.T) {
 	}
 	// The first list of another node that the insert changes, found by the
 	// same insert into a copy.
-	c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	e, layer := int32(-1), 0
 	c.x.midWrite = func(j int32, l int) {
 		if e < 0 && j != n {
@@ -562,10 +547,8 @@ func TestSearchReadsOnlySlotsInUse(t *testing.T) {
 			t.Errorf("%s: a search gives vec %d values, %d slots of %d are in use", name, got, want, dim)
 		}
 	}
-	m, err := NewMutable(dim, 10*n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, 10*n, cfg))
+	var err error
 	inUse("empty", m, 0)
 	for i := range int32(n) {
 		if err := m.Insert(i, all[int(i)*dim:(int(i)+1)*dim]); err != nil {
@@ -605,22 +588,13 @@ func TestSearchReadsOnlySlotsInUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	inUse("grown", m, n+1)
-	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	loaded := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	inUse("loaded", loaded, n+1)
-	x, err := Build(all, dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := must(Build(all, dim, cfg))
 	if got := len(x.usedRows()); got != len(all) {
 		t.Errorf("Build: a search gives vec %d values of %d", got, len(all))
 	}
-	from, err := NewMutableFrom(x, 10*n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	from := must(NewMutableFrom(x, 10*n, cfg))
 	inUse("from an Index", from, n+1)
 }
 
@@ -633,10 +607,7 @@ func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
 	const dim, capacity, k, ef = 8, 1000, 10, 40
 	all := hashVectors(capacity, dim)
 	row := func(i int) []float32 { return all[i*dim : (i+1)*dim] }
-	m, err := NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 6, EfConstruction: 32, Seed: 1}))
 	// From 300 on, the first slot of level 1 or more and the first after it
 	// of level 2 or more whose levels are not above the levels of the slots
 	// before them, so the inserts take no write lock.
@@ -664,10 +635,7 @@ func TestInsertLinksItsListsBeforeOthersLinkToIt(t *testing.T) {
 		level := int(m.x.levels[n])
 		// The nodes the insert links to the row on each layer, counted in the
 		// same insert into a copy.
-		c, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
+		c := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 		links := make([]int, level+1)
 		c.x.linked = func(_ int32, layer int) { links[layer]++ }
 		if err := c.Insert(int32(n), row(n)); err != nil {

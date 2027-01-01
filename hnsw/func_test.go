@@ -38,10 +38,7 @@ func TestSearchFuncEqualsSearch(t *testing.T) {
 	for i := range data {
 		data[i] = float32(r.IntN(3) - 1)
 	}
-	g, err := Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	g := must(Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1}))
 	for i := range 50 {
 		q := data[(n+i)*dim : (n+i+1)*dim]
 		for _, ef := range []int{10, 40, 200} {
@@ -87,10 +84,7 @@ func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
 		{"L2, vec.L2Sq32", L2, l2, true}, {"L2, -vec.Dot32", L2, dot, false},
 		{"cosine", Cosine, cosine, true}, {"cosine, -vec.Dot32", Cosine, dot, false},
 	} {
-		ix, err := Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1, Metric: c.metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		ix := must(Build(data[:n*dim], dim, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1, Metric: c.metric}))
 		differ := 0
 		for i := range nq {
 			q := data[(n+i)*dim : (n+i+1)*dim]
@@ -113,10 +107,7 @@ func TestSearchFuncEqualsSearchByMetric(t *testing.T) {
 func TestSearchFuncReturnsAllAtEfN(t *testing.T) {
 	// hashVectors gives the same rows on every platform, so the precondition
 	// does not depend on the runner.
-	ix, err := Build(hashVectors(2000, 8), 8, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(hashVectors(2000, 8), 8, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 1}))
 	if !ix.StronglyConnected() {
 		t.Fatal("precondition: the graph is not strongly connected on layer 0")
 	}

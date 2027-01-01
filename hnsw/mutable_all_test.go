@@ -31,10 +31,8 @@ func TestInsertAllHashes(t *testing.T) {
 		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
 			t.Run(fmt.Sprintf("metric %d, %d workers", metric, workers), func(t *testing.T) {
 				t.Parallel()
-				m, err := NewMutable(hashDim, rows, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: Metric(metric)})
-				if err != nil {
-					t.Fatal(err)
-				}
+				m := must(NewMutable(hashDim, rows, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: Metric(metric)}))
+				var err error
 				for labels := range slices.Chunk(upTo(rows), 700) {
 					err = errors.Join(err, m.InsertAll(labels, data[int(labels[0])*hashDim:][:len(labels)*hashDim]))
 				}
@@ -204,10 +202,7 @@ func TestInsertAllBesideOthers(t *testing.T) {
 	n := len(data) / nearDim
 	cfg := nearCfg
 	cfg.Metric, cfg.Workers = L2, 4
-	m, err := NewMutable(nearDim, 10, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(nearDim, 10, cfg))
 	var done atomic.Bool
 	var others sync.WaitGroup
 	for w := range 2 {
@@ -331,10 +326,7 @@ func TestSeekCountsARoundOnce(t *testing.T) {
 func TestSeekLeavesTheRound(t *testing.T) {
 	const n, round, dim = 200, 64, 64 // of so many values no two rows of the round are near
 	data := hashVectors(n+round, dim)
-	m, err := NewMutable(dim, n+round, Config{M: 2, EfConstruction: 4, Seed: 1, Metric: L2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, n+round, Config{M: 2, EfConstruction: 4, Seed: 1, Metric: L2}))
 	x := m.x
 	for i := range n + round {
 		by := float32(10)

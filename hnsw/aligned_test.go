@@ -32,10 +32,7 @@ func viewOf(t *testing.T, ix *Index, data []float32, dim int) (*Index, []byte) {
 		t.Fatal(err)
 	}
 	buf, _ := aligned(file.Bytes())
-	v, err := View(buf, data, dim)
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := must(View(buf, data, dim))
 	return v, buf
 }
 
@@ -75,10 +72,7 @@ func hashGraph(t *testing.T) (ix *Index, data, queries []float32) {
 	t.Helper()
 	all := hashVectors(hashRows+hashQueries, hashDim)
 	data, queries = all[:hashRows*hashDim], all[hashRows*hashDim:]
-	ix, err := Build(data, hashDim, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix = must(Build(data, hashDim, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: 1}))
 	return ix, data, queries
 }
 
@@ -112,10 +106,7 @@ func TestViewEqualsBuild(t *testing.T) {
 func TestViewSizes(t *testing.T) {
 	for _, n := range []int{0, 1, 2, 3, 5, 1001} {
 		d := newDataset(uint64(n)+7, n, 1, 8, 4, 0.3)
-		ix, err := Build(d.data, d.dim, looseCfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ix := must(Build(d.data, d.dim, looseCfg))
 		v, buf := viewOf(t, ix, d.data, d.dim)
 		sameGraph(t, ix, v)
 		base := uintptr(unsafe.Pointer(&buf[0]))
@@ -148,10 +139,7 @@ func TestViewRejects(t *testing.T) {
 	corrupt[len(corrupt)-1] = 200 // the last node's level, above the cap
 	// The same graph with one list changed by edit.
 	edited := func(edit func(x *Index)) []byte {
-		x, err := Read(bytes.NewReader(old.Bytes()), loose.data, loose.dim)
-		if err != nil {
-			t.Fatal(err)
-		}
+		x := must(Read(bytes.NewReader(old.Bytes()), loose.data, loose.dim))
 		if x.list(0, 0)[0] < 2 || x.top < 1 || x.list(x.entry, 1)[0] == 0 {
 			t.Fatal("node 0 has fewer than 2 links on layer 0, or the entry point none on layer 1")
 		}
@@ -237,10 +225,7 @@ func TestViewChecksRows(t *testing.T) {
 	changed := slices.Clone(data)
 	changed[1234*dim+5] = math.Nextafter32(changed[1234*dim+5], 1)
 	for _, metric := range []Metric{InnerProduct, L2, Cosine} {
-		ix, err := Build(data, dim, Config{M: 16, EfConstruction: 100, Seed: 1, Workers: 1, Metric: metric})
-		if err != nil {
-			t.Fatal(err)
-		}
+		ix := must(Build(data, dim, Config{M: 16, EfConstruction: 100, Seed: 1, Workers: 1, Metric: metric}))
 		var file bytes.Buffer
 		if _, err := ix.WriteAligned(&file); err != nil {
 			t.Fatal(err)

@@ -22,20 +22,11 @@ func TestViewMappedFile(t *testing.T) {
 	if err := os.WriteFile(path, file.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := must(os.Open(path))
 	defer f.Close()
-	buf, err := syscall.Mmap(int(f.Fd()), 0, file.Len(), syscall.PROT_READ, syscall.MAP_SHARED)
-	if err != nil {
-		t.Fatal(err)
-	}
+	buf := must(syscall.Mmap(int(f.Fd()), 0, file.Len(), syscall.PROT_READ, syscall.MAP_SHARED))
 	defer syscall.Munmap(buf)
-	v, err := View(buf, data, hashDim)
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := must(View(buf, data, hashDim))
 	sameGraph(t, ix, v)
 	sameHits(t, ix, v, queries)
 }
@@ -55,23 +46,11 @@ func TestMutableFromMappedFile(t *testing.T) {
 	if err := os.WriteFile(path, file.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := must(os.Open(path))
 	defer f.Close()
-	buf, err := syscall.Mmap(int(f.Fd()), 0, file.Len(), syscall.PROT_READ, syscall.MAP_SHARED)
-	if err != nil {
-		t.Fatal(err)
-	}
-	v, err := View(buf, data, hashDim)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutableFrom(v, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	buf := must(syscall.Mmap(int(f.Fd()), 0, file.Len(), syscall.PROT_READ, syscall.MAP_SHARED))
+	v := must(View(buf, data, hashDim))
+	m := must(NewMutableFrom(v, hashRows, Config{M: 16, EfConstruction: 200, Seed: 1}))
 	sameHits(t, ix, v, queries)
 	if err := syscall.Munmap(buf); err != nil {
 		t.Fatal(err)

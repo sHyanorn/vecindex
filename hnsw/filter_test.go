@@ -343,10 +343,7 @@ func TestMutableSearchFiltered(t *testing.T) {
 	const capacity, inserts, nq = 2000, 3000, 30
 	all := hashVectors(inserts+nq, filterDim)
 	rows, queries := all[:inserts*filterDim], all[inserts*filterDim:]
-	m, err := NewMutable(filterDim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(filterDim, capacity, Config{M: 8, EfConstruction: 64, Seed: 1}))
 	r := rand.New(rand.NewPCG(10, 11))
 	var live, dead []int32
 	fresh, reused := int32(3), 0
@@ -469,14 +466,8 @@ func TestSearchFilteredTies(t *testing.T) {
 		data[i] = float32(r.IntN(3) - 1)
 	}
 	cfg := Config{M: 8, EfConstruction: 64, Seed: 1}
-	ix, err := Build(data[:n*dim], dim, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := NewMutable(dim, n, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ix := must(Build(data[:n*dim], dim, cfg))
+	m := must(NewMutable(dim, n, cfg))
 	for i := range n {
 		if err := m.Insert(int32(n-i), data[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -505,10 +496,7 @@ func TestSearchFilteredTies(t *testing.T) {
 func TestSearchFilteredRejects(t *testing.T) {
 	ix, queries := filterGraph(t)
 	q := queries[:filterDim]
-	m, err := NewMutable(filterDim, 4, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(filterDim, 4, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	if got := must(m.SearchFiltered(q, 1, 10, []int32{1})); got != nil {
 		t.Fatalf("Mutable with no live label: %v", got)
 	}

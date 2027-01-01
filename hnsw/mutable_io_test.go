@@ -107,10 +107,7 @@ func (s *stream) run(t testing.TB, ops int, ms []*Mutable, queries []float32) {
 func saveMutable(t testing.TB, m *Mutable) []byte {
 	t.Helper()
 	var file bytes.Buffer
-	n, err := m.WriteTo(&file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	n := must(m.WriteTo(&file))
 	if n != int64(file.Len()) {
 		t.Fatalf("WriteTo returned %d bytes, wrote %d", n, file.Len())
 	}
@@ -128,20 +125,14 @@ func TestMutableSaveLoad(t *testing.T) {
 	all := hashVectors(ops+more+nq, dim)
 	s := &stream{r: rand.New(rand.NewPCG(7, 7)), rows: all[:(ops+more)*dim], dim: dim, maxLive: maxLive}
 	queries := all[(ops+more)*dim:]
-	m, err := NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, maxLive+maxLive/4, Config{M: 6, EfConstruction: 32, Seed: 1, Workers: 2}))
 	m.SetRepairShare(0.15)
 	s.run(t, ops, []*Mutable{m}, nil)
 	if m.Deleted() == 0 || len(m.free) == 0 {
 		t.Fatalf("%d deleted and %d freed slots: the saved state does not hold every kind of slot", m.Deleted(), len(m.free))
 	}
 	saved := saveMutable(t, m)
-	loaded, err := ReadMutable(bytes.NewReader(saved), 3)
-	if err != nil {
-		t.Fatal(err)
-	}
+	loaded := must(ReadMutable(bytes.NewReader(saved), 3))
 	if err := sameState(m, loaded); err != nil || loaded.share != m.share {
 		t.Fatalf("loaded index differs: %v; repair share %v, saved %v", err, loaded.share, m.share)
 	}
@@ -163,10 +154,7 @@ func manySlots(t *testing.T) *Mutable {
 	t.Helper()
 	const capacity, dim = 100000, 16
 	rows := hashVectors(1000, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	for i := range 1000 {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -209,10 +197,7 @@ func TestWriteToAmidWrites(t *testing.T) {
 		}
 		r := rand.New(rand.NewPCG(3, uint64(metric)))
 		rows := hashVectors(1000, dim)
-		m, err := NewMutable(dim, most, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: kind == 2})
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, most, Config{M: 4, EfConstruction: 16, Seed: 1, Metric: metric, Bytes: kind == 2}))
 		next, live := int32(0), []int32{}
 		write := func(n int) {
 			for range n {
@@ -296,10 +281,8 @@ func TestWriteToAmidWrites(t *testing.T) {
 func tempFile(t *testing.T, b []byte) *os.File {
 	t.Helper()
 	const before = 1 << 24
-	f, err := os.Create(filepath.Join(t.TempDir(), "index"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	f := must(os.Create(filepath.Join(t.TempDir(), "index")))
+	var err error
 	t.Cleanup(func() { f.Close() })
 	_, err = f.WriteAt(b, before)
 	if _, serr := f.Seek(before, io.SeekStart); err != nil || serr != nil {
@@ -340,10 +323,7 @@ func TestReadMutableMemory(t *testing.T) {
 		w.Write(saved)
 		w.Close()
 	}()
-	piped, err := ReadMutable(r, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	piped := must(ReadMutable(r, 1))
 	if err := sameState(m, piped); err != nil {
 		t.Errorf("the index read from a pipe differs from the one read from the file: %v", err)
 	}
@@ -390,10 +370,7 @@ func TestReadMutableLyingCounts(t *testing.T) {
 // end of one of ReadMutable's 64 KiB reads, where io.ReadFull gives the
 // io.EOF that a caller may take for a normal end.
 func TestReadMutableCut(t *testing.T) {
-	m, err := NewMutable(16, 4000, Config{M: 4, EfConstruction: 16})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(16, 4000, Config{M: 4, EfConstruction: 16}))
 	saved := saveMutable(t, m)
 	for n := len(mutableMagic) + 80; n < len(saved)-4; n += 1 << 16 {
 		if _, err := ReadMutable(bytes.NewReader(saved[:n]), 1); !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -406,14 +383,8 @@ func TestReadMutableCut(t *testing.T) {
 func TestMutableSaveLoadEmpty(t *testing.T) {
 	rows := hashVectors(10, 4)
 	var ms []*Mutable
-	m, err := NewMutable(4, 10, Config{M: 4, EfConstruction: 16, Seed: 3})
-	if err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(4, 10, Config{M: 4, EfConstruction: 16, Seed: 3}))
+	loaded := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 1))
 	ms = append(ms, m, loaded)
 	for _, m := range ms {
 		for i := range 10 {
@@ -435,10 +406,7 @@ func smallSaved(t testing.TB) []byte {
 	t.Helper()
 	const dim = 4
 	s := &stream{r: rand.New(rand.NewPCG(9, 9)), rows: hashVectors(600, dim), dim: dim, maxLive: 50}
-	m, err := NewMutable(dim, smallCap, Config{M: 4, EfConstruction: 16, Seed: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, smallCap, Config{M: 4, EfConstruction: 16, Seed: 1}))
 	m.SetRepairShare(0.2)
 	s.run(t, 520, []*Mutable{m}, nil)
 	if m.Deleted() == 0 || len(m.free) == 0 || m.used() == m.Cap() {

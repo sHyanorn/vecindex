@@ -34,14 +34,9 @@ func TestMutableGrowEqualsLarger(t *testing.T) {
 	}{{"inner product", hashVectors(n+nq, dim), InnerProduct, false}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2, false}, {"cosine", spread(13, n+nq, dim, 0.01, 100), Cosine, false}, {"bytes", spread(13, n+nq, dim, 0.01, 100), Cosine, true}} {
 		rows, queries := c.all[:n*dim], c.all[n*dim:]
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 7, Workers: 2, Metric: c.metric, Bytes: c.bytes}
-		m, err := NewMutable(dim, small, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		big, err := NewMutable(dim, large, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, small, cfg))
+		big := must(NewMutable(dim, large, cfg))
+		var err error
 		// Fill every slot, free a tenth and fill them again: m is full with
 		// no deleted node, so an insert is an error.
 		for _, x := range []*Mutable{m, big} {
@@ -62,10 +57,7 @@ func TestMutableGrowEqualsLarger(t *testing.T) {
 		if err := m.Insert(small+refill, rows[(small+refill)*dim:(small+refill+1)*dim]); err == nil || !strings.Contains(err.Error(), "all 300 slots are used") {
 			t.Fatalf("%s: insert into the full index: %v", c.name, err)
 		}
-		loaded, err := ReadMutable(bytes.NewReader(saveMutable(t, m)), 2)
-		if err != nil {
-			t.Fatal(err)
-		}
+		loaded := must(ReadMutable(bytes.NewReader(saveMutable(t, m)), 2))
 		if err := m.Grow(large); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -122,14 +114,9 @@ func TestMutableGrowWithMarks(t *testing.T) {
 	}{{"inner product", hashVectors(n+nq, dim), InnerProduct, false}, {"L2", spread(13, n+nq, dim, 0.1, 10), L2, false}, {"cosine", spread(13, n+nq, dim, 0.01, 100), Cosine, false}, {"bytes", spread(13, n+nq, dim, 0.01, 100), Cosine, true}} {
 		rows, queries := c.all[:n*dim], c.all[n*dim:]
 		cfg := Config{M: 6, EfConstruction: 32, Seed: 5, Workers: 2, Metric: c.metric, Bytes: c.bytes}
-		m, err := NewMutable(dim, small, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		big, err := NewMutable(dim, large, cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
+		m := must(NewMutable(dim, small, cfg))
+		big := must(NewMutable(dim, large, cfg))
+		var err error
 		// Free 20 slots, delete 20 more labels and fill half the freed slots.
 		for _, x := range []*Mutable{m, big} {
 			x.SetRepairShare(0)
@@ -190,14 +177,9 @@ func TestMutableGrowAfterFullInsertRepair(t *testing.T) {
 	const small, large, dim = 100, 200, 8
 	rows := hashVectors(small+1, dim)
 	cfg := Config{M: 5, EfConstruction: 24, Seed: 2}
-	m, err := NewMutable(dim, small, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	big, err := NewMutable(dim, large, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, small, cfg))
+	big := must(NewMutable(dim, large, cfg))
+	var err error
 	for _, x := range []*Mutable{m, big} {
 		for i := range small {
 			err = errors.Join(err, x.Insert(int32(i), rows[i*dim:(i+1)*dim]))
@@ -227,10 +209,7 @@ func TestMutableGrowAfterFullInsertRepair(t *testing.T) {
 func TestMutableGrowRefuses(t *testing.T) {
 	const capacity, dim = 50, 4
 	rows := hashVectors(capacity, dim)
-	m, err := NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 3})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, capacity, Config{M: 4, EfConstruction: 16, Seed: 3}))
 	for i := range 40 {
 		if err := m.Insert(int32(i), rows[i*dim:(i+1)*dim]); err != nil {
 			t.Fatal(err)
@@ -269,10 +248,7 @@ func TestMutableGrowRefuses(t *testing.T) {
 func TestMutableGrowConcurrent(t *testing.T) {
 	const start, step, end, dim = 40, 37, 1000, 8
 	rows := hashVectors(end, dim)
-	m, err := NewMutable(dim, start, Config{M: 6, EfConstruction: 24, Seed: 1, Workers: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := must(NewMutable(dim, start, Config{M: 6, EfConstruction: 24, Seed: 1, Workers: 2}))
 	evens := make([]int32, end/2)
 	for i := range evens {
 		evens[i] = int32(2 * i)
