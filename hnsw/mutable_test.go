@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -253,6 +254,35 @@ func TestMutableCheckCatches(t *testing.T) {
 		corrupt(m)
 		if err := m.Check(); err == nil {
 			t.Errorf("%s: Check found nothing", name)
+		}
+	}
+	// What is wrong with the levels of slots that no row has taken.
+	for name, c := range map[string]struct {
+		corrupt func(x *Index, unused []int32) // those with lists above layer 0
+		want    string
+	}{
+		"two slots with one list": {func(x *Index, unused []int32) { x.upperOff[unused[1]] = x.upperOff[unused[0]] }, "hnsw: slot "},
+		"a list of no slot":       {func(x *Index, _ []int32) { x.upper = append(x.upper, 0) }, "upper layer array size"},
+		"a level above the highest": {func(x *Index, _ []int32) {
+			last := len(x.levels) - 1
+			rest := len(x.upper) - int(x.levels[last])*(1+x.m)
+			x.levels[last], x.upperOff[last] = maxLevel+1, int32(rest)
+			x.upper = append(x.upper[:rest:rest], make([]int32, (maxLevel+1)*(1+x.m))...)
+		}, "hnsw: slot 59: level 31"},
+	} {
+		m := fresh()
+		var unused []int32
+		for i := int32(m.used()); int(i) < m.x.n; i++ {
+			if m.x.levels[i] > 0 {
+				unused = append(unused, i)
+			}
+		}
+		if len(unused) < 2 {
+			t.Fatalf("precondition: %d unused slots have lists above layer 0", len(unused))
+		}
+		c.corrupt(m.x, unused)
+		if err := m.Check(); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want an error with %q", name, err, c.want)
 		}
 	}
 }

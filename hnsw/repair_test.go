@@ -41,7 +41,7 @@ func roundSlots(used int) int {
 // the same ring, and sameState.
 func sameRound(a, b *Mutable) error {
 	switch p, q := a.round, b.round; {
-	case p.phase != q.phase || p.at != q.at || p.owed != q.owed || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load():
+	case p.phase != q.phase || p.at != q.at || p.owed != q.owed || a.turn != b.turn || a.x.cut.Load() != b.x.cut.Load() || a.x.spare != b.x.spare || a.x.proving != b.x.proving:
 		return fmt.Errorf("repairs at slot %d of phase %d and at slot %d of phase %d", p.at, p.phase, q.at, q.phase)
 	case !slices.Equal(a.x.next[:min(a.x.n, b.x.n)], b.x.next[:min(a.x.n, b.x.n)]):
 		return fmt.Errorf("rings differ")
