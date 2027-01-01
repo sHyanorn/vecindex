@@ -1,0 +1,66 @@
+--- a/main.go
++++ b/main.go
+@@ -27,6 +27,12 @@
+ 	}
+ }
+ 
++// must is for the calls that return an error since 0.16.0.
++func must(hits []vec.Hit, err error) []vec.Hit {
++	check(err)
++	return hits
++}
++
+ func matrix(path string) []float32 {
+ 	b, err := os.ReadFile(path)
+ 	check(err)
+@@ -197,26 +203,38 @@
+ 				}
+ 			}
+ 			check(m.Check())
+-			var hits [3]atomic.Int64
++			var hits, among [3]atomic.Int64 // among a tenth of the rows, which a filter takes
++			var tenth []int32
++			for l := int32(3); int(l) < n; l += 10 {
++				tenth = append(tenth, l)
++			}
+ 			queries := len(s.queries) / c.dim
+ 			each(queries, func(i int) {
+ 				q := s.queries[i*c.dim:][:c.dim]
+ 				// With ef as many as there are rows SearchFiltered scores each row.
+-				best := slices.MinFunc(m.SearchFiltered(q, 10, 2*n, all), func(a, b vec.Hit) int { return cmp.Compare(a.Score, b.Score) }).Score
++				best := slices.MinFunc(must(m.SearchFiltered(q, 10, 2*n, all)), func(a, b vec.Hit) int { return cmp.Compare(a.Score, b.Score) }).Score
+ 				for e, ef := range efs {
+-					for _, h := range m.Search(q, 10, ef, nil) {
++					for _, h := range must(m.Search(q, 10, ef, nil)) {
+ 						if h.Score >= best {
+ 							hits[e].Add(1)
+ 						}
+ 					}
+ 				}
++				best = slices.MinFunc(must(m.SearchFiltered(q, 10, 2*n, tenth)), func(a, b vec.Hit) int { return cmp.Compare(a.Score, b.Score) }).Score
++				for e, ef := range efs {
++					for _, h := range must(m.Search(q, 10, ef, func(l int32) bool { return l%10 != 3 })) {
++						if h.Score >= best {
++							among[e].Add(1)
++						}
++					}
++				}
+ 			})
+ 			// missed counts the rows, every step-th, that a search for them does not return.
+ 			missed := func(step int) int64 {
+ 				var miss atomic.Int64
+ 				each(n/step, func(i int) {
+ 					l := int32(i * step)
+-					if !slices.ContainsFunc(m.Search(s.rows[int(l)*c.dim:][:c.dim], 10, 100, nil), func(h vec.Hit) bool { return h.ID == l }) {
++					if !slices.ContainsFunc(must(m.Search(s.rows[int(l)*c.dim:][:c.dim], 10, 100, nil)), func(h vec.Hit) bool { return h.ID == l }) {
+ 						miss.Add(1)
+ 					}
+ 				})
+@@ -236,6 +254,7 @@
+ 			}
+ 			check(errors.Join(err, m.Check()))
+ 			fmt.Printf("%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", c.name, draw+1, hits[0].Load(), hits[1].Load(), hits[2].Load(), 10*queries, miss, amid, 10*(n/5))
++			fmt.Printf("%s, filtered\t%d\t%d\t%d\t%d\t%d\n", c.name, draw+1, among[0].Load(), among[1].Load(), among[2].Load(), 10*queries)
+ 		}
+ 	}
+ }
