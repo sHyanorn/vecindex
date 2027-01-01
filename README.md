@@ -28,6 +28,8 @@ This page describes v0.16.0.
 
 ## Search documents
 
+This goes into `main`, with the imports `fmt`, `log`, `github.com/sHyanorn/vecindex/hnsw` and `github.com/sHyanorn/vecindex/store`:
+
 ```go
 s, err := store.Open("data", 2, hnsw.Cosine) // a directory, for vectors of 2 values
 if err != nil {
