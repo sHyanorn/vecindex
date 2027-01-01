@@ -21,6 +21,8 @@ var (
 	rows  = flag.Int("rows", 1250000, "make writes up to this many rows")
 	seed  = flag.Uint64("seed", 1, "of the writes")
 	every = flag.Int("every", 250000, "rows between checks")
+	from  = flag.Int("from", 0, "go on with the store in dir, to which a run that ended at this many rows has written")
+	bytes = flag.Bool("bytes", false, "a store of one byte a value")
 
 	costs  = flag.String("cost", "", "time writes to the index in this file instead, and make it if it is not there")
 	public = flag.String("public", "", "with -cost, a file of float32 values")
@@ -61,7 +63,7 @@ func do(s *store.Store, del bool, items []item) {
 	if len(items) == 0 {
 		return
 	}
-	if !del {
+	if !del && s != nil {
 		put(s, items)
 	}
 	var ids []string
@@ -76,7 +78,7 @@ func do(s *store.Store, del bool, items []item) {
 			live++
 		}
 	}
-	if del {
+	if del && s != nil {
 		die(s.Delete(ids...))
 	}
 }
@@ -269,20 +271,38 @@ func main() {
 		cost(*costs, *public, *width)
 		return
 	}
-	s, err := store.Open(*dir+"/lived", dim, hnsw.Cosine)
-	die(err)
+	open := store.Open
+	if *bytes {
+		open = store.OpenBytes
+	}
+	var s *store.Store // none while the writes of the run before are made again without it
 	n, next, t := 0, *every, time.Now()
+	begin := func() {
+		if s == nil && n >= *from {
+			var err error
+			s, err = open(*dir+"/lived", dim, hnsw.Cosine)
+			die(err)
+			if n > 0 {
+				check(s, fmt.Sprintf("%d rows written before:", n))
+			}
+		}
+	}
+	begin()
 	step := func(del bool, items []item) {
 		do(s, del, items)
-		if n += len(items); n >= next {
-			check(s, fmt.Sprintf("%d rows written, %.0f s:", n, time.Since(t).Seconds()))
+		n += len(items)
+		begin()
+		if n >= next {
+			if s != nil && n > *from {
+				check(s, fmt.Sprintf("%d rows written, %.0f s:", n, time.Since(t).Seconds()))
+			}
 			next += *every
 		}
 	}
 	made(step, func() bool { return n >= *rows })
 	check(s, fmt.Sprintf("end, %d rows written:", n))
 	die(s.Close())
-	f, err := store.Open(*dir+"/new", dim, hnsw.Cosine)
+	f, err := open(*dir+"/new", dim, hnsw.Cosine)
 	die(err)
 	var all []item
 	for i, v := range cur {
