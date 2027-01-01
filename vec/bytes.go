@@ -1,7 +1,5 @@
 package vec
 
-import "fmt"
-
 // DotBytes is the inner product of two rows of one byte a value, summed in
 // int32 (D074). len(b) must be at least len(a). The values go from -127 to 127,
 // so the codes of Int8, which have -128 too, are not for it. Where a holds 0, b
@@ -33,19 +31,9 @@ func dotBytesGo(a, b []int8) int32 {
 // not a row of data; with len(q) == 0 every out[k] is 0; in assembly one loop
 // prefetches the rows of the next ids (D046).
 func DotBytesRows(q, data []int8, ids, out []int32) {
-	if len(out) < len(ids) {
-		panic(fmt.Sprintf("vec: DotBytesRows: %d ids, out holds %d", len(ids), len(out)))
-	}
-	n := len(q)
-	if n == 0 {
+	if !checkIDs("DotBytesRows", len(q), len(data), ids, len(out)) {
 		clear(out[:len(ids)])
 		return
-	}
-	rows := len(data) / n
-	for _, id := range ids {
-		if uint(id) >= uint(rows) {
-			panic(fmt.Sprintf("vec: DotBytesRows: row %d, data holds %d rows", id, rows))
-		}
 	}
 	ahead := rowsAhead(len(data)/4, ids) // it counts values of float32
 	if useAVX2 {

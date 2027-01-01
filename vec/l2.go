@@ -1,7 +1,5 @@
 package vec
 
-import "fmt"
-
 // L2Sq32 is the squared Euclidean distance in float32, for the HNSW index
 // of hnsw.L2. len(b) must be at least len(a). Each difference a[k] - b[k] is
 // rounded to float32 and its square to float32, and the squares are added
@@ -61,19 +59,9 @@ func l2Sq32Go(a, b []float32) float32 {
 // or an id is not a row of data; with len(q) == 0 every out[k] is 0; in
 // assembly one loop prefetches the rows of the next ids (D046).
 func L2Sq32Rows(q, data []float32, ids []int32, out []float32) {
-	if len(out) < len(ids) {
-		panic(fmt.Sprintf("vec: L2Sq32Rows: %d ids, out holds %d", len(ids), len(out)))
-	}
-	n := len(q)
-	if n == 0 {
+	if !checkIDs("L2Sq32Rows", len(q), len(data), ids, len(out)) {
 		clear(out[:len(ids)])
 		return
-	}
-	rows := len(data) / n
-	for _, id := range ids {
-		if uint(id) >= uint(rows) {
-			panic(fmt.Sprintf("vec: L2Sq32Rows: row %d, data holds %d rows", id, rows))
-		}
 	}
 	if useAVX512 {
 		l2Sq32RowsAVX512(q, data, ids, out, rowsAhead(len(data), ids))
