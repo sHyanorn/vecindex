@@ -6,6 +6,10 @@ All notable changes to this project are listed here, in the form of [Keep a Chan
 
 The code is shorter and does the same: no exported name, option, default, result or file changes (D100).
 
+### Deprecated
+
+- `Index.Reachable`, `Index.StronglyConnected` and `Mutable.Unreachable`. Since v0.13.0 each has one answer, that no row is lost, and `Check` verifies it (D104, 498f300).
+
 ### Changed
 
 - The AVX2 kernels of `Dot32` and `L2Sq32` are made by macros from one loop. Their machine code is the same (c4d09e3).

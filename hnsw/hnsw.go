@@ -357,12 +357,8 @@ func (x *Index) unitRow(s *searcher, i int32) []float32 {
 	return x.unit(s, x.vec(i))
 }
 
-// dist is the distance from q, which unit returned, to node i, or the one that
-// SearchFunc was given.
-func (x *Index) dist(s *searcher, q []float32, i int32) float32 {
-	if s.dist != nil {
-		return s.dist(i)
-	}
+// dist is the distance from q, which unit returned, to node i.
+func (x *Index) dist(q []float32, i int32) float32 {
 	if x.bytes {
 		return x.byteDist(q, i)
 	}
@@ -378,15 +374,9 @@ func (x *Index) dist(s *searcher, q []float32, i int32) float32 {
 // dots returns the scores of the rows ids for q, their inner products or
 // cosines or minus their squared distances, in one call to vec.Dot32Rows or
 // vec.L2Sq32Rows, which prefetch the rows of the next ids (D046): -dots[k] is
-// x.dist(s, q, ids[k]) to the bit.
+// x.dist(q, ids[k]) to the bit.
 func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
-	if dist, out := s.dist, s.dots; dist != nil {
-		for k, id := range ids {
-			out[k] = -dist(id)
-		}
-		return out
-	}
 	if x.bytes {
 		s.sums = slices.Grow(s.sums[:0], len(ids))[:len(ids)]
 		x.byteDots(q, ids, s.sums, s.dots)
@@ -515,22 +505,21 @@ type searcher struct {
 	ovSel   []item
 	ids     []int32
 	ids2    []int32
-	next    []int32             // the unvisited neighbors of the node being expanded, in list order
-	dots    []float32           // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
-	back    []int32             // what seek leaves for join
-	near    []item              // the nodes before an insert's own in its round, by their distances
-	q       []float32           // for Cosine, the query scaled by unit, and with bytes the coded one
-	row     []float32           // with bytes, the row that it is made of
-	sums    []int32             // and the products of codes that byteDots asks for
-	writer  bool                // a Mutable's insert, which reads the lists in place
-	ring    bool                // whether the search goes along the ring
-	whole   bool                // whether the lists led from each node to every other when the insert began
-	gone    []link              // the links it dropped with no way round found yet
-	scored  []int32             // the rows scored, if not nil
-	dist    func(int32) float32 // what SearchFunc was given, otherwise nil
-	steps   int                 // the steps along the ring from the node expanded
-	ties    int                 // how many more of them along ties the search takes in all, below 0 any number
-	goal    int32               // the complement of the node that ends a search once it comes past it, or 0
+	next    []int32   // the unvisited neighbors of the node being expanded, in list order
+	dots    []float32 // the query's scores of rows, from vec.Dot32Rows or vec.L2Sq32Rows
+	back    []int32   // what seek leaves for join
+	near    []item    // the nodes before an insert's own in its round, by their distances
+	q       []float32 // for Cosine, the query scaled by unit, and with bytes the coded one
+	row     []float32 // with bytes, the row that it is made of
+	sums    []int32   // and the products of codes that byteDots asks for
+	writer  bool      // a Mutable's insert, which reads the lists in place
+	ring    bool      // whether the search goes along the ring
+	whole   bool      // whether the lists led from each node to every other when the insert began
+	gone    []link    // the links it dropped with no way round found yet
+	scored  []int32   // the rows scored, if not nil
+	steps   int       // the steps along the ring from the node expanded
+	ties    int       // how many more of them along ties the search takes in all, below 0 any number
+	goal    int32     // the complement of the node that ends a search once it comes past it, or 0
 }
 
 func (x *Index) newSearcher() *searcher { return &searcher{visited: make([]uint16, x.n), ties: -1} }
@@ -563,7 +552,7 @@ func (x *Index) searchLayer(s *searcher, q []float32, eps []item, ef, layer int,
 			if it.id = x.after(s, it.id, skip); it.id < 0 {
 				return
 			}
-			it.d = x.dist(s, q, it.id)
+			it.d = x.dist(q, it.id)
 		}
 		s.res = pushFar(s.res, it)
 		if len(s.res) > ef {
@@ -738,7 +727,7 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 		s.near = append(s.near, item{-dot, before[k]})
 	}
 	level := int(x.levels[i])
-	cur := x.greedy(s, q, item{x.dist(s, q, entry), entry}, top, level)
+	cur := x.greedy(s, q, item{x.dist(q, entry), entry}, top, level)
 	s.eps = append(s.eps[:0], cur)
 	s.back = s.back[:0]
 	var ep int32
@@ -746,7 +735,7 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 		ep = s.eps[0].id
 		x.searchLayer(s, q, s.eps, x.efc, layer, x.out)
 		if len(s.res) == 0 { // only nodes that a repair takes out are there
-			x.searchLayer(s, q, append(s.eps[:0], item{x.dist(s, q, entry), entry}), x.efc, layer, x.out)
+			x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, entry), entry}), x.efc, layer, x.out)
 		}
 		s.w = sortedNear(s.w, s.res)
 		// In a parallel build a node inserted at the same time may already

@@ -1222,3 +1222,27 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - If a figure breaks the line, the copies stay
 - Ten rounds do not always tell 1%: one version beside itself gave 0.989 to 1.009 in a trial before this was written. So a figure above 1.010 is timed once more with forty rounds, which then count, and both outputs are kept
 - All versions run in turns in one process, and have to return the same scores
+
+## D102 SearchFunc keeps its copies of the search
+- Date: 2027-01-01
+- Outcome of D101: **the line broke, and the copies stay** ([searches.txt](../bench-results/ann/one-search/searches.txt)). `SearchFunc` over rows of 2 values at `ef` 10 took 1.024 times as long in ten rounds and 1.025 in forty. Reading the caller's distance once for all neighbors of a node made it 1.022
+- Such a search takes 2.4 µs, and its distances next to nothing. So what the joined search does for each node counts there: it writes the distances down before it looks at them, and asks for lists ahead
+- The other 18 figures held. `SearchFunc` over sift-128 took 0.926 times as long with the joined code, and `Search` between 0.984 and 1.011. The one at 1.011 gave 1.002 in forty rounds
+- The joined code gave the same hits and files as the copies, and would have been 78 lines shorter. Who takes it up again has to win back 2% of a search that is nearly nothing but the walk
+- So D011 stands. `TestSearchFuncEqualsSearch` ties the copies to the original
+
+## D103 What was measured once leaves the tree, and its records stay
+- Date: 2027-01-01
+- Question: `docs/BENCHMARKS.md` held the tables of S1 and S3 (D015, D018), which `bench-results/` holds word for word. `bench/` held the script of S3, which times three commits of December 2026 and nothing else, and the prototype of D071 to D073: a patch, its kernels and the scans that chose its codes. `bench-results/ann/bytes/run.sh` built that prototype from the present `bench/`, whose programs no longer fit the library it patches
+- Decision:
+  1. BENCHMARKS.md keeps what came of S1 and S3 and links to their tables. CI builds these from the records as before and compares them where they are
+  2. `bench/s3-slot.sh` goes. v0.12.0 has it
+  3. The prototype goes from `bench/`. `run.sh` takes `bench/` from e252f1b, the commit by which D073 names the prototype. On a clean clone its stage `prepare` builds both programs so, and they ran over sift-128
+  4. No record goes
+- Limits: to run S1's or S3's slots again one checks out v0.12.0
+
+## D104 Three functions that have one answer are deprecated
+- Date: 2027-01-01
+- Question: `Index.Reachable`, `Index.StronglyConnected` and `Mutable.Unreachable` told how many rows a graph had lost. Since D056, in v0.13.0, no row is lost in an index that the library builds or reads, whatever version wrote it. So the first marks every node, the second is true and the third is 0, and `Check` verifies what they say
+- Decision: they stay and are marked as deprecated, with `Check` in their place. The first two have been public since v0.4.0 or earlier, and 0.16.0 has just changed what `Search` returns
+- Alternatives: to remove them now, which makes users change their code in two versions running

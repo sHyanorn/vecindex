@@ -211,7 +211,7 @@ func (x *Index) after(s *searcher, i int32, skip func(int32) bool) int32 {
 // addCopies leaves in s.res, the results of a search of layer 0, the k
 // nearest of them and of the rows after each in its chain. Up to ef of these
 // count, so that ties go to the lower ID among as many.
-func (x *Index) addCopies(s *searcher, q []float32, k, ef int, skip func(int32) bool) {
+func (x *Index) addCopies(s *searcher, dist func(int32) float32, k, ef int, skip func(int32) bool) {
 	s.w = append(s.w[:0], s.res...)
 	for len(s.res) > k {
 		s.res = popFar(s.res)
@@ -224,7 +224,7 @@ func (x *Index) addCopies(s *searcher, q []float32, k, ef int, skip func(int32) 
 			if it.id = x.after(s, it.id, skip); it.id < 0 {
 				break
 			}
-			it.d = x.dist(s, q, it.id)
+			it.d = dist(it.id)
 			if s.res = pushFar(s.res, it); len(s.res) > k {
 				s.res = popFar(s.res)
 			}

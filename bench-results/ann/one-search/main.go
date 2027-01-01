@@ -104,8 +104,8 @@ func main() {
 		rows, dim := matrix(dir+"/train.f32", n)
 		queries, _ := matrix(dir+"/test.f32", 1000)
 		for _, kind := range []string{"float32", "bytes"} {
-			if !only.MatchString(name + "	search " + kind) {
-				continue
+			if !slices.ContainsFunc([]string{"	search " + kind + ", ef 10", "	search " + kind + ", ef 80", "	own distance, ef 80"}, func(f string) bool { return only.MatchString(name + f) }) {
+				continue // and do not make the graph
 			}
 			x := views(graphs+"/"+name+"-"+kind, rows, dim, by, kind == "bytes")
 			for _, ef := range []int{10, 80} {

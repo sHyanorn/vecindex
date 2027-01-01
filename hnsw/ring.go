@@ -107,7 +107,7 @@ func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int3
 	if s.ring = true; s.scored == nil { // for an insert
 		s.ties = placeEf
 	}
-	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(s, q, ep), ep}), placeEf, 0, skip)
+	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, skip)
 	s.ring, s.ties = false, -1
 	e, least := x.entry, float32(math.Inf(1))
 	for h := range s.res {
@@ -512,7 +512,7 @@ func (x *Index) settle(s *searcher, linked bool) {
 		}
 		q := x.unitRow(s, g.to)
 		s.goal = ^g.to
-		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(s, q, g.from), g.from}), 2*x.efc, 0, nil)
+		x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, g.from), g.from}), 2*x.efc, 0, nil)
 		s.goal = 0
 		linked = s.visited[g.to] == s.epoch
 	}

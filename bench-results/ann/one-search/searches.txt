@@ -1,0 +1,26 @@
+set	figure	ms before	after / before, in time	rounds	before / before	rounds
+# after: 04a3134, SearchFunc by the code of Search; before: a50d531
+2 values	own distance, ef 10	24.1	1.024	1.020 to 1.032	1.001	0.994 to 1.003
+2 values	own distance, ef 80	173.7	0.987	0.981 to 0.997	0.994	0.986 to 0.998
+sift-128	search float32, ef 10	21.7	1.003	0.976 to 1.028	0.992	0.973 to 1.015
+sift-128	search float32, ef 80	127.6	1.001	0.987 to 1.017	1.000	0.977 to 1.008
+sift-128	own distance, ef 80	196.4	0.926	0.894 to 0.954	0.999	0.964 to 1.008
+sift-128	search bytes, ef 10	13.7	1.011	0.985 to 1.034	1.026	0.994 to 1.040
+sift-128	search bytes, ef 80	96.9	0.998	0.980 to 1.023	0.994	0.977 to 1.012
+glove-100	search float32, ef 10	34.0	0.997	0.957 to 1.017	0.993	0.978 to 1.016
+glove-100	search float32, ef 80	161.8	0.995	0.980 to 1.007	0.992	0.975 to 1.019
+glove-100	search bytes, ef 10	20.3	0.984	0.968 to 1.037	0.982	0.972 to 1.008
+glove-100	search bytes, ef 80	124.2	0.999	0.989 to 1.014	0.999	0.991 to 1.007
+nytimes-256	search float32, ef 10	68.0	0.998	0.986 to 1.012	1.004	1.001 to 1.027
+nytimes-256	search float32, ef 80	295.8	1.005	0.989 to 1.010	1.002	0.986 to 1.018
+nytimes-256	search bytes, ef 10	24.9	0.996	0.984 to 1.028	0.999	0.980 to 1.023
+nytimes-256	search bytes, ef 80	121.4	0.998	0.989 to 1.017	1.002	0.994 to 1.016
+ccnews-nomic-768	search float32, ef 10	134.4	1.003	0.996 to 1.018	1.008	0.997 to 1.022
+ccnews-nomic-768	search float32, ef 80	556.7	0.999	0.986 to 1.008	0.998	0.989 to 1.003
+ccnews-nomic-768	search bytes, ef 10	47.8	0.995	0.987 to 1.004	0.997	0.988 to 1.008
+ccnews-nomic-768	search bytes, ef 80	191.5	1.001	0.991 to 1.015	0.997	0.988 to 1.009
+# forty rounds for what was above 1.010
+2 values	own distance, ef 10	25.2	1.025	1.012 to 1.049	0.982	0.968 to 0.993
+sift-128	search bytes, ef 10	15.3	1.002	0.965 to 1.037	1.011	0.959 to 1.033
+# after: 520788b, which reads the caller's distance once for a node's neighbors; forty rounds
+2 values	own distance, ef 10	26.6	1.022	1.000 to 1.058	0.983	0.965 to 0.998

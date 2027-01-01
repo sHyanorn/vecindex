@@ -429,7 +429,7 @@ func sameHitsViewed(t *testing.T, x *Index) {
 		for _, ef := range []int{1, 10, x.n} {
 			if a, b := must(x.Search(row(i), ef, ef, nil)), must(y.Search(row(i), ef, ef, nil)); !sameBits(a, b) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and from its file %v", i, ef, a, b)
-			} else if q := x.unit(s, row(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(s, q, j) }, ef, nil)) {
+			} else if q := x.unit(s, row(i)); !sameBits(a, x.SearchFunc(func(j int32) float32 { return x.dist(q, j) }, ef, nil)) {
 				t.Fatalf("a search for node %d with ef %d returns %v, and SearchFunc other hits", i, ef, a)
 			}
 		}
@@ -1012,7 +1012,7 @@ func TestInsertsFindPlacesThatSearchesPass(t *testing.T) {
 		q, s := data[int(i)*dim:][:dim], m.s
 		ground := i > 0 && x.levels[i] == 0
 		if ground {
-			end := x.greedy(s, q, item{x.dist(s, q, x.entry), x.entry}, x.top, 0)
+			end := x.greedy(s, q, item{x.dist(q, x.entry), x.entry}, x.top, 0)
 			s = x.newSearcher()
 			s.ring, s.writer = true, true
 			x.searchLayer(s, q, []item{end}, placeEf, 0, nil)
