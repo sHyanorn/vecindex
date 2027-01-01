@@ -142,6 +142,41 @@ the highest in brackets, and the last column is that of the ratios within the ro
 | longest, ms | 161.4 (153.4 to 208.1) | 97.8 (52.1 to 103.9) | 0.64 (0.25 to 0.64) |
 | another `Put`, longest, ms | 34439 (34393 to 34923) | 21071 (21051 to 21115) | 0.61 (0.60 to 0.61) |
 
+## The form of D121 beside d01e366 (`runs-long.txt`)
+
+200,000 rows, 1,000 in each `Put`, in five rounds, and 20,000 by `Insert` in ten. Beside
+others it is three rounds. The last column is d01e366 over itself in the same rounds.
+
+| | the line | d01e366 | with D121 | after / before | control |
+|---|---|---|---|---|---|
+| 768 values, s | 0.55 | 144.70 (137.79 to 150.11) | 69.48 (66.39 to 74.66) | 0.482 (0.465 to 0.497) | 0.997 (0.939 to 1.038) |
+| 128 values, s | 1.02 | 15.89 (15.15 to 19.12) | 16.24 (15.28 to 18.52) | 0.984 (0.957 to 1.078) | 1.008 (0.976 to 1.037) |
+| 768 values in bytes, s | 1.02 | 57.28 (56.59 to 69.77) | 37.12 (31.91 to 37.63) | 0.584 (0.532 to 0.663) | 1.035 (0.989 to 1.209) |
+| 128 values in bytes, s | 1.02 | 13.88 (12.97 to 15.66) | 14.50 (13.25 to 15.02) | 1.018 (0.955 to 1.045) | 0.964 (0.939 to 1.019) |
+| 768 values by `Insert`, s | 1.02 | 16.85 (15.19 to 17.93) | 16.20 (15.30 to 17.88) | 0.996 (0.853 to 1.051) | 0.988 (0.885 to 1.225) |
+| 128 values by `Insert`, s | 1.02 | 2.69 (2.00 to 3.60) | 2.71 (2.17 to 3.50) | 1.014 (0.889 to 1.310) | 1.017 (0.774 to 1.314) |
+| a search beside 768 values, 99.9th percentile, ms | 1.1 | 21.58 (21.54 to 21.71) | 21.86 (21.70 to 21.88) | 1.008 (1.007 to 1.013) | 0.999 (0.998 to 1.000) |
+| the same, 99th percentile, ms | noted | 9.05 (8.84 to 10.45) | 11.49 (11.35 to 11.54) | 1.270 (1.104 to 1.284) | 1.009 (0.828 to 1.044) |
+| the same, median, ms | noted | 1.04 (1.03 to 1.08) | 1.01 (0.94 to 1.05) | 0.971 (0.913 to 0.972) | 1.000 (0.961 to 1.000) |
+| the same, longest, ms | noted | 42.76 (41.67 to 43.19) | 45.58 (42.94 to 46.97) | 1.055 (1.030 to 1.098) | 1.011 (0.994 to 1.148) |
+| 768 values beside searches, s | noted | 181.73 (180.01 to 192.53) | 105.91 (99.61 to 110.18) | 0.572 (0.553 to 0.583) | 0.984 (0.979 to 1.011) |
+| another `Put` beside them, longest, ms | noted | 2141.00 (2062.30 to 2389.80) | 1379.50 (1365.40 to 1433.50) | 0.669 (0.571 to 0.670) | 1.081 (0.996 to 1.183) |
+
+What searches find after the fill (`found.txt`): recall@10, the mean over `Seed` 1, 2 and 3,
+and the rows that a search for themselves misses at `ef` 1,000, the sum. The lines are
+0.001 lower, and as many rows as before and twice the square root of that. The files of
+the two indexes have the same SHA-256 for each set and seed.
+
+| Set | `ef` 20 | 50 | 100 | 200 | 1,000 | rows missed | allowed |
+|---|---|---|---|---|---|---|---|
+| sift, with the same hits | 0.8837, +0.0000 | 0.9719, +0.0000 | 0.9939, +0.0000 | 0.9990, +0.0000 | 1.0000, +0.0000 | 0, then 0 | 0 |
+| cosine | 0.8313, -0.0012 **broken** | 0.9234, -0.0015 **broken** | 0.9652, -0.0011 **broken** | 0.9853, +0.0000 | 0.9973, -0.0003 | 645, then 596 | 696 |
+| inner-product | 0.8504, -0.0002 | 0.9335, +0.0002 | 0.9709, +0.0003 | 0.9884, +0.0001 | 0.9991, +0.0000 | 17, then 17 | 25 |
+| llama-128 | 0.0448, -0.0000 | 0.0567, -0.0006 | 0.0680, +0.0002 | 0.0857, +0.0022 | 0.1806, +0.0018 | 590894, then 590918 | noted |
+
+20,000 rows of each of these sets that go in one by one give the same file and the same
+hits to the bit.
+
 ## Where the time goes, and the recall
 
 Of 26489b8, one run each, the share of the time in percent (`parts.txt`):

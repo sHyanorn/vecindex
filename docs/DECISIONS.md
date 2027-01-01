@@ -1313,3 +1313,29 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - In 1 with 128 values, and with one byte a value at both lengths, at most 1.02 in place of 1.00. Two equal versions break 1.00 in half of all runs
   - In 6 only the 99.9th percentile is judged, and the longest search is noted. One search that something stops from outside decides the longest. If the control breaks the line too, three more rounds are added, and if it breaks it again the line cannot be judged
   - In 3 searches for themselves miss at most as many rows as before and twice the square root of that number, on each set in the sum over the three seeds. It was at most as many, which another place for one row can break
+- Outcome for bd4a89e: **line 3 is broken on the rows of 768 values by `Cosine`, and all others hold** ([times.md](../bench-results/ann/fill/times.md)). So the change does not pass by this entry. Nothing was changed or measured again on these rows after it
+  1. 200,000 rows of 768 values take 0.482 times as long (0.465 to 0.497), 69.5 s for 144.7 in the median, and in one byte a value 0.584 times. With 128 values it is 0.984 times, and in one byte a value 1.018, where the control is at 0.964. The machine moves that last figure by more than what is left to the line
+  2. By `Insert` it is 0.996 and 1.014 times. The files and all hits are the same to the bit, on these two sets, by `InnerProduct` and on llama-128
+  3. By `Cosine` recall is 0.0012, 0.0015 and 0.0011 lower at `ef` 20, 50 and 100, where 0.001 is allowed. At 200 it is the same and at 1,000 0.0003 lower. Searches for themselves miss 596 rows for 645. By `InnerProduct` recall is at most 0.0002 lower, and they miss 17 rows as before. On sift every hit is the same, since the lists lead to every row. The comparison of D066 holds its line, with at most 0.0005 lower (`recall-long.txt`)
+  4. All tests of the ring pass as they are
+  5. The hash test of `InsertAll` gives the same on 1, 2 and 7 goroutines
+  6. The 99.9th percentile is 1.008 times as high, 21.9 ms for 21.6. Noted: the longest search is 1.055 times as long, and the 99th percentile 1.27 times, 11.5 ms for 9.1. The fill keeps all cores busy for more of its time, and is over in 0.57 times the time
+
+## D121 A row of a round goes on from its search for neighbors to its place on the ring
+- Date: 2027-01-01
+- Open: whether this is adopted, since it breaks a line of D120
+- Decision:
+  1. Where searches go along the ring, each row of a round looks for its place right after its search for neighbors, on the same goroutine. It goes on from the 64 nearest nodes that this found on layer 0, and keeps the marks of what it came past. So it computes distances only to nodes that the ring alone leads to. It notes the nodes behind which it can go, and how far each place is
+  2. Then the rows join one after the other, as before, and each goes behind the nearest. Where a row of the round went behind such a node since, that place is measured again. That row is one to go behind too if its step is marked and a search for the later row would keep it among its 64, and so is one behind it
+  3. Where all 64 are at one distance, as among one-hot rows, each row searches as it joins, as before. Which of them a search comes past depends on the rows before it
+  4. A row that comes alone searches as before, so `Insert` and a `Put` of one document give the same index to the bit. D093 keeps that search
+  5. No list and no step of the ring changes while rows look, so the goroutines do not matter. Up to 128 rows in a round decide the places now as they decide the graph (D067). That number is a constant, the same on every machine
+- Rationale: of 66 s for 100,000 rows of 768 values 34 s were searches for places, on one core, and 99.6% of their distances had just been computed (D093). Now a fill takes 32 s, and all joins together 2 s (`profile-long.txt` in [fill](../bench-results/ann/fill))
+- What changes: the graph and the files are the same to the byte. Hits can differ where the lists do not lead to every row. So two hashes of `TestInsertAllHashes`, which are over the file and the hits, had to change. `hnsw/hash_test.go` stays
+- Tests: the distances that a row computes to go on, beside those of a search anew. Rows around one, of which searches for themselves miss at most 160 of 4,000. Calls amid a repair, whose rows must not go behind a node that it takes out. Of 14 planted faults each is found, 5 of them by the hashes alone (`mutants-places.txt`)
+- Alternatives:
+  - To run the same search on all cores: 34 s on one core are 9 on four, and the fill would take 0.62 times as long
+  - To keep all distances for a second search, as tried in D093: 8 bytes a slot for each goroutine
+  - To count no row of the round: of 3,990 rows in groups searches miss 274, where a test allows 270. To count each however far it is: of 4,000 around one they miss 225 for 122
+- What it changes: D067 and D068 name the search for places on one core as a limit
+- Limits: the rows still join on one core

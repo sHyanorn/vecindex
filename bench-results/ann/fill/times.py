@@ -110,7 +110,8 @@ the two indexes have the same SHA-256 for each set and seed.
         cells = []
         for k in range(5):
             old, new = (sum(x[2][k] for x in v) / len(v) for v in (b, a))
-            cells.append(f"{old:.4f}, {new - old:+.4f}")
+            broken = name != "llama-128" and new < old - 0.001
+            cells.append(f"{old:.4f}, {new - old:+.4f}" + " **broken**" * broken)
         old, new = (round(sum(x[2][5] for x in v)) for v in (b, a))
         most = "noted" if name == "llama-128" else f"{old + 2 * old**0.5:.0f}"
         same = ", with the same hits" if [x[1] for x in b] == [x[1] for x in a] else ""

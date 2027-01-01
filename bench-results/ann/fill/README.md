@@ -35,6 +35,7 @@ With `InsertAll` the search for neighbors takes 44.9 s of the cores and the link
 
 The rows are Cohere's embeddings of Wikipedia by `Cosine`, the first 200,000 of the file that VectorDBBench has. The machine is of the same description as above, on 2027-01-01. The two versions and d01e366 once more as a control took turns. [times.md](times.md) has each line of D120 with its outcome, from `runs-long.txt` and `found.txt`.
 
+- **One line of D120 is broken.** By `Cosine` recall@10 is 0.0011 to 0.0015 lower at `ef` 20, 50 and 100, where 0.001 is allowed. At 200 it is the same
 - The line for 128 values in one byte each holds by little, 1.018 where 1.02 is allowed. The control is at 0.964 there, so the machine moves that figure by more than what is left
 - Beside the fill a search takes longer at the 99th percentile, 11.5 ms for 9.1, which D120 does not judge. The fill keeps all cores busy for more of its time, and is over in 0.57 times the time
 - `profile-long.txt` has where the time goes, `mutants-places.txt` the faults planted in this change and the tests that find them, and `recall-long.txt` the comparison of D066 made again
