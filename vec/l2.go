@@ -57,7 +57,8 @@ func l2Sq32Go(a, b []float32) float32 {
 }
 
 // L2Sq32Rows sets out[k] to L2Sq32(q, row ids[k] of data) for every k, to
-// the bit, as Dot32Rows does for Dot32: it panics if out is shorter than ids
+// the bit, as Dot32Rows does for Dot32: nothing tells if the rows have another
+// length than q, and the scores are wrong then; it panics if out is shorter than ids
 // or an id is not a row of data; with len(q) == 0 every out[k] is 0; in
 // assembly one loop prefetches the rows of the next ids (D046).
 func L2Sq32Rows(q, data []float32, ids []int32, out []float32) {
