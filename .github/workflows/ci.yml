@@ -110,14 +110,13 @@ jobs:
           for d in ../bench-results/ann/slot-*/; do
             go run ./cmd/annbench report -in "$d/rec" -out "$d/report" > "$d/report.txt"
           done
-          tables=(../bench-results/ann/slot-*/report/tables.md)
+          tables=()
           s3=../bench-results/ann/s3
           if [ -d "$s3" ]; then
             for d in "$s3"/slot-*/; do
               go run ./cmd/annbench report -builds "$s3/builds.tsv" -in "$d/rec" -out "$d/report" > "$d/report.txt"
             done
             go run ./cmd/annbench report -builds "$s3/builds.tsv" -outcome -in "$(ls -d "$s3"/slot-*/rec | paste -sd, -)" -out "$s3/report" > "$s3/report.txt"
-            tables+=("$s3/report/tables.md")
           fi
           for m in ../bench-results/ann/s4/*/; do
             for d in "$m"slot-*/; do
