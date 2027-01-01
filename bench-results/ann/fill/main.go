@@ -1,4 +1,4 @@
-// Command fill puts rows of sift into a store, kills processes that do, and opens
+// Command fill puts rows, of sift or others, into a store, kills processes that do, and opens
 // what is left (README.md).
 package main
 
@@ -23,8 +23,6 @@ import (
 	"github.com/sHyanorn/vecindex/store"
 )
 
-const dim = 128
-
 func check(err error) {
 	if err != nil {
 		panic(err)
@@ -41,7 +39,11 @@ func matrix(path string) []float32 {
 }
 
 func open(dir string) *store.Store {
-	s, err := store.Open(dir, dim, hnsw.L2)
+	with := store.Open
+	if *coded {
+		with = store.OpenBytes
+	}
+	s, err := with(dir, dim, hnsw.Metric(*metric))
 	check(err)
 	return s
 }
@@ -51,19 +53,25 @@ func doc(rows []float32, r int) store.Doc {
 }
 
 var (
-	data  = flag.String("data", "", "directory of base.f32 and query.f32")
-	dir   = flag.String("dir", "", "the store")
-	step  = flag.String("step", "put", "put, build, open, writer or kill")
-	from  = flag.Int("from", 0, "the first row")
-	n     = flag.Int("n", 200000, "rows, or kills")
-	other = flag.Int("vectors", 0, "give each document the vector of a row so many further on")
-	batch = flag.Int("batch", 1000, "documents of a Put")
-	among = flag.Bool("among", false, "two goroutines search without pause meanwhile, and one puts a document every 20 ms")
-	prof  = flag.String("prof", "", "write a CPU profile of the Puts to this file")
-	leave = flag.Bool("leave", false, "end without Close, as a kill does")
+	data = flag.String("data", "", "directory of base.f32 and query.f32")
+	dir  = flag.String("dir", "", "the store")
+	step = flag.String("step", "put", "put, build, insert, open, writer or kill")
+	from = flag.Int("from", 0, "the first row")
+	n    = flag.Int("n", 200000, "rows, or kills")
+
+	metric = flag.Uint("metric", uint(hnsw.L2), "the hnsw.Metric")
+	coded  = flag.Bool("bytes", false, "keep the vectors in one byte a value")
+	other  = flag.Int("vectors", 0, "give each document the vector of a row so many further on")
+	batch  = flag.Int("batch", 1000, "documents of a Put")
+	among  = flag.Bool("among", false, "two goroutines search without pause meanwhile, and one puts a document every 20 ms")
+	prof   = flag.String("prof", "", "write a CPU profile of the Puts to this file")
+	leave  = flag.Bool("leave", false, "end without Close, as a kill does")
 )
 
+var dim int // values of a row
+
 func main() {
+	flag.IntVar(&dim, "dim", 128, "values of a row")
 	flag.Parse()
 	rows := matrix(*data + "/base.f32")
 	switch *step {
@@ -71,9 +79,17 @@ func main() {
 		put(rows)
 	case "build":
 		t := time.Now()
-		cfg := hnsw.Config{M: 16, EfConstruction: 200, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.L2}
+		cfg := hnsw.Config{M: 16, EfConstruction: 200, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Metric(*metric), Bytes: *coded}
 		_, err := hnsw.Build(rows[:*n*dim], dim, cfg)
 		check(err)
+		fmt.Printf("%.2f s\n", time.Since(t).Seconds())
+	case "insert": // one by one, without a store
+		m, err := hnsw.NewMutable(dim, *n, hnsw.Config{M: 16, EfConstruction: 200, Workers: runtime.GOMAXPROCS(0), Metric: hnsw.Metric(*metric), Bytes: *coded})
+		check(err)
+		t := time.Now()
+		for r := range *n {
+			check(m.Insert(int32(r), doc(rows, r).Vector))
+		}
 		fmt.Printf("%.2f s\n", time.Since(t).Seconds())
 	case "open": // each document that a store should hold, and how long Open takes
 		t := time.Now()
@@ -232,7 +248,7 @@ func put(rows []float32) {
 			slices.Sort(d)
 		}
 		ms := func(d time.Duration) float64 { return float64(d) / 1e6 }
-		fmt.Printf(", %d searches: median %.2f ms, 99th percentile %.2f, longest %.2f, %d other Puts: median %.1f ms, longest %.1f", len(all), ms(all[len(all)/2]), ms(all[len(all)*99/100]), ms(all[len(all)-1]), len(others), ms(others[len(others)/2]), ms(others[len(others)-1]))
+		fmt.Printf(", %d searches: median %.2f ms, 99th percentile %.2f, longest %.2f, 99.9th percentile %.2f, %d other Puts: median %.1f ms, longest %.1f", len(all), ms(all[len(all)/2]), ms(all[len(all)*99/100]), ms(all[len(all)-1]), ms(all[len(all)*999/1000]), len(others), ms(others[len(others)/2]), ms(others[len(others)-1]))
 	}
 	if !*leave {
 		check(s.Close())

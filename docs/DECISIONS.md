@@ -1290,3 +1290,21 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
 - Decision: every value below 1 stands for 200. `ef` of `hnsw` stays as it is, since it is given with each search and has no default
 - Test: in `TestRecall` the smallest `ef` is below the recall that the test asks for, and 0 and -1 are not
 - Alternative: an error, which `SetEf` does not return
+
+## D120 The lines for finding the places of a round on all cores
+- Date: 2027-01-01
+- Question: a reader filled stores with 200,000 rows and compared 0.16.0 with other libraries. Rows of 128 values took 12.2 s, and 10.3 s with hnswlib. Rows of 768 values took 121 s, and 47 s. `InsertAll` finds the neighbors of a round on all cores and then a place on the ring for each row on one (D056, D067). The change finds the places on all cores too. This entry fixes what that has to hold, before it is measured. The outcome is added below
+- Known when this was written, of d01e366 alone, on 4 vCPUs of an Intel Xeon at 2.1 GHz. 100,000 rows of 768 values (Cohere, Wikipedia), by `Cosine` and 1,000 in each `Put`, take 65 s, and `place` is 34 s of that on one core. On four cores it would take 9 s, which makes 0.62 of the whole. 99.6% of its distances had just been computed by the search for neighbors (D093). 200,000 rows of sift take 17 s and no time in `place`, since the lists lead to every row there
+- Compared are d01e366, the change, and d01e366 once more as a control, in turns, each run in a process of its own with nothing else running. Rows come 1,000 at a time. The rows of 768 values are the first 200,000 of that set by `Cosine`, those of 128 the first 200,000 of sift by `L2`. The programs are in [fill](../bench-results/ann/fill)
+  1. **Time** of a fill through `store.Put`, the median of the ratios of five rounds: at most 0.55 with 768 values, and at most 1.00 with 128 values, and with one byte a value at both lengths
+  2. **One row at a time**: 20,000 rows by `Insert` take at most 1.02 times as long with 768 and with 128 values, in the median of ten rounds. The files and all hits are the same to the bit
+  3. **Recall@10** at `ef` 20, 50, 100, 200 and 1,000 is nowhere more than 0.001 lower, in the mean over `Seed` 1, 2 and 3, on sift, on the rows of 768 values by `Cosine`, and on the same by `InnerProduct`, whose lengths are 11 to 15. Searches for themselves at `ef` 1,000 miss at most as many of the rows, in the sum over the seeds
+  4. **Reach**: all tests of the ring pass as they are
+  5. **The same index** comes out on any number of cores
+  6. **A search beside the fill** of 768 values, by two goroutines that search without pause: the longest of three rounds, and the median of their 99.9th percentiles, are at most 1.1 times as high
+- Three of these lines can break by chance alone, and the control tells how easily. Where it breaks a line too, in the same rounds, the line cannot be judged, which is not a pass
+  - 1.00 in 1 at 128 values. Where the lists lead to every row the change does the same as before, and of two equal versions one is over 1.00 in half of all runs
+  - The longest search in 6. Within one version it was 17 to 61 ms over three rounds
+  - The rows missed in 3. They are few, and another place for one row can lose or find another
+- The lines do not move, and there is no second rule on the same rows. The change is tried out on rows that these runs do not use: those from 200,000 on, and made ones
+- Noted and not judged: llama-128 by `InnerProduct`, whose rows differ much in length and whose graph misses most of the best rows with any version (D081)
