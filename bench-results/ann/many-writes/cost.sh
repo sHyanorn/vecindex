@@ -14,7 +14,7 @@ for v in before after; do
 	rm -rf "$work/$v" && mkdir -p "$work/$v/hnsw" "$work/$v/program"
 	cp "$here"/*.go "$here"/go.{mod,sum} "$work/$v/program" && rm "$work/$v/program/parts_test.go"
 	(cd "$work/$v/program" && go mod edit -replace "github.com/sHyanorn/vecindex=$tree" && go build -o "$work/cost-$v" .)
-	cp -r "$tree/go.mod" "$tree/go.sum" "$tree/hnsw" "$tree/vec" "$work/$v"
+	cp -r "$tree/go.mod" "$tree/go.sum" "$tree/hnsw" "$tree/store" "$tree/vec" "$work/$v"
 	sed 1,2d "$here/parts_test.go" >"$work/$v/hnsw/parts_test.go"
 	(cd "$work/$v" && go test -c -o "$work/parts-$v" ./hnsw)
 done
