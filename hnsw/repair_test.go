@@ -181,6 +181,60 @@ func TestRepairRemovesDeleted(t *testing.T) {
 	}
 }
 
+// By Cosine and L2 a link between two nodes that stay leaves no list that has room when
+// half of the rows are deleted, by one Repair or by rounds. A selection among the more
+// candidates of a repair gives up the longer links, which lead from one group of rows to
+// the next, and round after round searches come to fewer of the rows that are far from
+// where they begin (D115).
+func TestRepairKeepsLinks(t *testing.T) {
+	const n, dim = 2000, 16
+	for share, metric := range map[float64]Metric{0: L2, 0.1: Cosine} {
+		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: metric})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.InsertAll(upTo(n), hashVectors(n, dim)); err != nil {
+			t.Fatal(err)
+		}
+		m.SetRepairShare(share)
+		type place struct {
+			i     int32
+			layer int
+		}
+		before := map[place][]int32{}
+		for i := range int32(n) {
+			for layer := range int(m.x.levels[i]) + 1 {
+				l := m.x.list(i, layer)
+				before[place{i, layer}] = slices.Clone(l[1 : 1+l[0]])
+			}
+		}
+		for l := int32(0); l < n; l += 2 {
+			if err := m.Delete(l); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.Repair()
+		stay, gone, full := 0, 0, 0
+		for p, had := range before {
+			l := m.x.list(p.i, p.layer)
+			for _, j := range had {
+				switch {
+				case m.freed[p.i] || m.freed[j]:
+				case slices.Contains(l[1:1+l[0]], j):
+					stay++
+				case int(l[0]) < m.x.capacity(p.layer):
+					gone++
+				default:
+					full++
+				}
+			}
+		}
+		if gone > 0 || stay < 5000 {
+			t.Errorf("metric %d: of the links between nodes that stay %d are there, %d are gone from lists with room and %d from full ones", metric, stay, gone, full)
+		}
+	}
+}
+
 // An insert into a freed slot whose level is above the top level becomes the
 // entry point and selects up to 2M neighbors on layer 0, as any insert into
 // a freed slot does (D021).

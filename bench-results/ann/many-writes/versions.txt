@@ -1,0 +1,122 @@
+v0.9.0 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.9.0 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+v0.9.0 opens it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.9.0 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 2 not found at ef 100
+v0.9.0 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.9.0 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+v0.9.0 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.9.0 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.9.0 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.9.0 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.9.0 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.9.0 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+v0.10.0 opens it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.10.0 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 2 not found at ef 100
+v0.10.0 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+v0.10.0 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.10.0 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.10.0 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.10.0 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+v0.11.0 opens it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.0 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 2 not found at ef 100
+v0.11.0 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+v0.11.0 opens it, a store: 5000 documents, each as written, 0 not found
+v0.11.0 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.0 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.0 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.0 changed it, a store: 5000 documents, each as written, 0 not found
+v0.11.1 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+v0.11.1 opens it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.1 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 2 not found at ef 100
+v0.11.1 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+v0.11.1 opens it, a store: 5000 documents, each as written, 0 not found
+v0.11.1 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.1 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.11.1 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.11.1 changed it, a store: 5000 documents, each as written, 0 not found
+v0.12.0 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+v0.12.0 opens it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.12.0 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 2 not found at ef 100
+v0.12.0 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+v0.12.0 opens it, a store: 5000 documents, each as written, 0 not found
+v0.12.0 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.12.0 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+v0.12.0 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+v0.12.0 changed it, a store: 5000 documents, each as written, 0 not found
+b6914d33 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+b6914d33 opens it, metric 1, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 0 not found at ef 100
+b6914d33 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+b6914d33 opens it, a store: 5000 documents, each as written, 0 not found
+b6914d33 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+b6914d33 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+b6914d33 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+b6914d33 changed it, a store: 5000 documents, each as written, 0 not found
+3ed53a19 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+3ed53a19 opens it, metric 1, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 0 not found at ef 100
+3ed53a19 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+3ed53a19 opens it, a store: 5000 documents, each as written, 0 not found
+3ed53a19 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+3ed53a19 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+3ed53a19 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+3ed53a19 changed it, a store: 5000 documents, each as written, 0 not found
+b435df2 opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+b435df2 opens it, metric 1, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 0 not found at ef 100
+b435df2 opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+b435df2 opens it, a store: 5000 documents, each as written, 0 not found
+b435df2 changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+b435df2 changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+b435df2 changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+b435df2 changed it, a store: 5000 documents, each as written, 0 not found
+3311dd0b opens it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b opens it, metric 0, amid a repair: 5000 rows, 422 deleted, 0 not found at ef 100
+3311dd0b opens it, metric 1, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b opens it, metric 1, amid a repair: 5000 rows, 558 deleted, 0 not found at ef 100
+3311dd0b opens it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b opens it, metric 2, amid a repair: 5000 rows, 560 deleted, 0 not found at ef 100
+3311dd0b opens it, a store: 5000 documents, each as written, 0 not found
+3311dd0b changed it, metric 0, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b changed it, metric 0, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b changed it, metric 1, at rest: 5000 rows, 0 deleted, 2 not found at ef 100
+3311dd0b changed it, metric 1, amid a repair: 5000 rows, 0 deleted, 2 not found at ef 100
+3311dd0b changed it, metric 2, at rest: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b changed it, metric 2, amid a repair: 5000 rows, 0 deleted, 0 not found at ef 100
+3311dd0b changed it, a store: 5000 documents, each as written, 0 not found
