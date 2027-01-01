@@ -38,7 +38,7 @@ prepare() { # the files, each in a directory of its own, and the programs
 	rm -r "$S/proto/bench"
 	git -C "$root" archive e252f1b bench | tar x -C "$S/proto"
 	patch -d "$S/proto" -p1 < "$S/proto/bench/cmd/bytes/prototype.patch"
-	(cd "$S/proto/bench" && go build -o "$S/bytes" ./cmd/bytes && go test -c -o "$S/codes.test" ./codes)
+	(cd "$S/proto/bench" && go build -tags prototype -o "$S/bytes" ./cmd/bytes && go test -c -o "$S/codes.test" ./codes)
 }
 
 count() {
