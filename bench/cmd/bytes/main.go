@@ -16,19 +16,15 @@ import (
 const usage = `usage: bytes <command> [flags]
 
 commands:
-  scan     the recall of each form of code, by a scan of all rows
-  misfits  the same on rows that were changed to fit badly
   truth    write each query's tenth best score for py/bytes_duel.py
-
-and over graphs (graph.go):
-  build, buildtime, recall, open, serve, cold
-
-and without the tag prototype:
   fill     the time to fill a store with float32 and with bytes
   outliers the recall where one value of each row is far larger than the others
-  exact    the recall of an exact search by bytes, and with more hits scored again`
+  exact    the recall of an exact search by bytes, and with more hits scored again
 
-var commands = map[string]func([]string) error{"scan": scanSets, "misfits": misfits, "truth": truthFile}
+and over graphs (graph.go):
+  build, buildtime, recall, open, serve, cold`
+
+var commands = map[string]func([]string) error{"truth": truthFile}
 
 func main() {
 	if len(os.Args) < 2 || commands[os.Args[1]] == nil {

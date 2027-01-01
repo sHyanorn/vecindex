@@ -20,17 +20,14 @@ import (
 	"github.com/sHyanorn/vecindex/vec"
 )
 
-// These commands run over hnsw as it is, or with the tag prototype over a copy of
-// the repository that has prototype.patch, which run.sh makes (prototype.go).
 func init() {
 	commands["build"], commands["recall"], commands["buildtime"], commands["open"], commands["serve"], commands["cold"] = build, recall, buildTime, open, serve, cold
 }
 
-// build writes a graph linked by float32, by bytes or by bytes without an
-// offset (row), built on one goroutine.
+// build writes a graph linked by float32 or by bytes, built on one goroutine.
 func build(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	link := fs.String("link", "float32", "float32, byte or row")
+	link := fs.String("link", "float32", "float32 or byte")
 	m := fs.Int("m", 16, "M")
 	out := fs.String("out", "", "file")
 	fs.Parse(args)
@@ -95,17 +92,15 @@ func graphs(s set, file string, coded bool) (*hnsw.Index, error) {
 	if !coded {
 		return hnsw.View(b, s.rows.Data, s.rows.Cols)
 	}
-	return viewCoded(s, b)
+	return hnsw.View(b, nil, s.rows.Cols) // the file holds its rows
 }
 
-// recall prints the recall of searches by float32, by bytes over the graph
-// linked by float32 and by bytes over that linked by bytes; the latter also
-// with the best scored again by float32.
+// recall prints the recall of searches by float32 and by bytes, each over the graph
+// that it linked, and for bytes also with the best scored again by float32.
 func recall(args []string) error {
 	fs := flag.NewFlagSet("recall", flag.ExitOnError)
 	byFloat := fs.String("float32", "", "graph linked by float32")
 	byByte := fs.String("byte", "", "graph linked by bytes")
-	form := fs.String("form", "byte", "byte, row for codes without an offset, or dim, for which no graph is linked by bytes")
 	fs.Parse(args)
 	s, err := load(fs.Arg(0))
 	if err != nil {
@@ -113,27 +108,13 @@ func recall(args []string) error {
 	}
 	truth := s.nearest()
 	fmt.Println("set\tform\tlinked by\tsearched by\tef\trecall\tagain 10\tagain 20\tagain 30\tagain 50\tagain 100\tagain 200")
-	if *form == "dim" {
-		x, err := graphs(s, *byFloat, false)
+	for _, g := range [][2]string{{"float32", *byFloat}, {"byte", *byByte}} {
+		kind := g[0]
+		x, err := graphs(s, g[1], kind == "byte")
 		if err != nil {
 			return err
 		}
-		score := s.byDim()
-		s.recalls("dim\tfloat32\tdim", truth, true, func(q []float32, ef int) []vec.Hit { return x.SearchFunc(score(q), ef, nil) })
-		return nil
-	}
-	config(16, s.metric, *form)
-	for _, g := range []struct {
-		linked, file, searched string
-	}{{"float32", *byFloat, "float32"}, {"float32", *byFloat, *form}, {*form, *byByte, *form}} {
-		if g.linked != g.searched && !recodes {
-			continue
-		}
-		x, err := graphs(s, g.file, g.searched != "float32")
-		if err != nil {
-			return err
-		}
-		s.recalls(*form+"\t"+g.linked+"\t"+g.searched, truth, g.searched != "float32", func(q []float32, ef int) []vec.Hit { return found(x.Search(q, ef, ef, nil)) })
+		s.recalls("byte\t"+kind+"\t"+kind, truth, kind == "byte", func(q []float32, ef int) []vec.Hit { return found(x.Search(q, ef, ef, nil)) })
 	}
 	return nil
 }
@@ -168,36 +149,6 @@ func (s set) recalls(how string, truth []float64, coded bool, search func(q []fl
 	}
 }
 
-// byDim codes the rows by dim, as scan does, and returns what makes the
-// distances of a query in float32 to them.
-func (s set) byDim() func(q []float32) func(int32) float32 {
-	dim, rows := s.rows.Cols, slices.Clone(s.rows.Data)
-	if s.metric == hnsw.Cosine {
-		if err := vec.Normalize(rows, dim); err != nil {
-			panic(err)
-		}
-	}
-	code := forms[slices.IndexFunc(forms, func(f form) bool { return f.name == "dim" })].fit(rows, dim)
-	inv := make([]float32, s.rows.Rows)
-	for i := range inv {
-		x := rows[i*dim:][:dim]
-		code(x)
-		inv[i] = float32(1 / math.Sqrt(vec.Dot(x, x)))
-	}
-	return func(q []float32) func(int32) float32 {
-		return func(i int32) float32 {
-			x := rows[int(i)*dim:][:dim]
-			switch s.metric {
-			case hnsw.L2:
-				return vec.L2Sq32(q, x)
-			case hnsw.Cosine:
-				return -vec.Dot32(q, x) * inv[i]
-			}
-			return -vec.Dot32(q, x)
-		}
-	}
-}
-
 func (s set) recall(hits [][]vec.Hit, truth []float64) float64 {
 	n := 0
 	for i, h := range hits {
@@ -226,7 +177,7 @@ func (s set) again(q []float32, hits []vec.Hit, row func(int32) []float32) []vec
 		}
 	}
 	slices.SortFunc(hits, func(a, b vec.Hit) int {
-		if better(a, b) {
+		if vec.Better(a, b) {
 			return -1
 		}
 		return 1
@@ -239,23 +190,22 @@ func (s set) again(q []float32, hits []vec.Hit, row func(int32) []float32) []vec
 func open(args []string) error {
 	fs := flag.NewFlagSet("open", flag.ExitOnError)
 	file := fs.String("graph", "", "graph")
-	coded := fs.String("codes", "", "for bytes: the prototype's file of the coded rows, written if it is not there, or any word where the graph's file holds them")
+	coded := fs.String("codes", "", "any word if the graph is by bytes")
 	fs.Parse(args)
 	s, err := load(fs.Arg(0))
 	if err != nil {
 		return err
 	}
-	var x *hnsw.Index
-	what := "float32"
+	what, rows := "float32", slices.Clone(s.rows.Data)
 	if *coded != "" {
-		what = "byte"
-		x, err = openCoded(s, *file, *coded)
-	} else if g, e := os.ReadFile(*file); e != nil {
-		err = e
-	} else {
-		x, err = hnsw.View(g, slices.Clone(s.rows.Data), s.rows.Cols)
+		what, rows = "byte", nil
 	}
-	if x == nil || err != nil {
+	b, err := os.ReadFile(*file)
+	if err != nil {
+		return err
+	}
+	x, err := hnsw.View(b, rows, s.rows.Cols)
+	if err != nil {
 		return err
 	}
 	if err := unmap(s); err != nil {
@@ -300,7 +250,6 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	config(16, s.metric, "byte")
 	truth := s.nearest()
 	x := map[string]*hnsw.Index{}
 	if x["float32"], err = graphs(s, *byFloat, false); err != nil {
@@ -362,7 +311,6 @@ func cold(args []string) error {
 	if err != nil {
 		return err
 	}
-	config(16, s.metric, "byte")
 	x, err := graphs(s, *file, true)
 	if err != nil {
 		return err

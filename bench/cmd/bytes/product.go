@@ -1,5 +1,3 @@
-//go:build !prototype
-
 package main
 
 import (
@@ -17,9 +15,6 @@ import (
 	"github.com/sHyanorn/vecindex/store"
 	"github.com/sHyanorn/vecindex/vec"
 )
-
-// recodes says that bytes can search a graph that float32 linked.
-const recodes = false
 
 func init() {
 	commands["fill"], commands["held"], commands["outliers"], commands["exact"] = fill, held, outliers, exact
@@ -96,17 +91,7 @@ func config(m int, metric hnsw.Metric, link string) hnsw.Config {
 	return hnsw.Config{M: m, EfConstruction: 200, Seed: 1, Workers: 1, Metric: metric, Bytes: link != "float32"}
 }
 
-// viewCoded returns the index in b, which holds its rows.
-func viewCoded(s set, b []byte) (*hnsw.Index, error) { return hnsw.View(b, nil, s.rows.Cols) }
-
-// openCoded reads such an index.
-func openCoded(s set, graph, _ string) (*hnsw.Index, error) {
-	b, err := os.ReadFile(graph)
-	if err != nil {
-		return nil, err
-	}
-	return viewCoded(s, b)
-}
+func largest(x []float32) float32 { return max(-slices.Min(x), slices.Max(x)) }
 
 // held opens the store in a directory that fill made of a set and prints what the
 // process has resident then, and after a tenth of the documents was put again beside

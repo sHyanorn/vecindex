@@ -36,9 +36,9 @@ prepare() { # the files, each in a directory of its own, and the programs
 	mkdir "$S/proto" # the library with the prototype, and the bench beside it
 	git -C "$root" archive 26489b83fa0375c9a53d228ca5fdc3a158d2c6bd | tar x -C "$S/proto"
 	rm -r "$S/proto/bench"
-	cp -r "$root/bench" "$S/proto/bench"
-	patch -d "$S/proto" -p1 < "$root/bench/cmd/bytes/prototype.patch"
-	(cd "$S/proto/bench" && go build -tags prototype -o "$S/bytes" ./cmd/bytes && go test -c -o "$S/codes.test" ./codes)
+	git -C "$root" archive e252f1b bench | tar x -C "$S/proto"
+	patch -d "$S/proto" -p1 < "$S/proto/bench/cmd/bytes/prototype.patch"
+	(cd "$S/proto/bench" && go build -o "$S/bytes" ./cmd/bytes && go test -c -o "$S/codes.test" ./codes)
 }
 
 count() {

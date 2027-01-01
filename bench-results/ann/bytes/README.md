@@ -41,7 +41,7 @@ One byte a value takes 26% to 31% of the memory of float32 on embeddings of 512 
 
 ### What was run
 
-`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at 26489b8 with `bench/cmd/bytes/prototype.patch`. All figures are of this prototype, with its kernel in VNNI unless they say otherwise. No code of the library had changed.
+`run.sh` runs all of it, with `bench/cmd/bytes`, `bench/codes` and `bench/py/bytes_*.py`. The graphs are those of the library at 26489b8 with `bench/cmd/bytes/prototype.patch`, and it takes the three from e252f1b, which has them. All figures are of this prototype, with its kernel in VNNI unless they say otherwise. No code of the library had changed.
 
 | File | What it holds |
 |---|---|
