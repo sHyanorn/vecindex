@@ -1,0 +1,69 @@
+package VERSION
+
+import (
+	"bytes"
+
+	"example.com/VERSION/hnsw"
+	"example.com/VERSION/vec"
+)
+
+type Index struct{ x *hnsw.Index }
+
+func config(metric, workers int, inBytes bool) hnsw.Config {
+	return hnsw.Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: hnsw.Metric(metric), Bytes: inBytes}
+}
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func File(rows []float32, dim, metric int, inBytes bool) []byte {
+	x, err := hnsw.Build(rows, dim, config(metric, 4, inBytes))
+	check(err)
+	var b bytes.Buffer
+	_, err = x.WriteAligned(&b)
+	check(err)
+	return b.Bytes()
+}
+
+func View(file []byte, rows []float32, dim int) Index {
+	x, err := hnsw.View(file, rows, dim)
+	check(err)
+	return Index{x}
+}
+
+func (i Index) Search(q []float32, ef int) (sum float64) {
+	hits, err := i.x.Search(q, 10, ef, nil)
+	check(err)
+	for _, h := range hits {
+		sum += h.Score
+	}
+	return sum
+}
+
+func (i Index) SearchFunc(dist func(int32) float32, ef int) (sum float64) {
+	for _, h := range i.x.SearchFunc(dist, ef, nil) {
+		sum += h.Score
+	}
+	return sum
+}
+
+func Distance(a, b []float32) float32 { return vec.L2Sq32(a, b) }
+
+func Build(rows []float32, dim, metric int, inBytes bool) float64 {
+	x, err := hnsw.Build(rows, dim, config(metric, 1, inBytes))
+	check(err)
+	return Index{x}.Search(rows[:dim], 10)
+}
+
+func Inserts(rows []float32, dim, metric int) float64 {
+	n := len(rows) / dim
+	m, err := hnsw.NewMutable(dim, n, config(metric, 1, false))
+	check(err)
+	for l := range n {
+		check(m.Insert(int32(l), rows[l*dim:][:dim]))
+	}
+	return float64(m.Len())
+}

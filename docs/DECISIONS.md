@@ -1213,3 +1213,11 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - The order in which `Normalize` adds beside that of `Dot`: hashes hold the results of both
   - `store` replaces a file by a function of its own beside `hnsw.WriteFile`, since it reaches its files through the directory it opened (D052)
   - `mutation` and the functions for tests in `Index` and `Mutable`. With them the tests show that they catch an error, and stop an insert at a given place beside a search
+
+## D101 The line for one search behind Search and SearchFunc
+- Date: 2027-01-01, before the change is timed
+- Question: D011 gave `SearchFunc` copies of `greedy` and `searchLayer`, since a distance taken as a function would have put an indirect call on every distance of the float32 search. Since D016 the search asks for the distances of a node's neighbors in one call. So one look per node at whether the caller gave a distance would do, and the copies could go. What may that cost?
+- **The line**: each median over ten rounds of the time after, divided by the time before, is at most 1.010, which is 0.99 times the speed. The figures are those of [run.sh](../bench-results/ann/one-search/run.sh) for searches: `Search` in float32 and in bytes, at `ef` 10 and 80, over 100,000 rows of sift-128, glove-100, nytimes-256 and ccnews-nomic-768, and `SearchFunc` with a distance of the caller over 10,000 rows of 2 values and over sift-128
+- If a figure breaks the line, the copies stay
+- Ten rounds do not always tell 1%: one version beside itself gave 0.989 to 1.009 in a trial before this was written. So a figure above 1.010 is timed once more with forty rounds, which then count, and both outputs are kept
+- All versions run in turns in one process, and have to return the same scores
