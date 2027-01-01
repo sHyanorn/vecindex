@@ -12,11 +12,9 @@ import "github.com/sHyanorn/vecindex/vec"
 // own dist. dist must not return NaN, which would break the order of the
 // search's heaps.
 //
-// With ef at least the node count the result list never fills before the
-// search ends, so every node reachable on layer 0 from where the layer-0
-// search starts is returned, whatever dist is (NaN aside). That start is
-// the node the greedy descent through the upper layers ends at, not the
-// entry point; StronglyConnected tells when every start reaches every node.
+// With ef at least the node count it returns every node that skip does not leave out,
+// whatever dist is (NaN aside): the result list never fills, and searches come from
+// each node to every other (D056).
 //
 // The search is Search's, with dist for the Metric's distance: with
 // dist(i) = -vec.Dot32(q, row i) for an InnerProduct index,
@@ -38,10 +36,10 @@ func (x *Index) SearchFunc(dist func(int32) float32, ef int, skip func(int32) bo
 }
 
 // StronglyConnected reports whether a layer-0 search from any node can reach
-// every node, by the lists alone or along the ring as well (D056). It is true for
-// every index that this version builds or reads. Reachable does not say this: a
-// node it marks may be found from some of the nodes where a descent can end and
-// not from the others.
+// every node, by the lists alone or along the ring as well (D056).
+//
+// Deprecated: since v0.13.0 it is true, whatever version built the index. Use
+// [Index.Check], which verifies it.
 func (x *Index) StronglyConnected() bool {
 	return x.n == 0 || x.checkRing(func(int32) bool { return true }, func(int32) bool { return false }) == nil
 }

@@ -4,6 +4,9 @@ package vec
 
 const useAVX2, useAVX512 = false, false
 
+// No CPU of these platforms calls the kernels below. The code that chooses among the
+// kernels names them, so they have to exist.
+
 func dotAVX2(a, b []float32) float64 { return dotGo(a, b) }
 
 func dot32AVX2(a, b []float32) float32 { return dot32Go(a, b) }

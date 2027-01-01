@@ -69,7 +69,8 @@ func Normalize(rows []float32, dim int) error {
 }
 
 // norm returns the Euclidean norm of x, its squares summed in float64 in
-// order. Each square of a float32 is exact in float64.
+// order. Each square of a float32 is exact in float64. Dot sums in another order, so
+// its results can differ in the last bits, and graphs and files depend on these.
 func norm(x []float32) float64 {
 	var ss float64
 	for _, v := range x {
@@ -120,8 +121,9 @@ func (h *worstFirst) Pop() any {
 	return x
 }
 
-// TopK returns the k rows with the highest dot product with q, best first,
-// over IDs 1 and up; rows for which skip returns true are left out.
+// TopK never returns row 0: it goes over IDs 1 and up. Of these it returns the k rows
+// with the highest dot product with q, best first; rows for which skip returns true are
+// left out.
 func (m Matrix) TopK(q []float32, k int, skip func(int32) bool) []Hit {
 	t := NewTop(k)
 	for id := int32(1); int(id) < m.Rows(); id++ {

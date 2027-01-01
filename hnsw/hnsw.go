@@ -1018,6 +1018,9 @@ func (x *Index) checkLevels() error {
 // rows the index has lost. There are none (D056). In v0.12.0 and earlier, as in
 // hnswlib and faiss, pruning can remove every link to a node. Reachable does not
 // say how well a search finds them: that is the recall on your own queries.
+//
+// Deprecated: since v0.13.0 every node is marked, whatever version built the index.
+// Use [Index.Check], which verifies it.
 func (x *Index) Reachable() []bool {
 	seen := make([]bool, x.n)
 	if x.n == 0 {
@@ -1043,6 +1046,10 @@ func (x *Index) Reachable() []bool {
 	return seen
 }
 
+// pushNear and popNear keep a heap with the nearest item on top, and pushFar and popFar
+// one with the farthest. They differ in the order alone. They are written out, since a
+// search spends much of its time here, and an order taken as a function costs a call for
+// each comparison.
 func pushNear(h []item, it item) []item {
 	h = append(h, it)
 	for i := len(h) - 1; i > 0; {

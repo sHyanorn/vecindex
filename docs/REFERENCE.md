@@ -317,7 +317,7 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 - **Scores that are NaN end a search early**, as in v0.12.0, and rows can be missed then. A finite row gives them only by `InnerProduct`, if it is so long, above about 1e19, that products overflow. A store takes no such row.
 - **Where no row was cut off** nothing changes but amid a [repair](#repairs): searches go by the graph alone, with the hits and the speed of v0.12.0. So it is in most sets. Where fewer than 1% were, a search takes up to 1.032 times as long, and where 4.8% of 100,000 random rows were 1.07 to 1.10 times. Where all rows are at one distance it takes far longer: 2.3 ms among 4,000 one-hot rows at `ef` 100, where v0.12.0 took 0.025 ms and found nearly none of them ([costs.txt](../bench-results/ann/ring/costs.txt)).
 - **The ring takes** 4 bytes a slot in a `Mutable`, and 4 bytes a row in an `Index` that needs it. No file holds it: a load makes it. On 42 inputs that takes up to 0.52 µs a row where the links lead to all, and up to 4.26 µs where they do not. On one more, 50,000 rows of 3,072 values around one, it took 4.5 µs, and 5.1 to 5.9 on another machine (D060). For 1,000,000 rows of sift `View` takes 0.8 s, for 499,000 rows of which the links lose every sixth 0.6 s ([costs.txt](../bench-results/ann/ring/costs.txt)). `NewMutableFrom` copies the ring of its `Index`.
-- **`Reachable`** marks the nodes that some search can return, along links and ring, and **`Unreachable`** counts the live labels that none can. They are a check of the index, as `Check` is.
+- **`Reachable`** and **`Unreachable`** tell which rows no search can return. Since v0.13.0 there are none, whatever version built the index. Both are deprecated: `Check` verifies it.
 - **None lost** does not say that searches find the best rows. That is the recall on your own queries, against a scan with `vec.Dot32Rows`.
 
 ## Index
@@ -328,8 +328,8 @@ Every row is in reach, whatever the rows are and whatever was inserted and delet
 - `Search(q, k, ef, skip)` returns the best k of the nodes it finds, ties to the lower ID. `ef` is the size of the result list of the search on layer 0, raised to k if it is smaller. A larger `ef` is slower and finds more of the true neighbors. The search goes through the nodes that `skip` leaves out, so it computes more the more they are. See [Queries](#queries).
 - `SearchFiltered(q, k, ef, allowed)` is under [SearchFiltered](#searchfiltered).
 - `SearchFunc(dist, ef, skip)` searches by a distance the caller gives, such as one over [codes of the rows](#vec). It returns up to `ef` nodes, nearest first, each scored −dist. With `ef` at least the node count it returns every node that is not skipped and that its layer-0 search can reach from where it starts, whatever the distance, as long as that is never NaN (D011).
-- `StronglyConnected()` tells whether a search on layer 0 can come from every node to every other, along [the ring](#rows-never-found) where it is needed. Then such a `SearchFunc` returns every node (D011). It is so in every index that this version builds or reads.
-- `Reachable()` marks the nodes that some search can return. There are no others in an index that this version builds or reads. See [Rows never found](#rows-never-found).
+- `StronglyConnected()` is deprecated: since v0.13.0 it is always true, and `Check` verifies it. A search on layer 0 can come from every node to every other, along [the ring](#rows-never-found) where it is needed, so a `SearchFunc` with `ef` at the number of nodes returns all of them.
+- `Reachable()` is deprecated: since v0.13.0 it marks every node, and `Check` verifies it. See [Rows never found](#rows-never-found).
 - `WriteAligned(w)` saves the graph for `View(buf, data, dim)`, and `WriteFile(path, x.WriteAligned)` does so to a file: see [Files](#files).
 - `WriteTo(w)` saves an inner-product graph for `Read(r, data, dim)`: see [Files](#files).
 - `Check()` verifies the graph. `Read` and `View` run it before they return.
@@ -407,7 +407,7 @@ fmt.Printf("%d live, %d deleted, %d slots\n", m.Len(), m.Deleted(), m.Cap())
 - `Cap()` returns the number of slots.
 - `Dim()` returns the number of values in a row, which a query must have.
 - `Metric()` returns what the index ranks by.
-- `Unreachable()` returns the number of live labels that no search through the graph can return, as `Reachable` of `Index` tells it.
+- `Unreachable()` is deprecated: since v0.13.0 it is always 0, and `Check` verifies it.
 - `Check()` verifies the graph and the state of every slot. `ReadMutable` runs it before it returns.
 - `WriteTo(w)` saves the index, `WriteFile(path, m.WriteTo)` to a file, and `ReadMutable(r, workers)` loads it: see [Files](#files).
 
@@ -511,7 +511,7 @@ v0.8.0 and earlier refuse `vecindex-hnsw-4` and `vecindex-mutable-2`, and versio
 - `FitInt8`, `Encode`, `Query` and `DotInt8` are an int8 code of the rows, for `SearchFunc` (D009). `DotInt8` is the exact sum wrapped into int32.
 - `DotBytes` and `DotBytesRows` are the inner product of rows of one byte a value, from -127 to 127, summed in int32. The codes of `Encode` can be -128 and are not for them (D074). They have AVX2 and NEON assembly and Go code, with the same results.
 - `SignBits` and `Hamming` are a binary code (D010).
-- `Matrix.TopK` searches IDs 1 and up: it never returns row 0.
+- `Matrix.TopK` never returns row 0: it searches IDs 1 and up.
 
 ## What stays the same to the bit
 

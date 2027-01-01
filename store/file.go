@@ -392,7 +392,8 @@ func full(err error) bool {
 }
 
 // create writes a file under another name and renames it once it is on the
-// disk, so that a kill leaves all of it or what was there before.
+// disk, so that a kill leaves all of it or what was there before. hnsw.WriteFile does
+// so by a path, which may come to name another directory (D052).
 func (s *Store) create(name string, write func(*os.File) error) error {
 	f, err := s.open(name+".tmp", os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 	if err != nil {

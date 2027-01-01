@@ -4,6 +4,8 @@ package vec
 
 const useNEON = false
 
+// As in dot_other.go, these are there to be named.
+
 func dotNEON(a, b []float32) float64 { return dotGo(a, b) }
 
 func dot32NEON(a, b []float32) float32 { return dot32Go(a, b) }

@@ -724,6 +724,9 @@ func (m *Mutable) Metric() Metric {
 // Unreachable returns the number of live labels that no search through the
 // graph can return, whatever the query and ef: those Index.Reachable would
 // not mark. There are none (D056). It waits for an insert.
+//
+// Deprecated: since v0.13.0 it is 0, whatever version built the index. Use
+// [Mutable.Check], which verifies it.
 func (m *Mutable) Unreachable() int {
 	m.lmu.RLock()
 	defer m.lmu.RUnlock()
