@@ -581,3 +581,27 @@ func TestInsertAmidDoomedGroup(t *testing.T) {
 		}
 	}
 }
+
+// The rows of a call amid a repair get no place behind a node that it takes out, also where
+// only the ring leads to that node: once the ring goes past the node it would go past
+// them too.
+func TestPlacesAmidARound(t *testing.T) {
+	partsOf(t, 64)
+	const n, dim = 1000, 32
+	data := aroundOne(n+128, dim)
+	m, err := NewMutable(dim, n+128, Config{M: 3, EfConstruction: 20, Seed: 1, Workers: 2, Metric: L2})
+	if err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim])); !m.x.cut.Load() {
+		t.Fatal("precondition: the lists lead to every row")
+	}
+	for l := int32(n - 1); m.round.phase != relinking || int(m.round.at) < n/2; l-- {
+		err = errors.Join(err, m.Delete(l))
+	}
+	if err = errors.Join(err, m.InsertAll(upTo(n + 128)[n:], data[n*dim:]), m.Check()); err != nil {
+		t.Fatal(err)
+	}
+	for m.round.phase != resting {
+		if m.part(partWork); m.Check() != nil {
+			t.Fatal(m.Check())
+		}
+	}
+}

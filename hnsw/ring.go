@@ -109,25 +109,86 @@ func (x *Index) spot(s *searcher, i int32, q []float32, ep int32, skip func(int3
 	}
 	x.searchLayer(s, q, append(s.eps[:0], item{x.dist(q, ep), ep}), placeEf, 0, skip)
 	s.ring, s.ties = false, -1
+	return x.behind(i, x.behindEach(i, s.res))
+}
+
+// spot is a node behind which another can go on the ring: the node by its distance in
+// the search that found it, the step from it, and how far the place is.
+type spot struct {
+	item
+	next int32
+	way  float32
+}
+
+// spotOf returns the spot behind near for node i.
+func (x *Index) spotOf(i int32, near item) spot {
+	way, n := near.d, x.next[near.id]
+	if x.metric != L2 {
+		way = x.far(i, near.id)
+	}
+	if n < 0 {
+		way += x.far(i, ^n)
+	}
+	return spot{near, n, way}
+}
+
+// behindEach returns the spots behind the nodes in res for node i.
+func (x *Index) behindEach(i int32, res []item) []spot {
+	spots := make([]spot, len(res))
+	for h, near := range res {
+		spots[h] = x.spotOf(i, near)
+	}
+	return spots
+}
+
+// behind returns the node of the nearest of spots, for node i.
+func (x *Index) behind(i int32, spots []spot) (e int32) {
 	e, least := x.entry, float32(math.Inf(1))
-	for h := range s.res {
+	for h := range spots {
 		// Where all rows are at one distance i spreads them over the ring.
-		near := s.res[(int(i)+h)%len(s.res)]
-		p, way := near.id, near.d
-		if !x.onRing(p) {
-			continue
-		}
-		if x.metric != L2 {
-			way = x.far(i, p)
-		}
-		if n := x.next[p]; n < 0 {
-			way += x.far(i, ^n)
-		}
-		if way < least {
-			e, least = p, way
+		if p := spots[(int(i)+h)%len(spots)]; p.way < least && x.onRing(p.id) {
+			e, least = p.id, p.way
 		}
 	}
 	return e
+}
+
+// ahead returns for node i of a round, after seek, the spots that spot would choose from.
+// It goes on from the nearest nodes that seek found to where the ring leads from them,
+// and so computes few distances (D121). It returns none if all are at one distance: which
+// of these a search comes past depends on the rows before i.
+func (x *Index) ahead(s *searcher, i int32) []spot {
+	from := s.eps[:min(len(s.eps), placeEf)]
+	for _, e := range from {
+		s.visited[e.id] = 0 // which is no epoch
+	}
+	s.epoch-- // searchLayer takes it back, and with it the marks that seek left
+	s.ring, s.ties = true, placeEf
+	x.searchLayer(s, x.unitRow(s, i), from, placeEf, 0, x.out)
+	s.ring, s.ties = false, -1
+	if s.res[0].d == from[0].d {
+		return nil
+	}
+	return x.behindEach(i, s.res)
+}
+
+// amid is behind for a node of a round, once those in near, the ones before it in the
+// round, have their places. Where one of them is behind a spot now, it is a spot too if a
+// search for i would keep it.
+func (x *Index) amid(i int32, spots []spot, near []item) int32 {
+	full, far := len(spots) == placeEf, spots[0].d // the farthest comes first
+	for h := 0; h < len(spots); h++ {
+		p := spots[h]
+		if x.next[p.id] == p.next {
+			continue
+		}
+		spots[h] = x.spotOf(i, p.item)
+		k := slices.IndexFunc(near, func(it item) bool { return it.id == ^spots[h].next })
+		if k >= 0 && (!full || near[k].d < far) {
+			spots = append(spots, spot{item: near[k], next: near[k].id}) // no step, so its turn comes
+		}
+	}
+	return x.behind(i, spots)
 }
 
 // far returns the distance of nodes i and j on the ring.

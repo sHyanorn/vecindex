@@ -1308,3 +1308,4 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - The rows missed in 3. They are few, and another place for one row can lose or find another
 - The lines do not move, and there is no second rule on the same rows. The change is tried out on rows that these runs do not use: those from 200,000 on, and made ones
 - Noted and not judged: llama-128 by `InnerProduct`, whose rows differ much in length and whose graph misses most of the best rows with any version (D081)
+- Added before the runs that count, after trials on other rows. Among 40,000 such rows of 768 values the lists lead to every one by `InnerProduct`. Then no search goes along the ring, and line 3 says nothing of that metric. So the comparison of D066 is made again too, with its line of 0.003 on its five sets, two of which are by `InnerProduct`

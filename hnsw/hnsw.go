@@ -708,7 +708,7 @@ func (x *Index) insert(s *searcher, i int32) {
 	}
 	// A node above the top level keeps the global lock until it is the entry point (hnswlib).
 	x.seek(s, i, x.m, entry, top, nil)
-	x.join(s, i, top, s.back)
+	x.join(s, i, top, s.back, nil, nil)
 	if held {
 		x.global.Unlock()
 	}
@@ -763,9 +763,10 @@ func (x *Index) seek(s *searcher, i int32, sel0 int, entry int32, top int, befor
 }
 
 // join links node i to the nodes that seek left in back, and these to i. In a
-// Mutable it also puts i on the ring and keeps cut up to date. A node above the top
-// level becomes the entry point.
-func (x *Index) join(s *searcher, i int32, top int, back []int32) {
+// Mutable it also puts i on the ring and keeps cut up to date. Its place there is one of
+// spots, if there are any, and near has the rows before it in its round. A node above the
+// top level becomes the entry point.
+func (x *Index) join(s *searcher, i int32, top int, back []int32, spots []spot, near []item) {
 	s.whole, s.gone = x.tracks(), s.gone[:0]
 	from, k := min(int(x.levels[i]), top), 0
 	for layer := from; layer >= 0; layer-- {
@@ -774,10 +775,14 @@ func (x *Index) join(s *searcher, i int32, top int, back []int32) {
 		x.connect(s, i, layer, sel)
 	}
 	if x.next != nil {
-		if ep, nearest := back[k], back[k+1]; x.cut.Load() && !x.spare {
-			x.place(s, i, x.unitRow(s, i), ep)
-		} else {
+		switch ep, nearest := back[k], back[k+1]; {
+		case !x.cut.Load() || x.spare:
 			x.enter(i, nearest, false)
+		case spots != nil:
+			ok, _ := x.wanted(s, i, math.MaxInt)
+			x.enter(i, x.amid(i, spots, near), ok)
+		default:
+			x.place(s, i, x.unitRow(s, i), ep)
 		}
 	}
 	// The selected nodes link to i only once i's lists on every layer are

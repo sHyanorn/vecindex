@@ -346,12 +346,15 @@ func (m *Mutable) InsertAll(labels []int32, rows []float32) error {
 
 // joining is a row of a round: its slot, the node that it becomes a copy of or -1,
 // what seek takes for it, before being the nodes of the rows before it in the
-// round, and what that leaves.
+// round, what that leaves, the spots on the ring to choose from, and the nodes of before
+// with their distances.
 type joining struct {
 	slot, node int32
 	sel0       int
 	before     []int32
 	back       []int32
+	spots      []spot
+	near       []item
 }
 
 // insertRound inserts the first rows of rows under labels and returns how many: up
@@ -445,7 +448,7 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
 		case r.node >= 0:
 			x.chain(m.s, r.node, r.slot)
 		default:
-			x.join(m.s, r.slot, x.top, r.back)
+			x.join(m.s, r.slot, x.top, r.back, r.spots, r.near)
 			if m.round.phase == relinking {
 				m.skipDoomed(r.slot)
 			}
@@ -454,16 +457,21 @@ func (m *Mutable) insertRound(labels []int32, rows []float32) (n int) {
 	return n
 }
 
-// seekAll runs seek for the rows of a round, but for copies. No list changes
-// meanwhile, so what each finds does not depend on the goroutines.
+// seekAll runs seek for the rows of a round, but for copies, and ahead if each needs a
+// place of its own on the ring. A row alone searches its place as it joins, as Insert
+// always did. No list and no step of the ring changes meanwhile, so what each finds does
+// not depend on the goroutines.
 func (m *Mutable) seekAll(round []joining) {
 	x := m.x
+	places := len(round) > 1 && x.cut.Load() && !x.spare
 	var next atomic.Int64
 	work := func(s *searcher) {
 		for k := next.Add(1) - 1; int(k) < len(round); k = next.Add(1) - 1 {
 			if r := &round[k]; r.node < 0 {
 				x.seek(s, r.slot, r.sel0, x.entry, x.top, r.before)
-				r.back = slices.Clone(s.back)
+				if r.back = slices.Clone(s.back); places {
+					r.spots, r.near = x.ahead(s, r.slot), slices.Clone(s.near)
+				}
 			}
 		}
 	}

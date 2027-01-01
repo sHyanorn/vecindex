@@ -1,0 +1,14 @@
+places: each row searches its own anew, one after the other	TestInsertAllHashes	sha256 e29d3cfef70aeba54d693576ce132d4bdfa496df724d29681eab5b0111a668ef, want 4f4edb9d177a7f56306a2753567d027d8c0af89951e847975459d21200b2ce08
+places: a row alone finds its place as those of a round	TestInsertsFindPlacesThatSearchesPass	row 3517 is behind node 2536, which a search for it does not come past
+places: the search for spots begins anew	TestPlacesOfARoundCostLittle	row 3000: rows are scored twice
+places: the nodes that it goes on from stay marked	TestInsertAllHashes	
+places: a searcher goes along the ring after it	TestInsertAllHashes	
+places: rows at one distance do not count as such	TestRowsOnTheRingAreFound	after inserts all at once searches for themselves miss 169 of 1000 rows, want at most 59; by the lists alone 970, want at least 960
+places: a spot stays as it was when its round began	TestInsertAllHashes, TestPlacesOfARoundAreFound, TestRowsOnTheRingAreFound	searches for themselves miss 251 of 4000 rows
+places: no row of the round is a spot	TestInsertAllHashes, TestRowsOnTheRingAreFound	after inserts all at once searches for themselves miss 274 of 3990 rows, want at most 270; by the lists alone 1064, want at least 1000
+places: only the last row behind a spot is one too	TestInsertAllHashes, TestPlacesOfARoundAreFound, TestRowsOnTheRingAreFound	searches for themselves miss 253 of 4000 rows
+places: a row of the round is a spot however far it is	TestInsertAllHashes, TestPlacesOfARoundAreFound	searches for themselves miss 225 of 4000 rows
+places: spots behind nodes that a repair takes out	TestPlacesAmidARound	hnsw: the ring does not hold each node once
+places: each step to a row of a round is marked	TestInsertAllHashes	sha256 12d14e9b406835e149667a60ca82e3c76bd0282492a68f24506fe0dbe6bf4021, want 73c96908150983b85c61e0de4ef2ed11b7fb05b4329771095104516cdfbb8c70
+places: no step to a row of a round is marked	TestInsertAllHashes, TestNearCopiesInOneCall, TestPlacesOfARoundAreFound, TestRowsOnTheRingAreFound	of 3000 near copies searches for themselves miss 1262, and with the filter 0; after inserts one by one 916 and 0
+places: a row enters the ring while others look	TestInsertAllHashes, TestNearCopiesInOneCall	hnsw: the ring does not hold each node once

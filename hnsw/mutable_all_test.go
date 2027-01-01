@@ -23,8 +23,8 @@ func TestInsertAllHashes(t *testing.T) {
 	all := l2HashRows()
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
 	for metric, want := range []string{
-		"24aa114493b247e356d28e51d9bfe83b6fcd3081434e1a53ec80a44d1b7fcd0e",
-		"e29d3cfef70aeba54d693576ce132d4bdfa496df724d29681eab5b0111a668ef",
+		"73c96908150983b85c61e0de4ef2ed11b7fb05b4329771095104516cdfbb8c70",
+		"4f4edb9d177a7f56306a2753567d027d8c0af89951e847975459d21200b2ce08",
 		"1ee4fc72d3ee9c7a4ff172571bf045e22ab852465366eba58d18f6f8a30db269",
 	} {
 		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
@@ -358,6 +358,68 @@ func TestSeekLeavesTheRound(t *testing.T) {
 	}
 	if tried < 10 {
 		t.Errorf("precondition: %d rows on layer 1", tried)
+	}
+}
+
+// A row of a round looks for its place on the ring from where its search for neighbors
+// ended (D121): it scores none of the rows again that this scored, and few others. To
+// search anew, as a row alone does, scores several times as many.
+func TestPlacesOfARoundCostLittle(t *testing.T) {
+	const n, round, dim = 3000, 64, 16
+	data := hashVectors(n+round, dim)
+	m := must(NewMutable(dim, n+round, Config{M: 3, EfConstruction: 100, Seed: 1, Metric: L2}))
+	if err := m.InsertAll(upTo(n), data[:n*dim]); err != nil {
+		t.Fatal(err)
+	}
+	take(m, data)
+	x, s := m.x, m.s
+	if !x.cut.Load() {
+		t.Fatal("precondition: the lists lead to every row")
+	}
+	on, anew := 0, 0
+	for i := int32(n); i < n+round; i++ {
+		x.seek(s, i, x.m, x.entry, x.top, nil)
+		ep := s.back[len(s.back)-2]
+		before := map[int32]bool{}
+		for j, v := range s.visited {
+			before[int32(j)] = v == s.epoch
+		}
+		s.scored = []int32{}
+		spots := x.ahead(s, i)
+		on += len(s.scored)
+		if slices.ContainsFunc(s.scored, func(j int32) bool { return before[j] }) {
+			t.Errorf("row %d: rows are scored twice", i)
+		}
+		if len(spots) != placeEf || s.ring {
+			t.Errorf("row %d: %d spots, and the searcher goes along the ring: %v", i, len(spots), s.ring)
+		}
+		s.scored = s.scored[:0]
+		x.spot(s, i, x.unitRow(s, i), ep, nil)
+		anew += len(s.scored)
+		s.scored = nil
+	}
+	if on == 0 || on > anew/5 {
+		t.Errorf("%d rows are scored to go on, and %d to search anew", on, anew)
+	}
+}
+
+// A row before another in its round counts for its place only if a search for it would
+// keep that row. Of rows around one, which are all about as far from each other, searches
+// for themselves would miss 225 if it always did, for 122 (D121).
+func TestPlacesOfARoundAreFound(t *testing.T) {
+	const n, dim = 4000, 32
+	data, miss := aroundOne(n, dim), 0
+	m := must(NewMutable(dim, n, Config{M: 8, EfConstruction: 100, Seed: 1, Workers: 4, Metric: L2}))
+	if err := m.InsertAll(upTo(n), data); err != nil {
+		t.Fatal(err)
+	}
+	for l := range int32(n) {
+		if !slices.ContainsFunc(must(m.Search(data[l*dim:][:dim], 10, 400, nil)), func(h vec.Hit) bool { return h.ID == l }) {
+			miss++
+		}
+	}
+	if miss > 160 {
+		t.Errorf("searches for themselves miss %d of %d rows", miss, n)
 	}
 }
 

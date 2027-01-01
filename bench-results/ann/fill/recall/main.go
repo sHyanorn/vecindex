@@ -214,10 +214,14 @@ func main() {
 			each(queries, func(i int) {
 				q := s.queries[i*c.dim:][:c.dim]
 				// With ef as many as there are rows SearchFiltered scores each row.
-				best := slices.MinFunc(ix[0].SearchFiltered(q, 10, n, all), func(a, b vec.Hit) int { return cmp.Compare(a.Score, b.Score) }).Score
+				exact, err := ix[0].SearchFiltered(q, 10, n, all)
+				check(err)
+				best := slices.MinFunc(exact, func(a, b vec.Hit) int { return cmp.Compare(a.Score, b.Score) }).Score
 				for way, m := range ix {
 					for e, ef := range efs {
-						for _, h := range m.Search(q, 10, ef, nil) {
+						found, err := m.Search(q, 10, ef, nil)
+						check(err)
+						for _, h := range found {
 							if h.Score >= best {
 								hits[way][e].Add(1)
 							}

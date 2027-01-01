@@ -12,11 +12,26 @@ repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 copy = tempfile.mkdtemp()
 subprocess.run(f"git ls-files hnsw vec store go.mod go.sum docs README.md examples | tar c -T - | tar x -C {copy}", shell=True, cwd=repo, check=True)
 part = sys.argv[1] if len(sys.argv) > 1 else "all"
-H, M, ST, F = "hnsw/hnsw.go", "hnsw/mutable.go", "store/store.go", "store/file.go"
+H, M, R, ST, F = "hnsw/hnsw.go", "hnsw/mutable.go", "hnsw/ring.go", "store/store.go", "store/file.go"
 HN, SN = "./hnsw", "./store"
 new = "TestSeek|TestInsertAll|TestNearCopiesInOneCall|TestEveryNode|TestReachWhile|TestRowsOnTheRing"
 sto = "TestModel|TestReplaceBeside|TestKill|TestRecall"
+ring = new + "|TestAmidARound|TestFirstVersion|TestRing|TestInsertsFind|TestMutable|TestPlaces"
 faults = [
+ ("places: each row searches its own anew, one after the other", M, "places := len(round) > 1 &&", "places := false &&", HN, ring),
+ ("places: a row alone finds its place as those of a round", M, "places := len(round) > 1 &&", "places :=", HN, ring),
+ ("places: the search for spots begins anew", R, "	s.epoch-- // searchLayer", "	// searchLayer", HN, ring),
+ ("places: the nodes that it goes on from stay marked", R, "s.visited[e.id] = 0 // which", "_ = e // which", HN, ring),
+ ("places: a searcher goes along the ring after it", R, "	s.ring, s.ties = false, -1\n	if s.res[0].d", "	s.ties = -1\n	if s.res[0].d", HN, ring),
+ ("places: rows at one distance do not count as such", R, "	if s.res[0].d == from[0].d {\n		return nil\n	}\n", "", HN, ring),
+ ("places: a spot stays as it was when its round began", R, "		if x.next[p.id] == p.next {\n", "		if p.next != p.id {\n", HN, ring),
+ ("places: no row of the round is a spot", R, "if k >= 0 && (!full || near[k].d < far) {", "if k >= 0 && k < 0 && (!full || near[k].d < far) {", HN, ring),
+ ("places: only the last row behind a spot is one too", R, "next: near[k].id}) // no step, so its turn comes", "next: x.next[near[k].id], way: near[k].d})", HN, ring),
+ ("places: a row of the round is a spot however far it is", R, "if k >= 0 && (!full || near[k].d < far) {", "if k >= 0 && (true || !full || near[k].d < far) {", HN, ring),
+ ("places: spots behind nodes that a repair takes out", R, "x.searchLayer(s, x.unitRow(s, i), from, placeEf, 0, x.out)", "x.searchLayer(s, x.unitRow(s, i), from, placeEf, 0, nil)", HN, ring),
+ ("places: each step to a row of a round is marked", H, "x.enter(i, x.amid(i, spots, near), ok)", "x.enter(i, x.amid(i, spots, near), ok || true)", HN, ring),
+ ("places: no step to a row of a round is marked", H, "x.enter(i, x.amid(i, spots, near), ok)", "x.enter(i, x.amid(i, spots, near), ok && false)", HN, ring),
+ ("places: a row enters the ring while others look", M, "r.spots, r.near = x.ahead(s, r.slot), slices.Clone(s.near)", "r.spots, r.near = x.ahead(s, r.slot), slices.Clone(s.near)\n					x.enter(r.slot, x.entry, false)", HN, ring),
  ("rows of a round do not see each other", M, "x.entry, x.top, r.before)", "x.entry, x.top, nil)", HN, new),
  ("a row links to nodes of its round above their level", H, "k < x.efc && int(x.levels[it.id]) >= layer {", "k < x.efc {", HN, new),
  ("a layer's search begins at rows of the round, which count twice", H, "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n", "				s.w = slices.Insert(s.w[:min(len(s.w), x.efc-1)], k, it)\n			}\n		}\n		s.eps = append(s.eps[:0], s.w...)\n", HN, "TestSeekLeaves"),
