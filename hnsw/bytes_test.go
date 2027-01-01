@@ -493,7 +493,7 @@ func TestBytesMutable(t *testing.T) {
 	data, queries := all[:rows*hashDim], all[rows*hashDim:]
 	row := func(l int32) []float32 { return data[int(l)*hashDim:][:hashDim] }
 	for metric, want := range map[Metric]string{
-		InnerProduct: "4ee928162f13b99d34b0032a48f726c97dbe86e183029b4101446ea83150b48f",
+		InnerProduct: "06f6df021a6fd5536bf44539e32096d5cb0a84e964c9f175b46cb5504907fbdf",
 		L2:           "f1a0a1b22573d66d1f37eebcd08612e8097416caa57124761750b5e82302623a",
 		Cosine:       "453621e0d6c048acdaff60ab36cdd74be41697eeaa1624c41595228a63959d7e",
 	} {

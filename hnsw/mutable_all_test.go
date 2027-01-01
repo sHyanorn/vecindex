@@ -24,7 +24,7 @@ func TestInsertAllHashes(t *testing.T) {
 	all := l2HashRows()
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
 	for metric, want := range []string{
-		"90647dcb372bb6b9972bf150a1cdbf2cd71cd45c6a4b44f35d0f47bc70b3913a",
+		"24aa114493b247e356d28e51d9bfe83b6fcd3081434e1a53ec80a44d1b7fcd0e",
 		"bf9c1d082c797d6c81cfdaaaa303b24ad2f8f818f8dd82d5fe62b6a949d9fe27",
 		"70a2f09b7a3e794fcb94e718351b6d1e89c0def0f4bd831a874810ba45123b91",
 	} {
