@@ -130,9 +130,9 @@ var errClosed = fmt.Errorf("store: %w", os.ErrClosed)
 // most text models. It is an error if dir is empty, if the store has another
 // dim or metric, if it is open already, in this process or another, if a file
 // is damaged, if save, the log after it or a log between two others is missing,
-// and if a log does not follow the file before it. There is more than one log while a save
-// runs, after a kill amid it and after a save that failed. If the newest of them
-// is missing, Open does not notice, and the writes in it are gone.
+// and if a log does not follow the file before it. There is more than one log
+// while a save runs, after a kill amid it and after a save that failed. If the
+// newest of them is missing, Open does not notice, and the writes in it are gone.
 //
 // The store keeps to this directory if it is moved, or if dir is relative and
 // the process changes its own.

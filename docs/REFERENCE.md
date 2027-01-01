@@ -30,14 +30,14 @@ What each type and method of vecindex does beyond the signature: rules, waits, c
 
 Package `store` keeps documents in a directory: a string ID, a text, fields and a vector each (D039). It holds a `Mutable` with `M` 16 and efConstruction 200. The README has [an example](../README.md#search-documents).
 
-- `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it. The store keeps to this directory if it is moved, or if dir is relative and the process changes its own (D052). Messages go on naming the path that it had.
+- `Open(dir, dim, metric)` opens the store in dir and makes it if there is none. It is an error if dir is empty, if the store has another dimension or metric, if it is open already, in this process or another, if a file is damaged, if the files do not fit together ([what it notices](#writes-saves-and-files)), and if a later version of vecindex wrote it. The store keeps to this directory if it is moved, or if dir is relative and the process changes its own (D052). Messages go on naming the path that it had.
 - `Put(docs...)` writes documents, each in place of the one with its ID. All of one call are on the disk after one sync, or none. A document is replaced as a whole, so with a new text goes the vector of that text. An empty ID, an ID given twice and a vector that the store does not take are errors that name the document, and nothing is written. The store copies the fields and the vector.
 - `Delete(ids...)` removes documents, with one sync. An ID that the store does not have is no error.
 - `Get(id)` returns a copy of a document, and false if there is none.
 - `Search(q, k, where)` returns the k best of the documents that have every field of `where` with the same value. A document without the field does not match `""`. If `where` is nil or empty, all documents count. **A service that keeps several customers' documents must pass the customer in each search.** A misspelt field name matches nothing and is no error. It takes no context, so a search goes on to its end when the client is gone, which takes milliseconds ([the slowest](#what-a-search-finds)).
 - `All(where)` yields a copy of each document that matches, in no particular order. It takes the IDs when the loop begins and reads each document when it comes to it. So the loop may write, and it leaves out what is gone or no longer matches. That is the way to count the documents with a field, to delete them ([example](https://pkg.go.dev/github.com/sHyanorn/vecindex@main/store#example-Store.All)) and to put all again with the vectors of another model.
 - The vector of a query comes from the model that made those of the documents. A Go program asks a server for both: `ollama pull all-minilm` gets a model of 384 values, and a POST of `{"model": "all-minilm", "input": text}` to [Ollama's `/api/embed`](https://docs.ollama.com/api/embed) returns `{"embeddings": [[...]]}`, which `json.Unmarshal` puts into a `[][]float32`.
-- `SetEf(ef)` sets `ef` for the searches after it, 200 unless set. The store does not save it. [When to set 1,000](#what-a-search-finds).
+- `SetEf(ef)` sets `ef` for the searches after it, 200 unless set. A value below 1 stands for 200. The store does not save it. [When to set 1,000](#what-a-search-finds).
 - `Len()` returns the number of documents.
 - `Close()` waits for a save under way, makes one if more than a hundredth of the documents were written since the last, and closes the files. Later writes and searches return an error that `errors.Is` finds to be `os.ErrClosed`, `Get` and `All` return nothing, and another `Close` does nothing.
 
@@ -58,7 +58,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
 |---|---|
 | `log.N` | the writes since `save`, a record for each `Put` or `Delete`, synced before it returns |
 | `save` | the documents and the index as they were when `log.N` began |
-| `lock` | nothing; the process that has the store open locks it |
+| `lock` | nothing; the process that has the store open locks it and the directory. It stays when the store is closed. If `Open` says `cannot be locked`, deleting it does not help: close the store where it is open |
 
 - **A save** starts after 1,000 writes since the last, or after a tenth as many as there are documents if that is more. It starts `log.N+1`, writes a new `save` in the background, renames it over the old one and removes `log.N`. A document put or an ID deleted is a write. A new store has `log.1` and a `save` of no documents.
 - **Filling a store.** The documents of one `Put` go into the index on all cores, up to 128 at once (D068). 200,000 rows of 128 values took these times on 4 cores, the median of three runs, and in brackets that of one core ([fill](../bench-results/ann/fill)):
@@ -89,7 +89,7 @@ By `Cosine` a hit's `Score` is the cosine, by `InnerProduct` the inner product a
   A copy that passed both has every write that was confirmed before the copying began, and maybe later ones. One that `cp` made with an error can open and lack writes: `Open` does not notice if the newest log is missing. If saves end more often than a copy does, as with a slow network, copy to a disk beside the store first.
 - **Restore** a copy into an empty directory. Each log holds the length and the CRC-32 of the one before it, so `Open` refuses files of different moments that do not fit, as those laid over other files can be. The error says that a log does not follow the file before it, or that a log is missing. Files that fit give the documents of one moment, but not always that of the backup.
 - **A power cut** can leave zeros for the end of the last write, which `Open` removes, or wrong bytes, which it reports as damage. If that is what happened, cutting the log at the byte it names drops this one write. Tests kill the process and write such files, and none cuts the power. On Windows the directory is not synced.
-- `flock`, which locks the directory on Unix, does not hold on every network file system. The package builds on Windows and on the Unix systems that have it.
+- `flock`, which locks the directory on Unix, does not hold on every network file system. On one that locks files and no directories, a store whose `lock` is deleted while it is open opens twice. The package builds on Windows and on the Unix systems that have it.
 - Files are gobs, each with its length, a CRC-32 and a last byte that is not zero, and the index in the format of [`WriteTo`](#files). They have a format version, and `Open` refuses a later one.
 
 ### Who waits in a store

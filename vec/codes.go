@@ -37,8 +37,8 @@ func FitInt8(data []float32, dim int) (Int8, error) {
 // Step is s_j, the width of dimension j's buckets.
 func (q Int8) Step(j int) float64 { return (float64(q.Max[j]) - float64(q.Min[j])) / 255 }
 
-// Encode writes x's code into dst and panics if dst is shorter. A value outside the range codes as the
-// nearer end, -128 or 127.
+// Encode writes x's code into dst and panics if dst is shorter. A value
+// outside the range codes as the nearer end, -128 or 127.
 func (q Int8) Encode(x []float32, dst []int8) {
 	if len(x) != len(q.Min) {
 		panic(fmt.Sprintf("vec: Encode of %d values with a range of %d", len(x), len(q.Min)))

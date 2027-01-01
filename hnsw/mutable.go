@@ -697,7 +697,8 @@ func (m *Mutable) repair() {
 // nil. With no deleted node and a nil skip it passes Index.Search no skip
 // function, so on the same graph it searches as Index.Search does. It
 // returns nil when no label is live or k <= 0; otherwise it panics if q
-// does not have the index's dimension.
+// does not have the index's dimension. skip must not call a method of m,
+// which can wait for ever.
 func (m *Mutable) Search(q []float32, k, ef int, skip func(label int32) bool) []vec.Hit {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

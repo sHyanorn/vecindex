@@ -102,7 +102,8 @@ func dot32Go(a, b []float32) float32 {
 }
 
 // Dot32Rows sets out[k] to Dot32(q, row ids[k] of data) for every k, to the
-// bit, where data holds rows of len(q) values. It panics if out is shorter
+// bit, where data holds rows of len(q) values. Nothing tells if the rows have
+// another length than q: the scores are wrong then. It panics if out is shorter
 // than ids or an id is not a row of data; with len(q) == 0 every out[k] is
 // 0. Where Dot32 runs in assembly, one loop runs its instructions on each row
 // and prefetches the rows of the next ids, one row, 4 KB or 6 KB ahead by the
