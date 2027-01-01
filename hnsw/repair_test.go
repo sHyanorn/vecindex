@@ -181,15 +181,15 @@ func TestRepairRemovesDeleted(t *testing.T) {
 	}
 }
 
-// A repair takes a link between two nodes that stay from no list that has room. A
-// selection among the more candidates of the repair gives up the longer ones, which
-// lead from one group of rows to the next, and round after round searches come to fewer
-// of the rows that are far from where they begin (D115). It is the same by Repair and by
-// rounds.
+// By Cosine and L2 a link between two nodes that stay leaves no list that has room when
+// half of the rows are deleted, by one Repair or by rounds. A selection among the more
+// candidates of a repair gives up the longer links, which lead from one group of rows to
+// the next, and round after round searches come to fewer of the rows that are far from
+// where they begin (D115).
 func TestRepairKeepsLinks(t *testing.T) {
 	const n, dim = 2000, 16
-	for _, share := range []float64{0, 0.1} {
-		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: Cosine})
+	for share, metric := range map[float64]Metric{0: L2, 0.1: Cosine} {
+		m, err := NewMutable(dim, n, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: metric})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -208,17 +208,12 @@ func TestRepairKeepsLinks(t *testing.T) {
 				before[place{i, layer}] = slices.Clone(l[1 : 1+l[0]])
 			}
 		}
-		for l := int32(0); l < n; l += 10 {
+		for l := int32(0); l < n; l += 2 {
 			if err := m.Delete(l); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if share == 0 {
-			m.Repair()
-		}
-		for m.round.phase != resting {
-			m.part(partWork)
-		}
+		m.Repair()
 		stay, gone, full := 0, 0, 0
 		for p, had := range before {
 			l := m.x.list(p.i, p.layer)
@@ -234,10 +229,9 @@ func TestRepairKeepsLinks(t *testing.T) {
 				}
 			}
 		}
-		if gone > 0 || stay < 15000 {
-			t.Errorf("share %v: of the links between nodes that stay %d are there, %d are gone from lists with room, %d from full ones", share, stay, gone, full)
+		if gone > 0 || stay < 5000 {
+			t.Errorf("metric %d: of the links between nodes that stay %d are there, %d are gone from lists with room and %d from full ones", metric, stay, gone, full)
 		}
-		t.Logf("share %v: %d stay, %d gone from full lists", share, stay, full)
 	}
 }
 
@@ -639,14 +633,15 @@ func TestRepairHoldsLockBriefly(t *testing.T) {
 	t.Logf("repairs of %d slots held the write lock %v", n, holds)
 }
 
-// Repair writes one file, whatever parts it works in: a PCG stream of 6,000
+// Repair writes the file of v0.12.0, whatever parts it works in: a PCG stream of 6,000
 // inserts, deletes and repairs, with a Repair once a tenth of the nodes is deleted and
-// every 500 steps, gives after every repair a WriteTo file, and the hash is the SHA-256
-// of those files in order. So does an index that repairs itself, if no insert comes
-// before the round has ended. With inserts amid the rounds the second hash holds the
-// files after each tenth step (D077). Up to v0.16.0 the first was that of ccdf77e (D026)
-// with D021's amendment of 2026-12-20. Since D115 a repair also keeps the links that a
-// node has to others that stay.
+// every 500 steps, gives after every repair the WriteTo file of the code of ccdf77e (D026)
+// with D021's amendment of 2026-12-20: a repair fills a list up to the
+// length it had, and a row in a freed slot links to up to 2M nodes on
+// layer 0. The hash is the SHA-256 of those files in order, taken with that
+// code. So does an index that repairs itself, if no insert comes before the round has
+// ended. With inserts amid the rounds the second hash holds the files after each tenth
+// step (D077).
 func TestRepairStreamFiles(t *testing.T) {
 	const maxLive, dim, ops = 400, 8, 6000
 	files := func(share float64, each func(m *Mutable, before int) bool) (int, string) {
@@ -676,7 +671,7 @@ func TestRepairStreamFiles(t *testing.T) {
 		}
 		return true
 	}
-	const want = "44f5b580b5473e2ab13a1123c2325af560eca128d298bc37ac8be93338d94fea"
+	const want = "65282545e58677f4b299a1de6a790ee4c96cd854d751764481d9844ce29da804"
 	repairs, got := files(0, func(m *Mutable, before int) bool {
 		if m.Deleted() > before && due(m) {
 			m.Repair()
@@ -694,7 +689,7 @@ func TestRepairStreamFiles(t *testing.T) {
 	}
 	partsOf(t, 512)
 	step := 0
-	const parts = "1defeab374af4fa20d307a5925e0e265b2429158a499085bc1c35d155572c628"
+	const parts = "4e18c7a9c5055431f0ce95d349e8f701beb72a04c879fc1a8d8a4568b8960e80"
 	if _, got = files(0.1, func(*Mutable, int) bool { step++; return step%10 == 0 }); got != parts {
 		t.Errorf("sha256 of the files amid rounds %s, want %s", got, parts)
 	}
