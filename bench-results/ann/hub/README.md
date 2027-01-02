@@ -1,0 +1,31 @@
+# One row amid all others
+
+A row that is nearer to the others than their own neighbors are can hide most of them. `main.go` builds indexes of 20,000 made-up rows of 64 values and length one, with one such row at five places or without it, and searches for each other row by its own vector.
+
+Rows that point "any way" have cosines of about 0 with each other. Those that go "one way" are each 0.8 of one direction and 0.6 of their own, with cosines of about 0.64.
+
+`runs.txt` has the counts for 0.13.0. The table gives how many rows a search for themselves did not find at `ef` 200, and recall@10 over 500 other queries, both without the added row and as the mean of three seeds:
+
+| Rows | By | The row | without it | first | first, then deleted | 101st | 1,001st | 10,001st | last |
+|---|---|---|---|---|---|---|---|---|---|
+| any way | `L2` | zeros | 0, 0.95 | 92.6%, 0.03 | 92.4%, 0.03 | 88.0%, 0.05 | 72.4%, 0.12 | 8.4%, 0.71 | 0, 0.95 |
+| any way | `L2` | a tenth as long | 0, 0.95 | 89.4%, 0.05 | 89.5%, 0.05 | 83.8%, 0.06 | 69.1%, 0.14 | 5.7%, 0.73 | 0, 0.95 |
+| one way | `L2` | mean | 0, 0.96 | 91.0%, 0.04 | 91.0%, 0.04 | 85.4%, 0.06 | 70.6%, 0.13 | 5.9%, 0.74 | 0, 0.96 |
+| one way | `Cosine` | mean | 0, 0.96 | 68.0%, 0.16 | 61.8%, 0.17 | 57.4%, 0.22 | 31.2%, 0.39 | 0.6%, 0.82 | 0, 0.96 |
+| any way | `InnerProduct` | zeros | 0, 0.95 | 0, 0.95 | 0, 0.95 | 0, 0.95 | 0, 0.95 | 0, 0.95 | 0, 0.95 |
+| one way | `InnerProduct` | mean | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 |
+| one way | `L2` | zeros | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 | 0, 0.96 |
+
+- **Why.** A new row takes its links from the candidates, the nearest first, and leaves out each that is nearer to a link it has than to itself. With the added row among them that is nearly all. So most rows keep one link, to the added row, and that row has room for 32.
+- **When.** Zeros are at distance 1 from a row of length one, and two such rows are nearer than that if their cosine is above 0.5. So zeros do nothing among the rows that go one way.
+- **Larger `ef`.** With the row among the first 1,001, 27% to 92% are still not found at 1,000.
+- **Deleting the row** and a repair bring hardly any of them back. An index built without it has the figures of the column "without it".
+- **0.12.0** makes the same graph and misses more, 61% to 99% with the row among the first 1,001 (`runs-v0.12.0.txt`).
+
+The index is built by `Build` on one goroutine, with M 16 and `EfConstruction` 200.
+
+```bash
+go run . > runs.txt
+```
+
+It takes about 15 minutes on 4 CPUs, with go1.27.5.

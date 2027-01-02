@@ -180,6 +180,7 @@ Those of `store` are [in the reference](docs/REFERENCE.md#store). In `hnsw`:
 
 - `Search` and `SearchFiltered` panic if the query's length is not the index's `Dim()`, and `SearchFiltered` if the allowed IDs are not increasing.
 - `Build` and `Insert` refuse a row with a NaN or infinite value. A query with one, or of zeros under `Cosine`, is not refused, and its hits score NaN or infinite.
+- **Leave out rows of zeros by `L2`, and means of your rows by `L2` and `Cosine`.** One of them among the first rows can [hide most of the others](docs/REFERENCE.md#rows-never-found).
 - Equal rows, such as templates, are all found and hide no others. An index that v0.9.0 or earlier built may [need a repair](docs/REFERENCE.md#equal-rows) for that.
 - A group of [nearly equal rows](docs/REFERENCE.md#equal-rows) larger than `ef` can keep a search from the rows beside it, and from some of its own.
 - Truncating a mapped file while `View` uses it can crash the process.
