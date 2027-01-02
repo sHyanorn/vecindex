@@ -1393,3 +1393,7 @@ Comments in the code name recserve's decisions by recserve's numbers. D002 to D0
   - To count no row of the round: of 3,990 rows in groups searches miss 274, where a test allows 270. To count each however far it is: of 4,000 around one they miss 225 for 122
 - What it changes: D067 and D068 name the search for places on one core as a limit, and by it D115 explains what a write of 1,000 rows takes
 - Limits: the rows still join on one core
+- **After many writes, beside the repair of D115**: that of recall had no figure. These lines are fixed before it is counted. The program of [many-writes](../bench-results/ann/many-writes) runs as it is with 730ca98, on seeds 2 and 3, once each. It is compared with `runs-2-after.txt` and `runs-3-after.txt`, which are of 0.16.0 with D115 and without this entry
+  1. On each seed recall@10 at `ef` 20, 200 and 1,000 is at most 0.005 lower, in the mean over the five checks and at the end
+  2. At the end at most 76 plain rows are not found by their own vector at `ef` 200, over both seeds. There it was 31 and 30, and twice the square root of 61 is added
+  - A line that breaks is published as broken, and the program and the code stay as they are. Times are not taken
