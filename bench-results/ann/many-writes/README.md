@@ -2,7 +2,7 @@
 
 A store that had been written to for long found less than a new one. Since 0.14.0 a repair keeps the links between rows that stay, by `Cosine` and `L2`, and most of the loss is gone (D115). `main.go` adds, replaces and deletes documents in a store by `Cosine` until 1,250,000 rows are written, and then puts the documents that are left into a new store. `gen.go` makes them: 192 values, 1,000 topics that move on with each version, and 4% near copies. Everything follows from the seed.
 
-"After" is the code of d44de49, which is 0.16.0 (3311dd0b) with the change that 0.14.0 has in f8af83c and d5d01e6, and "before" 0.16.0 itself. Seeds 2 and 3 were the judges, once each. The others were seen while the change was made.
+"After" is the code of d44de49, which is 0.16.0 (3311dd0b) with the change that 0.14.0 has in 815d61a and 93958ff, and "before" 0.16.0 itself. Seeds 2 and 3 were the judges, once each. The others were seen while the change was made.
 
 | | recall@10, `ef` 20 | `ef` 200, the default | `ef` 1,000 | not found by their own vector at `ef` 200: plain, in small groups, in large ones |
 |---|---|---|---|---|
