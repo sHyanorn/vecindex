@@ -3,9 +3,12 @@
 // a repair, and after a last Repair. Two versions that print the same make the same. Half
 // of the rows are in groups of 200 near copies, so the lists do not lead to every row.
 // Rows come one by one, and then again 200 at a time by InsertAll, without replacements.
+// At the end 150 one-hot rows come in one call and go one by one, in an index and in what
+// its file loads as: that is where the repairs of D121 stop elsewhere.
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"math/rand/v2"
@@ -21,7 +24,42 @@ func check(err error) {
 	}
 }
 
+func file(m *hnsw.Mutable) []byte {
+	var b bytes.Buffer
+	_, err := m.WriteTo(&b)
+	check(err)
+	return b.Bytes()
+}
+
+func oneHot() {
+	const n, dim = 150, 128
+	rows, labels := make([]float32, n*dim), make([]int32, n)
+	for l := range n {
+		rows[l*dim+l%dim] = float32(1 + l/dim)
+		labels[l] = int32(l)
+	}
+	m, err := hnsw.NewMutable(dim, n, hnsw.Config{M: 8, EfConstruction: 100, Seed: 1, Workers: 4, Metric: hnsw.L2})
+	check(err)
+	check(m.InsertAll(labels, rows))
+	g, err := hnsw.ReadMutable(bytes.NewReader(file(m)), 4)
+	check(err)
+	for l := 0; ; l++ {
+		fmt.Printf("one-hot rows, %d deletes: %d deleted left, file %x, and once loaded %d, %x\n", l, m.Deleted(), sha(file(m)), g.Deleted(), sha(file(g)))
+		if l == n {
+			return
+		}
+		check(m.Delete(labels[l]))
+		check(g.Delete(labels[l]))
+	}
+}
+
+func sha(b []byte) []byte {
+	h := sha256.Sum256(b)
+	return h[:6]
+}
+
 func main() {
+	defer oneHot()
 	r := rand.New(rand.NewPCG(1, 2))
 	var of [][dim]float32
 	for range live / 400 * 4 {
@@ -45,15 +83,13 @@ func main() {
 		queries[i] = row()
 	}
 	for _, metric := range []hnsw.Metric{hnsw.L2, hnsw.Cosine, hnsw.InnerProduct} {
-		for _, bytes := range []bool{false, true} {
+		for _, coded := range []bool{false, true} {
 			for _, size := range []int{1, 200} {
-				m, err := hnsw.NewMutable(dim, live*3/2, hnsw.Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: metric, Bytes: bytes})
+				m, err := hnsw.NewMutable(dim, live*3/2, hnsw.Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 4, Metric: metric, Bytes: coded})
 				check(err)
 				tell := func(when string) {
 					check(m.Check())
-					file, hits := sha256.New(), sha256.New()
-					_, err := m.WriteTo(file)
-					check(err)
+					hits := sha256.New()
 					for _, q := range queries {
 						for _, ef := range []int{10, 100} {
 							h, err := m.Search(q, 10, ef, nil)
@@ -61,7 +97,7 @@ func main() {
 							fmt.Fprint(hits, h)
 						}
 					}
-					fmt.Printf("metric %d, bytes %v, %d at a time, %s: %d rows and %d deleted, file %x, hits %x\n", metric, bytes, size, when, m.Len(), m.Deleted(), file.Sum(nil)[:6], hits.Sum(nil)[:6])
+					fmt.Printf("metric %d, bytes %v, %d at a time, %s: %d rows and %d deleted, file %x, hits %x\n", metric, coded, size, when, m.Len(), m.Deleted(), sha(file(m)), hits.Sum(nil)[:6])
 				}
 				r := rand.New(rand.NewPCG(3, 4))
 				var labels []int32

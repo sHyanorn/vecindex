@@ -39,7 +39,7 @@ The rows are Cohere's embeddings of Wikipedia by `Cosine`, the first 200,000 of 
 - The line for 128 values in one byte each holds by little, 1.018 where 1.02 is allowed. The control is at 0.964 there, so the machine moves that figure by more than what is left
 - Beside the fill a search takes longer at the 99th percentile, 11.5 ms for 9.1, which D120 does not judge. The fill keeps all cores busy for more of its time, and is over in 0.57 times the time
 - `profile-long.txt` has where the time goes, `mutants-places.txt` the faults planted in this change and the tests that find them, and `recall-long.txt` the comparison of D066 made again
-- `same` makes the same writes with 0.16.0 (`3d48fe5.txt`) and with this version (`now.txt`). Each file is the same to the byte. So are all hits where the rows come one by one
+- `same` makes the same writes with 0.16.0 (`3d48fe5.txt`) and with this version (`now.txt`). Of the first 108 lines each file is the same to the byte, and so are all hits where the rows come one by one. In the one-hot rows at the end 85 files differ, from the 56th delete on (D121)
 
 ## Recall
 
@@ -68,7 +68,7 @@ python -I wikipedia.py DOWNLOADS DATA/wikipedia   # pyarrow 27.0.0, numpy 2.5.3
 ./run-long.sh DATA WORK among runs-long.txt       # about 25 minutes
 ./found.sh DATA WORK > found.txt
 go run ./recall DATA/sift > recall-long.txt
-python3 mutants.py "places: " > mutants-places.txt   # 7 minutes
+python3 mutants.py "places: " > mutants-places.txt   # 10 minutes
 go run ./same > same/now.txt
 ```
 

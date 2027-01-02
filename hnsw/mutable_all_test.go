@@ -1,6 +1,7 @@
 package hnsw
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"math"
@@ -17,20 +18,31 @@ import (
 // one SHA-256 of the index's file and of the hits of hashSearches, after 2,000 of
 // l2HashRows came in calls of 700, a third of them left and came back in one call.
 // The rounds decide the graph, so it is the same for any number of workers (D067):
-// 1, 2 and 7 by InnerProduct, and 7 by the others, since that takes a while.
+// 1, 2 and 7 by InnerProduct, and 7 by the others, since that takes a while. In the last
+// two a search for neighbors finds fewer nodes than a place on the ring is chosen from
+// (D121), and the hits after a load, which makes the ring anew, count too. By
+// InnerProduct not every step on it is marked.
 func TestInsertAllHashes(t *testing.T) {
 	const rows = 2000
 	all := l2HashRows()
 	data, queries := all[:rows*hashDim], all[hashRows*hashDim:]
-	for metric, want := range []string{
-		"73c96908150983b85c61e0de4ef2ed11b7fb05b4329771095104516cdfbb8c70",
-		"4818d622ea4bc838f609ec9cdfd75f740485491ec1a4018fe9138d7d5f107694",
-		"70a2f09b7a3e794fcb94e718351b6d1e89c0def0f4bd831a874810ba45123b91",
+	for _, c := range []struct {
+		metric  Metric
+		m, efc  int
+		workers []int
+		load    bool
+		want    string
+	}{
+		{InnerProduct, 16, 200, []int{1, 2, 7}, false, "73c96908150983b85c61e0de4ef2ed11b7fb05b4329771095104516cdfbb8c70"},
+		{L2, 16, 200, []int{7}, false, "4818d622ea4bc838f609ec9cdfd75f740485491ec1a4018fe9138d7d5f107694"},
+		{Cosine, 16, 200, []int{7}, false, "70a2f09b7a3e794fcb94e718351b6d1e89c0def0f4bd831a874810ba45123b91"},
+		{InnerProduct, 16, 60, []int{7}, true, "9abbffa91836706909a932563c25be98e069596c046beffcbbf524a07a960002"},
+		{L2, 8, 40, []int{7}, true, "fde2a345263d3209b115b808a7e439e8632227953f1503d7a9414c503599baf2"},
 	} {
-		for _, workers := range [][]int{{1, 2, 7}, {7}, {7}}[metric] {
-			t.Run(fmt.Sprintf("metric %d, %d workers", metric, workers), func(t *testing.T) {
+		for _, workers := range c.workers {
+			t.Run(fmt.Sprintf("metric %d, M %d, efConstruction %d, %d workers", c.metric, c.m, c.efc, workers), func(t *testing.T) {
 				t.Parallel()
-				m := must(NewMutable(hashDim, rows, Config{M: 16, EfConstruction: 200, Seed: 1, Workers: workers, Metric: Metric(metric)}))
+				m := must(NewMutable(hashDim, rows, Config{M: c.m, EfConstruction: c.efc, Seed: 1, Workers: workers, Metric: c.metric}))
 				var err error
 				for labels := range slices.Chunk(upTo(rows), 700) {
 					err = errors.Join(err, m.InsertAll(labels, data[int(labels[0])*hashDim:][:len(labels)*hashDim]))
@@ -45,11 +57,17 @@ func TestInsertAllHashes(t *testing.T) {
 					t.Fatal(err)
 				}
 				b := saveMutable(t, m)
-				for _, s := range hashSearches {
-					b = append(b, hitBytes(m, queries, s.ef, s.skip)...)
+				ms := []*Mutable{m}
+				if c.load {
+					ms = append(ms, must(ReadMutable(bytes.NewReader(b), workers)))
 				}
-				if got := sha256Hex(b); got != want {
-					t.Errorf("sha256 %s, want %s", got, want)
+				for _, m := range ms {
+					for _, s := range hashSearches {
+						b = append(b, hitBytes(m, queries, s.ef, s.skip)...)
+					}
+				}
+				if got := sha256Hex(b); got != c.want {
+					t.Errorf("sha256 %s, want %s", got, c.want)
 				}
 			})
 		}
