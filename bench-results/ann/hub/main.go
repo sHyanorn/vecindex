@@ -1,6 +1,6 @@
-// Command hub counts what one row amid all others does to a graph. It builds an index of made-up rows
-// of length one, with such a row at one of several places or without it, and searches for each row by
-// its own vector.
+// Command hub counts what one row amid all others does to a graph, and what the means of groups do. It
+// builds an index of made-up rows of length one, with such rows at one of several places or without
+// them, and searches for each other row by its own vector.
 package main
 
 import (
@@ -48,6 +48,39 @@ func rows(r *rand.Rand, count int, lean bool) []float32 {
 	return out
 }
 
+// grouped returns count rows of length one in groups, and the group of each. Two rows of a group have a
+// cosine of about 0.64, and two of different ones about 0.
+func grouped(r *rand.Rand, count, groups int, seed uint64) ([]float32, []int) {
+	centers := rows(rand.New(rand.NewPCG(seed, 2)), groups, false)
+	out, in := rows(r, count, false), make([]int, count)
+	for i := range in {
+		in[i] = r.IntN(groups)
+		v, c := out[i*dim:(i+1)*dim], centers[in[i]*dim:]
+		var sum float64
+		for j := range v {
+			v[j] = 0.6*v[j] + 0.8*c[j]
+			sum += float64(v[j]) * float64(v[j])
+		}
+		for j := range v {
+			v[j] *= float32(1 / math.Sqrt(sum))
+		}
+	}
+	return out, in
+}
+
+// means returns the mean of the rows of each group.
+func means(data []float32, in []int, groups int) []float32 {
+	out, size := make([]float32, groups*dim), make([]float32, groups)
+	for _, g := range in {
+		size[g]++
+	}
+	for i, v := range data {
+		g := in[i/dim]
+		out[g*dim+i%dim] += v / size[g]
+	}
+	return out
+}
+
 // score ranks as the metric does.
 func score(m hnsw.Metric, a, b []float32) float64 {
 	switch m {
@@ -77,15 +110,16 @@ type searcher interface {
 }
 
 // count returns the share of rows that a search for themselves does not return at ef 200 and 1,000,
-// and recall@10 at 200 and 1,000 over queries of the same kind, both without the row at hub.
+// and recall@10 at 200 and 1,000 over queries of the same kind, both without the added rows from hub on.
 func count(x searcher, m hnsw.Metric, data, qs []float32, hub int) (miss, recall [2]float64) {
 	row := func(i int) []float32 { return data[i*dim : (i+1)*dim] }
 	total := len(data) / dim
-	skip := func(i int32) bool { return int(i) == hub }
+	isHub := func(i int) bool { return i >= hub && i < hub+total-n }
+	skip := func(i int32) bool { return isHub(int(i)) }
 	for e, ef := range []int{200, 1000} {
 		var missed, found atomic.Int64
 		each(total, func(i int) {
-			if i != hub && !slices.ContainsFunc(x.Search(row(i), k, ef, nil), func(h vec.Hit) bool { return int(h.ID) == i }) {
+			if !isHub(i) && !slices.ContainsFunc(x.Search(row(i), k, ef, nil), func(h vec.Hit) bool { return int(h.ID) == i }) {
 				missed.Add(1)
 			}
 		})
@@ -93,7 +127,7 @@ func count(x searcher, m hnsw.Metric, data, qs []float32, hub int) (miss, recall
 			v := qs[q*dim : (q+1)*dim]
 			all := make([]vec.Hit, 0, total)
 			for i := range total {
-				if i != hub {
+				if !isHub(i) {
 					all = append(all, vec.Hit{ID: int32(i), Score: score(m, v, row(i))})
 				}
 			}
@@ -131,12 +165,21 @@ func main() {
 		{"any way", hnsw.L2, "L2", "zeros"}, {"any way", hnsw.L2, "L2", "a tenth as long"},
 		{"one way", hnsw.L2, "L2", "mean"}, {"one way", hnsw.Cosine, "Cosine", "mean"},
 		{"any way", hnsw.InnerProduct, "InnerProduct", "zeros"}, {"one way", hnsw.InnerProduct, "InnerProduct", "mean"},
-		{"one way", hnsw.L2, "L2", "zeros"},
+		{"one way", hnsw.L2, "L2", "zeros"}, {"1,000 groups", hnsw.L2, "L2", "zeros"},
+		{"20 groups", hnsw.L2, "L2", "the 20 means"}, {"20 groups", hnsw.Cosine, "Cosine", "the 20 means"},
 	} {
 		for seed := uint64(1); seed <= 3; seed++ {
 			r := rand.New(rand.NewPCG(seed, 1))
 			base, qs := rows(r, n, j.rows == "one way"), rows(r, queries, j.rows == "one way")
 			hub := make([]float32, dim)
+			if groups := map[string]int{"1,000 groups": 1000, "20 groups": 20}[j.rows]; groups > 0 {
+				var in []int
+				base, in = grouped(r, n, groups, seed)
+				qs, _ = grouped(r, queries, groups, seed)
+				if j.hub == "the 20 means" {
+					hub = means(base, in, groups)
+				}
+			}
 			switch j.hub {
 			case "mean":
 				for i, v := range base {
@@ -162,9 +205,11 @@ func main() {
 				}
 				line(place, x)
 				if at == 0 { // and without it again
-					m, err := hnsw.NewMutableFrom(x, n+1, hnsw.Config{M: 16, EfConstruction: 200, Seed: seed, Workers: 1, Metric: j.m})
-					if err == nil {
-						err = m.Delete(0)
+					m, err := hnsw.NewMutableFrom(x, len(data)/dim, hnsw.Config{M: 16, EfConstruction: 200, Seed: seed, Workers: 1, Metric: j.m})
+					for l := range len(hub) / dim {
+						if err == nil {
+							err = m.Delete(int32(l))
+						}
 					}
 					if err != nil {
 						panic(err)
