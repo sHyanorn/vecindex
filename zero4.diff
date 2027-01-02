@@ -1,0 +1,54 @@
+--- a/hnsw/hnsw.go
++++ b/hnsw/hnsw.go
+@@ -113,2 +113,4 @@
+ 	pool sync.Pool // *searcher
++	nd, nb int64 // distances to queries and between rows: one goroutine only
++	len2 []float32 // squared lengths, for variant 2
+ 	mut  mutation
+@@ -361,2 +363,3 @@
+ func (x *Index) dist(q []float32, i int32) float32 {
++	x.nd++
+ 	if x.bytes {
+@@ -378,2 +381,3 @@
+ func (x *Index) dots(s *searcher, q []float32, ids []int32) []float32 {
++	x.nd += int64(len(ids))
+ 	s.dots = slices.Grow(s.dots[:0], len(ids))[:len(ids)]
+@@ -405,2 +409,3 @@
+ func (x *Index) between(i, j int32) float32 {
++	x.nb++
+ 	if x.bytes {
+@@ -682,2 +687,5 @@
+ 			for _, r := range out {
++				if Variant == 2 && x.len2[r.id] < x.len2[c.id]/16 {
++					continue // a short row stands for no direction
++				}
+ 				if x.between(c.id, r.id) < c.d {
+@@ -756,2 +764,8 @@
+ 		s.sel = x.selectNeighbors(s.w, limit, s.sel)
++		if Variant == 4 {
++			s.sel = fill(s.sel, s.w, min(limit, Floor))
++		}
++		if Variant == 1 || Variant == 3 {
++			s.sel = fill(s.sel, s.w, limit)
++		}
+ 		s.back = append(s.back, int32(len(s.sel)))
+@@ -861,2 +875,8 @@
+ 	s.ovSel = x.selectNeighbors(s.ov, limit, s.ovSel)
++	if Variant == 4 {
++		s.ovSel = fill(s.ovSel, s.ov, min(limit, Floor))
++	}
++	if Variant == 1 {
++		s.ovSel = fill(s.ovSel, s.ov, limit)
++	}
+ 	if s.whole && layer == 0 {
+--- a/hnsw/mutable.go
++++ b/hnsw/mutable.go
+@@ -386,2 +386,8 @@
+ 		m.label[i] = labels[n]
++		if Variant == 2 {
++			if x.len2 == nil {
++				x.len2 = make([]float32, x.n)
++			}
++			x.len2[i] = vec.Dot32(x.vec(i), x.vec(i))
++		}
+ 		bucket := x.bucket(i)
