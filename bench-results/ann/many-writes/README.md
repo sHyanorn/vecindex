@@ -8,9 +8,11 @@ A store that had been written to for long found less than a new one. Since 0.14.
 |---|---|---|---|---|
 | seed 2, before (`runs-2-v0.16.0.txt`) | 0.9470 | 0.9997 | 0.9997 | 209, 1, 0 |
 | after (`runs-2-after.txt`) | 0.9807 | 0.9997 | 0.9998 | 31, 0, 0 |
+| with D121 too (`runs-2-both.txt`) | 0.9807 | 0.9997 | 0.9998 | 30, 0, 0 |
 | a new store | 0.9880 | 1.0000 | 1.0000 | 15, 0, 0 |
 | seed 3, before (`runs-3-v0.16.0.txt`) | 0.9403 | 0.9972 | 0.9997 | 205, 1, 0 |
 | after (`runs-3-after.txt`) | 0.9722 | 0.9993 | 0.9998 | 30, 0, 17 |
+| with D121 too (`runs-3-both.txt`) | 0.9722 | 0.9993 | 0.9998 | 31, 0, 36 |
 | a new store | 0.9843 | 0.9997 | 1.0000 | 9, 0, 0 |
 | seed 1, 0.12.0 (`runs-1-v0.12.0.txt`) | 0.9455 | 0.9988 | 0.9993 | 411 plain |
 | 0.13.0 (`runs-1.txt`) | 0.9430 | 0.9980 | 0.9998 | 330, 1, 0 |
@@ -19,6 +21,7 @@ A store that had been written to for long found less than a new one. Since 0.14.
 | a new store | 0.9805 | 1.0000 | 1.0000 | 6, 0, 0 |
 
 - Recall is over 600 queries near random documents, against all documents. The seconds in the outputs hold the checks too and are no figures of speed.
+- "With D121 too" is 730ca98, which also finds the places of many rows on all cores. Its lines are in D121. The 36 rows are of one group of 278 near copies, as the 17 before, and all are found at `ef` 1,000.
 - It goes up and down on the way: see the checks at every 250,000 rows.
 - A store that 0.16.0 wrote, written on by the code after (`runs-2-on-after.txt`) and by 0.16.0 (`runs-2-on-v0.16.0.txt`).
 - With one byte a value: `runs-1-bytes-*.txt`.
