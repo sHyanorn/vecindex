@@ -1,0 +1,32 @@
+--- a/main.go
++++ b/main.go
+@@ -256,6 +256,29 @@
+ 			mu.Lock()
+ 			miss = append(miss, x)
+ 			by[kind[x]]++
++			if kind[x] == heavy {
++				for c := range 5 { // the topics of the large groups
++					at := make([]float32, dim)
++					for j := range at {
++						at[j] = float32(mean[j]) + centre[c][1][j]
++					}
++					if dot(unit(at), vec[x]) < 0.99 {
++						continue
++					}
++					size, same := 0, 0
++					for i := range vec {
++						if vec[i] != nil && dot(unit(at), vec[i]) >= 0.99 {
++							size++
++						}
++					}
++					for _, i := range slot {
++						if dot(unit(at), vec[i]) >= 0.99 {
++							same++
++						}
++					}
++					fmt.Printf("    ef %d: row %d of group %d, which has %d rows: %d of the %d hits are of the group\n", ef, x, c, size, same, len(slot))
++				}
++			}
+ 			mu.Unlock()
+ 		})
+ 		todo = miss

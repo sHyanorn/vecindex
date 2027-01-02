@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"sync"
@@ -603,5 +604,55 @@ func TestPlacesAmidARound(t *testing.T) {
 		if m.part(partWork); m.Check() != nil {
 			t.Fatal(m.Check())
 		}
+	}
+}
+
+// Calls of many long rows by Cosine come amid each phase of a repair: their rows find
+// places on the ring (D121) while lists get new links and keep old ones (D115). The index
+// stays whole, and a search for each row finds it.
+func TestCallsAmidARepairByCosine(t *testing.T) {
+	const n, more, dim = 1500, 150, 192
+	data := hashVectors(n+more, dim)
+	for i := n / 2 * dim; i < len(data); i++ { // half of the rows are in 15 groups of near copies
+		data[i] = data[i/dim%15*dim+i%dim] + .01*data[i]
+	}
+	for p := relinking; p <= placing; p++ {
+		t.Run(fmt.Sprintf("phase %d", p), func(t *testing.T) {
+			t.Parallel()
+			m, err := NewMutable(dim, n+more, Config{M: 8, EfConstruction: 64, Seed: 1, Workers: 2, Metric: Cosine})
+			if err = errors.Join(err, m.InsertAll(upTo(n), data[:n*dim])); !m.x.cut.Load() {
+				t.Fatal("precondition: the lists lead to every row")
+			}
+			var again []int32
+			var rows []float32
+			for k := int32(0); m.round.phase == resting; k += 7 {
+				l := n/2 + k%(n/2) // of the groups, as the rows of the call
+				err = errors.Join(err, m.Delete(l))
+				again, rows = append(again, l), append(rows, data[l*dim:][:dim]...)
+			}
+			for m.round.phase < p || p == relinking && m.round.at < n/2 {
+				m.part(40)
+			}
+			m.part(40)
+			if m.round.phase != p {
+				t.Fatalf("precondition: the repair is in phase %d", m.round.phase)
+			}
+			err = errors.Join(err, m.InsertAll(upTo(n + more)[n:], data[n*dim:]), m.Check())
+			if m.round.phase != p {
+				t.Errorf("precondition: the call ended the phase")
+			}
+			for m.round.phase != resting {
+				m.part(partWork)
+				err = errors.Join(err, m.Check())
+			}
+			if err = errors.Join(err, m.InsertAll(again, rows), m.Check(), allLead(m.x, slices.Collect(maps.Values(m.slot)))); err != nil {
+				t.Fatal(err)
+			}
+			for l := range int32(n + more) {
+				if hits := must(m.Search(data[l*dim:][:dim], 1, 1000, nil)); hits[0].ID != l {
+					t.Errorf("a search for row %d finds %v", l, hits)
+				}
+			}
+		})
 	}
 }

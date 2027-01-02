@@ -1,0 +1,8 @@
+metric 0, lengths, 20 rounds, 8 draws of 3000 rows, rule 0:  ef 10: 0.7899, 348 distances  ef 20: 0.9243, 529 distances  ef 40: 0.9871, 830 distances  ef 80: 0.9993, 1255 distances
+metric 0, lengths, 20 rounds, 8 draws of 3000 rows, rule 1:  ef 10: 0.7860, 351 distances  ef 20: 0.9216, 535 distances  ef 40: 0.9867, 842 distances  ef 80: 0.9994, 1278 distances
+metric 0, lengths, 0 rounds, 8 draws of 3000 rows, rule 0:  ef 10: 0.7891, 299 distances  ef 20: 0.9209, 451 distances  ef 40: 0.9854, 697 distances  ef 80: 0.9989, 1036 distances
+metric 0, lengths, 0 rounds, 8 draws of 3000 rows, rule 1:  ef 10: 0.7801, 311 distances  ef 20: 0.9159, 471 distances  ef 40: 0.9840, 734 distances  ef 80: 0.9990, 1104 distances
+metric 0, unit, 20 rounds, 5 draws of 2000 rows, rule 0:  ef 10: 0.7808, 305 distances  ef 20: 0.9163, 465 distances  ef 40: 0.9854, 734 distances  ef 80: 0.9992, 1119 distances
+metric 0, unit, 20 rounds, 5 draws of 2000 rows, rule 1:  ef 10: 0.7846, 308 distances  ef 20: 0.9188, 470 distances  ef 40: 0.9858, 743 distances  ef 80: 0.9992, 1131 distances
+metric 2, unit, 20 rounds, 5 draws of 2000 rows, rule 0:  ef 10: 0.7808, 305 distances  ef 20: 0.9163, 465 distances  ef 40: 0.9854, 734 distances  ef 80: 0.9992, 1119 distances
+metric 2, unit, 20 rounds, 5 draws of 2000 rows, rule 1:  ef 10: 0.7846, 308 distances  ef 20: 0.9188, 470 distances  ef 40: 0.9858, 743 distances  ef 80: 0.9992, 1131 distances

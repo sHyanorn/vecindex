@@ -1,0 +1,50 @@
+--- a/cost.go
++++ b/cost.go
+@@ -9,6 +9,7 @@
+ 	"runtime"
+ 	"runtime/debug"
+ 	"slices"
++	"strconv"
+ 	"time"
+ 
+ 	"github.com/sHyanorn/vecindex/hnsw"
+@@ -31,6 +32,7 @@
+ // row, for each ef the time of a search and recall@10, and the longest Delete on one
+ // core, which does a part of a repair.
+ func cost(file, public string, d int) {
++	hnsw.Rule, _ = strconv.Atoi(os.Getenv("RULE"))
+ 	metric, again := hnsw.Cosine, public != ""
+ 	if d == 128 {
+ 		metric = hnsw.L2
+@@ -115,8 +117,13 @@
+ 	}
+ 	debug.SetGCPercent(400)
+ 	var took time.Duration
++	cuts := 0
++	defer func() { fmt.Println("after", cuts, "of 44 writes of 1,000 the ring was needed") }()
+ 	for range thousands {
+ 		took += write(r.Perm(n)[:1000])
++		if m.Cut() {
++			cuts++
++		}
+ 	}
+ 	fmt.Printf("thousand_ms\t%.4f\n", took.Seconds()*1000/thousands)
+ 	took = 0
+@@ -152,6 +159,8 @@
+ 	for i, l := range label {
+ 		row[l] = int32(i)
+ 	}
++	hnsw.Distances.Store(0)
++	fmt.Println("searches go along the ring:", m.Cut())
+ 	for _, ef := range []int{10, 15, 20, 30, 40, 60, 80, 120, 200} {
+ 		right, least := 0, time.Duration(math.MaxInt64)
+ 		for pass := range 3 {
+@@ -174,7 +183,7 @@
+ 				}
+ 			}
+ 		}
+-		fmt.Printf("search_us_ef%d\t%.3f\t%.5f\n", ef, least.Seconds()*1e6/queries, float64(right)/queries/10)
++		fmt.Printf("ef%d\t%.5f\t%d distances\n", ef, float64(right)/queries/10, hnsw.Distances.Swap(0)/3/queries)
+ 	}
+ 
+ 	// The parts of one repair on one core.

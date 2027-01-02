@@ -12,11 +12,11 @@ repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=Tr
 copy = tempfile.mkdtemp()
 subprocess.run(f"git ls-files hnsw vec store go.mod go.sum docs README.md examples | tar c -T - | tar x -C {copy}", shell=True, cwd=repo, check=True)
 part = sys.argv[1] if len(sys.argv) > 1 else "all"
-H, M, R, ST, F = "hnsw/hnsw.go", "hnsw/mutable.go", "hnsw/ring.go", "store/store.go", "store/file.go"
+H, M, R, RE, ST, F = "hnsw/hnsw.go", "hnsw/mutable.go", "hnsw/ring.go", "hnsw/repair.go", "store/store.go", "store/file.go"
 HN, SN = "./hnsw", "./store"
 new = "TestSeek|TestInsertAll|TestNearCopiesInOneCall|TestEveryNode|TestReachWhile|TestRowsOnTheRing"
 sto = "TestModel|TestReplaceBeside|TestKill|TestRecall"
-ring = new + "|TestAmidARound|TestFirstVersion|TestRing|TestInsertsFind|TestMutable|TestPlaces"
+ring = new + "|TestAmidARound|TestFirstVersion|TestRing|TestInsertsFind|TestMutable|TestPlaces|TestCallsAmid"
 faults = [
  ("places: each row searches its own anew, one after the other", M, "places := len(round) > 1 &&", "places := false &&", HN, ring),
  ("places: a row alone finds its place as those of a round", M, "places := len(round) > 1 &&", "places :=", HN, ring),
@@ -29,6 +29,8 @@ faults = [
  ("places: only the last row behind a spot is one too", R, "next: near[k].id}) // no step, so its turn comes", "next: x.next[near[k].id], way: near[k].d})", HN, ring),
  ("places: a row of the round is a spot however far it is", R, "if k >= 0 && (!full || near[k].d < far) {", "if k >= 0 && (true || !full || near[k].d < far) {", HN, ring),
  ("places: spots behind nodes that a repair takes out", R, "x.searchLayer(s, x.unitRow(s, i), from, placeEf, 0, x.out)", "x.searchLayer(s, x.unitRow(s, i), from, placeEf, 0, nil)", HN, ring),
+ ("places: the ring leads from a row of a round to a node that a repair takes out", M, "				m.skipDoomed(r.slot)\n", "", HN, ring),
+ ("places: a repair leaves links to nodes that it takes out", RE, "	for _, j := range nb {\n		if !m.doomed(j) {\n", "	for _, j := range nb {\n		if true {\n", HN, ring),
  ("places: each step to a row of a round is marked", H, "x.enter(i, x.amid(i, spots, near), ok)", "x.enter(i, x.amid(i, spots, near), ok || true)", HN, ring),
  ("places: no step to a row of a round is marked", H, "x.enter(i, x.amid(i, spots, near), ok)", "x.enter(i, x.amid(i, spots, near), ok && false)", HN, ring),
  ("places: a row enters the ring while others look", M, "r.spots, r.near = x.ahead(s, r.slot), slices.Clone(s.near)", "r.spots, r.near = x.ahead(s, r.slot), slices.Clone(s.near)\n					x.enter(r.slot, x.entry, false)", HN, ring),
