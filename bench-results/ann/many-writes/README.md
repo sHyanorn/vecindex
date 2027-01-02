@@ -21,7 +21,7 @@ A store that had been written to for long found less than a new one. Since 0.14.
 | a new store | 0.9805 | 1.0000 | 1.0000 | 6, 0, 0 |
 
 - Recall is over 600 queries near random documents, against all documents. The seconds in the outputs hold the checks too and are no figures of speed.
-- "With D121 too" is 730ca98, which also finds the places of many rows on all cores. Its lines are in D121. The 36 rows are of one group of 278 near copies, as the 17 before, and all are found at `ef` 1,000.
+- "With D121 too" is 730ca98, which also finds the places of many rows on all cores. Its lines are in D121. The 36 rows in large groups are all found at `ef` 1,000. Which groups they are of was not looked at.
 - It goes up and down on the way: see the checks at every 250,000 rows.
 - A store that 0.16.0 wrote, written on by the code after (`runs-2-on-after.txt`) and by 0.16.0 (`runs-2-on-v0.16.0.txt`).
 - With one byte a value: `runs-1-bytes-*.txt`.
